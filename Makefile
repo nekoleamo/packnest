@@ -117,7 +117,7 @@ cover:
 bench:
 	@mkdir -p $(BUILD)
 	@CGO_ENABLED=0 go test -run='^$$' -bench='Benchmark(ShimResolve|SpecParse|ProviderIndexParse|LedgerLoad|ArchiveExtract)$$' \
-		-benchtime=500ms -count=6 ./internal/shim ./internal/spec ./internal/provider ./internal/store ./internal/archive \
+		-benchtime=500ms -benchmem -count=6 ./internal/shim ./internal/spec ./internal/provider ./internal/store ./internal/archive \
 		| tee $(BUILD)/bench.log >/dev/null
 	@awk -f tools/benchcheck.awk $(BUILD)/bench.log
 
