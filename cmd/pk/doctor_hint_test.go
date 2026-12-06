@@ -106,6 +106,29 @@ func TestAcceptance_SEC_BackupLooseWarn(t *testing.T) {
 	}
 }
 
+// TestIsPkBackupPath：--fix 只认 pk 自己的 4 个备份名字，别的一律不碰。
+// 反向验证：把这个函数改成 `return true`，下面的反例用例立即变红。
+func TestIsPkBackupPath(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("SHELL", "/bin/zsh")
+	if !isPkBackupPath(filepath.Join(home, ".npmrc.pk.bak")) {
+		t.Fatal("~/.npmrc.pk.bak 是 pk 的备份名字，应认")
+	}
+	for _, bad := range []string{
+		"",
+		filepath.Join(home, ".npmrc"),
+		filepath.Join(home, ".npmrc.bak"),
+		filepath.Join(t.TempDir(), ".npmrc.pk.bak"), // 不在本机 home 下
+		filepath.Join(home, "docs", ".npmrc.pk.bak"),
+	} {
+		if isPkBackupPath(bad) {
+			t.Fatalf("%q 不是 pk 的备份，--fix 不该去改它", bad)
+		}
+	}
+}
+
 // TestAcceptance_SEC_BackupLooseSymlinkSkipped：候选路径是符号链接时不报也不改权限。
 // chmod 会跟着链走到链那头的文件，那是别人的文件，不属于「pk 写下的备份」。
 func TestAcceptance_SEC_BackupLooseSymlinkSkipped(t *testing.T) {

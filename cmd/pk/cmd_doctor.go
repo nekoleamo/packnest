@@ -380,6 +380,26 @@ func (a *app) doctorOtherManagers(add issueAdder) {
 	}
 }
 
+// isPkBackupPath 是 --fix 的归属判据：路径必须落在 pk 自己的备份命名集合
+// （`~/.npmrc.pk.bak` + shell rc 的 `.pk.bak`）里才允许动权限。
+// 这让 chmod 不再依赖“谁把路径塞进了 Detail”，也不依赖“用户没建过同名文件”这种巧合：
+// 候选集是固定的 4 个名字，且必须与本机 home / shell 算出来的一致。
+func isPkBackupPath(p string) bool {
+	if p == "" || goos() == "windows" {
+		return false // Windows 上 chmod 是空操作，也不存在 POSIX 权限
+	}
+	home, err := os.UserHomeDir()
+	if err != nil || home == "" {
+		return false
+	}
+	for _, c := range env.LooseBackupCandidates(home, goos(), os.Getenv) {
+		if c == p {
+			return true
+		}
+	}
+	return false
+}
+
 // fixIssues 只修能安全自愈的三类：PATH 托管块（复用 `pk env --write`）、pk/packnest 入口、
 // 以及我们自己写下的 `.pk.bak` 备份的权限。其余问题（锁、镜像不可达、台账损坏等）绝不自动改。
 func (a *app) fixIssues(issues []jsonout.Issue) []string {
@@ -392,7 +412,9 @@ func (a *app) fixIssues(issues []jsonout.Issue) []string {
 		case "SHIM_MISSING", "SHIM_BROKEN", "SHIM_ALIAS_MISMATCH":
 			needShim = true
 		case "ENV_BACKUP_LOOSE":
-			if p, ok := is.Detail["path"].(string); ok {
+			// 不直接信 Detail 里的路径：--fix 自己重算候选集，只有落在 pk 备份命名集合
+			// （4 个固定文件名）里的才处理。将来谁往 detail 里塞别的路径也不会被 chmod。
+			if p, ok := is.Detail["path"].(string); ok && isPkBackupPath(p) {
 				looseBak = append(looseBak, p)
 			}
 		}

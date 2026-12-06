@@ -3,6 +3,9 @@
 // 为什么值两条用例：`.npmrc` 里的 `_authToken`、shell rc 里的私有源凭据，
 // 一旦被 0644 复制出去，改代码修好也只管新备份——所以这里同时守行为（新备份 0600）
 // 和反向可验证性（把 paths.WriteBackup 的 mode 改回 0644，这两条必红）。
+//
+// ⚠️ 夹具里的 token 必须是假值（现在的 `sekrit`）：这里写的字会进 git 历史，
+// 永远不要为了"跑得像真的"把真实凭据粘进来（真要调试就在 t.TempDir() 里现造）。
 package acceptance
 
 import (
