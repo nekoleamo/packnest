@@ -2729,3 +2729,15 @@ present 逐行渲染）、upgrade 的 `Skipped` 4（`UpgradeItem.Skipped` 是 `-
 顺手确认了不成立的几条：语言切换链接的 `aria-label` 两页本来就对（中文页是 "Switch to English"）、
 装饰性 `<svg>` 都带 `aria-hidden="true"`、页脚 nav 已有 `aria-label`、标题层级无跳级。
 `sh scripts/build-site.sh` 重建 `site/dist`（3 页 + 4 CSS）通过。
+
+## 审查处置（2026-12-06 两轮，共 36 条 → 0 待修）
+
+**第一轮（15:56，27 条）**：doctor nil 台账 panic、GC 删除前 `insideTools` 校验与删后有源版本重指、门禁缺列/漏检（benchcheck 缺列判 FAIL、sync-versions 取不到标记即 die、langcheck 默认三目录）、Windows 权限误报门控、打印样式与 a11y 等，详见 `git log 2863b8a..b0f893c`。
+**安全专项（15:58，2 条 low）**：`ENV_BACKUP_LOOSE` 改 `os.Lstat` 且只认普通文件（符号链接既不报也不 chmod，避免顺链改到别人的文件），新增 `TestAcceptance_SEC_BackupLooseSymlinkSkipped`。
+**第二轮（21:41，9 条）**：
+- `internal/install/upgrade.go` 的 Install/Activate 失败改 `ErrCoded`，升级失败行统一由 `present.Text` 渲染（+ 新快照 `upgrade-failed-offline.txt` 钉住"屏上不出现 `install.network(...)`"）。
+- `PK_GUI_SMOKE=quit` 原本从 goroutine 直接 `mygo.App.Quit()`，退不掉、一直靠 5s 兜底强杀 —— 冒烟是虚绿。改 `gui.onMain(quit)` 后真跑：exit 0、`pgrep` 无残留，并记进 `docs/verify-manual.md`「记录」。
+- 官网：hero 标题拆成显式语言分支（英文 `--text-hero` / `zh-CN` `--text-hero-cn`），触屏药丸只抬高度不加宽（顶栏 390px 已满），`[id]` 加 `scroll-margin-top: 90px` 让 skip link 不被粘顶胶囊盖住。
+- 文档口径订正三处（结构断言归属、weak 放行条件、快照数 22）。
+
+验证：两轮都以 `wf-gate --only-static` + `make check` 14 项全绿收尾。
