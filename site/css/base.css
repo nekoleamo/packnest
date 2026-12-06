@@ -555,6 +555,16 @@ section { margin-bottom: var(--section-gap); }
 /* 焦点可见：全站一套，不要删 */
 :focus-visible { outline: 2px solid var(--brand); outline-offset: 3px; border-radius: 4px; }
 
+/* 跳转链接：平时移出视口（键盘用户按第一个 Tab 时滑入），鼠标用户看不到它 */
+.skip-link {
+  position: absolute; left: 8px; top: -48px; z-index: 100;
+  padding: 10px 16px; border-radius: 8px;
+  background: var(--brand); color: var(--on-brand);
+  font-size: var(--text-meta); font-weight: 600; text-decoration: none;
+  transition: top .15s ease;
+}
+.skip-link:focus { top: 8px; }
+
 /* 打印：去掉深色带和粘顶导航 */
 @media print {
   .nav-wrap { position: static; }

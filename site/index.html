@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>packnest — 国内网络开箱可用的多语言运行时安装器</title>
 <meta name="description" content="Go 单二进制、零 CGO、6 平台。一条命令装 node/npm/pnpm/bun/go/python，内置国内镜像与真实探测，node 装完自动配对最新兼容 npm。">
+<meta property="og:type" content="website">
+<meta property="og:title" content="packnest — 国内网络开箱可用的多语言运行时安装器">
+<meta property="og:description" content="Go 单二进制、零 CGO、6 平台。一条命令装 node/npm/pnpm/bun/go/python，内置国内镜像与真实探测，node 装完自动配对最新兼容 npm。">
+<meta property="og:url" content="https://nekoleamo.github.io/packnest/">
+<meta property="og:locale" content="zh_CN">
+<meta name="twitter:card" content="summary">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="alternate" hreflang="zh-CN" href="./">
 <link rel="alternate" hreflang="en" href="en/">
@@ -19,6 +25,7 @@ try{var t=localStorage.getItem('theme');if(t)document.documentElement.dataset.th
 </script>
 </head>
 <body>
+<a class="skip-link" href="#content">跳到主要内容</a>
 <div class="page">
 
   <!-- ============ 顶栏 ============ -->
@@ -221,7 +228,7 @@ aliyun · ustc
       <p class="section-lede">6 个内嵌 provider；长尾工具自己写 TOML，纯数据不执行代码。</p>
     </div>
     <table class="doctable">
-      <thead><tr><th>工具</th><th>说明</th></tr></thead>
+      <thead><tr><th scope="col">工具</th><th scope="col">说明</th></tr></thead>
       <tbody>
         <tr><td>node</td><td>官方索引 + 国内镜像；装完自动配对 npm</td></tr>
         <tr><td>npm</td><td>只作为 node 的伴生包出现，不单独暴露一个版本</td></tr>
@@ -240,7 +247,7 @@ aliyun · ustc
       <p class="section-lede">10 个，命令面固定。全局开关 <code>--json</code> 是 GUI 与脚本的唯一契约。</p>
     </div>
     <table class="doctable">
-      <thead><tr><th>命令</th><th>做什么</th></tr></thead>
+      <thead><tr><th scope="col">命令</th><th scope="col">做什么</th></tr></thead>
       <tbody>
         <tr><td>install</td><td>装工具（<b>多个工具跨工具并行</b>：下载、校验、解压同时跑，落盘与台账仍单线程）；无参数时按当前目录的 <code>pk.toml</code> 全装并刷新 <code>pk.lock</code>；只有 <code>package.json</code> 时读它的 <code>engines.node</code></td></tr>
         <tr><td>uninstall</td><td><code>工具@版本</code> 删一个；<code>工具</code> 删该工具全部版本（先列版本再确认）；<code>--all</code> 清掉一切（<code>--purge</code> 连根删、<code>--self</code> 连自己）</td></tr>
@@ -285,7 +292,7 @@ aliyun · ustc
     </ul>
 
     <table class="doctable" style="margin-top:32px">
-      <thead><tr><th>平台</th><th>怎么装</th><th>校验</th></tr></thead>
+      <thead><tr><th scope="col">平台</th><th scope="col">怎么装</th><th scope="col">校验</th></tr></thead>
       <tbody>
         <tr>
           <td>macOS<br><span class="hint">arm64</span></td>

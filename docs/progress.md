@@ -2712,3 +2712,19 @@ present 逐行渲染）、upgrade 的 `Skipped` 4（`UpgradeItem.Skipped` 是 `-
 **硬判据**：新增人读快照 `upgrade-dry-run-offline.txt`（`pk upgrade --dry-run --offline` + 台账夹具），
 22 份快照全绿。行数：`cmd/pk/present` 1108 → 1246，上限 1180 → 1320（写明理由：呈现层是"搬进来的家"，
 搬一次涨一次，换来 `cmd/pk` 的 fmt 从 24 → 13）；`cmd/pk` 3084 / 3500 未动上限。总量 20908。
+
+## 官网审美/无障碍小项（2026-12-06，任务卡 P4 第二批）
+
+先做了一次静态核对（`<img>` 为 0、`lang`/`viewport`/`prefers-reduced-motion`/`focus-visible` 都在、
+同块内无重复声明、锚点全命中），剩下的都是"真缺件"，逐条补：
+
+| 项 | 处置 |
+|---|---|
+| 3 张表都没有 `scope="col"` | 两页 6 个 `<th>` 全补（读屏才把"列头"和单元格关联起来） |
+| 没有跳转链接 | 两页各加 `<a class="skip-link" href="#content">`（中文「跳到主要内容」/ 英文 "Skip to content"），CSS 默认移出视口、`:focus` 滑入 |
+| 分享卡片没有元数据 | 两页补 `og:type/title/description/url/locale` + `twitter:card`（**不引图片**，避免 404 与额外产物） |
+| 移动端 26px 的药丸按钮太小 | `≤560px` 下 `.lang`/`.theme-toggle` 拉到 40px 高、放宽内边距（触屏点击目标） |
+
+顺手确认了不成立的几条：语言切换链接的 `aria-label` 两页本来就对（中文页是 "Switch to English"）、
+装饰性 `<svg>` 都带 `aria-hidden="true"`、页脚 nav 已有 `aria-label`、标题层级无跳级。
+`sh scripts/build-site.sh` 重建 `site/dist`（3 页 + 4 CSS）通过。
