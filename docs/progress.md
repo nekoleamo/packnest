@@ -2637,3 +2637,15 @@ present 逐行渲染）、upgrade 的 `Skipped` 4（`UpgradeItem.Skipped` 是 `-
 修法：补 `PK_MIRROR_NPM_INDEX` / `PK_MIRROR_NPM_ARTIFACT` 指到假源（与 `m6_test.go`、`main_test.go` 其它用例一致）。
 **顺带做了一次全量验证**：`env -u HTTPS_PROXY -u HTTP_PROXY … go test ./... -count=1` 全绿，
 证明现在整套单元测试在彻底断外网的条件下也能过（这条以后可以当"零外网"的复核手段）。
+
+## P6 验收反向验证（2026-12-06）：顺手发现 GUI6 断言原本是"虚绿"
+
+按任务卡要求做了两次反向验证，第二个暴露出用例本身不够硬：
+
+1. **中文泄漏**：把 `page_gc` 的英文标题故意写成中文 → 用例红（`gc 页英文模式残留中文文案`）。✅ 有效。
+2. **英文缺失**：把 `page_doctor` 的英文标题清空 → **用例居然还是绿的**。原因：8 个页面的侧栏条目和正文标题同名，
+   `HasText("Doctor")` 被侧栏那一条"白送"满足了，正文就算没渲染英文也测不出来。
+
+修法：侧栏同名的页面要求命中 **≥2 次**（侧栏 + 正文），`installed`（侧栏是 `Installed`、正文是 `Installed tools`）
+与 `versions`（不在侧栏）仍按 1 次。改完再验证：清空 `page_doctor` 的英文标题 → 红（`要 "Doctor" ×2，实际 1 次`），
+恢复后绿。这条用例现在真的能挡住"正文漏翻"。

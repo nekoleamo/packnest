@@ -270,16 +270,21 @@ func TestAcceptance_GUI6_I18nComplete(t *testing.T) {
 		return s
 	}
 
-	pages := []struct{ id, title string }{
-		{"installed", "Installed tools"},
-		{"queue", "Install"},
-		{"mirror", "Mirrors"},
-		{"env", "Environment"},
-		{"update", "Update"},
-		{"doctor", "Doctor"},
-		{"gc", "Storage"},
-		{"settings", "Settings"},
-		{"versions", "Versions"},
+	// twice=true 表示侧栏本来就有同名条目：正文标题必须**再出现一次**才算数，
+	// 否则这条断言会被侧栏"白送"通过（0.15 时代就这么虚着过一次）。
+	pages := []struct {
+		id, title string
+		twice     bool
+	}{
+		{"installed", "Installed tools", false}, // 侧栏写的是 Installed，正文是 Installed tools
+		{"queue", "Install", true},
+		{"mirror", "Mirrors", true},
+		{"env", "Environment", true},
+		{"update", "Update", true},
+		{"doctor", "Doctor", true},
+		{"gc", "Storage", true},
+		{"settings", "Settings", true},
+		{"versions", "Versions", false}, // 不在侧栏
 	}
 	// 设置页除了标题，还有一条只在英文下才看得出来的硬断言（原用例守的就是它）
 	extra := map[string]string{"settings": "Launch at login"}
@@ -287,8 +292,18 @@ func TestAcceptance_GUI6_I18nComplete(t *testing.T) {
 		g.page = p.id
 		g.loaded = true
 		tr.Frame()
-		if !tr.HasText(p.title) {
-			t.Fatalf("%s 页英文标题缺失（要 %q）: %v", p.id, p.title, tr.Texts())
+		got := 0
+		for _, txt := range tr.Texts() {
+			if txt == p.title {
+				got++
+			}
+		}
+		want := 1
+		if p.twice {
+			want = 2
+		}
+		if got < want {
+			t.Fatalf("%s 页英文标题缺失（要 %q ×%d，实际 %d 次）: %v", p.id, p.title, want, got, tr.Texts())
 		}
 		if want := extra[p.id]; want != "" && !tr.HasText(want) {
 			t.Fatalf("%s 页缺少英文 %q: %v", p.id, want, tr.Texts())
