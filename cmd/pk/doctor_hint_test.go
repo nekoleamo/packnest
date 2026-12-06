@@ -106,6 +106,31 @@ func TestAcceptance_SEC_BackupLooseWarn(t *testing.T) {
 	}
 }
 
+// TestAcceptance_SEC_BackupLooseSymlinkSkipped：候选路径是符号链接时不报也不改权限。
+// chmod 会跟着链走到链那头的文件，那是别人的文件，不属于「pk 写下的备份」。
+func TestAcceptance_SEC_BackupLooseSymlinkSkipped(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	victim := filepath.Join(home, "unrelated.conf")
+	if err := os.WriteFile(victim, []byte("not a backup\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(victim, filepath.Join(home, ".npmrc.pk.bak")); err != nil {
+		t.Skipf("这个平台不支持软链: %v", err)
+	}
+	root := t.TempDir()
+	if _, out, _ := execCLI(t, "--root", root, "--json", "doctor"); strings.Contains(out, "ENV_BACKUP_LOOSE") {
+		t.Fatalf("软链不该当成 pk 的备份来报:\n%s", out)
+	}
+	if _, out, _ := execCLI(t, "--root", root, "--json", "doctor", "--fix"); strings.Contains(out, "tightened backup") {
+		t.Fatalf("--fix 不该去收紧软链:\n%s", out)
+	}
+	if fi, err := os.Stat(victim); err != nil || fi.Mode().Perm() != 0o644 {
+		t.Fatalf("链那头文件的权限必须原样: %v %v", fi.Mode().Perm(), err)
+	}
+}
+
 // TestDoctorNewCodes_1_2：1.2 新增的三个问题码（同步盘根目录 / 台账 schema 过新 / 双名入口不一致）。
 func TestDoctorNewCodes_1_2(t *testing.T) {
 	// ① PK_ROOT 在云同步目录里

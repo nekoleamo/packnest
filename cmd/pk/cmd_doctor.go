@@ -140,10 +140,12 @@ func (a *app) doctorConfigAndMirror(add issueAdder) {
 	//
 	// Windows 不查：os.Stat 对普通文件恒报 0666（ACL 才是真权限），查了就是永久误报，
 	// 而且建议的 chmod / os.Chmod 在 Windows 是空操作，永远消不掉。
+	// 匹配面只有 4 个 pk 专用文件名（~/.npmrc.pk.bak + rc 的 .pk.bak），归属靠名字判定；
+	// 用 Lstat 且只认普通文件：符号链接一律跳过，免得顺着链去改别人文件的权限。
 	if home, err := os.UserHomeDir(); err == nil && goos() != "windows" {
 		for _, bak := range env.LooseBackupCandidates(home, goos(), os.Getenv) {
-			fi, err := os.Stat(bak)
-			if err != nil || fi.Mode().Perm()&0o044 == 0 {
+			fi, err := os.Lstat(bak)
+			if err != nil || !fi.Mode().IsRegular() || fi.Mode().Perm()&0o044 == 0 {
 				continue
 			}
 			perm := fi.Mode().Perm()
@@ -395,8 +397,13 @@ func (a *app) fixIssues(issues []jsonout.Issue) []string {
 			}
 		}
 	}
-	// 备份是我们自己写下的文件，收紧权限不会改任何用户配置
+	// 备份是我们自己写下的文件，收紧权限不会改任何用户配置。
+	// chmod 只作用在普通文件上：符号链接跳过（否则等于改链那头的文件）。
 	for _, p := range looseBak {
+		if fi, err := os.Lstat(p); err != nil || !fi.Mode().IsRegular() {
+			done = append(done, tr("跳过非普通文件: ", "skipped non-regular file: ")+p)
+			continue
+		}
 		if err := os.Chmod(p, 0o600); err != nil {
 			done = append(done, tr("收紧备份权限失败: ", "failed to tighten the backup mode: ")+p+": "+err.Error())
 		} else {
