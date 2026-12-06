@@ -118,6 +118,58 @@ agent 只能静态核对 PE 头 `subsystem=2`。
 
 **通过标准**：`pgrep -f pk-desktop`（或任务管理器）里没有残留；再打开时主题/语言/上次的页都还在。
 
+## 6. GUI 1.0 · H4 三平台真机五项（人工，一次性）
+
+**为什么要人**：窗口真的能开、托盘图标真的在、IME 中文真的输得进去 —— 这三件事没有可信的自动化环境
+（`ui.Tester` 是无窗口渲染；CI 没有桌面会话）。其余能自动化的部分下面都标了"可自动"。
+
+**前置**（每平台都从**发布产物**开始，不是本地 `make gui`）：
+
+```bash
+sh scripts/verify-release.sh --gui 0.15.0     # 可自动：产物齐全 + 签名清单一致（本地 mac 即可跑）
+```
+
+装法见 `docs/gui.md` 的「下载与安装」。装完先在终端确认 CLI 在位：`pk --version`。
+
+### 五项（逐条勾）
+
+| # | 做什么 | 通过判据 | 可自动部分 |
+|---|---|---|---|
+| 1 | 用**发布产物**装一遍，起窗口 | 窗口出得来；顶部读到 `CLI x.y.z` + 路径；没有控制台窗口（Windows） | 产物与签名：`verify-release.sh --gui` |
+| 2 | 装一个 node → 卸载 | 安装队列走完、`pk list` 能看到、卸载后目录干净（`pk doctor` 无 `LEDGER_*`） | 逻辑：`make accept`（无窗口） |
+| 3 | 托盘图标出现；关窗收进托盘；托盘点「退出」 | 关窗窗口消失但托盘还在；点退出后**进程真的没了**；再开时主题/语言/上次的页都还在 | 退出流程：`PK_GUI_SMOKE=quit`（见下） |
+| 4 | 再起一个实例 | 必须报「已经有一个 packnest 界面在运行（…）」而不是开出第二个窗口 | 单实例逻辑：`TestAcceptance_GUI2_TrayAndSingleInstance` |
+| 5 | 安装队列的输入框**输一次中文** | IME 组合输入正常上屏；回车只发一次、不会把拼音上屏后重复提交 | 无（IME 只能人工） |
+
+**第 3 项的"可自动"写法**（三平台通用，起窗口后自己走一遍退出）：
+
+```bash
+# macOS（.app 里）
+PK_GUI_SMOKE=quit open -a packnest        # 或先 export 再双击
+# Windows（PowerShell）
+$env:PK_GUI_SMOKE="quit"; .\pk-desktop.exe
+# 退出后确认没有残留进程：
+pgrep -f pk-desktop          # macOS / Linux，期望空
+tasklist | findstr pk-desktop  # Windows，期望空
+```
+
+**第 1 项的另一条硬证据**（Windows 不需要人看）：zip 里的 `pk-desktop.exe` 必须是 GUI 子系统 ——
+`make gui-test` 会解 PE 头断言 `subsystem=2`。
+
+### 记录（跑完把结论追加到本文件末尾的「记录」段）
+
+```
+### <日期> 第 6 项 H4 · <平台> ✅/❌
+平台/版本：macOS 15.x (Apple Silicon) / Windows 11 24H2 (amd64|arm64) · GUI <ver>（gui-v<ver>）· CLI <ver>
+来源：发布产物（gui-v<ver>，双源） / Scoop（若走渠道装，需另记）
+五项：#1 ✅ #2 ✅ #3 ✅ #4 ✅ #5 ✅
+失败点与诉求：<没有就写"无">
+```
+
+**Linux 兜底口径**（口径 §六允许）：没有 Linux 桌面真机时按下面三条收口，并在 `docs/gui.md` 明写限制 ——
+① CI 构建产物齐全（`make gui-cross`）；② `PK_GUI_SMOKE=quit` 在有桌面的机器上跑过（挂在 CI 或人工各一次）；
+③ 文档写明「Linux 桌面未做人工一轮，仅 CI 冒烟」。
+
 ## 记录格式
 
 ```

@@ -2617,3 +2617,12 @@ present 逐行渲染）、upgrade 的 `Skipped` 4（`UpgradeItem.Skipped` 是 `-
 
 **顺手修**：`coded` 参数个数与模板的自动化用例（`TestCodedArityMatchesTemplates`）当场抓到
 `upgrade.skip_up_to_date` 多给了一个参数；`cmd/pk/present` 因新增 `renderArg` 超预算 2 行 → 压缩注释**没有抬上限**。
+
+## P5 准备（2026-12-06）：H4 真机五项写成可执行清单
+
+`docs/verify-manual.md` 新增 **§6「GUI 1.0 · H4 三平台真机五项」**：每条写了做什么、通过判据、
+以及"哪部分其实可自动"（产物与签名 / 安装卸载逻辑 / 退出流程 `PK_GUI_SMOKE=quit` / 单实例断言）。
+配套写了记录模板（mac / win）与 Linux 兜底三条口径（CI 产物 + 冒烟记录 + 文档写明未做人工一轮）。
+
+真机那五项仍要人跑：窗口真的开、托盘图标真的在、IME 中文真的输得进去 —— 这三件没有可信的自动化环境。
+跑完把结论按模板追加到同文件「记录」段即可，我这边不需要再改代码。
