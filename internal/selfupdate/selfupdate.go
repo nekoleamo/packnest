@@ -56,7 +56,8 @@ type Option struct {
 	ProbeFile string
 	Now       func() time.Time
 	// Log 收进度行（CLI 的 --json 模式下不设）。
-	Log func(string)
+	// 传的是编码错误：文案在 cmd/pk/present，内部包只给码 + 参数。
+	Log func(error)
 	// Sources 覆盖候选源（测试用）；默认 gitee → GitHub。
 	Sources []Source
 	// TrustedKeys 覆盖内置发布公钥（测试用；为空则用 verify.TrustedKeys()）。
@@ -110,7 +111,7 @@ func Check(ctx context.Context, opt Option) (Info, error) {
 	if err != nil {
 		return Info{}, err
 	}
-	opt.log(fmt.Sprintf("源：%s（%s）", src.Name, latencyText(latency)))
+	opt.log(coded.New(CodeSourceChosen, src.Name, latencyArg(latency)))
 
 	latest, err := latestVersion(ctx, opt, src, opt.Current)
 	if err != nil {
@@ -157,7 +158,7 @@ func apply(ctx context.Context, opt Option, force bool) (Info, error) {
 
 	verDir := info.DirURL
 	artifact := artifactName(info.Latest, opt.GOOS, opt.GOARCH)
-	opt.log(fmt.Sprintf("下载 %s（%s）", artifact, info.Source))
+	opt.log(coded.New(CodeDownloading, artifact, info.Source))
 
 	archivePath := filepath.Join(tmp, artifact)
 	if _, err := opt.Client.Download(ctx, info.ArchiveURL, archivePath); err != nil {
@@ -215,7 +216,7 @@ func apply(ctx context.Context, opt Option, force bool) (Info, error) {
 		return info, err
 	}
 	info.Applied = true
-	opt.log("已升级到 " + info.Latest + "：" + opt.Exe)
+	opt.log(coded.New(CodeUpgraded, info.Latest, opt.Exe))
 	return info, nil
 }
 
@@ -263,7 +264,7 @@ func (o Option) withDefaults() Option {
 	return o
 }
 
-func (o Option) log(msg string) {
+func (o Option) log(msg error) {
 	if o.Log != nil {
 		o.Log(msg)
 	}
@@ -551,9 +552,11 @@ func newer(latest, current string) bool {
 	return lv.GreaterThan(cv)
 }
 
-func latencyText(ms int64) string {
+// latencyArg 把延迟换成参数：正常是 "42ms" 这种字符串，测不到时给一个码
+// （present.Text 会把 error 参数按语言渲染，所以"未知延迟"不用在内部包里写中文）。
+func latencyArg(ms int64) any {
 	if ms <= 0 {
-		return "未知延迟"
+		return coded.New(CodeLatencyUnknown)
 	}
 	return fmt.Sprintf("%dms", ms)
 }

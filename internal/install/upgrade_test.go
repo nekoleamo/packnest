@@ -62,7 +62,7 @@ func TestUpgradeDryRunAndApply(t *testing.T) {
 	if err != nil {
 		t.Fatalf("upgrade npm: %v", err)
 	}
-	if len(npmItems) != 1 || npmItems[0].Skipped == "" || npmItems[0].Changed {
+	if len(npmItems) != 1 || npmItems[0].SkipErr == nil || npmItems[0].Changed {
 		t.Fatalf("npm 应被跳过并说明原因: %+v", npmItems)
 	}
 
@@ -70,7 +70,7 @@ func TestUpgradeDryRunAndApply(t *testing.T) {
 	if err != nil {
 		t.Fatalf("二次 upgrade: %v", err)
 	}
-	if len(again) != 1 || again[0].Changed || again[0].Skipped != "已是最新" {
+	if len(again) != 1 || again[0].Changed || !hasCode(again[0].SkipErr, CodeSkipUpToDate) {
 		t.Fatalf("二次应报已是最新: %+v", again)
 	}
 }
@@ -121,7 +121,7 @@ func TestUpgradeErrorBranches(t *testing.T) {
 	if byTool["noindex"].Err == "" {
 		t.Fatalf("没有索引源的工具应报错: %+v", byTool["noindex"])
 	}
-	if byTool["ghost"].Skipped == "" {
+	if byTool["ghost"].SkipErr == nil {
 		t.Fatalf("未安装的工具应给 skipped 提示: %+v", byTool["ghost"])
 	}
 	if _, failed := UpgradeSummary(items); failed != 1 {

@@ -2595,3 +2595,25 @@ install.go 2、parallel 1、lock 文件头 1，其余为同一行的多段字面
 present 逐行渲染）、upgrade 的 `Skipped` 4（`UpgradeItem.Skipped` 是 `--json` 字段，要么加 `SkippedCode`
 要么改类型，得连带改 `cmd_use.go` 的渲染）、selfupdate 的进度日志 4（`opt.log(string)` 回调要换成能带码的形状）、
 以及 lifecycle 的 `Failures` 4（同样是 `--json` 的 `failures` 字段）。
+
+## P6 收尾（2026-12-06）：未包汉字基线 **0**，P6 验收达成
+
+最后 19 条清完，`tools/lang-baseline.txt` 从 212 一路降到 **0** —— 现在任何新增未包中文字面量都会立刻让 `make lang` 变红。
+
+| 位置 | 落法 |
+|---|---|
+| `lock` 的 `problems`（4 条） | `[]error` + 各自的码（`lock.declared_missing/_spec_invalid/_alias_frozen/_version_mismatch`），`present.Text` 逐行渲染 |
+| `ProjectSpecs` 的 `notes`（3 条） | 返回 `[]error`（`project.engines_node/_read_failed/_parse_failed`），`cmd_install` 用 `present.Text` 打印 |
+| `upgrade` 的 `Skipped`（4 条） | 新增 `UpgradeItem.SkipErr`（`json:"-"`），人读与 `--json` 的 `skipped` 字符段都由 cmd 渲染后填 |
+| `selfupdate` 进度日志（4 条） | `Option.Log` 从 `func(string)` 改成 `func(error)`；延迟参数用码表示（`selfupdate.latency_unknown`） |
+| `lifecycle` 的 `Failures`（4 条） | 新增 `UninstallResult.FailureErrs []error`，`--json` 的 `failures` 仍是字符串（cmd 渲染后填） |
+
+**`present.Text` 现在支持 `[]error` 参数**（逐行、两空格缩进）：内部包可以把"一串问题"整包递上来，
+渲染与缩进由呈现层统一管 —— 这是本轮把 3 个 `[]string` 字段（problems/notes/failures）一次改完的关键。
+
+**验收补面**：新增 `TestAcceptance_Lang_InstallErrorEnglish`（`install ghost` / `install node@not-a-version` /
+`mirror use nope` / `use` 四条失败路径在 `--lang=en` 下无汉字）。P6 的三条验收（基线归零 · 8 页英文无汉字 ·
+失败路径英文）到此都有自动化用例钉住。
+
+**顺手修**：`coded` 参数个数与模板的自动化用例（`TestCodedArityMatchesTemplates`）当场抓到
+`upgrade.skip_up_to_date` 多给了一个参数；`cmd/pk/present` 因新增 `renderArg` 超预算 2 行 → 压缩注释**没有抬上限**。

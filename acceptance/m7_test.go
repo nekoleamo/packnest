@@ -10,6 +10,8 @@ import (
 	"github.com/packnest/packnest/internal/install"
 	"github.com/packnest/packnest/internal/provider"
 	"github.com/packnest/packnest/internal/testkit"
+
+	"github.com/packnest/packnest/internal/coded"
 )
 
 // TestAcceptance_M7_Upgrade：升到索引最新 + 切默认 + 旧版本保留；dry-run 不下载；npm 跳过。
@@ -73,7 +75,7 @@ func TestAcceptance_M7_Upgrade(t *testing.T) {
 		t.Fatal("旧版本目录应保留（想清用 pk gc --keep）")
 	}
 	for _, it := range items {
-		if it.Tool == "npm" && it.Skipped == "" {
+		if it.Tool == "npm" && it.SkipErr == nil {
 			t.Fatalf("npm 应被跳过并说明原因: %+v", it)
 		}
 	}
@@ -83,7 +85,7 @@ func TestAcceptance_M7_Upgrade(t *testing.T) {
 	if err != nil {
 		t.Fatalf("upgrade 二次: %v", err)
 	}
-	if len(again) != 1 || again[0].Changed || again[0].Skipped != "已是最新" {
+	if len(again) != 1 || again[0].Changed || !hasCode(again[0].SkipErr, install.CodeSkipUpToDate) {
 		t.Fatalf("二次升级应报已是最新: %+v", again)
 	}
 
@@ -92,7 +94,7 @@ func TestAcceptance_M7_Upgrade(t *testing.T) {
 	if err != nil {
 		t.Fatalf("upgrade 未装工具不该报错: %v", err)
 	}
-	if len(miss) != 1 || miss[0].Skipped == "" {
+	if len(miss) != 1 || miss[0].SkipErr == nil {
 		t.Fatalf("未装工具应给 skipped 提示: %+v", miss)
 	}
 }
@@ -147,4 +149,12 @@ func TestAcceptance_M7_PackageJSONEngines(t *testing.T) {
 	if specs["node"] != "20" {
 		t.Fatalf("pk.toml 应优先，得到 %q", specs["node"])
 	}
+}
+
+// hasCode 判错误里是不是这个码（内部包只给码，文案在 present）。
+func hasCode(err error, want string) bool {
+	if ce, ok := coded.Of(err); ok {
+		return ce.Code == want
+	}
+	return false
 }

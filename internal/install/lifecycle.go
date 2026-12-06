@@ -357,8 +357,10 @@ type UninstallPlan struct {
 // UninstallResult 是 ApplyUninstallAll 的结果。
 type UninstallResult struct {
 	Removed  []string // 成功删掉的 "tool@version"
-	Failures []string // 逐条失败原因（其余照常继续）
-	Purged   bool     // PK_ROOT 是否真的删掉了
+	Failures []string // 逐条失败原因（其余照常继续；--json 字段，发送前由 cmd/pk 渲染）
+	// FailureErrs 是 FailureErrs 的码版：文案在 cmd/pk/present，内部包只给码 + 参数。
+	FailureErrs []error `json:"-"`
+	Purged      bool    // PK_ROOT 是否真的删掉了
 }
 
 // PlanUninstallAll 汇总要删的版本与路径，不碰盘。
@@ -387,7 +389,7 @@ func (i *Installer) ApplyUninstallAll(p UninstallPlan) UninstallResult {
 			continue
 		}
 		if err := i.Uninstall(t[:idx], t[idx+1:], true); err != nil {
-			res.Failures = append(res.Failures, t+": "+err.Error())
+			res.FailureErrs = append(res.FailureErrs, fmt.Errorf("%s: %w", t, err))
 			continue
 		}
 		res.Removed = append(res.Removed, t)
@@ -405,13 +407,13 @@ func (i *Installer) ApplyUninstallAll(p UninstallPlan) UninstallResult {
 
 	if !p.Purge {
 		if err := i.Finalize(); err != nil {
-			res.Failures = append(res.Failures, err.Error())
+			res.FailureErrs = append(res.FailureErrs, err)
 		}
 		return res
 	}
 	if !p.KeepCache {
 		if err := os.RemoveAll(p.Root); err != nil {
-			res.Failures = append(res.Failures, "删除 "+p.Root+" 失败: "+err.Error())
+			res.FailureErrs = append(res.FailureErrs, coded.Wrap(err, CodeRemoveFailed, p.Root))
 			return res
 		}
 		res.Purged = true
@@ -424,7 +426,7 @@ func (i *Installer) ApplyUninstallAll(p UninstallPlan) UninstallResult {
 			continue
 		}
 		if err := os.RemoveAll(filepath.Join(p.Root, e.Name())); err != nil {
-			res.Failures = append(res.Failures, "删除 "+e.Name()+" 失败: "+err.Error())
+			res.FailureErrs = append(res.FailureErrs, coded.Wrap(err, CodeRemoveFailed, e.Name()))
 		}
 	}
 	res.Purged = true

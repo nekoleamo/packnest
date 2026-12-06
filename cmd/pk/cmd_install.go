@@ -75,7 +75,7 @@ func (a *app) cmdInstall(args []string) int {
 	}
 	for _, n := range notes {
 		if !a.json {
-			fmt.Fprintln(a.out, n)
+			fmt.Fprintln(a.out, present.Text(n)) // notes 是编码错误：句子在 present
 		}
 	}
 	targets, err := installTargets(fs.Args(), project)

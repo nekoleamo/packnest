@@ -14,7 +14,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -141,8 +140,17 @@ func TestAcceptance_M4_FrozenMismatchExitCode(t *testing.T) {
 	if err == nil {
 		t.Fatal("版本不满足时必须失败")
 	}
-	if ce, ok := coded.Of(err); !ok || ce.Code != install.CodeLockMismatch || !strings.Contains(fmt.Sprint(ce.Args), "不满足") {
-		t.Fatalf("应是 lock.mismatch 且参数里说明不一致点: %v", err)
+	// 参数里是 []error（逐条问题各自的码），由 present.Text 逐行渲染
+	ce, ok := coded.Of(err)
+	if !ok || ce.Code != install.CodeLockMismatch || len(ce.Args) != 1 {
+		t.Fatalf("应是 lock.mismatch 且参数里带问题列表: %v", err)
+	}
+	problems, ok := ce.Args[0].([]error)
+	if !ok || len(problems) == 0 {
+		t.Fatalf("参数应问题列表（[]error）: %v", ce.Args)
+	}
+	if pc, ok := coded.Of(problems[0]); !ok || pc.Code != install.CodeLockVersionMismatch {
+		t.Fatalf("问题条目应是 lock.version_mismatch: %v", problems[0])
 	}
 	// 一致时通过
 	if err := install.CheckFrozen(map[string]string{"node": "22"}, lock); err != nil {

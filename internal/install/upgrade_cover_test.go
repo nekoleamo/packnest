@@ -57,7 +57,7 @@ func TestUpgradeBranches(t *testing.T) {
 		if items[0].Err != "" {
 			t.Fatalf("不该报错: %+v", items)
 		}
-		if items[0].Skipped == "" && !items[0].Changed {
+		if items[0].SkipErr == nil && !items[0].Changed {
 			t.Fatalf("要么跳过并说明，要么真的升: %+v", items)
 		}
 	})

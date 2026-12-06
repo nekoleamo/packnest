@@ -264,7 +264,7 @@ func (a *app) cmdUpgrade(args []string) int {
 			Changed int                   `json:"changed"`
 			Failed  int                   `json:"failed"`
 			Items   []install.UpgradeItem `json:"items"`
-		}{jsonout.SchemaVersion, *dryRun, changed, failed, items})
+		}{jsonout.SchemaVersion, *dryRun, changed, failed, withSkipText(items)})
 		if code != jsonout.ExitOK {
 			return code
 		}
@@ -282,8 +282,8 @@ func (a *app) cmdUpgrade(args []string) int {
 		switch {
 		case it.Err != "":
 			fmt.Fprintf(a.out, tr("  ✘ %-6s %s 升级失败：%s\n", "  x  %-6s %s upgrade failed: %s\n"), it.Tool, it.From, it.Err)
-		case it.Skipped != "":
-			fmt.Fprintf(a.out, "  ·  %-6s %s  %s\n", it.Tool, it.From, it.Skipped)
+		case it.SkipErr != nil || it.Skipped != "":
+			fmt.Fprintf(a.out, "  ·  %-6s %s  %s\n", it.Tool, it.From, upgradeSkipText(it))
 		case *dryRun:
 			fmt.Fprintf(a.out, tr("  → %-6s %s → %s（dry-run，未下载）\n", "  -> %-6s %s -> %s (dry-run, nothing downloaded)\n"), it.Tool, it.From, it.To)
 		default:
@@ -362,7 +362,7 @@ func (a *app) upgradeSelf(checkOnly, force bool) int {
 		GOARCH:  runtime.GOARCH,
 	}
 	if !a.json {
-		opt.Log = func(line string) { fmt.Fprintln(a.out, "  "+line) }
+		opt.Log = func(e error) { fmt.Fprintln(a.out, "  "+present.Text(e)) }
 	}
 
 	var info selfupdate.Info
@@ -407,4 +407,24 @@ func (a *app) upgradeSelf(checkOnly, force bool) int {
 		fmt.Fprintf(a.out, tr("有新版本可用：pk upgrade --self（渠道：%s）\n", "a newer release is available: pk upgrade --self (channel: %s)\n"), info.Channel)
 	}
 	return jsonout.ExitOK
+}
+
+// withSkipText 给 --json 的 items 填上 skipped（契约字段仍是字符串；文案在 present）。
+func withSkipText(items []install.UpgradeItem) []install.UpgradeItem {
+	out := make([]install.UpgradeItem, len(items))
+	copy(out, items)
+	for i := range out {
+		if out[i].SkipErr != nil {
+			out[i].Skipped = present.Text(out[i].SkipErr)
+		}
+	}
+	return out
+}
+
+// upgradeSkipText 渲染"为什么没升"（内部包只给码）。
+func upgradeSkipText(it install.UpgradeItem) string {
+	if it.SkipErr != nil {
+		return present.Text(it.SkipErr)
+	}
+	return it.Skipped
 }

@@ -3,8 +3,9 @@ package install
 import (
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
+
+	"github.com/packnest/packnest/internal/coded"
 )
 
 func writeFile(t *testing.T, dir, name, body string) {
@@ -25,8 +26,11 @@ func TestProjectSpecsFromEngines(t *testing.T) {
 	if specs["node"] != "^20.17 || >=22.9" {
 		t.Fatalf("node 说明符 = %q", specs["node"])
 	}
-	if len(notes) != 1 || !strings.Contains(notes[0], "engines.node") {
+	if len(notes) != 1 {
 		t.Fatalf("应给一条来源提示: %v", notes)
+	}
+	if ce, ok := coded.Of(notes[0]); !ok || ce.Code != CodeProjectEnginesNode {
+		t.Fatalf("来源提示应是 project.engines_node 的码（文案在 present）: %v", notes[0])
 	}
 }
 
@@ -69,8 +73,11 @@ func TestProjectSpecsBrokenPackageJSON(t *testing.T) {
 	if len(specs) != 0 {
 		t.Fatalf("不该补出工具: %+v", specs)
 	}
-	if len(notes) != 1 || !strings.Contains(notes[0], "解析失败") {
+	if len(notes) != 1 {
 		t.Fatalf("应有一条提示: %v", notes)
+	}
+	if ce, ok := coded.Of(notes[0]); !ok || ce.Code != CodeProjectParseFailed {
+		t.Fatalf("坏 package.json 的提示应是 project.parse_failed: %v", notes[0])
 	}
 }
 

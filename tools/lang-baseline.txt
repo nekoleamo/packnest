@@ -1,3 +1,3 @@
 # 未翻译汉字字面量的存量基线：只许降不许升（`make lang` 用它判红）。
 # 条数下降后跑：go run tools/langcheck.go -update ./cmd/pk ./cmd/pk-desktop ./internal
-19
+0

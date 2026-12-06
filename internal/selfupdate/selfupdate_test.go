@@ -415,8 +415,11 @@ func TestHelpers(t *testing.T) {
 	if got := sumFor([]byte("nope\n"), "a.zip"); got != "" {
 		t.Fatalf("找不到时该返回空: %s", got)
 	}
-	if latencyText(0) == "0ms" || latencyText(120) != "120ms" {
-		t.Fatal("延迟文案不对")
+	if _, ok := latencyArg(0).(error); !ok {
+		t.Fatal("测不到延迟时应给一个码（文案在 present）")
+	}
+	if got, ok := latencyArg(120).(string); !ok || got != "120ms" {
+		t.Fatalf("有延迟时应给 120ms，得到 %v", latencyArg(120))
 	}
 	for _, ch := range []string{"brew", "scoop", "npm"} {
 		if selfInstallable(ch) {
@@ -486,13 +489,13 @@ func TestCheckFallsBackToSecondSource(t *testing.T) {
 	srv := rel.serve(t)
 	defer srv.Close()
 
-	var logged []string
+	var logged []error
 	opt := e.opt
 	opt.Sources = []Source{
 		{Name: "dead", Base: "http://127.0.0.1:1", LatestURL: "http://127.0.0.1:1/latest"},
 		{Name: "good", Base: srv.URL, LatestURL: srv.URL + "/scripts/latest"},
 	}
-	opt.Log = func(s string) { logged = append(logged, s) }
+	opt.Log = func(e error) { logged = append(logged, e) }
 	info, err := Check(context.Background(), opt)
 	if err != nil {
 		t.Fatalf("第二个源可用时应成功: %v", err)
@@ -503,8 +506,12 @@ func TestCheckFallsBackToSecondSource(t *testing.T) {
 	if len(info.Sources) != 2 || info.Sources[0].Name != "good" {
 		t.Fatalf("Sources 应把选中的源排前面: %+v", info.Sources)
 	}
-	if len(logged) == 0 || !strings.Contains(strings.Join(logged, "\n"), "源：") {
+	if len(logged) == 0 {
 		t.Fatalf("Log 没收到进度: %v", logged)
+	}
+	// 内部包只给码：第一条是"选中的源"（文案在 cmd/pk/present）
+	if ce, ok := coded.Of(logged[0]); !ok || ce.Code != CodeSourceChosen {
+		t.Fatalf("第一条进度应是 selfupdate.source_chosen: %v", logged[0])
 	}
 }
 

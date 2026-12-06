@@ -2,6 +2,10 @@ package selfupdate
 
 // `pk upgrade --self` 的问题码（稳定；文案在 cmd/pk/present 的码表里）。
 const (
+	CodeSourceChosen     = "selfupdate.source_chosen"
+	CodeDownloading      = "selfupdate.downloading"
+	CodeUpgraded         = "selfupdate.upgraded"
+	CodeLatencyUnknown   = "selfupdate.latency_unknown"
 	CodeNoSource         = "selfupdate.no_source"
 	CodeNoLatest         = "selfupdate.no_latest"
 	CodeBadVersion       = "selfupdate.bad_version"

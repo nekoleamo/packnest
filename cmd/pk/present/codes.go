@@ -197,6 +197,10 @@ var codeTable = map[string]codeText{
 	"install.use_not_confirmed":   {zh: "没有确认安装 %s@%s（加 `--yes` 或在交互终端里确认后重试）", en: "%s@%s was not confirmed for install (add `--yes`, or confirm in an interactive terminal)"},
 
 	// ── internal/selfupdate：`pk upgrade --self` ──
+	"selfupdate.source_chosen":       {zh: "源：%s（%s）", en: "source: %s (%s)"},
+	"selfupdate.downloading":         {zh: "下载 %s（%s）", en: "downloading %s (%s)"},
+	"selfupdate.upgraded":            {zh: "已升级到 %s：%s", en: "upgraded to %s: %s"},
+	"selfupdate.latency_unknown":     {zh: "未知延迟", en: "unknown latency"},
 	"selfupdate.no_source":           {zh: "没有可用的发布源（gitee / GitHub 都试过了）", en: "no usable release source (tried both gitee and GitHub)"},
 	"selfupdate.no_latest":           {zh: "取不到最新版本号: %v", en: "cannot read the latest version: %v"},
 	"selfupdate.bad_version":         {zh: "版本号格式不对（%s 返回了 %q）", en: "unexpected version format (%s returned %q)"},
@@ -225,6 +229,17 @@ var codeTable = map[string]codeText{
 	"lock.parse":                     {zh: "解析 pk.lock 失败: %v", en: "cannot parse pk.lock: %v"},
 	"lock.encode":                    {zh: "序列化 pk.lock 失败: %v", en: "cannot encode pk.lock: %v"},
 	"lock.missing":                   {zh: "--frozen 需要 pk.lock，但项目里没有（先跑一次 `pk install` 生成并入库）", en: "--frozen needs pk.lock, but the project has none (run `pk install` once, then commit the lock)"},
+	"lock.declared_missing":          {zh: "%s 在 pk.toml 里声明了（%q），但 %s 里没有", en: "%s is declared in pk.toml (%q) but missing from %s"},
+	"lock.spec_invalid":              {zh: "%s 的说明符 %q 非法: %v", en: "the %s spec %q is invalid: %v"},
+	"lock.alias_frozen":              {zh: "%s = %q 是别名（latest/lts），--frozen 下必须显式版本或已锁定的版本", en: "%s = %q is an alias (latest/lts); --frozen needs an explicit or already locked version"},
+	"lock.version_mismatch":          {zh: "%s 锁的是 %s，不满足 pk.toml 的 %q", en: "%s is locked at %s, which does not satisfy %q from pk.toml"},
+	"project.engines_node":           {zh: "按 package.json 的 engines.node 装 node：%s", en: "installing node per package.json engines.node: %s"},
+	"project.read_failed":            {zh: "读不到 %s（忽略 engines.node）：%v", en: "cannot read %s (engines.node ignored): %v"},
+	"project.parse_failed":           {zh: "%s 解析失败（忽略 engines.node）：%v", en: "cannot parse %s (engines.node ignored): %v"},
+	"upgrade.skip_no_stable":         {zh: "%s 的索引里没有稳定版本（只有预发布）", en: "%s has no stable version in the index (pre-releases only)"},
+	"upgrade.skip_up_to_date":        {zh: "已是最新", en: "already up to date"},
+	"upgrade.skip_npm_companion":     {zh: "npm 是 node 的伴生包，跟着 node 一起换（单独升会配错 engines）", en: "npm is bundled with node and switches together (upgrading it alone would break engines)"},
+	"upgrade.skip_not_installed":     {zh: "还没装（先 pk install %s@latest）", en: "not installed (run `pk install %s@latest` first)"},
 	"lock.mismatch":                  {zh: "锁与清单不一致：清单与 pk.lock 不一致（--frozen 不做解析）：\n  %s\n建议：本地 `pk install` 更新锁并提交", en: "lock mismatch: pk.toml and pk.lock disagree (--frozen never resolves):\n  %s\nsuggestion: run `pk install` locally, then commit the lock"},
 	"lock.tool_missing":              {zh: "%s 不在 pk.lock 里（--frozen 不做解析）", en: "%s is not in pk.lock (--frozen never resolves)"},
 	"lock.no_install":                {zh: "%s 还没装，无法生成锁（先 `pk install %s`）", en: "%s is not installed, cannot write the lock (run `pk install %s` first)"},
@@ -308,6 +323,26 @@ var codeTable = map[string]codeText{
 	"companion.pinned_needs_version": {zh: `companion.mode=pinned 需要显式 npm 版本（pk.toml 里写 npm = "<版本>"）`, en: `companion.mode=pinned needs an explicit npm version (write npm = "<version>" in pk.toml)`},
 }
 
+// renderArg 把参数里"能翻译的东西"按当前语言渲染：error → 递归 Text，
+// []error → 逐行（两空格缩进）。内部包借此把"半句话/一串问题"当参数递上来，不必自己写中文。
+func renderArg(a any) any {
+	switch v := a.(type) {
+	case error:
+		if v != nil {
+			return Text(v)
+		}
+	case []error:
+		lines := make([]string, 0, len(v))
+		for _, e := range v {
+			if e != nil {
+				lines = append(lines, Text(e))
+			}
+		}
+		return strings.Join(lines, "\n  ")
+	}
+	return a
+}
+
 // Text 把任意错误渲染成"给人看的一句话"（当前语言）。
 //
 // 优先级：编码错误查码表 → 没有码/没登记就退回 err.Error()（不丢信息，只是没翻译）。
@@ -328,11 +363,7 @@ func Text(err error) string {
 			// 用 coded.New 作为参数递上来，这里按当前语言渲染，避免内部包自己写中文。
 			args := make([]any, len(ce.Args))
 			for i, a := range ce.Args {
-				if e, ok := a.(error); ok && e != nil {
-					args[i] = Text(e)
-					continue
-				}
-				args[i] = a
+				args[i] = renderArg(a)
 			}
 			if len(args) == 0 {
 				args = ce.Args

@@ -84,7 +84,7 @@ func CheckFrozen(project map[string]string, lock *Lock) error {
 	if lock == nil {
 		return coded.New(CodeLockMissing)
 	}
-	var problems []string
+	var problems []error
 	names := make([]string, 0, len(project))
 	for name := range project {
 		names = append(names, name)
@@ -94,7 +94,7 @@ func CheckFrozen(project map[string]string, lock *Lock) error {
 		want := project[name]
 		entry, ok := lock.Find(name)
 		if !ok {
-			problems = append(problems, fmt.Sprintf("%s 在 pk.toml 里声明了（%q），但 %s 里没有", name, want, LockFileName))
+			problems = append(problems, coded.New(CodeLockDeclaredMissing, name, want, LockFileName))
 			continue
 		}
 		if name == "npm" && strings.EqualFold(want, "auto") {
@@ -102,19 +102,20 @@ func CheckFrozen(project map[string]string, lock *Lock) error {
 		}
 		sp, err := spec.Parse(want)
 		if err != nil {
-			problems = append(problems, fmt.Sprintf("%s 的说明符 %q 非法: %v", name, want, err))
+			problems = append(problems, coded.Wrap(err, CodeLockSpecInvalid, name, want))
 			continue
 		}
 		if sp.IsAlias() {
-			problems = append(problems, fmt.Sprintf("%s = %q 是别名（latest/lts），--frozen 下必须显式版本或已锁定的版本", name, want))
+			problems = append(problems, coded.New(CodeLockAliasFrozen, name, want))
 			continue
 		}
 		if !sp.Match(entry.Version) {
-			problems = append(problems, fmt.Sprintf("%s 锁的是 %s，不满足 pk.toml 的 %q", name, entry.Version, want))
+			problems = append(problems, coded.New(CodeLockVersionMismatch, name, entry.Version, want))
 		}
 	}
 	if len(problems) > 0 {
-		return coded.Wrap(ErrFrozenMismatch, CodeLockMismatch, strings.Join(problems, "\n  "))
+		// problems 是 []error：present.Text 逐行渲染（内部包不写句子）
+		return coded.Wrap(ErrFrozenMismatch, CodeLockMismatch, problems)
 	}
 	return nil
 }
@@ -305,9 +306,10 @@ func LoadProject(dir string) (map[string]string, error) {
 //  1. pk.toml 的 [tools] 优先（权威，和以前完全一致）；
 //  2. 没声明 node 时，用 package.json 的 engines.node 补一条（不改写任何文件）。
 //
-// notes 是给人看的一行提示（来源说明、package.json 坏了），不是错误。
+// notes 是给人看的一行提示（来源说明、package.json 坏了），不是错误；
+// 用编码错误表示：文案在 cmd/pk/present，内部包只给码 + 参数。
 // engines.node 无法解析才报错 —— 顺手给可执行建议，不把用户留给后续的解析失败。
-func ProjectSpecs(dir string) (map[string]string, []string, error) {
+func ProjectSpecs(dir string) (map[string]string, []error, error) {
 	project, err := LoadProject(dir)
 	if err != nil {
 		return nil, nil, err
@@ -326,7 +328,7 @@ func ProjectSpecs(dir string) (map[string]string, []string, error) {
 		project = map[string]string{}
 	}
 	project["node"] = engines
-	notes = append(notes, "按 package.json 的 engines.node 装 node："+engines)
+	notes = append(notes, coded.New(CodeProjectEnginesNode, engines))
 	return project, notes, nil
 }
 
@@ -334,20 +336,20 @@ func ProjectSpecs(dir string) (map[string]string, []string, error) {
 //
 // 它只是"额外输入"：文件不存在返回空；JSON 坏了只给一条提示就跳过 ——
 // 项目里的 package.json 常是模板/半成品，不该拦住一次显式 `pk install node@22`。
-func packageJSONEngines(dir string) (string, []string) {
+func packageJSONEngines(dir string) (string, []error) {
 	path := filepath.Join(dir, PackageJSONFile)
 	data, err := os.ReadFile(path)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return "", nil
 		}
-		return "", []string{fmt.Sprintf("读不到 %s（忽略 engines.node）：%v", PackageJSONFile, err)}
+		return "", []error{coded.Wrap(err, CodeProjectReadFailed, PackageJSONFile)}
 	}
 	var doc struct {
 		Engines map[string]string `json:"engines"`
 	}
 	if err := json.Unmarshal(data, &doc); err != nil {
-		return "", []string{fmt.Sprintf("%s 解析失败（忽略 engines.node）：%v", PackageJSONFile, err)}
+		return "", []error{coded.Wrap(err, CodeProjectParseFailed, PackageJSONFile)}
 	}
 	return strings.TrimSpace(doc.Engines["node"]), nil
 }

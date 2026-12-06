@@ -92,6 +92,26 @@ func TestAcceptance_Lang_ErrorsEnglish(t *testing.T) {
 	}
 }
 
+// TestAcceptance_Lang_InstallErrorEnglish：安装/镜像的**失败路径**也是英文 ——
+// 这几条以前最容易漏：错误文案在 internal 里，走码表才翻得动。
+func TestAcceptance_Lang_InstallErrorEnglish(t *testing.T) {
+	cases := [][]string{
+		{"install", "ghost"},              // 未知工具（provider 查不到）
+		{"install", "node@not-a-version"}, // 说明符非法（解析层就失败，不联网）
+		{"mirror", "use", "nope"},         // 未知镜像档
+		{"use"},                           // 用法错误（缺工具名）
+	}
+	for _, args := range cases {
+		out, code := runCLI(t, nil, append([]string{"--lang=en"}, args...)...)
+		if code == 0 {
+			t.Fatalf("pk --lang=en %s 应失败，实际退出 0:\n%s", strings.Join(args, " "), out)
+		}
+		if hasHan(t, out) {
+			t.Fatalf("pk --lang=en %s 的失败文案还有中文:\n%s", strings.Join(args, " "), out)
+		}
+	}
+}
+
 // TestLangFlagPriority：命令行 > 环境变量。
 func TestLangFlagPriority(t *testing.T) {
 	out, _ := runCLI(t, map[string]string{"PK_LANG": "en"}, "--lang=zh", "uninstall")

@@ -13,6 +13,8 @@ import (
 	"github.com/packnest/packnest/internal/provider"
 	"github.com/packnest/packnest/internal/spec"
 	"github.com/packnest/packnest/internal/store"
+
+	"github.com/packnest/packnest/internal/coded"
 )
 
 // UpgradeItem 是一个工具的升级结果。
@@ -22,7 +24,10 @@ type UpgradeItem struct {
 	To      string `json:"to"`
 	Changed bool   `json:"changed"`
 	// Skipped 说明为什么没升（已是最新 / 不参与升级 / 索引里没有稳定版）。
+	// 由 cmd/pk 按 SkipErr 渲染后填进来（--json 的字段形状不变）。
 	Skipped string `json:"skipped,omitempty"`
+	// SkipErr 是"没升"的原因（码 + 参数）；文案在 cmd/pk/present。
+	SkipErr error `json:"-"`
 	// Err 是这一个工具失败的原因（其他工具继续）。
 	Err string `json:"error,omitempty"`
 }
@@ -63,13 +68,13 @@ func (i *Installer) Upgrade(ctx context.Context, tools []string, dryRun bool) ([
 		}
 		latest, ok := idx.Latest()
 		if !ok {
-			item.Skipped = "索引里没有稳定版本"
+			item.SkipErr = coded.New(CodeSkipNoStable, p.ID)
 			items = append(items, item)
 			continue
 		}
 		item.To = latest.Version
 		if spec.SortDesc([]string{from, latest.Version})[0] != latest.Version || from == latest.Version {
-			item.Skipped = "已是最新"
+			item.SkipErr = coded.New(CodeSkipUpToDate)
 			items = append(items, item)
 			continue
 		}
@@ -110,11 +115,11 @@ func (i *Installer) upgradeTargets(tools []string) (targets []string, skipped []
 				from = vs[0]
 			}
 			skipped = append(skipped, UpgradeItem{Tool: "npm", From: from,
-				Skipped: "npm 是 node 的伴生包，跟着 node 一起换（单独升会配错 engines）"})
+				SkipErr: coded.New(CodeSkipNpmCompanion)})
 			return
 		}
 		if len(i.installedVersions(tool)) == 0 {
-			skipped = append(skipped, UpgradeItem{Tool: tool, Skipped: "还没装（先 pk install " + tool + "@latest）"})
+			skipped = append(skipped, UpgradeItem{Tool: tool, SkipErr: coded.New(CodeSkipNotInstalled, tool)})
 			return
 		}
 		targets = append(targets, tool)

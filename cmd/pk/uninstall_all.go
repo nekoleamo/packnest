@@ -88,7 +88,7 @@ func (a *app) printUninstallPlan(plan install.UninstallPlan, ch install.InstallC
 // cleanupAfterUninstall 删完运行时之后的收尾：PATH/rc 托管块、Windows 用户 Path 里的安装目录、
 // 可选的自删、--purge 的根目录。返回需要人工处理的失败列表与"自删是否已安排"。
 func (a *app) cleanupAfterUninstall(info *store.InstallInfo, ch install.InstallChannel, res install.UninstallResult, purge, keepCache, self bool, exe string) ([]string, bool) {
-	failures := res.Failures
+	failures := renderFailures(res.FailureErrs)
 	// PATH / rc 里的托管块：posix 的 rc、Windows 的 profile（两份）+ 注册表用户 Path 的四段
 	unset := a.cmdEnv([]string{"--unset"})
 	// install.ps1 另外把「安装目录」写进了用户 Path，这一段常被漏掉（删了目录还留个死 PATH 项）
@@ -277,6 +277,17 @@ func (a *app) confirmAction(prompt, hintJSON, hintNonTTY string) bool {
 	}
 	fmt.Fprintln(a.out, tr("已取消。", "cancelled."))
 	return false
+}
+
+// renderFailures 把"逐条失败"按当前语言渲染成字符串（--json 的 failures 字段形状不变）。
+func renderFailures(errs []error) []string {
+	out := make([]string, 0, len(errs))
+	for _, e := range errs {
+		if e != nil {
+			out = append(out, present.Text(e))
+		}
+	}
+	return out
 }
 
 // hintOf 挑当前语言的"照抄命令"（--json 的 channel_hint 仍用中文原文，不动契约）。

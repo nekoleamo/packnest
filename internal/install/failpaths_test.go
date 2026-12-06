@@ -139,8 +139,8 @@ func TestUpgradeUnknownTool(t *testing.T) {
 	if err != nil {
 		t.Fatalf("单个工具没装不该让整条命令失败: %v", err)
 	}
-	if len(items) != 1 || items[0].Tool != "ghost" || !strings.Contains(items[0].Skipped, "还没装") {
-		t.Fatalf("应给出没装的理由: %+v", items)
+	if len(items) != 1 || items[0].Tool != "ghost" || !hasCode(items[0].SkipErr, CodeSkipNotInstalled) {
+		t.Fatalf("应给出没装的理由（码 upgrade.skip_not_installed）: %+v", items)
 	}
 }
 
@@ -168,8 +168,8 @@ func TestUpgradeSkipsWhenCurrent(t *testing.T) {
 		if it.Changed || it.Err != "" {
 			t.Fatalf("已是最新不该改也不该报错: %+v", it)
 		}
-		if it.Skipped == "" {
-			t.Fatalf("应说明为什么没升: %+v", it)
+		if it.SkipErr == nil {
+			t.Fatalf("应说明为什么没升（码 + 参数）: %+v", it)
 		}
 	}
 }
