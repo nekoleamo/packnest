@@ -67,7 +67,9 @@
 }
 
 /* mole 的 97px 是给拉丁的；中文只有在 :lang(zh-CN) 下才有 --text-hero-cn（见 tokens-pk.css），
-   英文页没有这几个变量，必须回落到 base.css 的拉丁档（97px / 1.02 / -0.045em）。 */
+   英文页没有这几个变量，必须回落到 base.css 的拉丁档（97px / 1.02 / -0.045em）。
+   ⚠️ 这里是"变量兜底"而不是"没做语言分支"：英文页 var(--text-hero-cn) 未定义 → 走第二参数。
+   要改成显式分支也可以，但别把兜底删掉再报"英文页被套了中文字号"。 */
 .hero-split h1 {
   margin: 0 0 20px;
   font-size: var(--text-hero-cn, var(--text-hero));
