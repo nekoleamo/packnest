@@ -37,6 +37,9 @@ func exitCodeFor(err error) int {
 }
 
 // cmdInstall 安装工具（M1：node + 伴生 npm）。
+//
+// 三段：解析（flag/项目/目标）→ 装配（进度、锁、Installer、清扫、索引预取）→ 执行与收尾
+// （reportInstallOutcomes / finishInstall）。原来一个 191 行函数，改收尾逻辑要读完整个安装流程。
 func (a *app) cmdInstall(args []string) int {
 	fs := a.newFlagSet("install")
 	frozen := fs.Bool("frozen", false, tr("严格按 pk.lock，不做解析；清单与锁不一致即失败（CI 用）", "follow pk.lock exactly, no resolution; fail when manifest and lock disagree (CI)"))
@@ -92,22 +95,8 @@ func (a *app) cmdInstall(args []string) int {
 		}
 	}
 
-	// 进度：每工具一行（E4）。TTY 且支持 ANSI 时整块重绘，否则逐行；
-	// --quiet 与 --json 下整个 group 为 nil（For 返回 nil，install 侧据此不挂回调）。
-	var group *present.ProgressGroup
-	if !*quiet && !a.json {
-		labels := make([]string, len(targets))
-		for i, t := range targets {
-			labels[i] = t.tool
-		}
-		group = present.NewGroup(a.out, labels)
-		// 单工具走 Install()（不复制 client），回调直接挂在共享 client 上，
-		// 行为与 1.6 一致；多工具由 install 的 ProgressFor 在 worker 副本上挂。
-		if len(targets) == 1 {
-			a.client.Progress = group.For(targets[0].tool)
-		}
-		defer group.Done()
-	}
+	group, doneProgress := a.installProgress(targets, *quiet)
+	defer doneProgress()
 
 	unlock, err := store.Lock(a.paths.Lock())
 	if err != nil {
@@ -139,40 +128,67 @@ func (a *app) cmdInstall(args []string) int {
 	if err != nil {
 		return a.failWith(err)
 	}
+	a.prepareInstallTargets(inst, targets, *dryRun, *quiet)
+
+	pre := make([]install.Target, len(targets))
+	for i, t := range targets {
+		pre[i] = install.Target{Tool: t.tool, Spec: t.spec}
+	}
+	// 跨工具并行（校验/解压/伴生包），落盘与台账仍单线程。
+	outcomes := inst.InstallMany(a.context(), pre)
+
+	failed, code := a.reportInstallOutcomes(outcomes, *quiet)
+	return a.finishInstall(inst, project, *dryRun, *frozen, *quiet, failed, code)
+}
+
+// installProgress 开进度组（E4）：TTY 且支持 ANSI 时整块重绘，否则逐行；
+// --quiet 与 --json 下 group 为 nil（For 返回 nil，install 侧据此不挂回调）。
+func (a *app) installProgress(targets []installTarget, quiet bool) (*present.ProgressGroup, func()) {
+	if quiet || a.json {
+		return nil, func() {}
+	}
+	labels := make([]string, len(targets))
+	for i, t := range targets {
+		labels[i] = t.tool
+	}
+	group := present.NewGroup(a.out, labels)
+	// 单工具走 Install()（不复制 client），回调直接挂在共享 client 上，行为与 1.6 一致；
+	// 多工具由 install 的 ProgressFor 在 worker 副本上挂。
+	if len(targets) == 1 {
+		a.client.Progress = group.For(targets[0].tool)
+	}
+	return group, group.Done
+}
+
+// prepareInstallTargets 是装之前的盘面准备：清扫崩溃残留、预取索引、并行提示。
+func (a *app) prepareInstallTargets(inst *install.Installer, targets []installTarget, dryRun, quiet bool) {
 	// 写操作前先清扫崩溃残留（断电/强杀留下的 .tmp/.old/.part）；--dry-run 不动盘。
-	if !*dryRun {
+	if !dryRun {
 		if swept, err := inst.SweepStale(); err == nil && len(swept.Removed) > 0 && !a.json {
 			fmt.Fprintf(a.out, tr("清扫残留 %d 项（约 %.1f MB）\n", "swept %d leftover item(s) (~%.1f MB)\n"), len(swept.Removed), float64(swept.Bytes)/(1<<20))
 		}
 	}
-
 	// 多工具时先把索引一起拉回来（网络并行；并行安装时各 worker 共享这份预取结果）。
 	tools := make([]string, len(targets))
 	for i, t := range targets {
 		tools[i] = t.tool
 	}
 	inst.PrefetchIndexes(a.context(), tools)
-
-	pre := make([]install.Target, len(targets))
-	for i, t := range targets {
-		pre[i] = install.Target{Tool: t.tool, Spec: t.spec}
-	}
-	if len(targets) > 1 && !*quiet && !a.json {
+	if len(targets) > 1 && !quiet && !a.json {
 		fmt.Fprintf(a.out, tr("并行安装 %d 个工具（下载进度按工具分行）\n", "installing %d tools in parallel (one download line per tool)\n"), len(targets))
 	}
-	// 跨工具并行（校验/解压/伴生包），落盘与台账仍单线程。
-	outcomes := inst.InstallMany(a.context(), pre)
+}
 
-	var failed bool
-	code := 0
+// reportInstallOutcomes 汇总每个工具的结果：失败逐条报（取消单独提示），成功打印人读结果。
+// 返回"有失败"与最具体的退出码（校验失败 4 / 网络 3 这类要透给脚本）。
+func (a *app) reportInstallOutcomes(outcomes []install.Outcome, quiet bool) (failed bool, code int) {
 	for _, oc := range outcomes {
 		if oc.Err != nil {
 			if errors.Is(oc.Err, context.Canceled) || errors.Is(oc.Err, context.DeadlineExceeded) {
 				cancelErr := errors.New(tr("已取消（缓存已保留，下次会续传/复用）", "cancelled (cache kept; the next run resumes or reuses it)"))
 				fmt.Fprintf(a.errOut, "pk: %s\n", cancelErr.Error())
 				a.emitError(cancelErr, oc.Tool, oc.Spec, jsonout.ExitFail)
-				_ = inst.Finalize()
-				return jsonout.ExitFail
+				return true, jsonout.ExitFail
 			}
 			fmt.Fprintf(a.errOut, tr("pk: %s@%s 安装失败: %s\n", "pk: %s@%s failed to install: %s\n"), oc.Tool, oc.Spec, present.Text(oc.Err))
 			if !a.json {
@@ -185,10 +201,16 @@ func (a *app) cmdInstall(args []string) int {
 			}
 			continue
 		}
-		if !a.json && !*quiet {
+		if !a.json && !quiet {
 			a.printInstallResult(oc.Res)
 		}
 	}
+	return failed, code
+}
+
+// finishInstall 是装完之后的收尾：finalize（原子落盘）→ 自入口 shim → PATH 提示 → 刷新 pk.lock。
+// 取消时调用方已在 reportInstallOutcomes 里 finalize 过，这里按 code 先短路。
+func (a *app) finishInstall(inst *install.Installer, project map[string]string, dryRun, frozen, quiet, failed bool, code int) int {
 	if err := inst.Finalize(); err != nil {
 		return a.fail(err)
 	}
@@ -199,7 +221,7 @@ func (a *app) cmdInstall(args []string) int {
 		return a.fail(err)
 	}
 	// 装完第一件要告诉用户的事：bin 目录在不在 PATH（否则 node/npm 这些命令还用不了）
-	if !a.json && !*quiet && !inPath(a.paths.Bin()) {
+	if !a.json && !quiet && !inPath(a.paths.Bin()) {
 		fmt.Fprintf(a.out, tr("\n提示：%s 不在 PATH，node/npm 等命令还不能直接用。\n", "\nNote: %s is not on PATH, so node/npm are not usable yet.\n"), a.paths.Bin())
 		fmt.Fprintln(a.out, tr("      运行一次 `pk env --write` 即可（写进 rc 的托管块，块外内容不动），或临时：", "      run `pk env --write` once (managed block in your rc; nothing outside it changes), or for this shell:"))
 		fmt.Fprintf(a.out, "      eval \"$(pk env --shell %s)\"\n", env.DetectShell())
@@ -208,8 +230,8 @@ func (a *app) cmdInstall(args []string) int {
 		return jsonout.ExitFail
 	}
 	// 项目里安装成功就刷新 pk.lock。--frozen 不动锁；--dry-run 什么都不落盘
-	// （它只打印计划，写锁既无意义也可能把一个tr("还没装", "not installed yet")的项目卡成错误）。
-	if *dryRun || *frozen || len(project) == 0 {
+	// （它只打印计划，写锁既无意义也可能把"还没装"的项目卡成错误）。
+	if dryRun || frozen || len(project) == 0 {
 		return jsonout.ExitOK
 	}
 	// 只有 pk.toml 存在时才写：engines 来自 package.json 的项目不该凭空多出一个 pk 文件。

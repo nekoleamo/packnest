@@ -63,116 +63,7 @@ func (a *app) cmdEnv(args []string) int {
 	}
 
 	if *write || *unset {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return a.fail(err)
-		}
-		targets := env.WriteTargets(*rcFile, sh, goos(), home, os.Getenv)
-
-		// Windows：PATH 走注册表里用户环境变量（不受 ExecutionPolicy 影响，cmd/PowerShell/Git Bash 都认）。
-		if goos() == "windows" && *rcFile == "" {
-			changed, before, after, perr := env.RemoveUserPath(pathSegs)
-			if !*unset {
-				changed, before, after, perr = env.AddUserPath(pathSegs)
-			}
-			if perr == nil && changed {
-				// 兜底：改用户 PATH 前留一份旧值，出问题能照着抄回去
-				bak := filepath.Join(a.paths.State(), "user-path.bak.txt")
-				_ = os.MkdirAll(filepath.Dir(bak), 0o755)
-				_ = os.WriteFile(bak, []byte(before+"\n"), 0o644)
-				if !a.json {
-					fmt.Fprintf(a.out, tr("旧 Path 已备份到 %s\n", "old Path backed up to %s\n"), bak)
-				}
-			}
-			_ = after
-			if perr != nil {
-				fmt.Fprintf(a.errOut, tr("pk: 更新用户 PATH 失败（可手动把 %s 加进「用户变量 Path」）: %v\n", "pk: failed to update the user PATH (add %s to the user Path variable manually): %v\n"),
-					strings.Join(pathSegs, ";"), perr)
-			}
-			if !a.json {
-				if changed {
-					fmt.Fprintln(a.out, tr("已更新用户 Path（注册表用户环境变量，新开窗口生效）", "user Path updated (registry user env; effective in new windows)"))
-				} else {
-					fmt.Fprintln(a.out, tr("用户 Path 里已经有这些目录（无需改动）", "user Path already contains these dirs (nothing to do)"))
-				}
-			}
-			if changed {
-				// 注册表用户 Path 只对**新进程**生效：当前窗口必须重开（或临时 eval 一次）。
-				a.lastReload = &jsonout.ReloadAdvice{
-					Needed:  true,
-					Shell:   "powershell",
-					Command: "",
-					Files:   []string{"registry:user-path"},
-					Msg: tr("已改注册表里的用户 Path，只对新开的窗口生效：重开一个终端；当前窗口可临时 `pk env --shell powershell | Invoke-Expression`",
-						"the user Path in the registry was updated and only applies to new windows: reopen a terminal, or run `pk env --shell powershell | Invoke-Expression` in the current one"),
-				}
-			}
-		}
-
-		// PowerShell 执行策略禁止加载脚本时，profile 写了只会让每个新窗口报错 —— 不写，并清掉旧块。
-		blocked := sh == env.ShellPowerShell && goos() == "windows" && env.PowerShellScriptsBlocked()
-		effective := make([]string, 0, len(targets))
-		for _, t := range targets {
-			if blocked && strings.Contains(strings.ToLower(t), "windowspowershell") {
-				if err := env.RemoveManagedBlock(t); err != nil {
-					return a.fail(err)
-				}
-				if !a.json {
-					fmt.Fprintf(a.out, tr("跳过 %s（执行策略禁止加载脚本；已清掉其中的 packnest 托管块）\n", "skipping %s (execution policy blocks scripts; the packnest block was removed)\n"), t)
-				}
-				continue
-			}
-			effective = append(effective, t)
-		}
-		targets = effective
-
-		if *unset {
-			for _, rc := range targets {
-				if err := env.RemoveManagedBlock(rc); err != nil {
-					return a.fail(err)
-				}
-				if !a.json {
-					fmt.Fprintf(a.out, tr("已删掉 %s 里的 packnest 托管块\n", "removed the packnest block from %s\n"), rc)
-				}
-			}
-			if blocked && !a.json {
-				fmt.Fprintln(a.out, tr("（PowerShell 执行策略禁止脚本，profile 里的块本来就不会生效）", "(PowerShell execution policy blocks scripts, so a profile block would never apply)"))
-			}
-			return jsonout.ExitOK
-		}
-		block := env.ExportScript(vars, pathSegs, sh)
-		if len(targets) == 0 && !a.json {
-			fmt.Fprintln(a.out, tr("没有可写的 profile；PATH 已经交给系统环境变量。", "no writable profile; PATH is handled by the system environment."))
-			fmt.Fprintln(a.out, tr("要让 registry/GOPROXY 这些变量也常驻，二选一：", "to persist registry/GOPROXY too, pick one:"))
-			fmt.Fprintln(a.out, tr("  1) Set-ExecutionPolicy -Scope CurrentUser RemoteSigned   然后重跑 pk env --write", "  1) Set-ExecutionPolicy -Scope CurrentUser RemoteSigned   then rerun pk env --write"))
-			fmt.Fprintln(a.out, tr("  2) 每次会话：pk env --shell powershell | Invoke-Expression", "  2) every session: pk env --shell powershell | Invoke-Expression"))
-			fmt.Fprintln(a.out, tr("（本次已生效的部分：用户 Path；改动只涉及 packnest 自己的目录）", "(applied this time: user Path only; changes are limited to packnest's own dirs)"))
-		}
-		for _, rc := range targets {
-			if err := env.WriteManagedBlock(rc, block); err != nil {
-				return a.fail(err)
-			}
-			if !a.json {
-				fmt.Fprintf(a.out, tr("已写入 %s 的托管块（块外内容未改动；备份在 %s.pk.bak）\n", "wrote the managed block into %s (nothing outside it changed; backup at %s.pk.bak)\n"), rc, rc)
-			}
-		}
-		a.lastReload = reloadAdviceFor(sh, goos(), targets, os.Getenv("SHELL"))
-		if a.json {
-			return a.emit(struct {
-				Schema int                   `json:"schema"`
-				RC     string                `json:"rc"`
-				RCs    []string              `json:"rcs"`
-				Block  string                `json:"block"`
-				Reload *jsonout.ReloadAdvice `json:"reload,omitempty"`
-			}{jsonout.SchemaVersion, targets[0], targets, block, a.lastReload})
-		}
-		if sh == env.ShellPowerShell {
-			fmt.Fprintln(a.out, tr("新开一个 PowerShell 窗口生效（当前窗口可先执行上面的片段，或用 `pk env --shell powershell | Invoke-Expression`）", "open a new PowerShell window (or run the snippet above / `pk env --shell powershell | Invoke-Expression`)"))
-			fmt.Fprint(a.out, tr("确认写到哪个 profile：pwsh 里执行 `$PROFILE`；Windows PowerShell 5.1 是另一个路径（两块都已写）\n", "to confirm which profile: run `$PROFILE` in pwsh; Windows PowerShell 5.1 uses another path (both blocks were written)\n"))
-		} else {
-			fmt.Fprintln(a.out, tr("新开一个 shell，或 `source ", "open a new shell, or `source ")+targets[0]+tr("` 生效", "`"))
-		}
-		return jsonout.ExitOK
+		return a.envWrite(sh, vars, pathSegs, *rcFile, *unset)
 	}
 
 	if a.json {
@@ -192,6 +83,132 @@ func (a *app) cmdEnv(args []string) int {
 	}
 	fmt.Fprint(a.out, env.ExportScript(vars, pathSegs, sh))
 	return jsonout.ExitOK
+}
+
+// envWrite 是 `pk env --write|--unset` 的落盘路径：写/删 rc 里的托管块，
+// Windows 上还走注册表的用户 Path（见 envWindowsPath）。
+func (a *app) envWrite(sh env.Shell, vars []env.KV, pathSegs []string, rcFile string, unset bool) int {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return a.fail(err)
+	}
+	targets := env.WriteTargets(rcFile, sh, goos(), home, os.Getenv)
+
+	// Windows：PATH 走注册表里用户环境变量（不受 ExecutionPolicy 影响，cmd/PowerShell/Git Bash 都认）。
+	if goos() == "windows" && rcFile == "" {
+		a.envWindowsPath(pathSegs, unset)
+	}
+
+	blocked, targets := a.envEffectiveTargets(targets, sh)
+
+	if unset {
+		for _, rc := range targets {
+			if err := env.RemoveManagedBlock(rc); err != nil {
+				return a.fail(err)
+			}
+			if !a.json {
+				fmt.Fprintf(a.out, tr("已删掉 %s 里的 packnest 托管块\n", "removed the packnest block from %s\n"), rc)
+			}
+		}
+		if blocked && !a.json {
+			fmt.Fprintln(a.out, tr("（PowerShell 执行策略禁止脚本，profile 里的块本来就不会生效）", "(PowerShell execution policy blocks scripts, so a profile block would never apply)"))
+		}
+		return jsonout.ExitOK
+	}
+	block := env.ExportScript(vars, pathSegs, sh)
+	if len(targets) == 0 && !a.json {
+		fmt.Fprintln(a.out, tr("没有可写的 profile；PATH 已经交给系统环境变量。", "no writable profile; PATH is handled by the system environment."))
+		fmt.Fprintln(a.out, tr("要让 registry/GOPROXY 这些变量也常驻，二选一：", "to persist registry/GOPROXY too, pick one:"))
+		fmt.Fprintln(a.out, tr("  1) Set-ExecutionPolicy -Scope CurrentUser RemoteSigned   然后重跑 pk env --write", "  1) Set-ExecutionPolicy -Scope CurrentUser RemoteSigned   then rerun pk env --write"))
+		fmt.Fprintln(a.out, tr("  2) 每次会话：pk env --shell powershell | Invoke-Expression", "  2) every session: pk env --shell powershell | Invoke-Expression"))
+		fmt.Fprintln(a.out, tr("（本次已生效的部分：用户 Path；改动只涉及 packnest 自己的目录）", "(applied this time: user Path only; changes are limited to packnest's own dirs)"))
+	}
+	for _, rc := range targets {
+		if err := env.WriteManagedBlock(rc, block); err != nil {
+			return a.fail(err)
+		}
+		if !a.json {
+			fmt.Fprintf(a.out, tr("已写入 %s 的托管块（块外内容未改动；备份在 %s.pk.bak）\n", "wrote the managed block into %s (nothing outside it changed; backup at %s.pk.bak)\n"), rc, rc)
+		}
+	}
+	a.lastReload = reloadAdviceFor(sh, goos(), targets, os.Getenv("SHELL"))
+	if a.json {
+		return a.emit(struct {
+			Schema int                   `json:"schema"`
+			RC     string                `json:"rc"`
+			RCs    []string              `json:"rcs"`
+			Block  string                `json:"block"`
+			Reload *jsonout.ReloadAdvice `json:"reload,omitempty"`
+		}{jsonout.SchemaVersion, targets[0], targets, block, a.lastReload})
+	}
+	if sh == env.ShellPowerShell {
+		fmt.Fprintln(a.out, tr("新开一个 PowerShell 窗口生效（当前窗口可先执行上面的片段，或用 `pk env --shell powershell | Invoke-Expression`）", "open a new PowerShell window (or run the snippet above / `pk env --shell powershell | Invoke-Expression`)"))
+		fmt.Fprint(a.out, tr("确认写到哪个 profile：pwsh 里执行 `$PROFILE`；Windows PowerShell 5.1 是另一个路径（两块都已写）\n", "to confirm which profile: run `$PROFILE` in pwsh; Windows PowerShell 5.1 uses another path (both blocks were written)\n"))
+	} else {
+		fmt.Fprintln(a.out, tr("新开一个 shell，或 `source ", "open a new shell, or `source ")+targets[0]+tr("` 生效", "`"))
+	}
+	return jsonout.ExitOK
+}
+
+// envWindowsPath 在 Windows 上把 PATH 段写进注册表的「用户变量 Path」：改前备份旧值，
+// 改后给"重开窗口"的提示（注册表只对新进程生效）。
+func (a *app) envWindowsPath(pathSegs []string, unset bool) {
+	changed, before, after, perr := env.RemoveUserPath(pathSegs)
+	if !unset {
+		changed, before, after, perr = env.AddUserPath(pathSegs)
+	}
+	if perr == nil && changed {
+		// 兜底：改用户 PATH 前留一份旧值，出问题能照着抄回去
+		bak := filepath.Join(a.paths.State(), "user-path.bak.txt")
+		_ = os.MkdirAll(filepath.Dir(bak), 0o755)
+		_ = os.WriteFile(bak, []byte(before+"\n"), 0o644)
+		if !a.json {
+			fmt.Fprintf(a.out, tr("旧 Path 已备份到 %s\n", "old Path backed up to %s\n"), bak)
+		}
+	}
+	_ = after
+	if perr != nil {
+		fmt.Fprintf(a.errOut, tr("pk: 更新用户 PATH 失败（可手动把 %s 加进「用户变量 Path」）: %v\n", "pk: failed to update the user PATH (add %s to the user Path variable manually): %v\n"),
+			strings.Join(pathSegs, ";"), perr)
+	}
+	if !a.json {
+		if changed {
+			fmt.Fprintln(a.out, tr("已更新用户 Path（注册表用户环境变量，新开窗口生效）", "user Path updated (registry user env; effective in new windows)"))
+		} else {
+			fmt.Fprintln(a.out, tr("用户 Path 里已经有这些目录（无需改动）", "user Path already contains these dirs (nothing to do)"))
+		}
+	}
+	if changed {
+		// 注册表用户 Path 只对**新进程**生效：当前窗口必须重开（或临时 eval 一次）。
+		a.lastReload = &jsonout.ReloadAdvice{
+			Needed:  true,
+			Shell:   "powershell",
+			Command: "",
+			Files:   []string{"registry:user-path"},
+			Msg: tr("已改注册表里的用户 Path，只对新开的窗口生效：重开一个终端；当前窗口可临时 `pk env --shell powershell | Invoke-Expression`",
+				"the user Path in the registry was updated and only applies to new windows: reopen a terminal, or run `pk env --shell powershell | Invoke-Expression` in the current one"),
+		}
+	}
+}
+
+// envEffectiveTargets 过滤出实际要写的 profile：PowerShell 执行策略禁止加载脚本时，
+// Windows PowerShell 5.1 的 profile 写了只会让每个新窗口报错 —— 不写，并把旧块清掉。
+func (a *app) envEffectiveTargets(targets []string, sh env.Shell) (bool, []string) {
+	blocked := sh == env.ShellPowerShell && goos() == "windows" && env.PowerShellScriptsBlocked()
+	effective := make([]string, 0, len(targets))
+	for _, t := range targets {
+		if blocked && strings.Contains(strings.ToLower(t), "windowspowershell") {
+			if err := env.RemoveManagedBlock(t); err != nil {
+				continue // 清不掉旧块不该阻断；写新块的路径会再报一次
+			}
+			if !a.json {
+				fmt.Fprintf(a.out, tr("跳过 %s（执行策略禁止加载脚本；已清掉其中的 packnest 托管块）\n", "skipping %s (execution policy blocks scripts; the packnest block was removed)\n"), t)
+			}
+			continue
+		}
+		effective = append(effective, t)
+	}
+	return blocked, effective
 }
 
 // npmCacheDir 沿用已有 ~/.npm（绝不迁移不复制），不存在才用自己的缓存目录。

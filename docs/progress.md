@@ -2424,6 +2424,24 @@ paths / cmd/pk 五个包的 ≥5% 余量（合计还要砍约 379 行，只能�
 | internal/verify | 889/900 | 11 (1.2%) | 45 | -34 |
 | internal/paths | 284/290 | 6 (2.1%) | 14 | -8 |
 
-剩下的 2 个超长函数（`cmdInstall` 191、`cmdEnv` 175）与本轮四个同理。
+**第三片已把最后两个也拆了**：`cmdEnv` 175 → 58 + `envWrite` / `envWindowsPath` / `envEffectiveTargets`；
+`cmdInstall` 191 → 88 + `installProgress` / `prepareInstallTargets` / `reportInstallOutcomes` / `finishInstall`。
+至此 **>150 行的函数 = 0**（最长 `printToolVersions` 116）；`cmd/pk` 3322/3400（余量 78 = 2.3%）。
 `install/provider/verify/paths` 的差额只能靠**删功能**（deadcode 已扫过：除 testkit 外无不可达函数），
 按任务卡的风险条目，这一步要你拍板"砍什么"；继续搬渲染进 present 能补上 cmd/pk 的 -53。
+
+## P3 第三片（2026-12-06）：`cmdEnv` / `cmdInstall` 收尾，超长函数清零
+
+| 函数 | 前 | 后（拆成） |
+|---|---|---|
+| `cmdEnv` | 175 | 58 + `envWrite`（写/删托管块）/ `envWindowsPath`（注册表用户 Path + 备份）/ `envEffectiveTargets`（执行策略过滤） |
+| `cmdInstall` | 191 | 88 + `installProgress`（E4 进度组）/ `prepareInstallTargets`（清扫+预取+并行提示）/ `reportInstallOutcomes`（失败与退出码）/ `finishInstall`（finalize→shim→PATH 提示→pk.lock） |
+
+**P3 的"拆函数"这一条完成**：>150 行的函数 0 个（最长 `printToolVersions` 116，原 8 个）。
+
+一个真实回归在本轮被抓到并修掉：`finishInstall` 抽出来时漏带了 `--quiet` 条件，
+PATH 提示在 `--quiet` 下也会打印 —— `TestInstallQuiet` 当场红。这正是快照 + 单测该起的作用。
+
+预算：`cmd/pk` 3283 → 3322（拆两个函数净增 39 行）、`internal/install` 保持 3159/3160。
+六包 ≥5% 余量的差额仍与上一片相同（`install -157 / provider -68 / verify -34 / cmd/pk -92 / paths -8`），
+只能删功能，待拍板。
