@@ -19,6 +19,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/packnest/packnest/internal/coded"
+
 	"github.com/packnest/packnest/internal/jsonout"
 )
 
@@ -63,21 +65,10 @@ func InitLangFromEnv() error {
 // ── 尺寸 ────────────────────────────────────────────────────────────────
 
 // HumanBytes 把字节数变成 1.2 MB 这种人读形式（列表与进度条共用同一套单位）。
-func HumanBytes(n int64) string {
-	const unit = 1024
-	if n < unit {
-		return fmt.Sprintf("%d B", n)
-	}
-	value := float64(n)
-	units := []string{"KB", "MB", "GB", "TB"}
-	for _, u := range units {
-		value /= unit
-		if value < unit {
-			return fmt.Sprintf("%.1f %s", value, u)
-		}
-	}
-	return fmt.Sprintf("%.1f PB", value/unit)
-}
+//
+// 换算只有一份，在 `internal/coded.Bytes`：`internal/*` 的错误码模板也要用它
+// （archive 说"超过 4 GB 上限"时不能依赖呈现层）。
+func HumanBytes(n int64) string { return coded.Bytes(n).String() }
 
 // ── 进度 ────────────────────────────────────────────────────────────────
 

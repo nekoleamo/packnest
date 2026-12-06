@@ -56,3 +56,27 @@ func Of(err error) (*Error, bool) {
 	}
 	return nil, false
 }
+
+// Bytes 是"按人读单位打印的字节数"参数类型：错误码模板里的 %s 直接拿到 `1.2 GB`。
+//
+// 为什么放在这里：`internal/archive` 要在错误里说"超过 4 GB 上限"，但它不能依赖
+// `cmd/pk/present`（依赖方向：internal 不得依赖呈现层）。原来两边各写一份换算，
+// 一边输出 `4 GiB`、一边输出 `4.0 GB`，同一条限制在同一台机器上出现两种写法。
+type Bytes int64
+
+// String 与 present.HumanBytes 用同一套单位（1024 进制、1.2 GB 风格）。
+func (b Bytes) String() string {
+	const unit = 1024
+	n := int64(b)
+	if n < unit {
+		return fmt.Sprintf("%d B", n)
+	}
+	value := float64(n)
+	for _, u := range [...]string{"KB", "MB", "GB", "TB"} {
+		value /= unit
+		if value < unit {
+			return fmt.Sprintf("%.1f %s", value, u)
+		}
+	}
+	return fmt.Sprintf("%.1f PB", value/unit)
+}

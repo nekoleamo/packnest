@@ -26,16 +26,13 @@ const (
 
 	// §7 间距阶梯裁成四档。行内 Gap 仍写字面量：微间距读数字比读名字快，
 	// 这里的四档只用于"块级"的内边距，保证各页留白是同一个数。
-	spaceXS float32 = 4
 	spaceSM float32 = 6
-	spaceMD float32 = 8
 	spaceLG float32 = 12
 
 	pagePadX float32 = 14 // 页面左右留白（标题行、卡片、列表共用）
 	rowPadY  float32 = 4  // 表格行上下留白
 
 	// §8.1 时长：只留三档。动效在操作型界面上超过这一档就是拖沓。
-	durFast = 60 * time.Millisecond  // 按压、focus
 	durSnap = 120 * time.Millisecond // 切页（几何咬合）
 	durBase = 200 * time.Millisecond // 浮层、卡片入场
 
@@ -51,8 +48,7 @@ const (
 
 // §8.2 曲线：留 swift（高频微交互）与 out（标准出场）。入场用 ease-out 系。
 var (
-	easeSwift = ui.CubicBezier(0.16, 1, 0.3, 1)
-	easeOut   = ui.CubicBezier(0.165, 0.84, 0.44, 1)
+	easeOut = ui.CubicBezier(0.165, 0.84, 0.44, 1)
 )
 
 // pageEnter 是切页的入场：自下方 6 DIP 消融进来（§8.2 enter 的相位，曲线取 easeOut）。

@@ -123,7 +123,8 @@ bench:
 
 golden:
 	CGO_ENABLED=0 go test -count=1 -run 'Golden|NDJSON' ./internal/jsonout
-	@echo "--json 契约 golden 通过（改契约请先改 testdata 再跑 -update）"
+	CGO_ENABLED=0 go test -count=1 -run 'TestHumanSnapshots' ./cmd/pk
+	@echo "--json 契约 golden + 人读输出快照通过（改契约/文案请先改 testdata 再跑 -update / -update-snap）"
 
 cross:
 	@mkdir -p $(DIST)

@@ -12,7 +12,7 @@ import (
 	"archive/zip"
 	"compress/gzip"
 	"errors"
-	"fmt"
+
 	"github.com/packnest/packnest/internal/coded"
 	"io"
 	"os"
@@ -271,7 +271,7 @@ func writeEntry(target string, r io.Reader, mode os.FileMode, budget *extractBud
 			_ = f.Close()
 			_ = os.Remove(long(target))
 			return 0, coded.Wrap(ErrTooLarge, CodeTooLarge,
-				humanBytes(MaxExtractBytes), filepath.Base(target))
+				coded.Bytes(MaxExtractBytes), filepath.Base(target))
 		}
 	}
 	closeErr := f.Close()
@@ -292,19 +292,6 @@ func writeEntry(target string, r io.Reader, mode os.FileMode, budget *extractBud
 // 其它平台原样返回。解压是最容易撞 260 字符的地方（npm 伴生包的 node_modules 层层嵌套），
 // 所以这里全程走它；而返回给调用方的路径（`Result.Path`、`--json`）仍然是没前缀的原样。
 func long(p string) string { return paths.Long(p) }
-
-// humanBytes 把字节数写成人话（只用于错误信息）。
-func humanBytes(n int64) string {
-	switch {
-	case n >= 1<<30:
-		return fmt.Sprintf("%d GiB", n>>30)
-	case n >= 1<<20:
-		return fmt.Sprintf("%d MiB", n>>20)
-	case n >= 1<<10:
-		return fmt.Sprintf("%d KiB", n>>10)
-	}
-	return fmt.Sprintf("%d B", n)
-}
 
 // checkLinkTarget 确认符号链接不会把写入引到解压根之外（tar-slip 的符号链接变体）。
 //

@@ -2323,3 +2323,37 @@ CLI 1.8.2 只有一件新增：`reload` 契约（`pk doctor --fix` / `pk env --w
 | 从 `docs/json-schema.md` 删掉一行问题码 | `make codes` 红 |
 | `cmd/pk-desktop/README.md` 版本改回 0.14.0 | `make sync` 红 |
 | 往 `internal/mirror/mirror.go` 加一条未包中文 | `make lang` 红（213 > 基线 212） |
+
+## P3 第一片（2026-12-06）：人读快照进 golden + 三项零风险清理
+
+- **人读快照当判据**：`cmd/pk/snapshot_test.go` 已有 **20 个**用例（version/help/list×3/which×2/mirror×2/
+  doctor×2/env×2/gc/use/uninstall/install-dry-run/install-help/upgrade-help），输出逐字节入库并归一化了
+  家目录、根目录、Go 版本与平台。本轮把它接进 `make golden`（此前只在 `./...` 里顺带跑），
+  搬渲染必须 `make golden` 绿且 `git diff cmd/pk/testdata/human/` 为空 —— 改文案要显式 `-update-snap`。
+- **tokens.go 死令牌**：删 `spaceXS` / `spaceMD` / `durFast` / `easeSwift`（全仓除声明外零引用），
+  `cmd/pk-desktop` 2961 → **2957**。⚠ 同一块里 `durSnap` / `durBase` / `easeOut` 同样零引用，
+  本轮按任务卡只清 4 个；下一轮连带 `time` 导入一起清。
+- **`internal/install/m4.go` → `lifecycle.go`**（`m4_test.go` → `lifecycle_test.go`），只改文件名与文件头注释。
+  按里程碑编号命名会让人以为"M4 之后这里不再动"，而 GC / 清扫几乎每版都在改。
+- **两套字节格式化合一**：换算收进 `internal/coded.Bytes`（错误码模板里直接 `%s`），
+  `present.HumanBytes` 变成一行委托，`internal/archive` 的 `humanBytes` 删除。
+  archive 的错误文案因此从 "4 GiB" 变成与列表一致的 "4.0 GB"；`--json` 的 `error.args` 元素仍是字符串，
+  **形状不变**（老消费者不受影响）。
+
+预算变化（`make loc`，不含测试）：
+
+| 包 | 前 | 后 | 上限 | 余量 |
+|---|---|---|---|---|
+| internal/archive | 494 | **481** | 510 | 29（**5.7%，达标**）|
+| cmd/pk/present | 694 | 685 | 800 | 115 |
+| internal/coded | 58 | 82 | 120 | 38 |
+| cmd/pk-desktop | 2961 | 2957 | 3050 | 93 |
+| internal/install | 3139 | 3141 | 3160 | 19 |
+
+**决策（2026-12-06，用户拍板）**：渲染搬进 present 时**允许**给 present 单列一个新上限（搬迁会把它推过 800），
+其余包仍守"只降不抬"。
+
+P3 剩余（未做）：渲染搬迁（`cmd/pk` 仍有 72 处 `fmt.Fprintf(a.out…)` 与 `printAvailable` /
+`printVersionGrid` / `firstLine` / `majorOf`）、拆 5 个超长函数（cmdDoctor 286 / listToolVersions 201 /
+cmdInstall 191 / cmdEnv 175 / uninstallAll 137 / parallel.prepare 131），以及 install / provider / verify /
+paths / cmd/pk 五个包的 ≥5% 余量（合计还要砍约 379 行，只能删代码，需先定砍什么）。
