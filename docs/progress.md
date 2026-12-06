@@ -2507,3 +2507,21 @@ fetch 3 / companion 3 / 其它 5），按任务卡 P6 的规矩走"错误码 + �
 ② `Issue.Message` / hint 拼接（`internal/env/globals.go` ×4、`provider/index.go` ×3、`store/store.go` ×4）：
 这些是 doctor 的问题文案，要按"问题码 + 参数"进 `docs/json-schema.md` 的码表（`make codes` 会校验）；
 ③ 日志类（`selfupdate` ×3、`companion` 的"上限 ="提示）：走 ignore 并写理由。
+
+## P4 复核（2026-12-06）：TODO.md 里 26 条未处置项逐条对账
+
+`wf-run` 那几次撞锁没跑成（state.json 里 6 条 deferred），台账停在 12-05 的旧结论，所以先把清单对着
+main 的实际代码过一遍。结果：**18 条已经修掉了**（只差台账没标），真正还在的是下面 3 条，本轮全部处理。
+
+| 还在的问题 | 处置 |
+|---|---|
+| `site/css/tokens-pk.css:80` 深色档 `--on-brand` 声明白了两遍、注释还断成两截 | 合并成一条，对比度理由并回注释 |
+| `site/{,en/}index.html` 页脚 `<nav class="foot-cols">` 没有可访问名 | 补 `aria-label`（中「页脚导航」/ 英 "Footer navigation"） |
+| `docs/en/gui.md` 缺「用脚本装」与「渠道现状」两节（英文读者看不到 Scoop 状态、Homebrew 为什么不做） | 补齐两节，版本指针跟到 0.15.0 |
+
+已修（抽查确认，台账下轮重跑会自动清掉）：`cmd/pk-desktop/README.md` 的 0.14.0 指针、`docs/verify-manual.md`
+的旧下载 URL、`scripts/verify-release.sh --gui` 的 `scripts/latest-gui` 断言（:121-128）、`docs/publishing.md:130`
+的自相矛盾、`tokens.go` 四个零引用令牌、`site/` 两页的 `<main>` 地标、`tokens-pk.css` 的中文 token 作用域
+（已进 `:root:lang(zh-CN)`）、`docs/progress.md:948` 的行数口径、两页标题层级（实测无跳级）。
+
+仍未做（非代码，按任务卡 P4 第二批/ P5）：`site` 站点的审美类小项、H4 三平台真机人工一轮。

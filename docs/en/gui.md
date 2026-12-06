@@ -26,6 +26,36 @@ https://github.com/nekoleamo/packnest/releases/tag/gui-v<version>
 macOS ships arm64 only (Apple Silicon); Intel Macs must build it themselves with `make gui-app`.
 The one-time Gatekeeper approval **has been verified** (2026-11-15, GUI 0.11.2 + CLI 1.8.1): blocked → "Open Anyway" in Privacy & Security → the window starts and the CLI is picked up. See `docs/verify-manual.md` §3.
 
+### Install with the script (recommended; same verification strength as the CLI)
+
+```bash
+# macOS: verify checksums.txt's sshsig -> compare sha256 -> unpack into ~/Applications (user dir only, never sudo)
+curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.sh | sh
+
+# Windows (PowerShell)
+iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.ps1 -UseB | iex
+```
+
+The script checks that `pk` is on `PATH` first: **the desktop app is only a visual shell over the CLI, so it has
+nothing to open without one**.
+
+### Channel status (requirement R-GUI-1)
+
+| Channel | Status | Notes |
+|---|---|---|
+| Install script (curl / iwr) | ✅ available | Same release key and same manifest verification as the CLI; `--skip-verify` only when the manifest is unreachable |
+| Manual zip download | ✅ | See the table above; run `shasum -a 256` against the manifest first |
+| Scoop | ✅ published (0.15.0, amd64 + arm64) | `scoop install packnest-desktop` (`depends: packnest`, so the CLI comes first); the manifest ships `shortcuts` (Start menu) and keeps the GUI off `PATH`; the unsigned exe triggers a SmartScreen prompt on first launch. **The manifest only declares architectures that `checksums.txt` actually has** — never an empty hash |
+| **Homebrew cask** | ❌ **not planned** | The artifact is ad-hoc signed (not notarized) and cannot pass Gatekeeper, and Homebrew removed `--no-quarantine` and disables casks that fail the check. A cask needs a **Developer ID + notarization ($99/yr)** first; decided 2026-11-14 to **not schedule it** |
+| winget | ❌ not planned | Dropped 2026-11-11 |
+
+The same release also carries **`checksums.txt` + `checksums.txt.sig`** (the CLI and GUI share one release key):
+compare `shasum -a 256 <file>` with the manifest, then
+`ssh-keygen -Y verify -f <allowed_signers> -I release@packnest.dev -n pk-release -s checksums.txt.sig < checksums.txt`
+to prove the manifest itself was not swapped by a mirror. The public key is `internal/verify/keys/allowed_signers`
+(the same one built into `pk doctor`). Verify an existing release with `sh scripts/verify-release.sh --gui`
+(version from `dist/gui/latest`, or pass `--version 0.15.0`).
+
 ## 2. Install the CLI first
 
 On start the app looks for `pk` on `PATH`, then in the usual install locations, and checks its contract version

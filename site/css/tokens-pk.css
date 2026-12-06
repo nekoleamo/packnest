@@ -77,8 +77,9 @@
     --brand-light: #e08363;
     --ink:         #e89478;
     --brand-tint:  #2f2620;
-  --on-brand:    #1a1310;
-    --on-brand:    #1a1310; /* 深色档 clay 上必须是深字：白字只有 3.2:1，深字 5.9:1 */ /* 比 GUI 的 #3d2f28 深一档：clay 字压在上面原为 4.11:1，改后 4.74:1 */
+    /* 深色档 clay 上必须是深字：白字只有 3.2:1，深字 5.9:1；比 GUI 的 #3d2f28 深一档，
+       clay 字压在上面原为 4.11:1，改后 4.74:1 */
+    --on-brand:    #1a1310;
 
     --near-black: #f0efec;
     --heading:    #f0efec;
@@ -113,8 +114,9 @@ html[data-theme="dark"] {
   --brand-light: #e08363;
   --ink:         #e89478;
   --brand-tint:  #2f2620;
-  --on-brand:    #1a1310;
-    --on-brand:    #1a1310; /* 深色档 clay 上必须是深字：白字只有 3.2:1，深字 5.9:1 */ /* 比 GUI 的 #3d2f28 深一档：clay 字压在上面原为 4.11:1，改后 4.74:1 */
+    /* 深色档 clay 上必须是深字：白字只有 3.2:1，深字 5.9:1；比 GUI 的 #3d2f28 深一档，
+       clay 字压在上面原为 4.11:1，改后 4.74:1 */
+    --on-brand:    #1a1310;
 
   --near-black: #f0efec;
   --heading:    #f0efec;
