@@ -1,4 +1,4 @@
-# pk-desktop —— packnest 的可视化补充界面（0.14.0，1.0 前的收口版）
+# pk-desktop —— packnest 的可视化补充界面（0.15.0，1.0 前的收口版）
 
 > **定位**：GUI 不是独立端。**必须先装 CLI**（`pk`），这里只把 `pk <cmd> --json` 的结果投影成界面。
 > 不 import 主模块任何 `internal/*`，业务真相永远在 CLI 与 `PK_ROOT`（方案 §11 定案 2026-11-11）。
@@ -54,7 +54,7 @@ make gui          # 本地构建 bin/pk-desktop
 make gui-cross    # 交叉编 5 份：darwin-arm64 / windows-{amd64,arm64} / linux-{amd64,arm64}
 make gui-test     # go test -race：state 层单测 + 视图验收（ui.Tester 无窗口）+ 契约测试
 make gui-serve    # 浏览器形态
-make check        # 12 项门禁（含 gui-test 与 GUI 的行数预算）
+make check        # 14 项门禁（含 gui-test、版本指针一致与 GUI 的行数预算）
 ```
 
 - 视图验收不需要显示器：`ui.NewTester(g.view, w, h)` + `Click`/`HasText`，
@@ -86,8 +86,8 @@ open dist/gui/packnest.app
 release 里有独立产物（需要先装 CLI），挂在 **`gui-v<版本>`** 这个 tag 下：
 
 ```
-https://gitee.com/null_593_5354/packnest/releases/download/gui-v0.14.0/<文件名>
-https://github.com/nekoleamo/packnest/releases/download/gui-v0.14.0/<文件名>
+https://gitee.com/null_593_5354/packnest/releases/download/gui-v0.15.0/<文件名>
+https://github.com/nekoleamo/packnest/releases/download/gui-v0.15.0/<文件名>
 ```
 
 | 平台 | 文件 | 用法 |

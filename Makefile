@@ -1,7 +1,7 @@
 # packnest · make 门禁（方案 §9.5）
 #
-# 一条命令 `make check` 跑完 10 项：行数 → 风格/静态 → 竞态测试 → 覆盖率 →
-# 6 平台交叉编译 → fuzz → 性能 → --json 契约。全绿才可提交。
+# 一条命令 `make check` 跑完 14 项：行数 → 风格/静态 → 英文覆盖 → 契约码表 → 版本指针 →
+# 竞态+覆盖率（一趟）→ 6 平台交叉编译 → fuzz（并行）→ 性能 → --json 契约 → GUI 无窗口验收。全绿才可提交。
 #
 # `make accept` 只跑验收用例（TestAcceptance_*）——"验收是跑测试，不是人工敲命令"。
 
@@ -18,8 +18,8 @@ COVER_INTERNAL_MIN := 88
 COVER_INSTALL_MIN := 92
 COVER_CMD_MIN := 70
 
-# fuzz 目标（每个都是 parser/路径类红线）。门禁时长 = 目标数 × $(FUZZ_TIME)，
-# 新增目标要同时接受 make check 变长（当前 5 个 → 150s）。
+# fuzz 目标（每个都是 parser/路径类红线）。门禁时长 ≈ 单个 $(FUZZ_TIME)（五目标并行），
+# 新增目标不需再改时长（除非机器核数少到并行会互相拖慢显着）。
 FUZZ_TARGETS := FuzzSpec FuzzSHASUMS FuzzArchivePath FuzzSSHSIG FuzzAllowedSigners
 FUZZ_TIME := 30s
 
@@ -30,18 +30,19 @@ LDFLAGS := -s -w -X main.Version=$(VERSION)
 SOURCE_DATE := 202001010000
 PLATFORMS := darwin/amd64 darwin/arm64 linux/amd64 linux/arm64 windows/amd64 windows/arm64
 
-.PHONY: gitee-release help build test race check fmt loc vet cover cross fuzz bench golden accept clean dist list-providers release checksums provenance sbom site verify-release publish-manifests github-release gui gui-app gui-serve gui-test gui-cross gui-frontend codes test-installers
+.PHONY: gitee-release help build test race racecover check sync fmt loc vet cover cross fuzz bench golden accept clean dist list-providers release checksums provenance sbom site verify-release publish-manifests github-release gui gui-app gui-serve gui-test gui-cross gui-frontend codes test-installers
 
 help:
 	@echo "make build     构建 ./bin/pk（CGO_ENABLED=0）"
 	@echo "make test      零外网单测"
-	@echo "make check     11 项门禁（提交前必跑）"
-	@echo "make loc       只看行数预算（红线 11600；cmd/pk 3200 与单文件 600 只 warn）"
+	@echo "make check     14 项门禁（提交前必跑）"
+	@echo "make loc       只看行数预算（逐包对 tools/loc-budgets.txt；总量只统计不设硬顶）"
 	@echo "make accept    只跑验收用例 TestAcceptance_*"
 	@echo "make test-installers  安装脚本集成测试（离线，五条路径）"
 	@echo "make cross     6 平台交叉编译到 $(DIST)/"
-	@echo "make cover     只看覆盖率明细（internal≥88，internal/install≥90，cmd≥70）"
+	@echo "make cover     只看覆盖率明细（internal≥88，internal/install≥92，cmd≥70）"
 	@echo "make bench     只看性能预算"
+	@echo "make sync      只看版本指针一致性（scripts/latest* ↔ main.go ↔ README/gui.md）"
 	@echo "make release   6 平台发布包 + checksums.txt 到 dist/"
 	@echo "make gitee-release  上传产物到 gitee release（二进制主源）"
 	@echo "    注：npm 分发渠道已于 2026-11-11 停用（见 docs/publishing.md）"
@@ -67,8 +68,21 @@ test:
 race:
 	CGO_ENABLED=1 go test -race -count=1 ./...
 
+# 竞态 + 覆盖率一趟出两份判定：原来 race 与 cover 各跑一遍全量 ./...（纯白扬 35~40s）。
+# 覆盖率数字读的是 -race 插桩后那一趟（实测与 CGO_ENABLED=0 趟差 <0.5pt，见 docs/progress.md）。
+racecover:
+	@mkdir -p $(BUILD)
+	@CGO_ENABLED=1 go test -race -cover -count=1 ./... > $(BUILD)/race.log 2>&1 || { \
+		grep -E '^(--- FAIL|FAIL|panic:|WARNING: DATA RACE)' $(BUILD)/race.log | head -20; \
+		echo "✘ 竞态/测试失败（完整日志 $(BUILD)/race.log）"; exit 1; }
+	@awk -v IMIN=$(COVER_INTERNAL_MIN) -v IMIN_INSTALL=$(COVER_INSTALL_MIN) -v CMIN=$(COVER_CMD_MIN) -f tools/covercheck.awk $(BUILD)/race.log
+
 lang:
-	@go run tools/langcheck.go ./cmd/pk
+	@go run tools/langcheck.go ./cmd/pk ./cmd/pk-desktop ./internal
+
+# 版本指针一致性：scripts/latest* 是真源，main.go 与 6 份文档必须跟它一致
+sync:
+	@sh tools/sync-versions.sh
 
 # 问题码契约（完善路线 §E8a + E1）：
 #   ① 代码里扫出的 doctor 码 ↔ docs/json-schema.md 的表格
@@ -96,9 +110,14 @@ cover:
 	@CGO_ENABLED=0 go test -count=1 -cover ./... 2>&1 | tee $(BUILD)/cover.log >/dev/null || true
 	@awk -v IMIN=$(COVER_INTERNAL_MIN) -v IMIN_INSTALL=$(COVER_INSTALL_MIN) -v CMIN=$(COVER_CMD_MIN) -f tools/covercheck.awk $(BUILD)/cover.log
 
+# 性能预算：每个基准同时卡 ns/op、B/op、allocs/op（阈值在 tools/benchcheck.awk）。
+# -benchtime=500ms -count=6 + 取 best-of：要抓"真的变慢"，不是同机其他进程抢 CPU。
+# 500ms 是时长预算下的取舍（5 个基准 × 6 轮 ≈ 25s）：取 best-of 后完全不抖，
+# 想看更稳的数字就单跑 `make bench` 并改 -benchtime。
 bench:
 	@mkdir -p $(BUILD)
-	@CGO_ENABLED=0 go test -run='^$$' -bench='BenchmarkSpecParse|BenchmarkShimResolve' -benchtime=200x ./internal/spec ./internal/shim \
+	@CGO_ENABLED=0 go test -run='^$$' -bench='Benchmark(ShimResolve|SpecParse|ProviderIndexParse|LedgerLoad|ArchiveExtract)$$' \
+		-benchtime=500ms -count=6 ./internal/shim ./internal/spec ./internal/provider ./internal/store ./internal/archive \
 		| tee $(BUILD)/bench.log >/dev/null
 	@awk -f tools/benchcheck.awk $(BUILD)/bench.log
 
@@ -117,12 +136,17 @@ cross:
 	done
 	@echo "6 平台交叉编译通过（CGO 未泄漏）"
 
+# fuzz 五目标并行（各在自己的包目录），总时长 ≈ 单个 $(FUZZ_TIME)。
+# 失败要把子进程的退出码抬出来：POSIX `wait` 无参数总返回 0，所以用失败标记文件。
 fuzz:
+	@mkdir -p $(BUILD); rm -f $(BUILD)/fuzz.fail
 	@for t in $(FUZZ_TARGETS); do \
 		pkg=$$(grep -rl "func $$t" internal | head -1 | xargs dirname); \
-		echo "== $$t ($$pkg, $(FUZZ_TIME))"; \
-		CGO_ENABLED=0 go test -run='^$$' -fuzz="^$$t$$" -fuzztime=$(FUZZ_TIME) ./$$pkg || exit 1; \
-	done
+		echo "== $$t ($$pkg, $(FUZZ_TIME), 并行)"; \
+		( CGO_ENABLED=0 go test -run='^$$' -fuzz="^$$t$$" -fuzztime=$(FUZZ_TIME) ./$$pkg > $(BUILD)/fuzz-$$t.log 2>&1 || cp $(BUILD)/fuzz-$$t.log $(BUILD)/fuzz.fail ) & \
+	done; wait
+	@if [ -f $(BUILD)/fuzz.fail ]; then tail -25 $(BUILD)/fuzz.fail; echo "✘ fuzz 失败（日志 $(BUILD)/fuzz-*.log）"; exit 1; fi
+	@echo "fuzz $(words $(FUZZ_TARGETS)) 个目标并行通过（各 $(FUZZ_TIME)）"
 
 accept:
 	CGO_ENABLED=0 go test -count=1 -run 'TestAcceptance_' -v ./acceptance/...
@@ -132,9 +156,9 @@ accept:
 test-installers:
 	@sh scripts/test-installers.sh
 
-# ⭐ 11 项门禁，顺序即"越便宜越先"（loc/lang/keys/codes 是纯统计，紧跟 fmt）。
-check: fmt loc lang keys codes vet race cover cross fuzz bench golden gui-test
-	@echo "===== make check 全部通过（12 项，含 GUI 无窗口验收）====="
+# ⭐ 14 项门禁，顺序即"越便宜越先"（loc/lang/keys/codes/sync 是纯统计，紧跟 fmt）。
+check: fmt loc lang keys codes sync vet racecover cross fuzz bench golden gui-test
+	@echo "===== make check 全部通过（14 项，含 GUI 无窗口验收）====="
 
 # 官网：site/ → site/dist（版本号注入）。部署由 .github/workflows/pages.yml 负责。
 site:

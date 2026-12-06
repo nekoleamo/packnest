@@ -39,7 +39,7 @@
 
 - **验收项 = 测试名**：里程碑验收先写空壳 `TestAcceptance_M<n>_<Name>`（编译期即登记），再填实现。方案 §12 列出的用例名**不许改名、不许删**。
 - **夹具用代码造，不存二进制**：`internal/testkit` 里 `MakeNode(ver, npmVer)` / `MakeNpmRegistry(map)` / `Mirror(t, FS{...})`（`httptest.Server` 扮演 npmmirror/官方源），故障注入用可组合的 `testkit.Behavior`（`Status`/`TruncateAt`/`Slow`/`NoRange`/`WrongETag`/`StaleIndex`/`CorruptArchive`/`MissingChecksum`/`ChecksumMismatch`/`DropAfter`）。
-- **门禁 `make check`（12 项，含 `make loc` / `make lang` / `make codes` / `make gui-test`）**：gofmt+vet → `go test -race -count=1` → 覆盖率（已实现包 ≥85%，cmd ≥70%；GUI 另有逐包下限 `tools/guicov.sh`：update ≥85 / autostart ≥80 / state ≥70 / pkcli ≥70，根包视图层不设）→ 6 平台交叉编译 → fuzz 各 30s → benchmark 阈值（`BenchmarkShimResolve`<15ms、`BenchmarkSpecParse`<50µs）→ `--json` golden 对比。`make lang` 扫 `cmd/pk` 里没被 `tr(zh,en)` 包起来的中文字面量；`make codes` 要求代码里发的问题码与 `docs/json-schema.md` 的表完全一致。`make accept` 只跑 `TestAcceptance_*`。
+- **门禁 `make check`（14 项，含 `make loc` / `make lang` / `make codes` / `make sync` / `make gui-test`）**：gofmt+vet → `-race -cover` 一趟（竞态 + 覆盖率；已实现包 ≥88%，cmd ≥70%；GUI 另有逐包下限 `tools/guicov.sh`：update ≥85 / autostart ≥80 / state ≥70 / pkcli ≥70，根包视图层不设）→ 6 平台交叉编译 → fuzz 五目标并行（各 30s）→ benchmark 阈值（`BenchmarkShimResolve`<50µs、`BenchmarkSpecParse`<25µs，另卡 B/op 与 allocs/op）、`--json` golden 对比。`make lang` 递归扫 `cmd/pk`+`cmd/pk-desktop`+`internal` 里没被 `tr(zh,en)`/`x.t(zh,en)` 包起来的中文字面量（存量记在 `tools/lang-baseline.txt`，只许降不许升）；`make codes` 要求代码里发的问题码与 `docs/json-schema.md` 的表完全一致；`make sync` 要求版本指针一致。`make accept` 只跑 `TestAcceptance_*`。
 - 只有 3 件事允许人工确认：Windows `.cmd` shim 被 PowerShell 调用、macOS Gatekeeper 首启、GUI 的中文字体/托盘/IME。其余一律自动化（GUI 用 `ui.Tester` 无窗口测）。
 
 ## 里程碑口径
@@ -60,7 +60,7 @@ M0 骨架 ✅ → M1 node+npm（伴生 npm、archive/verify/companion、真卸�
 ```bash
 make build      # CGO_ENABLED=0 本地构建 ./bin/pk
 make test       # 零外网单测
-make check      # 11 项门禁（提交前必跑，含行数预算、英文覆盖与问题码契约）
+make check      # 14 项门禁（提交前必跑，含行数预算、英文覆盖与问题码契约）
 make accept     # 只跑验收用例
 make cross      # 6 平台交叉编译到 dist/
 go run ./cmd/pk doctor --json

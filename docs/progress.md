@@ -2288,3 +2288,38 @@ CLI 1.8.2 只有一件新增：`reload` 契约（`pk doctor --fix` / `pk env --w
 - 两处本仓补丁（样本里没有）：`code { overflow-wrap: anywhere }` —— `en-card` 里那条 84 字符的安装命令会把 390px 页面撑到 627px；
   ≤640px 时 `.feature-media` 恢复自适应宽度 —— base 层给 mole 星球图留的 40px 会把片段卡挤成一团。
 - 验收：1440 / 390 / 深色三档截图核对，390px 下 `scrollWidth == 390`；`__PK_VERSION__` / `__GUI_VERSION__` 注入照旧。
+
+## 门禁有牙与提速（2026-12-06）
+
+`make check` **4m26s → 2m12s**（目标 ≤2m30s），项数口径统一为 **14 项**（原来是 10/11/12 三种写法并存：
+`Makefile` 的注释、help、`check:` 依赖表、`README.md`×2、`README.en.md`、`AGENTS.md`×2、`ci.yml`×2、
+`cmd/pk-desktop/README.md` 全部对齐）。
+
+- **竞态与覆盖率合并一趟**：`racecover` 用 `go test -race -cover -count=1 ./...` 出两份判定
+  （原来 `race` + `cover` 各跑一遍全量 `./...`）。实测 `-race` 插桩后的覆盖率与 `CGO_ENABLED=0` 趟差 <0.5pt：
+  archive 88.1 / env 88.5 / fetch 88.3 / install 92.2 / mirror 88.9 / cmd 75.9 —— **门槛不重新标定**（88 / 92 / 70 不变）。
+- **fuzz 五目标并行**：150s → 33s。子进程失败靠标记文件传出来（POSIX `wait` 无参数总返回 0，不能靠它判失败）。
+- **bench 重设阈值 + 补三个热路径基准**（原阈值松到 2200×，等于没门禁）：
+  `ShimResolve` 15ms→50µs、`SpecParse` 50µs→25µs，并新增 `B/op` 与 `allocs/op` 上限；
+  新增 `BenchmarkProviderIndexParse`（60 条版本索引）、`BenchmarkLedgerLoad`（30 条台账）、`BenchmarkArchiveExtract`（node tar.gz）。
+  `-benchtime=500ms -count=6` 取 best-of（要抓"真的变慢"，不是别的进程抢 CPU）。实测：
+  ShimResolve 4.4µs/720B/6 · SpecParse 5.7µs/1.8KB/20 · ProviderIndexParse 45µs/37KB/324 ·
+  LedgerLoad 64µs/22KB/58 · ArchiveExtract 0.66ms/195KB/251。
+- **`make lang` 有牙**：`tools/langcheck.go` 递归扫 `cmd/pk` + `cmd/pk-desktop` + `internal`，识别选择器形式的翻译函数
+  （`g.t(...)` / `present.T(...)`，以及 `{zh:…,en:…}` 双语表项不算漏翻）；存量 **212 处**落在
+  `tools/lang-baseline.txt`，**只许降不许升**（新增一条未包文案立刻红）。顺带把 shell 变量紧贴中文的扫描扩到 `tools/*.sh`
+  （写第 14 项门禁时自己踩到 `$var（` 被 bash 3.2 算进变量名）。
+- **新增第 14 项 `make sync`**：`scripts/latest` / `scripts/latest-gui` 是唯一真源，核对
+  `cmd/pk/main.go` 的 `var Version` 与 Makefile 兜底值、`cmd/pk-desktop/main.go` 的 `guiVersion`、
+  以及 `README.md`×2 处「当前 **GUI 版本**」、`README.en.md`、`docs/gui.md`（含「CLI 是 vX 时 GUI 是 Y」）、
+  `docs/en/gui.md`、`cmd/pk-desktop/README.md`（标题 + 两条下载 URL）里的版本指针。
+  **首跑就抓到 `cmd/pk-desktop/README.md` 还写着 0.14.0**（标题与两条 `gui-v0.14.0` 下载链接），已一并改成 0.15.0。
+
+四条反向验证（门禁必须能红，不只会在绿的时候通过）：
+
+| 故意改坏 | 期望 |
+|---|---|
+| `BenchmarkShimResolve` 阈值改成 3µs（低于实测） | `make bench` 红（`性能预算被突破`） |
+| 从 `docs/json-schema.md` 删掉一行问题码 | `make codes` 红 |
+| `cmd/pk-desktop/README.md` 版本改回 0.14.0 | `make sync` 红 |
+| 往 `internal/mirror/mirror.go` 加一条未包中文 | `make lang` 红（213 > 基线 212） |

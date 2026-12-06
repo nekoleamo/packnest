@@ -273,7 +273,7 @@ Releases are signed since 1.6: `checksums.txt.sig` (sshsig, namespace `pk-releas
 make build      # CGO_ENABLED=0 local build → ./bin/pk
 make test       # offline unit tests
 make accept     # acceptance tests only (TestAcceptance_*)
-make check      # the eleven gates (run before every commit)
+make check      # the fourteen gates (run before every commit)
 make release    # six platform artifacts + provenance/SBOM + checksums.txt → dist/
 make test-installers  # offline integration test for install.sh / install.ps1 / the GUI installers
 make site       # render the website into site/dist/ (version injected from the git tag)

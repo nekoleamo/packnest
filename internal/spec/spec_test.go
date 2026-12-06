@@ -190,7 +190,7 @@ func FuzzSpec(f *testing.F) {
 	})
 }
 
-// BenchmarkSpecParse 的门禁阈值是 < 50µs（方案 §9.5 第 6 项）。
+// BenchmarkSpecParse 的门禁阈值是 < 25µs（tools/benchcheck.awk；方案 §9.5 第 6 项）。
 func BenchmarkSpecParse(b *testing.B) {
 	inputs := []string{"22.22.2", "22", "^20.17.0 || >=22.9.0", "lts"}
 	b.ReportAllocs()

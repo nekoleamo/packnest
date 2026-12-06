@@ -215,7 +215,7 @@ func TestSelfError(t *testing.T) {
 	}
 }
 
-// BenchmarkShimResolve 的门禁阈值是 < 15ms（方案 §9.5 第 6 项）。
+// BenchmarkShimResolve 的门禁阈值是 < 50µs（tools/benchcheck.awk；方案 §9.5 第 6 项）。
 func BenchmarkShimResolve(b *testing.B) {
 	dir := b.TempDir()
 	binDir := filepath.Join(dir, "bin")
@@ -223,6 +223,7 @@ func BenchmarkShimResolve(b *testing.B) {
 	if err := Ensure(binDir, "node", target, "linux"); err != nil {
 		b.Fatal(err)
 	}
+	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		if _, _, err := Resolve(binDir, "node", "linux"); err != nil {

@@ -1,13 +1,20 @@
 //go:build ignore
 
-// langcheck 扫描 cmd/ 下没被 tr(zh, en) 包起来的含汉字字符串字面量。
+// langcheck 扫描 Go 源码里没被翻译函数包起来的含汉字字符串字面量。
 //
-//	go run tools/langcheck.go ./cmd/pk
+//	go run tools/langcheck.go ./cmd/pk ./cmd/pk-desktop ./internal
+//	go run tools/langcheck.go -v ./internal/env        # 逐条打印
+//	go run tools/langcheck.go -update ./cmd/pk ./cmd/pk-desktop ./internal   # 重写基线
 //
-// 退出码：0 干净；1 有遗漏（逐条打印 文件:行: 文案）。
+// 判定口径：`tr(zh, en)` 与 selector 形式 `g.t(zh, en)` / `present.T(zh, en)` 的参数算"已包"。
+// 目录参数递归、可给多个；`_test.go` 与 `testdata/` 不扫（测试断中文不是待翻文案）。
+//
+// 存量基线：`tools/lang-baseline.txt` 记当前未包条数，只许降不许升 —— 一上来就红几百条
+// 会把所有提交卡死，所以先落基线；新增一条未包文案立刻超基线 → 红。
 package main
 
 import (
+	"flag"
 	"fmt"
 	"go/ast"
 	"go/parser"
@@ -15,6 +22,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"unicode"
 )
@@ -28,81 +36,201 @@ func hasHan(s string) bool {
 	return false
 }
 
-func main() {
-	dir := "./cmd/pk"
-	if len(os.Args) > 1 {
-		dir = os.Args[1]
+// transFn 判是不是翻译函数：`tr(...)` / `T(...)` 或 `x.t(...)` / `x.T(...)`（GUI 的 g.t、present.T）。
+func transFn(call *ast.CallExpr) bool {
+	switch f := call.Fun.(type) {
+	case *ast.Ident:
+		return f.Name == "tr" || f.Name == "T"
+	case *ast.SelectorExpr:
+		return f.Sel.Name == "t" || f.Sel.Name == "T"
 	}
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "langcheck: %v\n", err)
-		os.Exit(2)
-	}
-	fset := token.NewFileSet()
-	var bad []string
-	for _, e := range entries {
-		name := e.Name()
-		if !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") || name == "lang.go" {
+	return false
+}
+
+// bilingual 判 `{zh: "…", en: "…"}` 这种双语表项：它本身就是两种语言的文案，不算漏翻。
+// 典型是 `present/codes.go` 的问题码表（两百多条）。
+func bilingual(lit *ast.CompositeLit) bool {
+	zh, en := false, false
+	for _, el := range lit.Elts {
+		kv, ok := el.(*ast.KeyValueExpr)
+		if !ok {
 			continue
 		}
-		path := filepath.Join(dir, name)
-		f, err := parser.ParseFile(fset, path, nil, 0)
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "langcheck: 解析 %s: %v\n", path, err)
-			os.Exit(2)
+		if key, ok := kv.Key.(*ast.Ident); ok {
+			switch key.Name {
+			case "zh":
+				zh = true
+			case "en":
+				en = true
+			}
 		}
-		// 第一遍：标出 tr(...) 实参里的字面量位置。
-		inside := map[token.Pos]bool{}
-		ast.Inspect(f, func(n ast.Node) bool {
-			call, ok := n.(*ast.CallExpr)
-			if !ok {
-				return true
+	}
+	return zh && en
+}
+
+func main() {
+	verbose := flag.Bool("v", false, "逐条打印所有未包文案")
+	baselinePath := flag.String("baseline", "tools/lang-baseline.txt", "基线文件（第一行非注释整数 = 允许的未包条数）")
+	update := flag.Bool("update", false, "把当前条数写回基线文件（只应在条数下降后跑）")
+	flag.Parse()
+
+	dirs := flag.Args()
+	if len(dirs) == 0 {
+		dirs = []string{"./cmd/pk"}
+	}
+
+	var bad []string
+	fset := token.NewFileSet()
+	for _, root := range dirs {
+		err := filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
+			if err != nil {
+				return err
 			}
-			id, ok := call.Fun.(*ast.Ident)
-			if !ok || id.Name != "tr" {
-				return true
+			if info.IsDir() {
+				name := info.Name()
+				if path != root && (name == "testdata" || name == "node_modules" || strings.HasPrefix(name, ".")) {
+					return filepath.SkipDir
+				}
+				return nil
 			}
-			for _, arg := range call.Args {
-				ast.Inspect(arg, func(m ast.Node) bool {
+			if !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+				return nil
+			}
+			f, err := parser.ParseFile(fset, path, nil, 0)
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "langcheck: 解析 %s: %v\n", path, err)
+				os.Exit(2)
+			}
+			// 第一遍：标出翻译函数实参里的字面量位置。
+			inside := map[token.Pos]bool{}
+			mark := func(n ast.Node) {
+				ast.Inspect(n, func(m ast.Node) bool {
 					if lit, ok := m.(*ast.BasicLit); ok {
 						inside[lit.Pos()] = true
 					}
 					return true
 				})
 			}
-			return true
-		})
-		// 第二遍：剩下的含汉字字面量就是漏翻。
-		ast.Inspect(f, func(n ast.Node) bool {
-			lit, ok := n.(*ast.BasicLit)
-			if !ok || lit.Kind != token.STRING || inside[lit.Pos()] {
+			ast.Inspect(f, func(n ast.Node) bool {
+				switch x := n.(type) {
+				case *ast.CallExpr:
+					if transFn(x) {
+						for _, arg := range x.Args {
+							mark(arg)
+						}
+					}
+				case *ast.CompositeLit:
+					if bilingual(x) {
+						mark(x)
+					}
+				}
 				return true
-			}
-			if hasHan(lit.Value) {
-				line := fset.Position(lit.Pos()).Line
-				bad = append(bad, fmt.Sprintf("%s:%d: %s", path, line, lit.Value))
-			}
-			return true
+			})
+			// 第二遍：剩下的含汉字字面量就是漏翻。
+			ast.Inspect(f, func(n ast.Node) bool {
+				lit, ok := n.(*ast.BasicLit)
+				if !ok || lit.Kind != token.STRING || inside[lit.Pos()] {
+					return true
+				}
+				if hasHan(lit.Value) {
+					bad = append(bad, fmt.Sprintf("%s:%d: %s", path, fset.Position(lit.Pos()).Line, lit.Value))
+				}
+				return true
+			})
+			return nil
 		})
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "langcheck: %v\n", err)
+			os.Exit(2)
+		}
 	}
 	sort.Strings(bad)
-	for _, b := range bad {
-		fmt.Println(b)
-	}
-	// 第二类：shell 脚本里 `$var` 直接贴上非 ASCII 字符。
+
+	// 第二类（无基线，必须为零）：shell 脚本里 `$var` 直接贴上非 ASCII 字符。
 	// macOS 的 /bin/sh（bash 3.2 POSIX）会把多字节字体的首字节算进变量名，
 	// `set -u` 下直接 "unbound variable" 退出 —— 2026-11-14 实测：
 	// install.sh 的「缺 .sig 提示后继续」分支就这样坏过（真机里只能看到 exit 1）。
-	bad = append(bad, scanShellVarGlue("scripts")...)
-	sort.Strings(bad)
-	for _, b := range bad {
-		fmt.Println(b)
+	glue := scanShellVarGlue("scripts")
+	glue = append(glue, scanShellVarGlue("tools")...)
+	sort.Strings(glue)
+	for _, g := range glue {
+		fmt.Println(g)
 	}
-	if len(bad) > 0 {
-		fmt.Fprintf(os.Stderr, "langcheck: %d 处问题（未翻译的汉字 / shell 变量紧贴中文）\n", len(bad))
+
+	if *update {
+		if err := writeBaseline(*baselinePath, len(bad)); err != nil {
+			fmt.Fprintf(os.Stderr, "langcheck: 写基线失败: %v\n", err)
+			os.Exit(2)
+		}
+		fmt.Printf("langcheck: 基线已更新为 %d 条（%s）\n", len(bad), *baselinePath)
+	} else {
+		base, err := readBaseline(*baselinePath)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "langcheck: 读基线 %s: %v（先跑 -update 生成）\n", *baselinePath, err)
+			os.Exit(2)
+		}
+		switch {
+		case len(bad) > base:
+			show(bad, 20)
+			fmt.Fprintf(os.Stderr, "langcheck: 未包汉字 %d 处 > 基线 %d：新加的文案要用 tr(zh, en) 或 g.t(zh, en) 包起来\n", len(bad), base)
+			os.Exit(1)
+		case len(bad) < base:
+			if *verbose {
+				show(bad, 0)
+			}
+			fmt.Printf("langcheck: 未包汉字 %d 处，比基线 %d 少 %d —— 跑 -update 把基线降下来\n", len(bad), base, base-len(bad))
+		default:
+			if *verbose {
+				show(bad, 0)
+			}
+			fmt.Printf("langcheck: 未包汉字 %d 处（基线 %d，只许降不许升）\n", len(bad), base)
+		}
+	}
+
+	if len(glue) > 0 {
+		fmt.Fprintf(os.Stderr, "langcheck: %d 处 shell 变量紧贴中文（改成 ${var}）\n", len(glue))
 		os.Exit(1)
 	}
-	fmt.Println("langcheck: ok")
+}
+
+// show 打印未包条目；limit > 0 时只打前 limit 条（超基线时避免刷屏）。
+func show(bad []string, limit int) {
+	n := len(bad)
+	if limit > 0 && n > limit {
+		n = limit
+	}
+	for _, b := range bad[:n] {
+		fmt.Println(b)
+	}
+	if limit > 0 && len(bad) > n {
+		fmt.Printf("  … 另有 %d 条（-v 看全部）\n", len(bad)-n)
+	}
+}
+
+func readBaseline(path string) (int, error) {
+	src, err := os.ReadFile(path)
+	if err != nil {
+		return 0, err
+	}
+	for _, line := range strings.Split(string(src), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		n, err := strconv.Atoi(line)
+		if err != nil {
+			return 0, fmt.Errorf("第一行非注释内容不是整数（%q）", line)
+		}
+		return n, nil
+	}
+	return 0, fmt.Errorf("文件里没有数字")
+}
+
+func writeBaseline(path string, n int) error {
+	body := "# 未翻译汉字字面量的存量基线：只许降不许升（`make lang` 用它判红）。\n" +
+		"# 条数下降后跑：go run tools/langcheck.go -update ./cmd/pk ./cmd/pk-desktop ./internal\n" +
+		strconv.Itoa(n) + "\n"
+	return os.WriteFile(path, []byte(body), 0o644)
 }
 
 func isAllDigits(s string) bool {
