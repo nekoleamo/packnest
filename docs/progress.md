@@ -2741,3 +2741,21 @@ present 逐行渲染）、upgrade 的 `Skipped` 4（`UpgradeItem.Skipped` 是 `-
 - 文档口径订正三处（结构断言归属、weak 放行条件、快照数 22）。
 
 验证：两轮都以 `wf-gate --only-static` + `make check` 14 项全绿收尾。
+
+## v1.9.3 + GUI 1.0.0 已发布（2026-12-07）
+
+**CLI 1.9.3**（tag `v1.9.3`，8 产物 + sshsig 签名）：内容 = 本仓库 12-06 两轮审查的修复
+（doctor nil 台账崩溃、GC 删除路径校验与删后重指、升级失败不再印机器串、`--fix` 的 chmod 只认 pk 自己的备份名、
+门禁补牙：bench 缺列判 FAIL / sync-versions 取不到标记即 die / langcheck 默认三目录），没有命令面与 `--json` 契约变更。
+**GUI 1.0.0**（tag `gui-v1.0.0`，5 产物 + 签名）：H4 五项人工验证完成后的正式 1.0；Linux 桌面仍未做人工一轮（`docs/gui.md` 的限制声明保留）。
+
+发布链路（照 `docs/publishing.md`）：
+`make check` 14 项 → `make release`（6 平台）→ `sign-release.sh`（sshsig）→ `release-gitee.sh` → `make github-release`
+→ `make verify-release`（8 产物全部一致）→ `release-gui.sh --version 1.0.0` → `verify-release.sh --gui`（5 产物一致）
+→ `make publish-manifests`（brew tap + scoop bucket 已推、远端核对 OK）。
+
+踩到的两个坑（下次别再撞）：
+- **gitee 附件配额**：第一次传 GUI 时 4/5 个包返回 400 —— 不是网络问题，是老 `gui-v*` release 把 1GB 附件配额吃满了。
+  `release-gui.sh --prune-only --prune 2` 先回收，再传就成功了（脚本本身有默认只留 3 个的回收，但只在重跑时触发）。
+- **GUI 的 .app.zip 不可字节复现**：同一天重跑 `release-gui.sh` 会得到不同的 darwin 包 → 已上传的包与新一轮 checksums.txt 对不上，
+  `verify-release --gui` 报「签名不符 / 一个产物 hash 不符」。正确处置是 `--republish`（整条 release 删掉重传），不要在旧 release 上补传。

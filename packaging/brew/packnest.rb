@@ -5,28 +5,28 @@
 class Packnest < Formula
   desc "国内网络开箱可用的多语言运行时安装器（node/pnpm/bun/go/python）"
   homepage "https://gitee.com/null_593_5354/packnest"
-  version "1.9.2"
+  version "1.9.3"
   license "MIT"
 
   on_macos do
     on_arm do
-      url "https://gitee.com/null_593_5354/packnest/releases/download/v1.9.2/packnest_1.9.2_darwin_arm64.tar.gz"
-      sha256 "b9d1feeaacd0daab1f7459dcfbbf1af92d71949dece728740e930895dd5307cf"
+      url "https://gitee.com/null_593_5354/packnest/releases/download/v1.9.3/packnest_1.9.3_darwin_arm64.tar.gz"
+      sha256 "afbed073296d6165300a0080fe41a55cc163b0db83740b0e5a5893340bf29aaa"
     end
     on_intel do
-      url "https://gitee.com/null_593_5354/packnest/releases/download/v1.9.2/packnest_1.9.2_darwin_amd64.tar.gz"
-      sha256 "c64ea8ab282a4967f1f14ec77f9db4cb4cb277d32763c3bebf6f3a1d4bdb28bf"
+      url "https://gitee.com/null_593_5354/packnest/releases/download/v1.9.3/packnest_1.9.3_darwin_amd64.tar.gz"
+      sha256 "31e01794ba36a928df686df75b94093e89959c996d7f8f5c775cc0ab7b5ff75d"
     end
   end
 
   on_linux do
     on_arm do
-      url "https://gitee.com/null_593_5354/packnest/releases/download/v1.9.2/packnest_1.9.2_linux_arm64.tar.gz"
-      sha256 "0b46133a25dabbfebd9f1ede33a7bab1091a8025d74315826f2d220b819598a7"
+      url "https://gitee.com/null_593_5354/packnest/releases/download/v1.9.3/packnest_1.9.3_linux_arm64.tar.gz"
+      sha256 "478caff638e45eb8e73ff01f955c0fe2268af2bc6b15218e5a66fade1a6a524a"
     end
     on_intel do
-      url "https://gitee.com/null_593_5354/packnest/releases/download/v1.9.2/packnest_1.9.2_linux_amd64.tar.gz"
-      sha256 "e1ec315d507f71f3a04eba4ed785e664e5d5c0bd5a3e86253260a6bf3fa5d486"
+      url "https://gitee.com/null_593_5354/packnest/releases/download/v1.9.3/packnest_1.9.3_linux_amd64.tar.gz"
+      sha256 "461f72aa7110f12cbc6c656c044c25542918d9d3c91d9a46240a5d4a0153cbee"
     end
   end
 
