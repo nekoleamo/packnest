@@ -204,16 +204,29 @@ func TestIndexResolve(t *testing.T) {
 	}
 	if _, err := idx.Resolve(spec.MustParse("14")); err == nil {
 		t.Fatal("没有的版本应报错")
-	} else if !contains(err.Error(), "26.13.0") || !contains(err.Error(), "pk mirror") {
-		t.Fatalf("错误信息应给出最新版本与换档建议: %v", err)
+	} else if ce, ok := coded.Of(err); !ok || ce.Code != CodeNoMatch || !nestedCode(ce.Args, CodeNoMatchLatest) {
+		t.Fatalf("错误码应带「最新版本 + 换档建议」那半句（index.no_match_latest）: %v", err)
 	}
+}
+
+// nestedCode 判"参数的编码错误里有没有这个码"（内部包只给码，文案在 present）。
+func nestedCode(args []any, want string) bool {
+	for _, a := range args {
+		if e, ok := a.(error); ok {
+			if ce, ok := coded.Of(e); ok && ce.Code == want {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func TestIndexResolveStaleHint(t *testing.T) {
 	idx := &Index{Provider: &Provider{ID: "node"}, Stale: true, Versions: []Version{{Version: "22.21.1"}}}
 	_, err := idx.Resolve(spec.MustParse("22.22.2"))
-	if err == nil || !contains(err.Error(), "过期缓存") {
-		t.Fatalf("过期缓存要提示: %v", err)
+	ce, ok := coded.Of(err)
+	if err == nil || !ok || !nestedCode(ce.Args, CodeNoMatchStale) {
+		t.Fatalf("过期缓存要走 index.no_match_stale: %v", err)
 	}
 }
 

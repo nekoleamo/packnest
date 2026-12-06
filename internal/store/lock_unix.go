@@ -3,7 +3,6 @@
 package store
 
 import (
-	"errors"
 	"github.com/packnest/packnest/internal/coded"
 	"os"
 	"path/filepath"
@@ -11,7 +10,7 @@ import (
 )
 
 // ErrLocked 表示等不到全局锁（退出码 5）。
-var ErrLocked = errors.New("另一个 pk 正在运行（state/lock 被占用）")
+var ErrLocked = coded.New(CodeErrLocked)
 
 // Lock 取全局排他锁（flock）；返回解锁函数。拿不到返回 ErrLocked。
 //

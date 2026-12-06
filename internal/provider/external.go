@@ -91,7 +91,7 @@ func loadExternal(dirs []string, embedded []*Provider) []*Provider {
 			switch {
 			case rerr == nil && taken[p.ID]:
 				issues = append(issues, Issue{Code: IssueExternalConflict, File: path,
-					Message: p.ID + " 已由先加载的清单定义，外部清单被忽略"})
+					Err: coded.New(CodeExternalConflict, p.ID)})
 			case rerr != nil:
 				issues = append(issues, Issue{Code: IssueExternalInvalid, File: path, Message: rerr.Error(), Err: rerr})
 			default:

@@ -6,6 +6,8 @@ import "github.com/packnest/packnest/internal/coded"
 //
 // 命名：`sig.*` 是 sshsig 验签链路上的失败，`sum.*` 是摘要/校验和链路上的失败。
 const (
+	CodeErrSignature         = "verify.sentinel_signature"
+	CodeErrChecksum          = "verify.sentinel_checksum"
 	CodeSigBlobTooLarge      = "sig.blob_too_large"
 	CodeSigNamespaceMismatch = "sig.namespace_mismatch"
 	CodeSigHashAlg           = "sig.hash_alg"
@@ -23,18 +25,20 @@ const (
 	CodeSigFieldTooLarge     = "sig.field_too_large"
 
 	// 摘要/校验和链路（sum.*）
-	CodeSumKnownLoad       = "sum.known_load"
-	CodeSumKnownCorrupt    = "sum.known_corrupt"
-	CodeSumOpenArtifact    = "sum.open_artifact"
-	CodeSumReadArtifact    = "sum.read_artifact"
-	CodeSumDigestMissing   = "sum.digest_missing"
-	CodeSumAlgoChanged     = "sum.algo_changed"
-	CodeSumTOFUMismatch    = "sum.tofu_mismatch"
-	CodeSumNoSource        = "sum.no_source"
-	CodeSumSourcesConflict = "sum.sources_conflict"
-	CodeSumMismatch        = "sum.mismatch"
-	CodeSumInlineInvalid   = "sum.inline_invalid"
-	CodeSumRegistryInvalid = "sum.registry_invalid"
+	CodeSumKnownLoad            = "sum.known_load"
+	CodeSumKnownCorrupt         = "sum.known_corrupt"
+	CodeSumOpenArtifact         = "sum.open_artifact"
+	CodeSumReadArtifact         = "sum.read_artifact"
+	CodeSumDigestMissing        = "sum.digest_missing"
+	CodeSumAlgoChanged          = "sum.algo_changed"
+	CodeSumTOFUMismatch         = "sum.tofu_mismatch"
+	CodeSumNoSource             = "sum.no_source"
+	CodeSumSourcesConflict      = "sum.sources_conflict"
+	CodeSumSourcesConflictMatch = "sum.sources_conflict_match"
+	CodeSumSourcesConflictNone  = "sum.sources_conflict_none"
+	CodeSumMismatch             = "sum.mismatch"
+	CodeSumInlineInvalid        = "sum.inline_invalid"
+	CodeSumRegistryInvalid      = "sum.registry_invalid"
 	// CodeSumRepublishNote 是 verify 事件 msg 的结构化来源（1.8）：按同源配对接受"上游重发"时的说明。
 	CodeSumRepublishNote = "sum.republish_note"
 )

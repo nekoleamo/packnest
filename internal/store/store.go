@@ -6,7 +6,6 @@ package store
 
 import (
 	"encoding/json"
-	"fmt"
 	"github.com/BurntSushi/toml"
 	"github.com/packnest/packnest/internal/coded"
 	"github.com/packnest/packnest/internal/paths"
@@ -187,23 +186,32 @@ func (l *Ledger) Save(path string) error {
 	return WriteAtomicWithBackup(path, data)
 }
 
+// Issue 是台账自洽检查发现的一条问题：稳定码 + 渲染参数。
+//
+// 口径同 internal/coded：这里**不产出人话**（doctor 的文案要能翻译），
+// 渲染在 cmd/pk 里用 present.Text(coded.New(Code, Args...)) 做。
+type Issue struct {
+	Code string
+	Args []any
+}
+
 // Validate 检查台账自洽（doctor 用）。
-func (l *Ledger) Validate() []string {
-	var issues []string
+func (l *Ledger) Validate() []Issue {
+	var issues []Issue
 	seen := make(map[string]bool, len(l.Installs))
 	for _, in := range l.Installs {
 		key := in.Tool + "@" + in.Version
 		if seen[key] {
-			issues = append(issues, fmt.Sprintf("台账有重复记录: %s", key))
+			issues = append(issues, Issue{Code: CodeLedgerDuplicate, Args: []any{key}})
 		}
 		seen[key] = true
 		if in.Tool == "" || in.Version == "" {
-			issues = append(issues, "台账存在缺少 tool/version 的记录")
+			issues = append(issues, Issue{Code: CodeLedgerFields})
 		}
 		if in.Path == "" {
-			issues = append(issues, fmt.Sprintf("%s 缺少 path", key))
+			issues = append(issues, Issue{Code: CodeLedgerNoPath, Args: []any{key}})
 		} else if st, err := os.Stat(in.Path); err != nil || !st.IsDir() {
-			issues = append(issues, fmt.Sprintf("%s 的目录不存在: %s", key, in.Path))
+			issues = append(issues, Issue{Code: CodeLedgerDirGone, Args: []any{key, in.Path}})
 		}
 	}
 	return issues

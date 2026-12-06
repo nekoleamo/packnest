@@ -1,6 +1,8 @@
 package install
 
-import "errors"
+import (
+	"github.com/packnest/packnest/internal/coded"
+)
 
 // 哨兵错误（完善路线 §E1 试点）：`internal/*` 的失败要能被**程序**判断，不只是被人读懂。
 //
@@ -11,11 +13,11 @@ import "errors"
 // 用法：构造时用 %w 包住哨兵，前面保留人话，调用方按需 errors.Is / errors.As。
 var (
 	// ErrNotInstalled 表示台账里没有这个工具的该版本（`pk use` 切一个没装的版本）。
-	ErrNotInstalled = errors.New("还没装")
+	ErrNotInstalled = coded.New(CodeErrNotInstalled)
 	// ErrRequiresMissing 表示缺前置工具（pnpm 需要先装 node）。
-	ErrRequiresMissing = errors.New("缺少前置工具")
+	ErrRequiresMissing = coded.New(CodeErrRequiresMissing)
 	// ErrFrozenMismatch 表示 pk.lock 与 pk.toml/已有记录不一致（--frozen 拒绝解析）。
-	ErrFrozenMismatch = errors.New("锁与清单不一致")
+	ErrFrozenMismatch = coded.New(CodeErrFrozenMismatch)
 	// ErrCompanionCeiling 表示伴生包（npm）的版本上限和宿主对不上。
-	ErrCompanionCeiling = errors.New("伴生包上限不匹配")
+	ErrCompanionCeiling = coded.New(CodeErrCompanionCeiling)
 )

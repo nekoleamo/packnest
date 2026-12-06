@@ -6,8 +6,9 @@ package jsonout
 
 import (
 	"encoding/json"
-	"fmt"
 	"io"
+
+	"github.com/packnest/packnest/internal/coded"
 )
 
 // SchemaVersion 是 `--json` 输出契约版本（M0 冻结）。
@@ -145,7 +146,7 @@ func writeJSON(w io.Writer, v any, indent bool) error {
 		data, err = json.Marshal(v)
 	}
 	if err != nil {
-		return fmt.Errorf("序列化 JSON 失败: %w", err)
+		return coded.Wrap(err, CodeEncode)
 	}
 	_, err = w.Write(append(data, '\n'))
 	return err

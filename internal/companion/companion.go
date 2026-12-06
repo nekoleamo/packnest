@@ -8,8 +8,6 @@
 package companion
 
 import (
-	"errors"
-	"fmt"
 	"strings"
 
 	"github.com/packnest/packnest/internal/coded"
@@ -49,9 +47,9 @@ type Request struct {
 // 不必去断中文子串（文案要改要翻译，哨兵不变）。
 var (
 	// ErrNotInRegistry 表示 registry 里没有这个 npm 版本。
-	ErrNotInRegistry = errors.New("registry 里没有该版本")
+	ErrNotInRegistry = coded.New(CodeErrNotInRegistry)
 	// ErrEnginesIncompatible 表示 npm 的 engines.node 与宿主 node 不兼容。
-	ErrEnginesIncompatible = errors.New("engines 不兼容")
+	ErrEnginesIncompatible = coded.New(CodeErrEnginesIncompatible)
 )
 
 // Decision 是裁决结果。
@@ -117,12 +115,14 @@ func decidePinned(req Request, version, mode string) (Decision, error) {
 			return Decision{}, coded.Wrap(err, CodeEnginesUnparsable, version)
 		}
 		if !ok {
-			capped := ""
+			// "该 node 能用的 npm 上限"是给人看的一句话，不能拼成参数（参数不会翻译），
+			// 所以拆成两个码：有上限时走 _capped，模板里直接带 %s 填最大值。
 			if best, ok := MaxCompatible(req.NodeVersion, req.Candidates); ok {
-				capped = fmt.Sprintf("；该 node 可用的 npm 上限 = %s", best)
+				return Decision{}, coded.Wrap(ErrEnginesIncompatible, CodeEnginesIncompatCapped,
+					version, cand.Engines, req.NodeVersion, best)
 			}
 			return Decision{}, coded.Wrap(ErrEnginesIncompatible, CodeEnginesIncompat,
-				version, cand.Engines, req.NodeVersion, capped)
+				version, cand.Engines, req.NodeVersion)
 		}
 	}
 	bundled := normalize(req.Bundled)

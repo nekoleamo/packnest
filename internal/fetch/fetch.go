@@ -25,7 +25,7 @@ import (
 )
 
 // ErrOffline 表示 --offline 下试图访问网络。
-var ErrOffline = errors.New("离线模式下禁止访问网络")
+var ErrOffline = coded.New(CodeOffline)
 
 // 默认超时（方案 §6.3 第 3 条）。
 const (
@@ -44,11 +44,14 @@ type StatusError struct {
 	Reason string
 }
 
+// Error 是机器/日志形式（`url: HTTP 404 (Not Found)`），**不是**用户可见文案：
+// 用户看到的是 `fetch.http_status` 的模板。创建点一律用 coded.Wrap 包上码，
+// 这样 `errors.As(*StatusError)` 判退出码与码表渲染同时成立。
 func (e *StatusError) Error() string {
 	if e.Reason != "" {
-		return fmt.Sprintf("%s 返回 HTTP %d (%s)", e.URL, e.Code, e.Reason)
+		return fmt.Sprintf("%s: HTTP %d (%s)", e.URL, e.Code, e.Reason)
 	}
-	return fmt.Sprintf("%s 返回 HTTP %d", e.URL, e.Code)
+	return fmt.Sprintf("%s: HTTP %d", e.URL, e.Code)
 }
 
 // Permanent 判断是否属于"重试也没用"的 4xx。
@@ -151,7 +154,8 @@ func (c *Client) Head(ctx context.Context, url string) (HeadResult, error) {
 		Elapsed:       time.Since(start),
 	}
 	if resp.StatusCode >= 400 {
-		return res, &StatusError{URL: url, Code: resp.StatusCode, Reason: http.StatusText(resp.StatusCode)}
+		stErr := &StatusError{URL: url, Code: resp.StatusCode, Reason: http.StatusText(resp.StatusCode)}
+		return res, coded.Wrap(stErr, CodeHTTPStatus, url, resp.StatusCode)
 	}
 	return res, nil
 }

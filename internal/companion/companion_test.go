@@ -122,7 +122,8 @@ func TestResolvePinConflict(t *testing.T) {
 		t.Fatal("不兼容的显式 pin 必须硬失败")
 	}
 	// E1：内部包只保证码 + 参数；"上限 = 10.9.10" 这段人话由 cmd/pk/present 渲染
-	if ce, ok := coded.Of(err); !ok || ce.Code != CodeEnginesIncompat || !strings.Contains(fmt.Sprint(ce.Args), "10.9.10") {
+	// 有上限时用 _capped 那一档（上限是独立 %s，不能拼成参数 —— 参数不翻译）
+	if ce, ok := coded.Of(err); !ok || (ce.Code != CodeEnginesIncompat && ce.Code != CodeEnginesIncompatCapped) || !strings.Contains(fmt.Sprint(ce.Args), "10.9.10") {
 		t.Fatalf("应是 engines 不兼容的编码错误且带上限参数: %v", err)
 	}
 }

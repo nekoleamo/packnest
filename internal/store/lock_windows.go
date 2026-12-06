@@ -12,7 +12,7 @@ import (
 )
 
 // ErrLocked 表示等不到全局锁（退出码 5）。
-var ErrLocked = errors.New("另一个 pk 正在运行（state/lock 被占用）")
+var ErrLocked = coded.New(CodeErrLocked)
 
 // LockFileEx/UnlockFileEx 直接从 kernel32 取（std 的 syscall 没有绑定，引 x/sys 会多一个第三方依赖）。
 var (

@@ -8,7 +8,6 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
-	"errors"
 	"fmt"
 	"github.com/packnest/packnest/internal/coded"
 	"os"
@@ -31,7 +30,7 @@ import (
 )
 
 // ErrNetwork 表示网络类失败（CLI 映射退出码 3）。
-var ErrNetwork = errors.New("网络失败")
+var ErrNetwork = coded.New(CodeErrNetwork)
 
 // Options 是编排所需的全部依赖（全部可注入，测试零外网）。
 type Options struct {

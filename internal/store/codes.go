@@ -12,10 +12,16 @@ const (
 	CodeBackup         = "store.backup"
 	CodeInstallRecord  = "store.install_record"
 	CodeCacheIndexLoad = "store.cache_index_load"
-	CodeCapacityEmpty  = "store.capacity_empty"
-	CodeCapacityParse  = "store.capacity_parse"
-	CodeLockMkdir      = "store.lock_mkdir"
-	CodeLockOpen       = "store.lock_open"
-	CodeLockPath       = "store.lock_path"
-	CodeLockAcquire    = "store.lock_acquire"
+	CodeErrLocked      = "store.sentinel_locked"
+	// 台账自洽检查（doctor）的四条问题码
+	CodeLedgerDuplicate = "store.ledger_duplicate"
+	CodeLedgerFields    = "store.ledger_fields_missing"
+	CodeLedgerNoPath    = "store.ledger_no_path"
+	CodeLedgerDirGone   = "store.ledger_dir_gone" // 哨兵：另一个 pk 占着全局锁（CLI 映射退出码 5）
+	CodeCapacityEmpty   = "store.capacity_empty"
+	CodeCapacityParse   = "store.capacity_parse"
+	CodeLockMkdir       = "store.lock_mkdir"
+	CodeLockOpen        = "store.lock_open"
+	CodeLockPath        = "store.lock_path"
+	CodeLockAcquire     = "store.lock_acquire"
 )

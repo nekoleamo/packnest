@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/packnest/packnest/cmd/pk/present"
+	"github.com/packnest/packnest/internal/coded"
 	"github.com/packnest/packnest/internal/env"
 	foreignmgr "github.com/packnest/packnest/internal/foreign"
 	"github.com/packnest/packnest/internal/install"
@@ -185,8 +186,8 @@ func (a *app) doctorLedger(add issueAdder) *store.Ledger {
 			tr("台账主文件损坏，已用 .bak 恢复；下次写入会重建主文件", "ledger file was corrupt, restored from .bak; the next write rebuilds it"), map[string]any{"path": a.paths.Ledger()})
 	}
 	if err == nil {
-		for _, msg := range ledger.Validate() {
-			add(jsonout.SeverityErr, "LEDGER_INCONSISTENT", msg, nil)
+		for _, issue := range ledger.Validate() {
+			add(jsonout.SeverityErr, "LEDGER_INCONSISTENT", present.Text(coded.New(issue.Code, issue.Args...)), nil)
 		}
 		// 台账 schema 比本程序新：多半是用旧版 pk 打开了新版写过的数据（降级运行）
 		if ledger.Schema > store.LedgerSchema {

@@ -36,7 +36,7 @@ const (
 )
 
 // ErrNoSingle 表示单文件布局里产物数量不为 1。
-var ErrNoSingle = errors.New("单文件布局的归档里应有且只有一个文件")
+var ErrNoSingle = coded.New(CodeNoSingle)
 
 // Layout 描述解压后的落地形状（来自 provider 清单）。
 type Layout struct {

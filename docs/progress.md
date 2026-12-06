@@ -2529,3 +2529,30 @@ main 的实际代码过一遍。结果：**18 条已经修掉了**（只差台�
 **排期拍板（2026-12-06，问卷）**：下一轮先做 **P6 第二片**（internal 79 条走错误码，按上面三类分诊）；
 P5 的三平台真机五项由用户本人在 mac + Windows 上跑，我只负责出逐条清单、`PK_GUI_SMOKE` 命令与
 `docs/verify-manual.md` 的记录模板 —— 也就是说 **P5 的卡点从"缺机器"变成"缺一次人工执行"**。
+
+## P6 第二片（2026-12-06）：internal 哨兵/台账/hint 走错误码，79 → 50
+
+**① 哨兵错误不再自带中文**：`errors.New("中文")` 换成 `coded.New(code)`（archive / companion / fetch / install / store /
+verify 共 13 个）。这条顺手修掉一个真 bug：`fetch.ErrOffline` 原来是裸哨兵，`present.Text` 拿不到码就直接打
+`err.Error()`，所以 `--json --lang en` 下离线错误一直是中文 —— 现在码表里本来就有 `fetch.offline` 的英文，自动好了。
+兜底文案的码统一叫 `<包>.sentinel_*`（`make codes` 的码名只允许两段，`err.xxx.yyy` 这种三段名过不了门禁，
+所以没有用 `err.` 前缀）。
+
+**② `present.Text` 支持"编码错误当参数"**：模板里的 `%s` 可以拿到一个 `coded.New(...)`，
+渲染时按当前语言展开。这解决了一类老问题 —— 内部包拼半句话（"当前索引最新为 vX，可用 …"）时，
+以前只能把中文拼进参数（参数不翻译），现在把那半句做成子码递上去即可。
+`provider.notFound` 的两种提示（普通 / 过期缓存）与 `companion` 的"npm 上限"都用这个机制拆开。
+
+**③ 台账自洽检查出码**：`store.Validate()` 返回 `[]Issue{Code, Args}`，doctor 用
+`present.Text(coded.New(...))` 渲染（`store.ledger_duplicate` / `_fields_missing` / `_no_path` / `_dir_gone`），
+`internal/store` 里不再有中文。
+
+**④ 小改**：`paths` 主目录解析失败 → `path.home_unresolved`（码表早有）；
+`verify` 的"产物与其中 X… 一致 / 与任何源都不一致"拆成 `sum.sources_conflict_match` / `_none` 两条码；
+`jsonout` 序列化失败 → `json.encode`；`StatusError.Error()` 改成机器形式 `url: HTTP 404 (Not Found)`
+（创建点用 `coded.Wrap(…, fetch.http_status)` 包码，`errors.As` 判退出码照旧）。
+
+**测试同步**：`TestResolvePinConflict` / `TestIndexResolve` / `TestIndexResolveStaleHint` 原来断言中文子串，
+改成断言"码 + 参数里的子码"（用例名未改）。基线 **79 → 50**，gates 全绿。
+剩余 50 条：install 19（lock 的 problems/notes、lifecycle 的卸载提示、upgrade 的 Skipped）、mirror 12（档位 Display/Note，
+属 `--json` 数据口径，待定 ignore 还是加英文列）、env 10、selfupdate 4（进度日志）。

@@ -19,6 +19,7 @@ const (
 	CodeLinkEmpty         = "archive.link_empty"
 	CodeLinkAbsolute      = "archive.link_absolute"
 	CodeLinkEscape        = "archive.link_escape"
+	CodeNoSingle          = "archive.sentinel_no_single" // 哨兵错误本身（不只一个文件时由 CodeSingleCount 带参数渲染）
 	CodeSingleCount       = "archive.single_count"
 	CodeSingleMove        = "archive.single_move"
 	CodeChmod             = "archive.chmod"

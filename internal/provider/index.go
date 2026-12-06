@@ -240,13 +240,18 @@ func (i *Index) mustFind(version string) Version {
 // notFound 给出"镜像滞后"这类可执行建议，而不是干巴巴的 404。
 func (i *Index) notFound(sp spec.Spec) error {
 	latest, hasLatest := i.Latest()
-	hint := ""
+	// "当前索引最新为 vX"这半句话是文案，拼进参数就翻译不了：用编码错误当参数递上去，
+	// cmd/pk/present 渲染时会把 error 参数按当前语言展开（见 present.Text）。
+	var hint error
 	if hasLatest {
-		hint = fmt.Sprintf("；当前索引最新为 v%s", latest.Version)
 		if i.Stale {
-			hint += "（来自过期缓存，镜像可能未同步）"
+			hint = coded.New(CodeNoMatchStale, latest.Version, i.Provider.ID, latest.Version)
+		} else {
+			hint = coded.New(CodeNoMatchLatest, latest.Version, i.Provider.ID, latest.Version)
 		}
-		hint += fmt.Sprintf("，可用 `pk install %s@%s` 或 `pk mirror use default`", i.Provider.ID, latest.Version)
+	}
+	if hint == nil {
+		return coded.New(CodeNoMatch, i.Provider.ID, sp.String(), "")
 	}
 	return coded.New(CodeNoMatch, i.Provider.ID, sp.String(), hint)
 }

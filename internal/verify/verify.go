@@ -21,6 +21,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/packnest/packnest/internal/coded"
 	"github.com/packnest/packnest/internal/paths"
 )
 
@@ -32,7 +33,7 @@ const (
 )
 
 // ErrChecksum 表示校验失败（CLI 映射退出码 4）。
-var ErrChecksum = errors.New("校验失败")
+var ErrChecksum = coded.New(CodeErrChecksum)
 
 // KnownSchema 是 TOFU 表格式版本。
 const KnownSchema = 1
@@ -344,14 +345,14 @@ func (v *Verifier) Verify(ctx context.Context, req Request) (Result, error) {
 			return res, nil
 		}
 		// 按方案 §18.6 一律硬失败，但把"产物与哪个源一致"写清楚，让用户能判断该不该 --insecure。
-		matched := "与任何源都不一致"
-		for sum := range expected {
-			if strings.EqualFold(sum, req.Digest) {
-				matched = "产物与其中 " + sum[:12] + "… 一致"
-			}
-		}
+		// "一致/不一致"是两句话，各自一个码 —— 拼成参数的话翻译不了。
 		if !req.Insecure {
-			return Result{}, sumErr(CodeSumSourcesConflict, key, describeMismatch(expected), matched)
+			for sum := range expected {
+				if strings.EqualFold(sum, req.Digest) {
+					return Result{}, sumErr(CodeSumSourcesConflictMatch, key, describeMismatch(expected), sum[:12])
+				}
+			}
+			return Result{}, sumErr(CodeSumSourcesConflictNone, key, describeMismatch(expected))
 		}
 		// --insecure：放行但标记未校验，且不写进 TOFU 表（否则会把可疑摘要固化下来）。
 		return Result{Mode: "insecure", Verified: VerifiedUnverified, Digest: req.Digest, Algo: algo, Sources: sources}, nil

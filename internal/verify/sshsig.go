@@ -6,7 +6,7 @@ import (
 	"crypto/sha512"
 	"encoding/base64"
 	"encoding/binary"
-	"errors"
+	"github.com/packnest/packnest/internal/coded"
 	"io"
 	"strings"
 )
@@ -15,7 +15,7 @@ import (
 const SSHSigNamespace = "pk-release"
 
 // ErrSignature 表示签名缺失/格式不符/验签失败（调用方按"产物不可信"处理）。
-var ErrSignature = errors.New("签名校验失败")
+var ErrSignature = coded.New(CodeErrSignature)
 
 const (
 	sshSigMagic  = "SSHSIG"

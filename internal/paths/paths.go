@@ -61,7 +61,7 @@ func New(root string) (Paths, error) {
 	if root == "~" || strings.HasPrefix(root, "~/") {
 		home, err := os.UserHomeDir()
 		if err != nil {
-			return Paths{}, fmt.Errorf("解析用户主目录失败: %w", err)
+			return Paths{}, coded.Wrap(err, CodeHomeUnresolved)
 		}
 		root = filepath.Join(home, strings.TrimPrefix(root, "~"))
 	}

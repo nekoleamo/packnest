@@ -35,16 +35,18 @@ var codeTable = map[string]codeText{
 	"sig.field_too_large":    {zh: "签名校验失败: 字段长度 %d 超限", en: "signature check failed: field length %d is over the limit"},
 
 	// ── internal/verify：摘要/校验和链路 ──
-	"sum.known_load":       {zh: "读取校验表失败: %v", en: "cannot read the verification table: %v"},
-	"sum.known_corrupt":    {zh: "校验表 %q 损坏: %v", en: "verification table %q is corrupt: %v"},
-	"sum.open_artifact":    {zh: "打开产物失败: %v", en: "cannot open the artifact: %v"},
-	"sum.read_artifact":    {zh: "读取产物失败: %v", en: "cannot read the artifact: %v"},
-	"sum.digest_missing":   {zh: "校验失败: 缺少产物摘要", en: "verification failed: artifact digest missing"},
-	"sum.algo_changed":     {zh: "校验失败: %s 的摘要算法变了（记录 %s，现在 %s）；确需覆盖用 --force-rehash", en: "verification failed: digest algorithm for %s changed (recorded %s, now %s); use --force-rehash to override"},
-	"sum.tofu_mismatch":    {zh: "校验失败: %s 的 %s 与本地记录不一致（记录 %s，实际 %s）；确需覆盖用 --force-rehash", en: "verification failed: %s %s differs from the local record (recorded %s, actual %s); use --force-rehash to override"},
-	"sum.no_source":        {zh: "校验失败: 拿不到 %s 的校验和（所有源都不可用）；确认风险后可加 --insecure", en: "verification failed: no checksum source for %s is reachable; add --insecure only after accepting the risk"},
-	"sum.sources_conflict": {zh: "校验失败: %s 的校验和源之间不一致（%s；%s）——可能是镜像被污染，也可能是上游重新发布了产物；确认来源可信后可加 --insecure", en: "verification failed: checksum sources disagree for %s (%s; %s) -- either a poisoned mirror or an upstream re-release; add --insecure only if you trust the source"},
-	"sum.mismatch":         {zh: "校验失败: %s 的产物 %s 不符（期望 %s，实际 %s）；产物可能被篡改或损坏", en: "verification failed: %s artifact %s mismatch (want %s, got %s); the artifact may be tampered with or corrupted"},
+	"sum.known_load":             {zh: "读取校验表失败: %v", en: "cannot read the verification table: %v"},
+	"sum.known_corrupt":          {zh: "校验表 %q 损坏: %v", en: "verification table %q is corrupt: %v"},
+	"sum.open_artifact":          {zh: "打开产物失败: %v", en: "cannot open the artifact: %v"},
+	"sum.read_artifact":          {zh: "读取产物失败: %v", en: "cannot read the artifact: %v"},
+	"sum.digest_missing":         {zh: "校验失败: 缺少产物摘要", en: "verification failed: artifact digest missing"},
+	"sum.algo_changed":           {zh: "校验失败: %s 的摘要算法变了（记录 %s，现在 %s）；确需覆盖用 --force-rehash", en: "verification failed: digest algorithm for %s changed (recorded %s, now %s); use --force-rehash to override"},
+	"sum.tofu_mismatch":          {zh: "校验失败: %s 的 %s 与本地记录不一致（记录 %s，实际 %s）；确需覆盖用 --force-rehash", en: "verification failed: %s %s differs from the local record (recorded %s, actual %s); use --force-rehash to override"},
+	"sum.no_source":              {zh: "校验失败: 拿不到 %s 的校验和（所有源都不可用）；确认风险后可加 --insecure", en: "verification failed: no checksum source for %s is reachable; add --insecure only after accepting the risk"},
+	"sum.sources_conflict":       {zh: "校验失败: %s 的校验和源之间不一致（%s）——可能是镜像被污染，也可能是上游重新发布了产物；确认来源可信后可加 --insecure", en: "verification failed: checksum sources disagree for %s (%s) -- either a poisoned mirror or an upstream re-release; add --insecure only if you trust the source"},
+	"sum.sources_conflict_match": {zh: "校验失败: %s 的校验和源之间不一致（%s；产物与其中 %s… 一致）——可能是镜像被污染，也可能是上游重新发布了产物；确认来源可信后可加 --insecure", en: "verification failed: checksum sources disagree for %s (%s; the artifact matches %s...) -- either a poisoned mirror or an upstream re-release; add --insecure only if you trust the source"},
+	"sum.sources_conflict_none":  {zh: "校验失败: %s 的校验和源之间不一致（%s；产物与任何源都不一致）——可能是镜像被污染，也可能是上游重新发布了产物；确认来源可信后可加 --insecure", en: "verification failed: checksum sources disagree for %s (%s; the artifact matches no source) -- either a poisoned mirror or an upstream re-release; add --insecure only if you trust the source"},
+	"sum.mismatch":               {zh: "校验失败: %s 的产物 %s 不符（期望 %s，实际 %s）；产物可能被篡改或损坏", en: "verification failed: %s artifact %s mismatch (want %s, got %s); the artifact may be tampered with or corrupted"},
 	// verify 事件的 msg（1.8：内部只给码，CLI 渲染）
 	"sum.republish_note":   {zh: "上游重新发布了同一版本的产物（同源 %s 已更新，其它源还是旧摘要），按 weak 接受", en: "upstream republished the same version (same-origin %s has the new digest, others still hold the old one); accepted as weak"},
 	"sum.inline_invalid":   {zh: "校验失败: 索引里的 sha256 格式非法: %q", en: "verification failed: malformed sha256 in the index: %q"},
@@ -58,9 +60,10 @@ var codeTable = map[string]codeText{
 	"spec.engines_invalid": {zh: "engines 范围 %q 无法解析: %v", en: "cannot parse engines range %q: %v"},
 
 	// ── internal/companion：npm 伴生包 ──
-	"companion.not_in_registry":      {zh: "registry 里没有 npm@%s（`pk list --available` 可看可用版本）", en: "npm@%s is not in the registry (see `pk list --available`)"},
-	"companion.engines_incompatible": {zh: "npm@%s 要求 node %s，与当前 node %s 不兼容%s", en: "npm@%s requires node %s, incompatible with the current node %s%s"},
-	"companion.engines_unparsable":   {zh: "npm@%s 的 engines.node 无法解析: %v", en: "cannot parse engines.node for npm@%s: %v"},
+	"companion.not_in_registry":             {zh: "registry 里没有 npm@%s（`pk list --available` 可看可用版本）", en: "npm@%s is not in the registry (see `pk list --available`)"},
+	"companion.engines_incompatible":        {zh: "npm@%s 要求 node %s，与当前 node %s 不兼容", en: "npm@%s requires node %s, incompatible with the current node %s"},
+	"companion.engines_incompatible_capped": {zh: "npm@%s 要求 node %s，与当前 node %s 不兼容；该 node 可用的 npm 上限 = %s", en: "npm@%s requires node %s, incompatible with the current node %s; the newest npm this node can run is %s"},
+	"companion.engines_unparsable":          {zh: "npm@%s 的 engines.node 无法解析: %v", en: "cannot parse engines.node for npm@%s: %v"},
 
 	// ── internal/paths：根目录与原子落盘 ──
 	"path.home_unresolved":  {zh: "解析用户主目录失败: %v", en: "cannot resolve the home directory: %v"},
@@ -107,23 +110,40 @@ var codeTable = map[string]codeText{
 	"archive.place":              {zh: "新目录落盘失败（已回滚旧版本）: %v", en: "cannot place the new directory (old version rolled back): %v"},
 
 	// ── internal/fetch：网络与落盘 ──
-	"fetch.offline":            {zh: "离线模式下禁止访问网络", en: "network access is disabled in offline mode"},
-	"fetch.too_many_redirects": {zh: "重定向次数过多", en: "too many redirects"},
-	"fetch.downgrade_redirect": {zh: "拒绝 https → %s 的降级重定向（%s）", en: "refusing an https -> %s downgrade redirect (%s)"},
-	"fetch.request":            {zh: "构造请求失败: %v", en: "cannot build the request: %v"},
-	"fetch.body_read":          {zh: "读取响应体失败: %v", en: "cannot read the response body: %v"},
-	"fetch.index_timeout":      {zh: "索引拉取超时或被取消（%s，上限 %s）: %v", en: "index fetch timed out or was cancelled (%s, limit %s): %v"},
-	"fetch.mkdir":              {zh: "创建下载目录失败: %v", en: "cannot create the download directory: %v"},
-	"fetch.persist":            {zh: "落盘 %q 失败: %v", en: "cannot persist %q: %v"},
-	"fetch.resume_range":       {zh: "续传校验失败：Content-Range %q 与本地记录不一致，已作废重下", en: "resume check failed: Content-Range %q does not match the local record, discarding and restarting"},
-	"fetch.resume_invalid":     {zh: "续传位置无效（HTTP 416），已作废", en: "invalid resume offset (HTTP 416), discarded"},
-	"fetch.http_status":        {zh: "下载 %q 失败：HTTP %d", en: "download %q failed: HTTP %d"},
-	"fetch.part_open":          {zh: "打开临时文件失败: %v", en: "cannot open the temporary file: %v"},
-	"fetch.interrupted":        {zh: "下载中断（已保留 %d 字节待续传）: %v", en: "download interrupted (%d bytes kept for resume): %v"},
-	"fetch.write":              {zh: "写入失败: %v", en: "write failed: %v"},
-	"fetch.size_mismatch":      {zh: "产物大小不符：期望 %d 字节，实得 %d", en: "artifact size mismatch: want %d bytes, got %d"},
-	"fetch.network":            {zh: "网络请求失败: %v", en: "network request failed: %v"},
-	"fetch.shard_short":        {zh: "第 %d-%d 字节只拿到 %d 字节", en: "shard %d-%d returned only %d bytes"},
+	"fetch.offline": {zh: "离线模式下禁止访问网络", en: "network access is disabled in offline mode"},
+
+	// ── 哨兵错误自己的码（errors.Is 的身份不带参数；这两条是兜底文案）──
+	"archive.sentinel_no_single":              {zh: "单文件布局的归档里应有且只有一个文件", en: "a single-file layout archive must contain exactly one file"},
+	"companion.sentinel_not_in_registry":      {zh: "registry 里没有该版本", en: "that version is not in the registry"},
+	"companion.sentinel_engines_incompatible": {zh: "engines 不兼容", en: "engines are incompatible"},
+	"install.sentinel_not_installed":          {zh: "还没装", en: "not installed"},
+	"install.sentinel_requires_missing":       {zh: "缺少前置工具", en: "missing prerequisite"},
+	"install.sentinel_frozen_mismatch":        {zh: "锁与清单不一致", en: "lock and manifest disagree"},
+	"install.sentinel_companion_ceiling":      {zh: "伴生包上限不匹配", en: "companion ceiling mismatch"},
+	"install.sentinel_network":                {zh: "网络失败", en: "network failure"},
+	"store.ledger_duplicate":                  {zh: "台账有重复记录: %s", en: "duplicate ledger entry: %s"},
+	"store.ledger_fields_missing":             {zh: "台账存在缺少 tool/version 的记录", en: "a ledger entry is missing tool/version"},
+	"store.ledger_no_path":                    {zh: "%s 缺少 path", en: "%s has no path"},
+	"store.ledger_dir_gone":                   {zh: "%s 的目录不存在: %s", en: "the directory for %s does not exist: %s"},
+	"store.sentinel_locked":                   {zh: "另一个 pk 正在运行（state/lock 被占用）", en: "another pk is running (state/lock is held)"},
+	"verify.sentinel_signature":               {zh: "签名校验失败", en: "signature check failed"},
+	"verify.sentinel_checksum":                {zh: "校验失败", en: "checksum check failed"},
+	"fetch.too_many_redirects":                {zh: "重定向次数过多", en: "too many redirects"},
+	"fetch.downgrade_redirect":                {zh: "拒绝 https → %s 的降级重定向（%s）", en: "refusing an https -> %s downgrade redirect (%s)"},
+	"fetch.request":                           {zh: "构造请求失败: %v", en: "cannot build the request: %v"},
+	"fetch.body_read":                         {zh: "读取响应体失败: %v", en: "cannot read the response body: %v"},
+	"fetch.index_timeout":                     {zh: "索引拉取超时或被取消（%s，上限 %s）: %v", en: "index fetch timed out or was cancelled (%s, limit %s): %v"},
+	"fetch.mkdir":                             {zh: "创建下载目录失败: %v", en: "cannot create the download directory: %v"},
+	"fetch.persist":                           {zh: "落盘 %q 失败: %v", en: "cannot persist %q: %v"},
+	"fetch.resume_range":                      {zh: "续传校验失败：Content-Range %q 与本地记录不一致，已作废重下", en: "resume check failed: Content-Range %q does not match the local record, discarding and restarting"},
+	"fetch.resume_invalid":                    {zh: "续传位置无效（HTTP 416），已作废", en: "invalid resume offset (HTTP 416), discarded"},
+	"fetch.http_status":                       {zh: "下载 %q 失败：HTTP %d", en: "download %q failed: HTTP %d"},
+	"fetch.part_open":                         {zh: "打开临时文件失败: %v", en: "cannot open the temporary file: %v"},
+	"fetch.interrupted":                       {zh: "下载中断（已保留 %d 字节待续传）: %v", en: "download interrupted (%d bytes kept for resume): %v"},
+	"fetch.write":                             {zh: "写入失败: %v", en: "write failed: %v"},
+	"fetch.size_mismatch":                     {zh: "产物大小不符：期望 %d 字节，实得 %d", en: "artifact size mismatch: want %d bytes, got %d"},
+	"fetch.network":                           {zh: "网络请求失败: %v", en: "network request failed: %v"},
+	"fetch.shard_short":                       {zh: "第 %d-%d 字节只拿到 %d 字节", en: "shard %d-%d returned only %d bytes"},
 
 	// ── internal/store：台账/配置/锁 ──
 	"store.ledger_load":      {zh: "读取台账失败: %v", en: "cannot read the ledger: %v"},
@@ -257,7 +277,11 @@ var codeTable = map[string]codeText{
 	"index.empty":                   {zh: "%s 的索引是空的（镜像异常？）", en: "the index for %s is empty (mirror anomaly?)"},
 	"index.no_lts":                  {zh: "%s 没有标记 LTS 的版本（镜像可能未同步）", en: "%s has no LTS-tagged version (the mirror may be out of sync)"},
 	"index.no_stable":               {zh: "%s 索引里没有稳定版本", en: "%s has no stable version in the index"},
+	"json.encode":                   {zh: "序列化 JSON 失败: %v", en: "cannot encode JSON: %v"},
+	"provider.external_conflict":    {zh: "%s 已由先加载的清单定义，外部清单被忽略", en: "%s is already defined by an earlier manifest; the external one is ignored"},
 	"index.no_match":                {zh: "%s 没有满足 %q 的版本%s", en: "%s has no version matching %q%s"},
+	"index.no_match_latest":         {zh: "；当前索引最新为 v%s，可用 `pk install %s@%s` 或 `pk mirror use default`", en: "; the index's newest is v%s, try `pk install %s@%s` or `pk mirror use default`"},
+	"index.no_match_stale":          {zh: "；当前索引最新为 v%s（来自过期缓存，镜像可能未同步），可用 `pk install %s@%s` 或 `pk mirror use default`", en: "; the index's newest is v%s (from a stale cache, the mirror may be behind), try `pk install %s@%s` or `pk mirror use default`"},
 	"index.kind_unknown":            {zh: "未知索引形态 %q", en: "unknown index kind %q"},
 	"index.not_array":               {zh: "%s 不是 JSON 数组（%v）", en: "%s is not a JSON array (%v)"},
 	"index.no_version_dirs":         {zh: "目录列举里没有版本目录", en: "the directory listing has no version directories"},
@@ -297,7 +321,19 @@ func Text(err error) string {
 			}
 			// 模板比参数多一个 %v 时，把 Cause 补在最后：`sum.known_corrupt` / `path.mkdir` 这类
 			// 模板的最后一个占位符就是"底层错误"，调用点不必再手动塞一遍。
-			args := ce.Args
+			// 参数里允许放"编码错误"：内部包拼不出的半句话（如"当前索引最新为 vX"）
+			// 用 coded.New 作为参数递上来，这里按当前语言渲染，避免内部包自己写中文。
+			args := make([]any, len(ce.Args))
+			for i, a := range ce.Args {
+				if e, ok := a.(error); ok && e != nil {
+					args[i] = Text(e)
+					continue
+				}
+				args[i] = a
+			}
+			if len(args) == 0 {
+				args = ce.Args
+			}
 			if need := verbCount(tpl); need > len(args) && ce.Cause != nil {
 				// Cause 本身也是编码错误时递归渲染（否则外层模板里会漏出 `store.config_parse(...)` 这种机器串）
 				var tail any = ce.Cause
