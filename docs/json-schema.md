@@ -179,6 +179,7 @@ GUI（作为 CLI 的可视化补充，走子进程 + `--json`）只需要：读 
 | `LEDGER_RECOVERED` | warn | 主台账坏，已用 `.bak` 恢复 |
 | `LEDGER_INCONSISTENT` | error | 台账记录的目录不存在等 |
 | `CONFIG_BROKEN` | error | `config.toml` 解析失败 |
+| `ENV_BACKUP_LOOSE` | warn | `~/.npmrc.pk.bak` / shell rc 的 `.pk.bak` 权限宽于 0600（老版本 pk 留的，里面可能有 npm token）；`detail.advice` 给可直接执行的 `chmod 600` |
 | `TRUST_KEYS` / `TRUST_KEYS_UNCONFIGURED` | info | 内置发布签名公钥的条数 / 为空（自己构建的正常，官方发布版应带 1-2 把） |
 | `MIRROR_PROFILE_INVALID` | error | 档位名非法 |
 | `MIRROR_UNREACHABLE` | error | `--probe` 下索引源不可达（`detail.advice` 给换档建议） |

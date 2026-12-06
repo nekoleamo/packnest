@@ -249,8 +249,8 @@ func WriteManagedBlock(path, content string) error {
 		return coded.Wrap(err, CodeRead, path)
 	}
 	if len(existing) > 0 {
-		// 先备份（只留一份，反复写不堆垃圾）
-		if err := os.WriteFile(path+".pk.bak", existing, 0o644); err != nil {
+		// 先备份（只留一份，反复写不堆垃圾）。权限跟原文件：rc 可能是 0600。
+		if err := paths.WriteBackup(path+".pk.bak", existing, path); err != nil {
 			return coded.Wrap(err, CodeBackup, path)
 		}
 	}
@@ -321,7 +321,8 @@ func RemoveManagedBlock(path string) error {
 		return nil
 	}
 	cleaned := text[:start] + strings.TrimPrefix(text[start+end+len(ManagedEnd):], "\n")
-	return os.WriteFile(path, []byte(cleaned), 0o644)
+	// 同 WriteManagedBlock：必须原子写且保留原权限（rc 常是 0600）。
+	return paths.WriteAtomicMode(path, []byte(cleaned), 0)
 }
 
 // Path 列表的解析/比较（Windows 注册表 Path 用 ";" 分隔）。
@@ -386,6 +387,29 @@ func WriteTargets(rcFlag string, sh Shell, goosName, home string, getenv func(st
 		return WindowsProfilePaths(home, getenv)
 	}
 	return []string{RCFileFor(sh, goosName, home, getenv("SHELL"))}
+}
+
+// LooseBackupCandidates 列出 pk 可能留下的用户配置备份：`~/.npmrc.pk.bak` 与 shell rc 的 `.pk.bak`。
+//
+// doctor 逐个查权限：老版本 pk 用 0644 复制 0600 的配置，同机其他用户就能读到其中的
+// npm token / 私有源凭据。改代码只影响新备份，老机器上的残留必须由 doctor 抓出来。
+func LooseBackupCandidates(home, goosName string, getenv func(string) string) []string {
+	seen := map[string]bool{}
+	out := make([]string, 0, 4)
+	add := func(p string) {
+		if p == "" || seen[p] {
+			return
+		}
+		seen[p] = true
+		out = append(out, p)
+	}
+	add(filepath.Join(home, ".npmrc.pk.bak"))
+	if sh, err := ParseShell(DetectShellFor(goosName, getenv)); err == nil {
+		for _, rc := range WriteTargets("", sh, goosName, home, getenv) {
+			add(rc + ".pk.bak")
+		}
+	}
+	return out
 }
 
 // DetectShell 从 $SHELL 猜方言（PowerShell 由 --shell 显式给）。

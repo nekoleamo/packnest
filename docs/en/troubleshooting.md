@@ -134,6 +134,24 @@ echo "${npm_config_prefer_offline:-<unset>}"   # expect <unset>
 Editing `true` to `false` in your rc by hand is **temporary**: the next `pk env --write` / `pk doctor --fix`
 regenerates the whole block from the default table.
 
+## 2.8 Backups widen a token-bearing config to 0644 (fixed in 1.9.3)
+
+**Symptom**: `pk doctor` reports `ENV_BACKUP_LOOSE`, or `ls -l ~/.npmrc.pk.bak` shows `-rw-r--r--`.
+**Cause**: `pk env --write` / `pk mirror write` on 1.9.2 and earlier copied the backup with mode 0644, while
+`~/.npmrc` often holds `//registry.npmjs.org/:_authToken=...` and is itself 0600 — so the backup handed the
+credential to every local user. Since 1.9.3 the backup follows the original file's mode (0600 stays 0600).
+
+**Three steps for older machines**:
+
+```bash
+pk doctor --json | grep -o 'chmod 600 [^"]*'    # 1) list the backups to tighten
+chmod 600 ~/.npmrc.pk.bak ~/.zshrc.pk.bak       # 2) run each one (paths come from step 1)
+rm ~/.npmrc.pk.bak                              # 3) or just delete the backup
+```
+
+On a shared machine, or if the backup was ever picked up by a sync client / backup tool, **rotate** the
+corresponding token in your registry.
+
 ## 3. The three global-package warnings
 
 | Code | Meaning | Fix |
@@ -216,7 +234,7 @@ sets from the user Path registry value, so no dangling entry is left behind.
 | `archive.too_large` | the archive expands past the **4 GiB** budget (poisoned or absurd artifact); pk stops writing and removes the partial file | switch mirror (`pk mirror use default`) or version; report it if the source is trusted |
 | `archive.bin_not_found` | the primary command (first `layout.bins` entry) is missing from the extracted tree. Since 1.9.2 this is a hard error (it used to be skipped silently, leaving "install succeeded but no `node`") | usually a stale manifest `layout`: fix it per `docs/providers.md`, or upgrade pk |
 | Very deep paths (Windows) | during extraction, paths beyond 240 characters get the `\\?\` prefix automatically, so npm's nested `node_modules` no longer hit the 260 limit | nothing; `pk which` and `--json` still report plain paths (no prefix) |
-| `pk env --write` / `pk mirror write` interrupted | rc files and `.npmrc` are written **atomically** (temp file in the same directory + rename), so no half-written file is left; the original mode (e.g. `0600` on `.npmrc`) is preserved | just run it again |
+| `pk env --write` / `pk mirror write` interrupted | rc files and `.npmrc` are written **atomically** (temp file in the same directory + rename), so no half-written file is left; the original mode (e.g. `0600` on `.npmrc`) is preserved, and the `.pk.bak` backup follows it too (since 1.9.3) | just run it again |
 | cache evicted right after use | the `state/cache.json` read-modify-write is now locked, so parallel installs no longer overwrite each other's LRU entry | nothing |
 
 ## 6. Full rollback

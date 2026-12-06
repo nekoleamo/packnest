@@ -334,7 +334,7 @@ func (a *app) mirrorWrite(args []string) int {
 		return a.fail(err)
 	}
 	if len(existing) > 0 {
-		if err := os.WriteFile(path+".pk.bak", existing, 0o644); err != nil {
+		if err := paths.WriteBackup(path+".pk.bak", existing, path); err != nil {
 			return a.fail(errT(tr("备份 %s 失败: %w", "failed to back up %s: %w"), path, err))
 		}
 	}

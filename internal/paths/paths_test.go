@@ -240,6 +240,41 @@ func TestWriteAtomicMode(t *testing.T) {
 	}
 }
 
+// TestWriteBackup：备份权限跟源文件走，源文件不存在时 0600（绝不能 0644）。
+func TestWriteBackup(t *testing.T) {
+	dir := t.TempDir()
+	src := filepath.Join(dir, ".npmrc")
+	if err := os.WriteFile(src, []byte("//r/:_authToken=x\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	bak := src + ".pk.bak"
+	if err := WriteBackup(bak, []byte("//r/:_authToken=x\n"), src); err != nil {
+		t.Fatalf("WriteBackup: %v", err)
+	}
+	if fi, err := os.Stat(bak); err != nil || fi.Mode().Perm() != 0o600 {
+		t.Fatalf("备份权限应跟随源文件 0600，实际 %v %v", fi.Mode().Perm(), err)
+	}
+	// 源文件不存在（被删了才想起备份）：收紧到 0600 而不是 0644
+	gone := filepath.Join(dir, ".zshrc")
+	if err := WriteBackup(gone+".pk.bak", []byte("x\n"), gone); err != nil {
+		t.Fatal(err)
+	}
+	if fi, err := os.Stat(gone + ".pk.bak"); err != nil || fi.Mode().Perm() != 0o600 {
+		t.Fatalf("源文件不存在时备份应是 0600，实际 %v %v", fi.Mode().Perm(), err)
+	}
+	// 已存在的 0644 旧备份会被收紧（rename 覆盖，而不是保留旧权限）
+	loose := filepath.Join(dir, ".bashrc.pk.bak")
+	if err := os.WriteFile(loose, []byte("old\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := WriteBackup(loose, []byte("new\n"), src); err != nil {
+		t.Fatal(err)
+	}
+	if fi, err := os.Stat(loose); err != nil || fi.Mode().Perm() != 0o600 {
+		t.Fatalf("旧 0644 备份应被收紧成 0600，实际 %v %v", fi.Mode().Perm(), err)
+	}
+}
+
 // TestLongPath：Windows 长路径前缀化（纯字符串逻辑，任何平台可测）。
 // 只有"真的碰文件系统"时才该加前缀：`--json` 输出、shim 内容、PATH 里出现 `\\?\` 都是 bug。
 func TestLongPath(t *testing.T) {

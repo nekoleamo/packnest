@@ -174,6 +174,23 @@ echo "${npm_config_prefer_offline:-<unset>}"   # 期望 <unset>
 
 手工在 rc 里把 `true` 改成 `false` 是**临时态**：下次 `pk env --write` / `pk doctor --fix` 会按默认表重写整个块。
 
+## 2.8 备份文件把 token 放宽成 0644（1.9.3 修）
+
+**现象**：`pk doctor` 报 `ENV_BACKUP_LOOSE`，或 `ls -l ~/.npmrc.pk.bak` 看到 `-rw-r--r--`。
+**原因**：1.9.2 及更早的 `pk env --write` / `pk mirror write` 用 0644 复制备份，而 `~/.npmrc` 里常有
+`//registry.npmjs.org/:_authToken=...`、原件本身就是 0600 —— 备份反而把凭据降权成同机所有用户可读。
+1.9.3 起备份权限跟随原文件（原件 0600，备份就是 0600）。
+
+**老机器三步收拾**：
+
+```bash
+pk doctor --json | grep -o 'chmod 600 [^"]*'    # 1) 列出要收紧的备份
+chmod 600 ~/.npmrc.pk.bak ~/.zshrc.pk.bak       # 2) 逐条照做（路径以第 1 步输出为准）
+rm ~/.npmrc.pk.bak                              # 3) 不需要这份备份就直接删
+```
+
+多人共用的机器、或备份曾被同步盘 / 备份工具带走过，顺手在 registry 侧把对应 token **轮换一次**。
+
 ## 3. 全局包（`npm i -g`）相关的三个告警
 
 | 码 | 含义 | 处置 |
@@ -247,7 +264,7 @@ Remove-Item "$env:LOCALAPPDATA\packnest\bin" -ErrorAction SilentlyContinue   # �
 | `archive.too_large` | 归档解压后总量超过 **4 GiB**（投毒、或者镜像给了一个异常大的归档），pk 拒绝继续写并删掉半成品 | 换镜像档（`pk mirror use default`）或换版本；确认来源可信再反馈 |
 | `archive.bin_not_found` | 装完了但在解压树里找不到**主命令**（`layout.bins` 的第一个）。1.9.2 起这是硬错误（以前静默跳过，于是"装成功但没有 `node`"） | 多半是清单的 `layout` 过时：对照 `docs/providers.md` 改，或升级 pk |
 | 路径特别深（Windows） | 解压阶段对超过 240 字符的路径自动加 `\\?\` 前缀，npm 的 `node_modules` 层层嵌套不再撞 260 上限 | 无需操作；`pk which` / `--json` 里仍是普通路径（没有前缀） |
-| `pk env --write` / `pk mirror write` 中途被打断 | rc 与 `.npmrc` 改成**原子写**（同目录临时文件 + rename），不会再留半截文件；原文件权限（如 `.npmrc` 的 0600）保持不变 | 重跑一次即可 |
+| `pk env --write` / `pk mirror write` 中途被打断 | rc 与 `.npmrc` 改成**原子写**（同目录临时文件 + rename），不会再留半截文件；原文件权限（如 `.npmrc` 的 0600）保持不变，备份 `.pk.bak` 也跟随原文件权限（1.9.3 起） | 重跑一次即可 |
 | 装第二个工具时提示缓存被清 | `state/cache.json` 的读改写已加锁（并行安装不再互相覆盖 LRU 记录） | 无需操作 |
 
 ## 6. 想彻底回滚

@@ -76,6 +76,21 @@ func (a *app) cmdDoctor(args []string) int {
 		add(jsonout.SeverityErr, "CONFIG_BROKEN", a.cfgErr.Error(), map[string]any{"path": a.paths.Config()})
 	}
 
+	// 1d. 备份文件权限：老版本 pk 用 0644 复制 0600 的 .npmrc / rc（里面有 token）。
+	// 改代码只管新备份，老机器上的 0644 残留得靠这里抓出来并给可执行的 chmod。
+	if home, err := os.UserHomeDir(); err == nil {
+		for _, bak := range env.LooseBackupCandidates(home, goos(), os.Getenv) {
+			fi, err := os.Stat(bak)
+			if err != nil || fi.Mode().Perm()&0o044 == 0 {
+				continue
+			}
+			perm := fi.Mode().Perm()
+			add(jsonout.SeverityWarn, "ENV_BACKUP_LOOSE",
+				fmt.Sprintf(tr("%s 是 %04o：这份备份里可能有 npm token，同机其他用户可读", "%s is %04o: this backup may hold npm tokens readable by other local users"), bak, perm),
+				map[string]any{"path": bak, "mode": fmt.Sprintf("%04o", perm), "advice": "chmod 600 " + bak})
+		}
+	}
+
 	// 2. 镜像档
 	if _, err := mirror.Get(a.cfg.Mirror); err != nil {
 		add(jsonout.SeverityErr, "MIRROR_PROFILE_INVALID", err.Error(), map[string]any{"profile": a.cfg.Mirror})
@@ -293,16 +308,29 @@ func (a *app) cmdDoctor(args []string) int {
 	return jsonout.ExitOK
 }
 
-// fixIssues 只修能安全自愈的两类：PATH 托管块（复用 `pk env --write`）与 pk/packnest 入口。
-// 其余问题（锁、镜像不可达、台账损坏等）绝不自动改。
+// fixIssues 只修能安全自愈的三类：PATH 托管块（复用 `pk env --write`）、pk/packnest 入口、
+// 以及我们自己写下的 `.pk.bak` 备份的权限。其余问题（锁、镜像不可达、台账损坏等）绝不自动改。
 func (a *app) fixIssues(issues []jsonout.Issue) []string {
 	needPath, needShim, done := false, false, []string{}
+	var looseBak []string
 	for _, is := range issues {
 		switch is.Code {
 		case "PATH_ORDER", "PATH_MISSING":
 			needPath = true
 		case "SHIM_MISSING", "SHIM_BROKEN", "SHIM_ALIAS_MISMATCH":
 			needShim = true
+		case "ENV_BACKUP_LOOSE":
+			if p, ok := is.Detail["path"].(string); ok {
+				looseBak = append(looseBak, p)
+			}
+		}
+	}
+	// 备份是我们自己写下的文件，收紧权限不会改任何用户配置
+	for _, p := range looseBak {
+		if err := os.Chmod(p, 0o600); err != nil {
+			done = append(done, tr("收紧备份权限失败: ", "failed to tighten the backup mode: ")+p+": "+err.Error())
+		} else {
+			done = append(done, fmt.Sprintf(tr("把备份 %s 收紧到 0600", "tightened backup %s to 0600"), p))
 		}
 	}
 	if needShim {

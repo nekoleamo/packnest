@@ -217,6 +217,35 @@ func TestRemoveManagedBlockLeavesNoBlankLine(t *testing.T) {
 	}
 }
 
+// TestLooseBackupCandidates：doctor 要能把老版本 pk 留下的备份全找出来（posix / windows 两套）。
+func TestLooseBackupCandidates(t *testing.T) {
+	posix := LooseBackupCandidates("/home/u", "darwin", func(k string) string {
+		if k == "SHELL" {
+			return "/bin/zsh"
+		}
+		return ""
+	})
+	want := []string{"/home/u/.npmrc.pk.bak", "/home/u/.zshrc.pk.bak"}
+	if strings.Join(posix, ",") != strings.Join(want, ",") {
+		t.Fatalf("posix 候选 = %v，期望 %v", posix, want)
+	}
+	// Windows 上 PowerShell 5.1 与 7 互不读对方 profile：候选要全给。
+	win := LooseBackupCandidates(`C:\Users\u`, "windows", func(k string) string {
+		if k == "USERPROFILE" {
+			return `C:\Users\u`
+		}
+		return ""
+	})
+	if len(win) < 3 {
+		t.Fatalf("windows 候选 = %v（至少要 .npmrc + 两个 profile）", win)
+	}
+	for _, p := range win {
+		if !strings.HasSuffix(p, ".pk.bak") {
+			t.Fatalf("候选不是备份文件: %q", p)
+		}
+	}
+}
+
 func TestCorepackHomeFollowsCache(t *testing.T) {
 	p, err := paths.New("/root")
 	if err != nil {

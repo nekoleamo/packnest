@@ -69,6 +69,43 @@ func writeFakeLedger(t *testing.T, root, tool, version string) {
 	}
 }
 
+// TestAcceptance_SEC_BackupLooseWarn：老机器上残留的 0644 备份要被 doctor 抓出来，
+// 并给可直接执行的 chmod；收紧后不再报（改代码只管新备份，残留靠这条兜）。
+func TestAcceptance_SEC_BackupLooseWarn(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	bak := filepath.Join(home, ".npmrc.pk.bak")
+	if err := os.WriteFile(bak, []byte("//r/:_authToken=x\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+	code, out, _ := execCLI(t, "--root", root, "--json", "doctor")
+	if code != 0 {
+		t.Fatalf("ENV_BACKUP_LOOSE 是 warn，不该让 doctor 非 0: %d\n%s", code, out)
+	}
+	if !strings.Contains(out, "ENV_BACKUP_LOOSE") || !strings.Contains(out, "chmod 600") {
+		t.Fatalf("应报 ENV_BACKUP_LOOSE 并给 chmod 建议:\n%s", out)
+	}
+	// 收紧之后不再报（doctor 不能被自己的建议重复烦到）
+	if err := os.Chmod(bak, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, out2, _ := execCLI(t, "--root", root, "--json", "doctor"); strings.Contains(out2, "ENV_BACKUP_LOOSE") {
+		t.Fatalf("0600 的备份不该再报:\n%s", out2)
+	}
+	// --fix 能自己收拾（备份是 pk 写的文件，收紧它不改用户配置）
+	if err := os.Chmod(bak, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, out3, _ := execCLI(t, "--root", root, "--json", "doctor", "--fix"); !strings.Contains(out3, "tightened backup") && !strings.Contains(out3, "收紧到 0600") {
+		t.Fatalf("--fix 应把备份收紧到 0600:\n%s", out3)
+	}
+	if fi, err := os.Stat(bak); err != nil || fi.Mode().Perm() != 0o600 {
+		t.Fatalf("--fix 后备份权限应是 0600，实际 %v %v", fi.Mode().Perm(), err)
+	}
+}
+
 // TestDoctorNewCodes_1_2：1.2 新增的三个问题码（同步盘根目录 / 台账 schema 过新 / 双名入口不一致）。
 func TestDoctorNewCodes_1_2(t *testing.T) {
 	// ① PK_ROOT 在云同步目录里

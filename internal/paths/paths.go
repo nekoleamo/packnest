@@ -258,3 +258,13 @@ func WriteAtomicMode(path string, data []byte, mode os.FileMode) error {
 	}
 	return nil
 }
+
+// WriteBackup 写用户配置的备份（`<path>.pk.bak`）：权限跟随源文件，源文件不存在时 0600。
+// `.npmrc` / shell rc 常是 0600 且带 `_authToken`，用 0644 复制备份等于把凭据降权给同机其他用户。
+func WriteBackup(dst string, data []byte, srcPath string) error {
+	mode := os.FileMode(0o600)
+	if fi, err := os.Stat(srcPath); err == nil {
+		mode = fi.Mode().Perm()
+	}
+	return WriteAtomicMode(dst, data, mode)
+}
