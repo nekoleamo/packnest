@@ -1,3 +1,5 @@
+// langcheck:ignore-file 测试夹具：这里的汉字只出现在 t.Fatalf 的失败信息里，
+// 永远不进产品输出（testkit 不被 cmd/ 或 internal 的非测试代码引用）。
 package testkit
 
 import (

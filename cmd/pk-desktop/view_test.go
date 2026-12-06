@@ -281,12 +281,17 @@ func TestAcceptance_GUI6_I18nComplete(t *testing.T) {
 		{"settings", "Settings"},
 		{"versions", "Versions"},
 	}
+	// 设置页除了标题，还有一条只在英文下才看得出来的硬断言（原用例守的就是它）
+	extra := map[string]string{"settings": "Launch at login"}
 	for _, p := range pages {
 		g.page = p.id
 		g.loaded = true
 		tr.Frame()
 		if !tr.HasText(p.title) {
 			t.Fatalf("%s 页英文标题缺失（要 %q）: %v", p.id, p.title, tr.Texts())
+		}
+		if want := extra[p.id]; want != "" && !tr.HasText(want) {
+			t.Fatalf("%s 页缺少英文 %q: %v", p.id, want, tr.Texts())
 		}
 		for _, txt := range tr.Texts() {
 			if rest := strip(txt); hasHanRune(rest) {

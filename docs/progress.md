@@ -2496,5 +2496,14 @@ PATH 提示在 `--quiet` 下也会打印 —— `TestInstallQuiet` 当场红。�
 逐页断言"英文标题在、界面文案里没有汉字"；夹具/`pk --json` 自带的中文（镜像档 display、doctor 的 msg、
 语言切换器上的「中文」）走白名单 —— 对应 1.8 方案 A 的"数据不翻译"口径。
 
-剩余 90 条都在 `internal/*`（install 28 / mirror 12 / testkit 11 / env 9 / store 6 / verify 5 / …），
-按任务卡 P6 的规矩走"错误码 + 参数"进 `present/codes.go`，下一片处理。
+剩余 79 条都在 `internal/*`（install 28 / mirror 12 / env 9 / store 6 / verify 5 / provider 4 / selfupdate 4 /
+fetch 3 / companion 3 / 其它 5），按任务卡 P6 的规矩走"错误码 + 参数"进 `present/codes.go`，下一片处理。
+其中 `internal/testkit` 的 11 条已显式 `ignore-file` 归零：它们是 `t.Fatalf` 的失败信息，永远不进产品输出。
+
+**下一片的分诊（下一轮照这个做，别重新分）**：剩下的 79 条分三类 ——
+① 哨兵错误的 `errors.New("中文")`（`archive.ErrNoSingle` / `companion.ErrNotInRegistry` / `fetch.ErrOffline` /
+`verify.ErrChecksum` / `store.ErrLocked` 等）：它们只当 `errors.Is` 的身份用，人读文案已经由 `coded.Wrap` 的码表渲染，
+**先逐条确认没有裸 `err.Error()` 落到输出**，再决定是归零写法还是显式 ignore；
+② `Issue.Message` / hint 拼接（`internal/env/globals.go` ×4、`provider/index.go` ×3、`store/store.go` ×4）：
+这些是 doctor 的问题文案，要按"问题码 + 参数"进 `docs/json-schema.md` 的码表（`make codes` 会校验）；
+③ 日志类（`selfupdate` ×3、`companion` 的"上限 ="提示）：走 ignore 并写理由。
