@@ -1,0 +1,21 @@
+{
+  "_说明": "项目级覆盖（wf-sync 只补缺键，已有值以你为准）。roles.<键>.model 会覆盖全局模型；gate 是 argv 数组。",
+  "gate": [
+    "make",
+    "check"
+  ],
+  "allowRemote": true,
+  "flags": [],
+  "roles": {},
+  "staticChecks": [
+    {
+      "name": "go-vet",
+      "cmd": [
+        "bash",
+        "-lc",
+        "cd cmd/pk-desktop && go vet ./..."
+      ],
+      "timeout": 180
+    }
+  ]
+}

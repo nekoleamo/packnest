@@ -41,3 +41,14 @@ secrets.env
 
 # GUI 的 scoop 清单由 scripts/gen-manifests.sh 在发版时生成（含真实 hash，平时不存在）
 /packaging/scoop/packnest-desktop.json
+
+# wf 工作流产物（本机状态/报告/告警，不进库）
+.pi/wf/out/
+.pi/wf/state.json
+.pi/wf/ALERT.md
+.pi/wf/TODO.md
+.pi/wf.json.bak-*
+.pi/wf/LATEST.md
+.pi/wf/tasks/
+.pi/wf/reviewed.jsonl
+.pi/wf/gate-cache.json
