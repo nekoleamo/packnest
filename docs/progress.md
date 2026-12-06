@@ -2626,3 +2626,14 @@ present 逐行渲染）、upgrade 的 `Skipped` 4（`UpgradeItem.Skipped` 是 `-
 
 真机那五项仍要人跑：窗口真的开、托盘图标真的在、IME 中文真的输得进去 —— 这三件没有可信的自动化环境。
 跑完把结论按模板追加到同文件「记录」段即可，我这边不需要再改代码。
+
+## 修一个真 bug（2026-12-06）：`TestCLIInstallForceRehashFlag` 有隐藏外网依赖
+
+`make check` 本轮中途红了一次，日志指向 `cmd/pk/main_test.go` 的 `TestCLIInstallForceRehashFlag`：
+它只把 node 的三个源指到 `testkit` 假镜像，**没指伴生 npm 的源** → 真的去 `registry.npmmirror.com`
+下 `npm-12.2.3.tgz`。本机代理开着时它侥幸过，代理一关就退 3 —— 违反硬约束 #6（`go test ./...` 零外网），
+而且是"门禁绿不绿取决于本机代理"这种最坏的形态。
+
+修法：补 `PK_MIRROR_NPM_INDEX` / `PK_MIRROR_NPM_ARTIFACT` 指到假源（与 `m6_test.go`、`main_test.go` 其它用例一致）。
+**顺带做了一次全量验证**：`env -u HTTPS_PROXY -u HTTP_PROXY … go test ./... -count=1` 全绿，
+证明现在整套单元测试在彻底断外网的条件下也能过（这条以后可以当"零外网"的复核手段）。

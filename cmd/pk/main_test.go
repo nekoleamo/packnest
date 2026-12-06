@@ -502,6 +502,10 @@ func TestCLIInstallChecksumFailure(t *testing.T) {
 	t.Setenv("PK_MIRROR_NODE_INDEX", fm.Server.URL+"/node/index.json")
 	t.Setenv("PK_MIRROR_NODE_ARTIFACT", fm.Server.URL+"/node/v{version}/node-v{version}-{platform}.{ext}")
 	t.Setenv("PK_MIRROR_NODE_CHECKSUM", fm.Server.URL+"/node/v{version}/SHASUMS256.txt")
+	// 伴生 npm 也要指到假源：否则这条用例会真的去 registry.npmmirror.com 下 npm
+	// （2026-12-06 实测：本机代理关掉后它退 3，暴露了隐藏的外网依赖 —— 硬约束#6 要求零外网）
+	t.Setenv("PK_MIRROR_NPM_INDEX", fm.Server.URL+"/npm")
+	t.Setenv("PK_MIRROR_NPM_ARTIFACT", fm.Server.URL+"/npm/-/npm-{version}.tgz")
 	root := t.TempDir()
 	code, _, errOut := execCLI(t, "--root", root, "install", "node@22.99.99")
 	if code != 4 {
@@ -926,6 +930,10 @@ func TestCLIInstallForceRehashFlag(t *testing.T) {
 	t.Setenv("PK_MIRROR_NODE_INDEX", fm.Server.URL+"/node/index.json")
 	t.Setenv("PK_MIRROR_NODE_ARTIFACT", fm.Server.URL+"/node/v{version}/node-v{version}-{platform}.{ext}")
 	t.Setenv("PK_MIRROR_NODE_CHECKSUM", fm.Server.URL+"/node/v{version}/SHASUMS256.txt")
+	// 伴生 npm 也要指到假源：否则这条用例会真的去 registry.npmmirror.com 下 npm
+	// （2026-12-06 实测：本机代理关掉后它退 3，暴露了隐藏的外网依赖 —— 硬约束#6 要求零外网）
+	t.Setenv("PK_MIRROR_NPM_INDEX", fm.Server.URL+"/npm")
+	t.Setenv("PK_MIRROR_NPM_ARTIFACT", fm.Server.URL+"/npm/-/npm-{version}.tgz")
 	root := t.TempDir()
 
 	// 先正常装一次，拿到真实 TOFU 记录，再把它改脏（模拟上游重新发布）。
