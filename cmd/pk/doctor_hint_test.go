@@ -146,7 +146,7 @@ func TestAcceptance_SEC_BackupLooseSymlinkSkipped(t *testing.T) {
 	if _, out, _ := execCLI(t, "--root", root, "--json", "doctor"); strings.Contains(out, "ENV_BACKUP_LOOSE") {
 		t.Fatalf("软链不该当成 pk 的备份来报:\n%s", out)
 	}
-	if _, out, _ := execCLI(t, "--root", root, "--json", "doctor", "--fix"); strings.Contains(out, "tightened backup") {
+	if _, out, _ := execCLI(t, "--root", root, "--json", "doctor", "--fix"); strings.Contains(out, "tightened backup") || strings.Contains(out, "收紧到 0600") {
 		t.Fatalf("--fix 不该去收紧软链:\n%s", out)
 	}
 	if fi, err := os.Stat(victim); err != nil || fi.Mode().Perm() != 0o644 {
