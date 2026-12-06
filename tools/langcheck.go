@@ -61,17 +61,44 @@ func transFn(call *ast.CallExpr) bool {
 // `g.head(c, "体检", "Doctor", …)`、`g.note(c, "装好 CLI…", "Install the CLI…")`、
 // 以及位置式结构体字面量 `{"installed", "已装工具", "Installed", …}`）。
 // 这是本项目的主约定；没包对的单条汉字仍然会被抓住。
+func strLit(arg ast.Expr) (*ast.BasicLit, bool) {
+	lit, ok := arg.(*ast.BasicLit)
+	if !ok || lit.Kind != token.STRING {
+		return nil, false
+	}
+	return lit, true
+}
+
 func markPairs(args []ast.Expr, inside map[token.Pos]bool) {
-	str := func(arg ast.Expr) (*ast.BasicLit, bool) {
-		lit, ok := arg.(*ast.BasicLit)
-		if !ok || lit.Kind != token.STRING {
-			return nil, false
+	// 键值式元素只在"同名字段 + EN 后缀"时才算一对（`Hint` / `HintEN`）：
+	// 否则 `{Name: "官方源", Registry: "https://…"}` 这种也会被误判成已翻译。
+	keyOf := func(arg ast.Expr) (string, *ast.BasicLit, bool) {
+		kv, ok := arg.(*ast.KeyValueExpr)
+		if !ok {
+			return "", nil, false
 		}
-		return lit, true
+		lit, ok := kv.Value.(*ast.BasicLit)
+		if !ok || lit.Kind != token.STRING {
+			return "", nil, false
+		}
+		id, ok := kv.Key.(*ast.Ident)
+		if !ok {
+			return "", nil, false
+		}
+		return id.Name, lit, true
 	}
 	for i := 0; i+1 < len(args); i++ {
-		a, ok1 := str(args[i])
-		b, ok2 := str(args[i+1])
+		if k1, a, ok := keyOf(args[i]); ok {
+			k2, b, ok2 := keyOf(args[i+1])
+			if ok2 && k2 == k1+"EN" && hasHan(a.Value) && !hasHan(b.Value) {
+				inside[a.Pos()] = true
+				inside[b.Pos()] = true
+				i++
+			}
+			continue
+		}
+		a, ok1 := strLit(args[i])
+		b, ok2 := strLit(args[i+1])
 		if ok1 && ok2 && hasHan(a.Value) && !hasHan(b.Value) {
 			inside[a.Pos()] = true
 			inside[b.Pos()] = true

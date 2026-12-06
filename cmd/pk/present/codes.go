@@ -192,6 +192,7 @@ var codeTable = map[string]codeText{
 	// ── install：事件 msg 的结构化来源（1.8）──
 	"install.mirror_probe":        {zh: "%s (%dms)", en: "%s (%dms)"},
 	"install.mirror_probe_cached": {zh: "%s (%dms, 6h 内探过)", en: "%s (%dms, probed within 6h)"},
+	"install.abort_not_installed": {zh: "%s 未安装：%v", en: "%s was not installed: %v"},
 	"install.abort_batch":         {zh: "本批已放弃（%s）", en: "batch abandoned (%s)"},
 	"install.use_not_confirmed":   {zh: "没有确认安装 %s@%s（加 `--yes` 或在交互终端里确认后重试）", en: "%s@%s was not confirmed for install (add `--yes`, or confirm in an interactive terminal)"},
 
@@ -215,6 +216,7 @@ var codeTable = map[string]codeText{
 	"selfupdate.channel_managed":     {zh: "这个 pk 是 %s 装的，自更新会让包管理器台账失真；请用：%s（确认要强刷可加 `--force`）", en: "this pk was installed by %s; self-updating would desync the package manager ledger. Use: %s (add `--force` to override)"},
 	"install.not_in_ledger":          {zh: "%s@%s 不在台账里；不在台账里的目录只提示不删除（确认后可手动清理）", en: "%s@%s is not in the ledger; directories that are not in the ledger are only reported, never deleted (clean them up manually)"},
 	"install.still_referenced":       {zh: "%s@%s 仍被引用（%s），确需删除加 --force", en: "%s@%s is still referenced (%s); add --force to delete anyway"},
+	"install.path_outside_tools":     {zh: "台账里的路径不在 tools/ 下: %q", en: "the ledger path is outside tools/: %q"},
 	"install.remove_failed":          {zh: "删除 %q 失败（可能仍有进程占用，关掉后重试或用 --force 留残）: %v", en: "cannot delete %q (still in use?); retry after closing it, or use --force and leave the leftovers: %v"},
 	"install.no_versions":            {zh: "%s 没有已装版本（`pk list` 看已装工具）", en: "%s has no installed version (see `pk list`)"},
 	"install.versions_refused":       {zh: "%s 里这些版本仍被引用，未删除（确需删除加 --force）: %s", en: "some versions of %s are still referenced and were kept (add --force to delete anyway): %s"},

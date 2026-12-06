@@ -31,12 +31,15 @@ const (
 	CodeMirrorProbe       = "install.mirror_probe"
 	CodeMirrorProbeCached = "install.mirror_probe_cached"
 	CodeAbortBatch        = "install.abort_batch"
+	CodeAbortNotInstalled = "install.abort_not_installed"
 	// CodeUseNotConfirmed 是 `pk use` 发现目标版本没装、用户（或非交互环境）没确认时给的码。
 	CodeUseNotConfirmed = "install.use_not_confirmed"
 	// 卸载
-	CodeNotInLedger      = "install.not_in_ledger"
-	CodeStillReferenced  = "install.still_referenced"
-	CodeRemoveFailed     = "install.remove_failed"
+	CodeNotInLedger     = "install.not_in_ledger"
+	CodeStillReferenced = "install.still_referenced"
+	CodeRemoveFailed    = "install.remove_failed"
+	// CodePathOutsideTools 是 remove_failed 的原因（台账里的路径越界，拒删）。
+	CodePathOutsideTools = "install.path_outside_tools"
 	CodeNoVersions       = "install.no_versions"
 	CodeVersionsRefused  = "install.versions_refused"
 	CodeShimRemoveFailed = "install.shim_remove"

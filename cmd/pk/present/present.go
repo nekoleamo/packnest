@@ -46,6 +46,7 @@ func SetLang(v string) error {
 	case "en", "en-us", "en_us", "english":
 		langEN = true
 	default:
+		// langcheck:ignore 一行里同时给两种语言（给刚上手的人看）
 		return fmt.Errorf("--lang 只接受 en|zh（得到 %q）; --lang accepts en|zh", v)
 	}
 	return nil

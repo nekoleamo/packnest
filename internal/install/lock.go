@@ -61,6 +61,7 @@ func (l *Lock) Save(dir string) error {
 	if err != nil {
 		return coded.Wrap(err, CodeLockEncode)
 	}
+	// langcheck:ignore 这是写进 pk.lock 文件的注释（产物内容），不是界面文案
 	header := "# 由 pk 生成，请入库（不写 URL：换镜像不影响锁）\n"
 	return store.WriteAtomic(filepath.Join(dir, LockFileName), append([]byte(header), data...))
 }

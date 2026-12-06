@@ -530,7 +530,7 @@ func (i *Installer) abortAll(targets []Target, out []Outcome, preps []*prepared,
 		if preps[k] != nil && preps[k].tmpDir != "" {
 			_ = os.RemoveAll(preps[k].tmpDir)
 		}
-		out[k].Err = &AbortError{Tool: targets[k].Tool, Cause: cause}
+		out[k].Err = coded.Wrap(&AbortError{Tool: targets[k].Tool, Cause: cause}, CodeAbortNotInstalled, targets[k].Tool)
 		i.emit(jsonout.Event{Ev: "abort", Tool: targets[k].Tool,
 			MsgCode: CodeAbortBatch, MsgArgs: []any{cause.Error()}})
 	}
@@ -555,8 +555,10 @@ type AbortError struct {
 	Cause error
 }
 
+// Error 只给日志/调试：用户看到的是 install.abort_not_installed 的模板
+// （创建点用 coded.Wrap 包码，errors.As 仍能拿到 AbortError）。
 func (e *AbortError) Error() string {
-	return fmt.Sprintf("%s 未安装：%v", e.Tool, e.Cause)
+	return e.Tool + ": not installed: " + e.Cause.Error()
 }
 
 func (e *AbortError) Unwrap() error { return e.Cause }

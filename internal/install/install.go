@@ -233,7 +233,7 @@ func (i *Installer) Uninstall(tool, version string, force bool) error {
 		return coded.New(CodeStillReferenced, tool, version, strings.Join(refs, ", "))
 	}
 	if !i.insideTools(in.Path) {
-		return coded.Wrap(fmt.Errorf("台账里的路径不在 tools/ 下: %q", in.Path), CodeRemoveFailed, in.Path)
+		return coded.Wrap(coded.New(CodePathOutsideTools, in.Path), CodeRemoveFailed, in.Path)
 	}
 	if err := removeDirWithRetry(in.Path, 3); err != nil {
 		return coded.Wrap(err, CodeRemoveFailed, in.Path)
@@ -283,7 +283,7 @@ func (i *Installer) UninstallTool(tool string, force bool) ([]string, error) {
 			continue
 		}
 		if !i.insideTools(in.Path) {
-			return removed, coded.Wrap(fmt.Errorf("台账里的路径不在 tools/ 下: %q", in.Path), CodeRemoveFailed, in.Path)
+			return removed, coded.Wrap(coded.New(CodePathOutsideTools, in.Path), CodeRemoveFailed, in.Path)
 		}
 		if err := removeDirWithRetry(in.Path, 3); err != nil {
 			return removed, coded.Wrap(err, CodeRemoveFailed, in.Path)

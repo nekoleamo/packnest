@@ -285,8 +285,10 @@ func verifyLockedSHA(archivePath, want string) error {
 // InstallChannel 说明"这个 pk 二进制是怎么装进来的" —— 不同渠道要用不同的命令才能删干净。
 type InstallChannel struct {
 	Name string // brew / npm / scoop / script-posix / script-windows / manual
-	Hint string // 给用户照抄的命令
-	Dir  string // 已知的安装目录（来自 state/install.json）
+	Hint string // 给用户照抄的命令（含中文注解；进 --json 的 channel_hint 契约字段）
+	// HintEN 是给人读输出用的英文版（json:"-"：不动 --json 契约，同 mirror 的 DisplayEN）。
+	HintEN string `json:"-"`
+	Dir    string // 已知的安装目录（来自 state/install.json）
 }
 
 // 渠道识别：pk 自己是怎么装进来的（纯函数，`pk uninstall --all` 与 GUI 共用）。
@@ -294,7 +296,7 @@ type InstallChannel struct {
 // SelfRemoveHint 生成"删掉 pk 自己"的命令（按平台）。
 func SelfRemoveHint(dir, goos string) string {
 	if goos == "windows" {
-		return `Remove-Item -Recurse -Force "` + dir + `"   （在该目录下的 pk.exe 被占用时先关掉所有窗口）`
+		return `Remove-Item -Recurse -Force "` + dir + `"   （在该目录下的 pk.exe 被占用时先关掉所有窗口）` // langcheck:ignore 命令+中文注解，英文版见 HintEN
 	}
 	return "rm -f " + filepath.Join(dir, "pk") + " " + filepath.Join(dir, "packnest")
 }
@@ -315,11 +317,17 @@ func DetectInstallChannel(exePath, goos string) InstallChannel {
 	case strings.Contains(p, "/scoop/apps/packnest/"):
 		return InstallChannel{Name: "scoop", Hint: "scoop uninstall packnest && scoop bucket rm nekoleamo"}
 	case goos == "windows" && strings.Contains(p, "/packnest/bin/"):
-		return InstallChannel{Name: "script-windows", Hint: `删除 "%LOCALAPPDATA%\packnest\bin"（pk env --unset 会把 PATH 项一并去掉）`}
+		return InstallChannel{Name: "script-windows",
+			Hint:   `删除 "%LOCALAPPDATA%\packnest\bin"（pk env --unset 会把 PATH 项一并去掉）`,
+			HintEN: `remove "%LOCALAPPDATA%\packnest\bin" (pk env --unset also drops the PATH entry)`}
 	case goos != "windows" && (strings.Contains(p, "/.local/bin/") || strings.Contains(p, "/.packnest/bin/")):
-		return InstallChannel{Name: "script-posix", Hint: "rm -f ~/.local/bin/pk ~/.local/bin/packnest（若是自托管目录，删对应文件）"}
+		return InstallChannel{Name: "script-posix",
+			Hint:   "rm -f ~/.local/bin/pk ~/.local/bin/packnest（若是自托管目录，删对应文件）",
+			HintEN: "rm -f ~/.local/bin/pk ~/.local/bin/packnest (for a self-hosted dir, delete the file there)"}
 	}
-	return InstallChannel{Name: "manual", Hint: "直接删除这个文件：" + exePath}
+	return InstallChannel{Name: "manual",
+		Hint:   "直接删除这个文件：" + exePath, // langcheck:ignore 拼接式（英文版在 HintEN）
+		HintEN: "delete this file: " + exePath}
 }
 
 // ---------------------------------------------------------------------------

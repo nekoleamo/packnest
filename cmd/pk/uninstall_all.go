@@ -82,7 +82,7 @@ func (a *app) printUninstallPlan(plan install.UninstallPlan, ch install.InstallC
 	} else {
 		fmt.Fprintf(a.out, tr("  · 保留 %s（缓存/台账仍在；要连根删加 --purge）\n", "  · keep %s (cache and ledger stay; add --purge to remove it all)\n"), plan.Root)
 	}
-	fmt.Fprintf(a.out, tr("\npk 二进制本身（%s 渠道）：%s\n", "\nthe pk binary itself (installed via %s): %s\n"), ch.Name, ch.Hint)
+	fmt.Fprintf(a.out, tr("\npk 二进制本身（%s 渠道）：%s\n", "\nthe pk binary itself (installed via %s): %s\n"), ch.Name, hintOf(ch))
 }
 
 // cleanupAfterUninstall 删完运行时之后的收尾：PATH/rc 托管块、Windows 用户 Path 里的安装目录、
@@ -116,7 +116,7 @@ func (a *app) cleanupAfterUninstall(info *store.InstallInfo, ch install.InstallC
 			}
 		} else if !a.json {
 			fmt.Fprintln(a.out, tr("pk 二进制没法自己删（", "the pk binary cannot delete itself (")+msg+tr("），请执行：", "), run:"))
-			fmt.Fprintln(a.out, "  "+ch.Hint)
+			fmt.Fprintln(a.out, "  "+hintOf(ch))
 		}
 	}
 	if purge && !a.json {
@@ -164,7 +164,7 @@ func (a *app) printUninstallResult(removed []string, ch install.InstallChannel, 
 			fmt.Fprintln(a.out, tr("\npk 二进制已经删掉了（同目录下的 pk / packnest 也一并清理）。", "\nthe pk binary has been deleted (pk / packnest in the same dir too)."))
 		}
 	} else {
-		fmt.Fprintf(a.out, tr("\n最后一步 —— 删掉 pk 自己（检测到 %s 渠道）：\n  %s\n", "\nlast step - remove pk itself (installed via %s):\n  %s\n"), ch.Name, ch.Hint)
+		fmt.Fprintf(a.out, tr("\n最后一步 —— 删掉 pk 自己（检测到 %s 渠道）：\n  %s\n", "\nlast step - remove pk itself (installed via %s):\n  %s\n"), ch.Name, hintOf(ch))
 	}
 	if len(failures) > 0 {
 		fmt.Fprintln(a.errOut, tr("\n以下没做成，需手动处理：", "\nnot done, handle manually:"))
@@ -277,4 +277,12 @@ func (a *app) confirmAction(prompt, hintJSON, hintNonTTY string) bool {
 	}
 	fmt.Fprintln(a.out, tr("已取消。", "cancelled."))
 	return false
+}
+
+// hintOf 挑当前语言的"照抄命令"（--json 的 channel_hint 仍用中文原文，不动契约）。
+func hintOf(ch install.InstallChannel) string {
+	if present.LangIsEN() && ch.HintEN != "" {
+		return ch.HintEN
+	}
+	return ch.Hint
 }

@@ -2579,3 +2579,19 @@ verify 共 13 个）。这条顺手修掉一个真 bug：`fetch.ErrOffline` 原�
 
 **剩 39 条**：install 35（lock 的 problems/notes 6、lifecycle 卸载提示与失败 6、upgrade 的 Skipped 4、
 install.go 2、parallel 1、lock 文件头 1，其余为同一行的多段字面量）+ selfupdate 4（升级进度日志）。
+
+## P6 第四片（2026-12-06）：install 大半 + lookpairs 门禁加严，39 → 19
+
+- `install.go` 的两处 `fmt.Errorf("台账里的路径不在 tools/ 下: %q")` 改成子码 `install.path_outside_tools`
+  （外层仍是 `install.remove_failed`，`present.Text` 会递归渲染 Cause）。
+- `parallel.AbortError`：创建点 `coded.Wrap(…, install.abort_not_installed)`，`Error()` 退成调试形式；`errors.As` 照旧。
+- `InstallChannel` 加 `HintEN`（`json:"-"`，不动 `channel_hint` 契约），`pk --lang en uninstall --all` 的
+  "删掉 pk 自己"那条命令说明跟着语言走；`uninstall_all.go` 统一用 `hintOf(ch)` 挑。
+- `pk.lock` 文件头注释（写进产物的内容，不是界面文案）显式 `//langcheck:ignore` 并写明理由。
+- `langcheck` 的"中英成对"规则补上键值式：只有 `X` 与 `XEN` 这种同名字段才算一对，
+  避免 `{Name: "官方源", Registry: "https://…"}` 被误判成已翻译（这条是加严，不是放宽）。
+
+**剩 19 条**：lock 的 `problems`/`notes` 6（都是拼进 `lock.mismatch` 参数的人读句子，要改成 `[]error` 由
+present 逐行渲染）、upgrade 的 `Skipped` 4（`UpgradeItem.Skipped` 是 `--json` 字段，要么加 `SkippedCode`
+要么改类型，得连带改 `cmd_use.go` 的渲染）、selfupdate 的进度日志 4（`opt.log(string)` 回调要换成能带码的形状）、
+以及 lifecycle 的 `Failures` 4（同样是 `--json` 的 `failures` 字段）。
