@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/packnest/packnest/cmd/pk/present"
 	"github.com/packnest/packnest/internal/env"
 	"github.com/packnest/packnest/internal/install"
 	"github.com/packnest/packnest/internal/jsonout"
@@ -264,7 +265,7 @@ func (a *app) confirmAction(prompt, hintJSON, hintNonTTY string) bool {
 		fmt.Fprintln(a.errOut, hintJSON)
 		return false
 	}
-	if !stdinIsTerminal() {
+	if !present.StdinIsTerminal() {
 		fmt.Fprintln(a.errOut, hintNonTTY)
 		return false
 	}

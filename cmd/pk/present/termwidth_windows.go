@@ -1,6 +1,6 @@
 //go:build windows
 
-package main
+package present
 
 import (
 	"os"
@@ -43,8 +43,8 @@ func termWidth() int {
 	return w
 }
 
-// stdinIsTerminal 判断标准输入是不是控制台。
-func stdinIsTerminal() bool {
+// StdinIsTerminal 判断标准输入是不是控制台。
+func StdinIsTerminal() bool {
 	kernel32 := syscall.NewLazyDLL("kernel32.dll")
 	getMode := kernel32.NewProc("GetConsoleMode")
 	h, err := syscall.GetStdHandle(syscall.STD_INPUT_HANDLE)

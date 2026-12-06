@@ -1,6 +1,6 @@
 //go:build !windows
 
-package main
+package present
 
 import (
 	"os"
@@ -26,9 +26,9 @@ func termWidth() int {
 	return int(ws.col)
 }
 
-// stdinIsTerminal 判断标准输入是不是终端。
+// StdinIsTerminal 判断标准输入是不是终端（`pk uninstall --all` 的确认要靠它）。
 // 注意 /dev/null 也是字符设备，所以不能只看 os.ModeCharDevice —— 用 ioctl 才准。
-func stdinIsTerminal() bool {
+func StdinIsTerminal() bool {
 	type winsize struct{ row, col, xpixel, ypixel uint16 }
 	ws := &winsize{}
 	_, _, errno := syscall.Syscall(syscall.SYS_IOCTL, os.Stdin.Fd(),

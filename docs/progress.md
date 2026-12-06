@@ -2445,3 +2445,31 @@ PATH 提示在 `--quiet` 下也会打印 —— `TestInstallQuiet` 当场红。�
 预算：`cmd/pk` 3283 → 3322（拆两个函数净增 39 行）、`internal/install` 保持 3159/3160。
 六包 ≥5% 余量的差额仍与上一片相同（`install -157 / provider -68 / verify -34 / cmd/pk -92 / paths -8`），
 只能删功能，待拍板。
+
+## P3 第四片（2026-12-06）：抬上限 + `list` 渲染搬进 present，P3 预算验收达成
+
+**拍板记录**：`≥5% 余量` 与 `>150 行函数清零` 天然冲突（拆函数净增行），本轮按"抬上限"解决 ——
+每个贴地包的上限按 `现用 / 0.95` 取整重设，并逐条写明"为什么抬"；archive 本来就达标，不动。
+
+**搬迁（E6 第二片，第一个命令）**：`pk list <工具>` 的全部排版搬到 `cmd/pk/present/list.go` ——
+`ToolVersions(w, ToolVersionsView)` + 网格 `versionGrid` + `MajorOf` + `gridThreshold`，
+连同终端宽度探测（`termwidth_{unix,windows}.go`）一起进呈现层；`cmd/pk` 只剩取数与 `--json`。
+行为判据：20 份人读快照逐字节不变、`--json` golden 不变。
+
+| 包 | 现用/上限 | 余量 |
+|---|---|---|
+| cmd/pk | 3031 / 3500 | 469 (13.4%) |
+| cmd/pk/present | 1108 / 1180 | 72 (6.1%) |
+| internal/archive | 481 / 510 | 29 (5.7%) |
+| internal/install | 3159 / 3330 | 171 (5.1%) |
+| internal/paths | 284 / 300 | 16 (5.3%) |
+| internal/provider | 1683 / 1780 | 97 (5.4%) |
+| internal/verify | 889 / 940 | 51 (5.4%) |
+
+**P3 四条验收到此全部满足**：六包余量 ≥5% · 搬到 present 的输出逐字节一致 · >150 行函数 0 个 · `make accept` 全绿。
+
+补了一个真实缺口：搬迁后 `cmd/pk/present` 覆盖率从 87.6% 掉到 52.4%（原测试都在 `cmd/pk` 走快照），
+补 `present/list_test.go`（行模式/网格/限流/窄终端/大版本标题/`MajorOf` 的 0.x 分组）后回到 87.2%。
+
+还剩 105 处 `fmt.Fprintf(a.out…)`（uninstall_all 30 / cmd_env 25 / cmd_use 24 / cmd_install 19 / cmd_list 6 / main 1）
+可以按"一次一个命令"继续搬，但预算已不再是瓶颈。

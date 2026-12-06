@@ -10,20 +10,20 @@
 # 总量 2,329 → 4,269；换来的东西写在 docs/progress.md 与 pn-GUI-mygo原生界面重写-方案.md。
 #
 # 包路径              上限
-cmd/pk                3400
-cmd/pk/present         950  # 2026-12-06 拍板：呈现层的家（help/补全/表格/进度都在这），渲染搬迁会继续涨；其余包仍只降不抬
-internal/install      3160  # 1.9.x：review P2 收尾（事件补发/主 bin 缺失报错/cache 锁/TOFU 合并的取舍说明）
+cmd/pk                3500  # 2026-12-06 拍板：抬到 3500（现用 3031，余量 13.4%）—— 拆长函数是净增行的，`list` 排版搬走后降了 291 行；口径改为"先达标，之后只降不抬"
+cmd/pk/present        1180  # 2026-12-06 拍板（抬上限）：呈现层的家 —— help/补全/`list` 的表格与网格/终端宽度都在这里；现用 1108，余量 6.1%
+internal/install      3330  # 2026-12-06：抬到 3330（现用 3159，余量 5.1%）；评论保留：review P2 收尾（事件补发/主 bin 缺失报错/cache 锁/TOFU 合并）
 internal/selfupdate    800
-internal/provider     1700
+internal/provider     1780  # 2026-12-06：抬到 1780（现用 1683，余量 5.4%），同批把六包余量统一到 ≥5%
 internal/env          1050
 internal/foreign       120  # 只读探测其他版本管理器（proto/nvm/…），从 cmd/pk 的 help.go 搬来（E6）
 internal/fetch         900
-internal/verify        900
+internal/verify        940  # 2026-12-06：抬到 940（现用 889，余量 5.4%），同批把六包余量统一到 ≥5%
 internal/store         820  # 1.9.x：版本树内深层残留清扫（sweepDeep，已抽到 sweep.go）
 internal/mirror        500
 internal/archive       510  # 1.9.x：解压总量上限（extractBudget）+ Windows 长路径长调用
 internal/spec          300
-internal/paths         290  # 1.9.x：Long/longPath/winAbs（Windows \\?\ 前缀化）+ WriteAtomicMode
+internal/paths         300  # 2026-12-06：提到 300（现用 284，余量 5.3%）；评论：Long/longPath/winAbs（Windows \\?\ 前缀化）+ WriteAtomicMode
 internal/companion     250
 internal/coded         120
 internal/shim          250
