@@ -14,7 +14,7 @@
 
 ## 一、下载与安装
 
-产物挂在**独立 tag** `gui-v<版本>` 下（GUI 与 CLI 版本解耦：CLI 是 `v1.9.2` 时 GUI 是 `0.15.0`），
+产物挂在**独立 tag** `gui-v<版本>` 下（GUI 与 CLI 版本解耦：CLI 是 `v1.9.3` 时 GUI 是 `1.0.0`），
 gitee 与 GitHub 的 releases 页各一份：
 
 ```
@@ -32,8 +32,9 @@ macOS 只发 arm64（Apple Silicon）；Intel Mac 需要自己 `make gui-app`（
 首次放行这一步**已实测通过**（ad-hoc 签名 → 被拦 → 隐私与安全性点「仍要打开」→ 正常起窗口并读到 CLI），
 详见 `docs/verify-manual.md` §3。
 
-> **Linux 桌面：1.0 前没有做人工一轮**（口径 §六 兜底，2026-12-06 拍板）。
-> 现状是"**能构建、能测、没人工看过**"：五份产物由 `make gui-cross` 与 CI 交叉编译产出；
+> **Linux 桌面：仍没做人工一轮**（口径 §六 兜底，2026-12-06 拍板）。
+> 1.0.0 的人工五项验证只在 macOS 与 Windows 上跑过（见 `docs/verify-manual.md`「记录」），
+> Linux 的现状是"**能构建、能测、没人工看过**"：五份产物由 `make gui-cross` 与 CI 交叉编译产出；
 > **结构断言只在 `make gui-test` 里跑**（对同配置新编译的产物，`cmd/pk-desktop/acceptance_test.go`），
 > CI 只交叉编译并上传 artifact、不跑断言 —— 断言对象不是 CI 产出的那批字节。
 > 原生界面用 `ui.Tester` 无窗口跑全量验收（`make gui-test`），但**没有 Linux 桌面真机**跑
@@ -59,7 +60,7 @@ iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.ps1 -U
 |---|---|---|
 | 安装脚本（curl / iwr） | ✅ 已提供 | 与 CLI 同一把发布密钥、同一套清单校验；`--skip-verify` 只在拿不到清单时用 |
 | 手动下载 zip | ✅ | 见上面表格；先 `shasum -a 256` 对清单 |
-| Scoop | ✅ 已发布（0.15.0，amd64 + arm64） | `scoop install packnest-desktop`（`depends: packnest`，会先装 CLI）；manifest 带 `shortcuts`（开始菜单），GUI 不进 PATH；未签名 exe 首次启动有 SmartScreen 提示。**清单按 `checksums.txt` 里实有的架构声明**，不写空 hash 的架构 |
+| Scoop | ✅ 已发布（1.0.0，amd64 + arm64） | `scoop install packnest-desktop`（`depends: packnest`，会先装 CLI）；manifest 带 `shortcuts`（开始菜单），GUI 不进 PATH；未签名 exe 首次启动有 SmartScreen 提示。**清单按 `checksums.txt` 里实有的架构声明**，不写空 hash 的架构 |
 | **Homebrew cask** | ❌ **不做** | 产物是 ad-hoc 签名（未公证），过不了 Gatekeeper；而 Homebrew 已移除 `--no-quarantine` 并会禁用过不了检查的 cask。要做 cask 的前提是先买 **Developer ID + 公证（$99/年）**，2026-11-14 拍板**不排期** |
 | winget | ❌ 不做 | 2026-11-11 已放弃 |
 
@@ -69,7 +70,7 @@ iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.ps1 -U
 下载后先 `shasum -a 256 <文件>` 与清单比对，再
 `ssh-keygen -Y verify -f <allowed_signers> -I release@packnest.dev -n pk-release -s checksums.txt.sig < checksums.txt`
 确认清单本身没被镜像站换过。公钥在 `internal/verify/keys/allowed_signers`（与 `pk doctor` 内置的那份同源）。
-核对现成的发布用 `sh scripts/verify-release.sh --gui`（版本取自 `dist/gui/latest`，也可 `--version 0.15.0` 指定）。
+核对现成的发布用 `sh scripts/verify-release.sh --gui`（版本取自 `dist/gui/latest`，也可 `--version 1.0.0` 指定）。
 
 ## 一点五、检查更新（1.9 起，0.12.2 收紧超时）
 

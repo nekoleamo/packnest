@@ -10,7 +10,7 @@
 ## 1. Download and install
 
 Artifacts live under a **separate tag** `gui-v<version>` (the GUI version is independent of the CLI version: the CLI may
-be `v1.9.2` while the GUI is `0.15.0`). Both hosts publish the same three files:
+be `v1.9.3` while the GUI is `1.0.0`). Both hosts publish the same three files:
 
 ```
 https://gitee.com/null_593_5354/packnest/releases/tag/gui-v<version>
@@ -26,8 +26,9 @@ https://github.com/nekoleamo/packnest/releases/tag/gui-v<version>
 macOS ships arm64 only (Apple Silicon); Intel Macs must build it themselves with `make gui-app`.
 The one-time Gatekeeper approval **has been verified** (2026-11-15, GUI 0.11.2 + CLI 1.8.1): blocked → "Open Anyway" in Privacy & Security → the window starts and the CLI is picked up. See `docs/verify-manual.md` §3.
 
-> **Linux desktop: no manual round before 1.0** (the §6 fallback in the 1.0 criteria, decided 2026-12-06).
-> What we have is "**builds, tests, but nobody has looked at it**": the five artifacts come from `make gui-cross`
+> **Linux desktop: still no manual round** (the §6 fallback in the criteria, decided 2026-12-06).
+> The 1.0.0 five-item manual verification only ran on macOS and Windows (see the record section of
+> `docs/verify-manual.md`); Linux is still "**builds, tests, but nobody has looked at it**": the five artifacts come from `make gui-cross`
 > and CI cross-compilation; **the structural assertions only run in `make gui-test`** (against freshly built
 > artifacts of the same configuration, `cmd/pk-desktop/acceptance_test.go`) — CI only cross-compiles and uploads
 > the artifact, it runs no assertions, so the asserted bytes are not the CI-produced ones.
@@ -57,7 +58,7 @@ nothing to open without one**.
 |---|---|---|
 | Install script (curl / iwr) | ✅ available | Same release key and same manifest verification as the CLI; `--skip-verify` only when the manifest is unreachable |
 | Manual zip download | ✅ | See the table above; run `shasum -a 256` against the manifest first |
-| Scoop | ✅ published (0.15.0, amd64 + arm64) | `scoop install packnest-desktop` (`depends: packnest`, so the CLI comes first); the manifest ships `shortcuts` (Start menu) and keeps the GUI off `PATH`; the unsigned exe triggers a SmartScreen prompt on first launch. **The manifest only declares architectures that `checksums.txt` actually has** — never an empty hash |
+| Scoop | ✅ published (1.0.0, amd64 + arm64) | `scoop install packnest-desktop` (`depends: packnest`, so the CLI comes first); the manifest ships `shortcuts` (Start menu) and keeps the GUI off `PATH`; the unsigned exe triggers a SmartScreen prompt on first launch. **The manifest only declares architectures that `checksums.txt` actually has** — never an empty hash |
 | **Homebrew cask** | ❌ **not planned** | The artifact is ad-hoc signed (not notarized) and cannot pass Gatekeeper, and Homebrew removed `--no-quarantine` and disables casks that fail the check. A cask needs a **Developer ID + notarization ($99/yr)** first; decided 2026-11-14 to **not schedule it** |
 | winget | ❌ not planned | Dropped 2026-11-11 |
 
@@ -66,7 +67,7 @@ compare `shasum -a 256 <file>` with the manifest, then
 `ssh-keygen -Y verify -f <allowed_signers> -I release@packnest.dev -n pk-release -s checksums.txt.sig < checksums.txt`
 to prove the manifest itself was not swapped by a mirror. The public key is `internal/verify/keys/allowed_signers`
 (the same one built into `pk doctor`). Verify an existing release with `sh scripts/verify-release.sh --gui`
-(version from `dist/gui/latest`, or pass `--version 0.15.0`).
+(version from `dist/gui/latest`, or pass `--version 1.0.0`).
 
 ## 2. Install the CLI first
 
