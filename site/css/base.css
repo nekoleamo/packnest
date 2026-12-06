@@ -29,6 +29,10 @@ img { max-width: 100%; display: block; }
 
 ::selection { background: var(--brand-tint); }
 
+/* 锚点跳转（skip link、目录、页内链接）落在粘顶胶囊底下：给所有带 id 的目标留出顶屑高度
+   （胶囊 min-height 55 + 上下留白 ≈ 71px，取 90px 留余量）。只影响滚动定位，不影响布局。 */
+[id] { scroll-margin-top: 90px; }
+
 /* ---------- 页面容器 ---------- */
 .page {
   max-width: var(--page-max);

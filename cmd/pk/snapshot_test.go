@@ -226,5 +226,7 @@ func snapCases() []snapCase {
 		{name: "upgrade-help", args: []string{"upgrade", "--help"}},
 		// 升级路径的排版（E6 第二片搬进 present 时用它当硬判据；离线跑，不碰网）
 		{name: "upgrade-dry-run-offline", args: []string{"upgrade", "--dry-run", "--offline"}, seed: seedLedger, windowsUnsafe: true},
+		// 非 dry-run 的失败行：码要经 present.Text 渲染（不能把 install.network(...) 糊上屏）
+		{name: "upgrade-failed-offline", args: []string{"upgrade", "--offline"}, seed: seedLedger, windowsUnsafe: true},
 	}
 }

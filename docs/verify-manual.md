@@ -170,7 +170,9 @@ tasklist | findstr pk-desktop  # Windows，期望空
 ① CI 构建产物齐全（`make gui-cross` 交叉编译五份，结构断言过）；② `PK_GUI_SMOKE=quit` 在有桌面的机器上跑过
 （挂在 CI 或人工各一次）；③ 文档写明「Linux 桌面未做人工一轮，仅 CI 冒烟」。
 
-**当前状态（2026-12-06，已按 ③ 落地）**：①② 只在 mac 上成立（本机交叉编译 + 无窗口验收全绿），
+**当前状态（2026-12-06，已按 ③ 落地）**：① 在 mac 上成立（本机 `make gui-cross` 交叉编译五份产物）；
+② 截至 2026-12-06 只在 mac 本机跑过（GUI 0.15.0，见文末「记录」）；Windows 与 Linux 侧均未执行——
+目前**没有**带桌面的 CI runner，`make gui-test` 的无窗口验收（`ui.Tester` 渲染）**不等于**真窗口退出冒烟，两件事别混用；
 Linux 侧既无桌面又无桌面的 CI runner，所以只做到"构建产物齐全"，
 限制声明已写进 `docs/gui.md` 与 `docs/en/gui.md` 的下载章节（>>> Linux 桌面：1.0 前没有做人工一轮）。
 补跑条件：任一 Linux 桌面机器（GNOME/KDE 均可），装 `libayatana-appindicator3` 后按上表跑五项。
@@ -191,6 +193,15 @@ Linux 侧既无桌面又无桌面的 CI runner，所以只做到"构建产物齐
 - GUI ↔ CLI 的 `--json` 契约：`ci.yml` 的 `gui-contract` job（真 `pk`）
 
 ## 记录
+
+### 2026-12-06 第 3 项（退出流程）✅ · 仅 macOS 本机、非发布产物
+平台/版本：macOS（Apple Silicon）· GUI **0.15.0**（源码 `make gui` 出来的 `bin/pk-desktop`，不是 .app）· CLI 1.9.2
+结果：`PK_GUI_SMOKE=quit ./bin/pk-desktop` → 1.5s 后自己退出，退出码 0，`pgrep -f pk-desktop` 无残留。
+备注：
+- 首跑时退出走的是「5s 兜底强制结束」日志分支：冒烟代码从 goroutine 直接调 `mygo.App.Quit()`，退不掉。
+  已改成 `gui.onMain(quit)` 回到主线程，复跑干净退出（这条修复本身也说明「靠兜底退出」不等于「退出流程通」）；
+- 这条**只覆盖第 3 项的退出流程**，第 1/2/4/5 项（起窗口读版本、装/卸、单实例、IME）仍需按上表人工跑；
+- 0.11.2 那条记录是 Wails 时代的，换壳后的**完整五项**仍待重跑。
 
 ### 2026-11-15 第 3 项 ✅
 平台/版本：macOS（Apple Silicon）· GUI **0.11.2**（`gui-v0.11.2`，ad-hoc 签名）· CLI **1.8.1**

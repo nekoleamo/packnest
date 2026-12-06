@@ -104,8 +104,8 @@ func TestUpgradeBranches(t *testing.T) {
 		if len(items) != 1 {
 			t.Fatalf("应有一条结果: %+v", items)
 		}
-		if items[0].Err == "" {
-			t.Fatalf("装不上应记错误而不是整体失败: %+v", items)
+		if items[0].ErrCoded == nil {
+			t.Fatalf("装不上应记错误码而不是整体失败: %+v", items)
 		}
 	})
 }

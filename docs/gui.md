@@ -33,7 +33,9 @@ macOS 只发 arm64（Apple Silicon）；Intel Mac 需要自己 `make gui-app`（
 详见 `docs/verify-manual.md` §3。
 
 > **Linux 桌面：1.0 前没有做人工一轮**（口径 §六 兜底，2026-12-06 拍板）。
-> 现状是"**能构建、能测、没人工看过**"：五份产物由 `make gui-cross` 与 CI 交叉编译产出并通过结构断言，
+> 现状是"**能构建、能测、没人工看过**"：五份产物由 `make gui-cross` 与 CI 交叉编译产出；
+> **结构断言只在 `make gui-test` 里跑**（对同配置新编译的产物，`cmd/pk-desktop/acceptance_test.go`），
+> CI 只交叉编译并上传 artifact、不跑断言 —— 断言对象不是 CI 产出的那批字节。
 > 原生界面用 `ui.Tester` 无窗口跑全量验收（`make gui-test`），但**没有 Linux 桌面真机**跑
 > `docs/verify-manual.md` §6 的五项（起窗口 / 托盘 / 装卸 / 单实例 / 中文 IME）。
 > 因此 Linux 上以下两条**只有代码级保证**：托盘图标（缺 `libayatana-appindicator3` 时降级为"无托盘、关窗即退"）

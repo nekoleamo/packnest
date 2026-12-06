@@ -108,7 +108,9 @@ func main() {
 		gui.quitGrace = 5 * time.Second
 		go func() {
 			time.Sleep(1500 * time.Millisecond)
-			gui.quit()
+			// 必须回到主线程再退：从 goroutine 直接 mygo.App.Quit() 退不掉，
+			// 冒烟会变成「靠 5s 兜底强制结束」——那就没测到真退出流程。
+			gui.onMain(func() { gui.quit() })
 		}()
 	}
 	mygo.App.SetName("packnest")

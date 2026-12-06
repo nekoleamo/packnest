@@ -2710,7 +2710,8 @@ present 逐行渲染）、upgrade 的 `Skipped` 4（`UpgradeItem.Skipped` 是 `-
 `--json` 的 `items[].error` 形状不变（仍是字符串，cmd 渲染后填）；`UpgradeSummary` 的失败计数同时认 `ErrCoded`。
 
 **硬判据**：新增人读快照 `upgrade-dry-run-offline.txt`（`pk upgrade --dry-run --offline` + 台账夹具），
-22 份快照全绿。行数：`cmd/pk/present` 1108 → 1246，上限 1180 → 1320（写明理由：呈现层是"搬进来的家"，
+外加 `upgrade-failed-offline.txt`（非 dry-run 的失败行：码经 `present.Text` 渲染，屏上不会出现
+`install.network(...)` 这种机器串），22 份快照全绿。行数：`cmd/pk/present` 1108 → 1246，上限 1180 → 1320（写明理由：呈现层是"搬进来的家"，
 搬一次涨一次，换来 `cmd/pk` 的 fmt 从 24 → 13）；`cmd/pk` 3084 / 3500 未动上限。总量 20908。
 
 ## 官网审美/无障碍小项（2026-12-06，任务卡 P4 第二批）

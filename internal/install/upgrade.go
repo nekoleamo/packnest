@@ -86,13 +86,13 @@ func (i *Installer) Upgrade(ctx context.Context, tools []string, dryRun bool) ([
 			continue
 		}
 		if _, err := i.Install(ctx, tool, latest.Version); err != nil {
-			item.Err = err.Error()
+			item.ErrCoded = err // 只给码：文案由 present.Text 渲染，别把 install.network(...) 糊上屏
 			items = append(items, item)
 			continue
 		}
 		// install 不抢已有全局默认（方案 §8.2），升级必须显式切过去，否则"升了但没生效"。
 		if err := i.Activate(tool, latest.Version); err != nil {
-			item.Err = err.Error()
+			item.ErrCoded = err
 			items = append(items, item)
 			continue
 		}

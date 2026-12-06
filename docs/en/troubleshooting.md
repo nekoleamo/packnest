@@ -125,7 +125,8 @@ First decide whether it is **an upstream re-release of the same version** (the a
 checksum changed together):
 
 - `pk install <tool>@<version>` now handles that cross-source split automatically: when the same-host checksum
-  source accepts the new digest while the other sources still hold the old one, the artifact is accepted as `weak`
+  source accepts the new digest while another source's checksum differs from this artifact (usually still the old
+  digest - the condition is "differs", not "is the old one"), the artifact is accepted as `weak`
   and the TOFU table is rewritten; the `verify` event's `msg` in `--json` says why.
 - When only one source disagrees with everyone else it still fails hard (that is what a mirror swapping both the
   artifact and the checksum looks like) - after confirming you trust the source, override once with

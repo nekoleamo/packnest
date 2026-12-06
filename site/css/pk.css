@@ -66,17 +66,22 @@
   margin-bottom: var(--section-gap);
 }
 
-/* mole 的 97px 是给拉丁的；中文只有在 :lang(zh-CN) 下才有 --text-hero-cn（见 tokens-pk.css），
-   英文页没有这几个变量，必须回落到 base.css 的拉丁档（97px / 1.02 / -0.045em）。
-   ⚠️ 这里是"变量兜底"而不是"没做语言分支"：英文页 var(--text-hero-cn) 未定义 → 走第二参数。
-   要改成显式分支也可以，但别把兜底删掉再报"英文页被套了中文字号"。 */
+/* mole 的 97px 是给拉丁的；中文档（`html[lang="zh-CN"]`）用 tokens-pk.css 里的 --text-hero-cn 小一档。
+   ⚠️ 语言分支写成显式两条规则，不靠变量兜底：兜底算出来的值一样，但静态核对看不出"这里做了分语言"，
+   反复被当成漏项报（历史上报过 3 次）。 */
 .hero-split h1 {
   margin: 0 0 20px;
-  font-size: var(--text-hero-cn, var(--text-hero));
-  line-height: var(--hero-leading, 1.02);
-  letter-spacing: var(--hero-tracking, -0.045em);
+  font-size: var(--text-hero);
+  line-height: 1.02;
+  letter-spacing: -0.045em;
   font-weight: 500;
   color: var(--heading);
+}
+/* 中文档：字号小一档、字距放宽、行高抬高（三个变量由 tokens-pk.css 的 :root:lang(zh-CN) 给） */
+html[lang="zh-CN"] .hero-split h1 {
+  font-size: var(--text-hero-cn);
+  line-height: var(--hero-leading);
+  letter-spacing: var(--hero-tracking);
 }
 .hero-split h1 em { font-style: normal; color: var(--brand); }
 
@@ -130,8 +135,9 @@
 .install--wide { grid-column: span 2; }
 @media (max-width: 560px) {
   .install--wide { grid-column: auto; }
-  /* 触屏上 26px 的药丸按钮太小（推荐 ≥40px）：放大到 40px 并放宽内边距 */
-  .lang, .theme-toggle { height: 40px; min-width: 40px; padding: 0 12px; font-size: 13px; }
+  /* 触屏上 26px 的药丸按钮太小（推荐 ≥40px）：只抬高度，**不加宽**。
+     顶屑在 390px 就满了（见下面第 6 条实测），加 min-width/加横向内边距会把药丸挤出胶囊。 */
+  .lang, .theme-toggle { height: 40px; padding: 0 9px; font-size: 13px; }
 }
 
 .install {

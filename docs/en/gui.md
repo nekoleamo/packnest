@@ -28,7 +28,10 @@ The one-time Gatekeeper approval **has been verified** (2026-11-15, GUI 0.11.2 +
 
 > **Linux desktop: no manual round before 1.0** (the §6 fallback in the 1.0 criteria, decided 2026-12-06).
 > What we have is "**builds, tests, but nobody has looked at it**": the five artifacts come from `make gui-cross`
-> and CI cross-compilation with structural assertions, and the native UI runs the whole acceptance suite
+> and CI cross-compilation; **the structural assertions only run in `make gui-test`** (against freshly built
+> artifacts of the same configuration, `cmd/pk-desktop/acceptance_test.go`) — CI only cross-compiles and uploads
+> the artifact, it runs no assertions, so the asserted bytes are not the CI-produced ones.
+> The native UI also runs the whole acceptance suite
 > headlessly through `ui.Tester` (`make gui-test`) — but there is **no Linux desktop machine** to run the five
 > checks in `docs/verify-manual.md` §6 (window / tray / install-uninstall / single instance / Chinese IME).
 > On Linux these two therefore have **code-level guarantees only**: the tray icon (degrades to "no tray, closing
