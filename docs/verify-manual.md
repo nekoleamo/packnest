@@ -75,8 +75,9 @@ pk doctor --globals                             # 期望：没有 GLOBAL_* warn
 
 ```bash
 # 从发布页下载 GUI（gui-v*，只发 Apple Silicon）
-curl -LO https://gitee.com/null_593_5354/packnest/releases/download/gui-v0.14.0/packnest-desktop_0.14.0_darwin_arm64.app.zip
-unzip -q packnest-desktop_0.14.0_darwin_arm64.app.zip
+VER=$(cat scripts/latest-gui)          # 版本号只认这一处（make sync 盯着它，别手写死）
+curl -LO "https://gitee.com/null_593_5354/packnest/releases/download/gui-v${VER}/packnest-desktop_${VER}_darwin_arm64.app.zip"
+unzip -q "packnest-desktop_${VER}_darwin_arm64.app.zip"
 spctl -a -vvv -t exec packnest.app ; echo "退出码=$?"   # 期望：rejected（ad-hoc）
 open packnest.app                                      # 期望：弹"无法验证开发者" → 系统设置里放行 → 再次 open 能起窗口
 ```

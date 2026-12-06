@@ -145,14 +145,15 @@ html[data-theme="light"] { color-scheme: light; }
    mole 的 97px + -0.045em 是给拉丁设计的；中文方块字同参数会撞字。
    这里不动 token，只在本页覆盖标题的两条属性。
    ============================================================ */
-:root {
+:root:lang(zh-CN) {
   --text-hero-cn: 64px;     /* 中文 h1：约等于 97px 拉丁的视觉重量 */
   --hero-tracking: -0.02em; /* 中文不能再压，-0.02 已经是极限 */
   --hero-leading: 1.12;
 }
+/* 只在中文页覆盖：英文页走 base.css 的 --text-hero（97px 拉丁档） */
 @media (max-width: 880px) {
-  :root { --text-hero-cn: 52px; }
+  :root:lang(zh-CN) { --text-hero-cn: 52px; }
 }
 @media (max-width: 480px) {
-  :root { --text-hero-cn: 38px; }
+  :root:lang(zh-CN) { --text-hero-cn: 38px; }
 }

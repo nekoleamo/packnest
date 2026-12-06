@@ -127,7 +127,9 @@ make verify-release                                     # 远端有 .sig 就一�
   `400 验证失败：文件大小已超出仓库附件配额：1 GB`，而 GUI 只占其中一小部分）。满了按这个顺序腾：
   ① `sh scripts/release-gui.sh --prune-only --prune 3`（删最旧 `gui-v*`，gitee + GitHub 一起，腾 ~50MB）；
   ② 还不够就只能清更老的 `v1.x` release —— 附件挂在 tag 上，删掉的那些版本从此装不到，
-  所以**别把这件事留到发版当天**；③ 腾完重跑 `sh scripts/release-gitee.sh`（本机是同一批产物，字节一致，跳过/覆盖都安全）。
+  所以**别把这件事留到发版当天**；③ 腾完重跑 `sh scripts/release-gitee.sh`：同名附件**不会被替换**（见上一条），
+  这里之所以安全，是因为本机还是同一批产物、字节一致 —— "线上已存在"就等于"已经是正确的字节"。
+  反过来，腾完**别**再跑 `make release`：重建会换掉 sha256，而旧附件仍挂在 release 上，线上就对不上了。
 
 ## 五、Homebrew tap / Scoop bucket
 

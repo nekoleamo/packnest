@@ -8,7 +8,7 @@
 |---|---|---|---|
 | **M0** | 骨架：module、9 命令、provider 加载、镜像探测、testkit 假镜像、L1 单测 | ✅ 完成（2026-11-10） | `M0_ProviderLoad` ✅ · `M0_MirrorProbe` ✅ · `M0_DoctorNoPanic` ✅ · `M0_DualNameConsistent` ✅ |
 | **M1** | node + 伴生 npm：解压层 · 校验+TOFU · 版本索引 · 伴生反查 · 安装编排 · 真卸载 | ✅ 完成（2026-11-10，含真网实测） | `M1_NpmCompanion` ✅ · `_NpmPinConflict` ✅ · `_PatchLevelBoundary` ✅ · `_OfflineFromCache` ✅ · `_ShimLatency` ✅ · `_UninstallClean` ✅ · `_WindowsAtomicReplace` ✅ · `_WindowsZipNoSymlink` ✅ · `_FailureMatrix`（90 格）✅ |
-| **M2** | pnpm / bun / deno | ✅ 完成（2026-11-10，含真网实测） | `M2_PnpmRequiresNode` ✅ · `_SingleFileLayout` ✅ · `_ThreePlatformSmoke` ✅ · `_OfficialUnreachable`（5 工具）✅ |
+| **M2** | pnpm / bun（deno 已于 0.8.0 移除，provider 只剩 6 个） | ✅ 完成（2026-11-10，含真网实测） | `M2_PnpmRequiresNode` ✅ · `_SingleFileLayout` ✅ · `_ThreePlatformSmoke` ✅ · `_OfficialUnreachable`（5 工具）✅ |
 | **M3** | go + python | ✅ 完成（2026-11-10，含真网实测） | `M3_GoNoDoubleDownload` ✅ · `_PythonNoCompile` ✅ · `_PbsDirectoryIndex` ✅ |
 | **M4** | 台账/引用计数/GC/全局包/启动清扫 | ✅ 完成（2026-11-10，含真网实测） | `M4_GcZeroRef` ✅ · `_LedgerRecover` ✅ · `_FrozenMismatchExitCode` ✅ · `_CtrlCNoPartial` ✅ · `_GlobalSurvivesNodeSwitch` ✅ · `_GlobalBinNoReshim` ✅ · `_NativeGlobalDetect` ✅ · `_StartupSweep` ✅ · `_CacheMax` ✅ | `M4_GcZeroRef` / `_LedgerRecover` / `_FrozenMismatchExitCode` / `_CtrlCNoPartial` / `_GlobalSurvivesNodeSwitch` / `_GlobalBinNoReshim` / `_NativeGlobalDetect` / `_StartupSweep` |
 | **M5** | CLI 收口（doctor 全量、`--json` 冻结、6 平台产物、分发） | ✅ 完成（2026-11-10） | 见下方 CLI-DONE 10 条 | §12.2 的 10 条 CLI-DONE |
@@ -945,7 +945,7 @@ Windows 侧核查（无 Windows 机器，靠静态+构建期）：PE 头 `subsys
 - 动效只加两处：切页自下方 6 DIP 消融（120ms，`Position` 单开，尺寸不跟着动）、侧栏 150↔120 平滑收放；toast 与确认框用 mygo 原生动效，不重复造。
 - **窄窗响应式**（本轮真正的“界面优化”）：已装页六列从写死像素（64/92/148/68/48）改成 `Grow` 权重 + 最小宽，`大小` 右对齐；`<620` 收掉侧栏改用顶栏页下拉，`780–620` 侧栏先收到 120；窄窗下顶栏让出 CLI 版本与路径，避免控件被挤成 0 宽。
 
-**验收**：`_GUI13_NarrowLayout`（新增：宽窗有侧栏 / 窄窗没侧栏但正文还在且没被压扁 / 顶栏「刷新」仍可见）、`_GUI8_ThemeContrast`、`_GUI5_LayoutNotCollapsed` 全绿；`go test -race ./...` 26 passed；`make gui-cross` 五份产物全成（`CGO_ENABLED=0`）；`make loc` 通过（`cmd/pk-desktop` 2,743 → 2,950，预算 2800 → 3050）。
+**验收**：`_GUI13_NarrowLayout`（新增：宽窗有侧栏 / 窄窗没侧栏但正文还在且没被压扁 / 顶栏「刷新」仍可见）、`_GUI8_ThemeContrast`、`_GUI5_LayoutNotCollapsed` 全绿；`go test -race ./...` 26 passed；`make gui-cross` 五份产物全成（`CGO_ENABLED=0`）；`make loc` 通过（`cmd/pk-desktop` 2,743 → 2,961，预算 2800 → 3050）。
 
 **没做/没验**：真窗口截图（本机 `screencapture` 无屏幕录制权限），视觉核对改用 `ui.Tester.Image()` 导出的 PNG（浅/深/窄窗各一张）；Windows WebView 无关（本界面无 webview），但**Windows/Linux 真机外观未看`。
 
@@ -2357,3 +2357,32 @@ P3 剩余（未做）：渲染搬迁（`cmd/pk` 仍有 72 处 `fmt.Fprintf(a.out
 `printVersionGrid` / `firstLine` / `majorOf`）、拆 5 个超长函数（cmdDoctor 286 / listToolVersions 201 /
 cmdInstall 191 / cmdEnv 175 / uninstallAll 137 / parallel.prepare 131），以及 install / provider / verify /
 paths / cmd/pk 五个包的 ≥5% 余量（合计还要砍约 379 行，只能删代码，需先定砍什么）。
+
+## P4 第一批（2026-12-06）：四类"会让用户装到旧版/文档自相矛盾"的缺陷
+
+**审查台账里最后 4 条**（`cmd/pk-desktop` 的 3 条 + progress 数字 1 条）与**版本指针/官网**那一批：
+
+- `page_update.go`：删掉重复且不可达的 `case g.upd.GUI.Restart:`（前一个 case 已吃掉这个条件）。
+- `view_theme.go` 的"非活动选中 <3 就认不出"从注释变成测试：`TestAcceptance_GUI8_ThemeContrast` 加
+  `{非活动选中/背景, th.InactiveAccent, th.Background, 3}`（浅深各一条）。实测两档都过。
+- `view.go` 的 `pagePicker`：当前页不在导航里（`versions` 页只能从安装页跳进来）时触发器**是空的**，
+  看起来像界面坏了、也找不到回其他页的路。改成回落成页面自己的标题（`pageLabel`），
+  新增 `TestGUINarrowPickerOnUnlistedPage`（断言「可选版本」在窄窗里出现两次：页内标题 + 触发器；
+  去掉修复后这条立刻红）。
+- `docs/progress.md` 的 0.15 验收行：`cmd/pk-desktop` 2,743 → 2,950 改成实际 **2,961**。
+- `scripts/verify-release.sh --gui`：补 `scripts/latest-gui == VER` 断言（GUI 自更新的**唯一**版本源；
+  0.14.0 的指针就是这样在库里存了两周）。本地用 `--base file://$PWD/dist/gui` 验过两侧：
+  指针一致 → 5 个产物全 OK；把 `scripts/latest-gui` 改成 0.0.0 → 退 1 并指出指针过期。
+- `docs/verify-manual.md`：GUI 手工验收那段的下载命令原来写死 `gui-v0.14.0`，
+  改成读 `scripts/latest-gui`（版本号只留一处）。
+- `docs/publishing.md`：「同名不会被替换」与「跳过/覆盖都安全」自相矛盾，后者改成
+  "不会被替换（见上一条）；安全的前提是本机还是同一批产物"，并写明腾完配额后**别**再跑 `make release`。
+- 官网（main 上的新 site/）：
+  - `<main id="content">` 地标两页都补上（原来是 0）；
+  - hero 的中文标题档（`--text-hero-cn` / `--hero-tracking` / `--hero-leading`）从裸 `:root` 收紧到
+    `:root:lang(zh-CN)`，`pk.css` 的 `.hero-split h1` 用 `var(--text-hero-cn, var(--text-hero))` +
+    `1.02` / `-0.045em` 回落 —— 在此之前**英文页的 hero 是 64px/中文档**（拉丁档 97px）；
+  - 页脚列标题 `h4` → `h3`（section 的 `h2` 之后直接跳 `h4` 是跳级），CSS 选择器同步。
+- 口径纠偏：`docs/progress.md` 里程碑表 M2 还列着 deno（0.8.0 已移除，provider 是 6 个）。
+
+验证：`make check` 14 项全绿（2m20s）· `make accept` 全绿 · `make site` 两页 `<main>`×1 / `h3`×9 / `h4`×0。

@@ -352,6 +352,9 @@ func TestAcceptance_GUI8_ThemeContrast(t *testing.T) {
 			{"次要文字/卡片", th.TextMuted, th.Surface, 4.5},
 			{"强调色上的字/强调色", th.AccentText, th.Accent, 4.5},
 			{"强调色/背景（UI 部件）", th.Accent, th.Background, 3},
+			// 非活动窗口里的选中态：view_theme.go 那条注释写着 "<3 就认不出选的是谁"，
+			// 所以这里必须有测试钉住，否则改配色时没人会想起来量它。
+			{"非活动选中/背景（UI 部件）", th.InactiveAccent, th.Background, 3},
 			{"徽标字/徽标底", th.Text, th.SurfacePressed, 4.5},
 		}
 		for _, p := range pairs {
@@ -623,6 +626,27 @@ func TestAcceptance_GUI12_PrefsSchemaForwardCompat(t *testing.T) {
 
 func TestMain(m *testing.M) {
 	os.Exit(m.Run())
+}
+
+// TestGUINarrowPickerOnUnlistedPage：窄窗顶栏的页下拉在"不在导航里的页"（versions）上
+// 不能是空触发器 —— 空白下拉框看起来像界面坏了，用户也就找不到回其他页的路。
+func TestGUINarrowPickerOnUnlistedPage(t *testing.T) {
+	g, _ := testGUI(t)
+	g.page = "versions"
+	narrow := ui.NewTester(g.view, 560, 820)
+	narrow.Frame()
+	narrow.Frame()
+	narrow.Frame()
+	// 页内标题本来就有一个「可选版本」，下拉触发器上要再有一个 —— 只有 1 个说明是空触发器。
+	n := 0
+	for _, txt := range narrow.Texts() {
+		if txt == "可选版本" {
+			n++
+		}
+	}
+	if n < 2 {
+		t.Fatalf("窄窗在 versions 页时下拉触发器是空的（只找到 %d 个「可选版本」）：%v", n, narrow.Texts())
+	}
 }
 
 // TestAcceptance_GUI13_NarrowLayout 守窄窗：侧栏必须整条收掉、内容不能跟着一起被收。

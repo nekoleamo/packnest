@@ -66,12 +66,13 @@
   margin-bottom: var(--section-gap);
 }
 
-/* mole 的 97px 是给拉丁的，中文落到 64px（见 tokens-pk.css） */
+/* mole 的 97px 是给拉丁的；中文只有在 :lang(zh-CN) 下才有 --text-hero-cn（见 tokens-pk.css），
+   英文页没有这几个变量，必须回落到 base.css 的拉丁档（97px / 1.02 / -0.045em）。 */
 .hero-split h1 {
   margin: 0 0 20px;
-  font-size: var(--text-hero-cn);
-  line-height: var(--hero-leading);
-  letter-spacing: var(--hero-tracking);
+  font-size: var(--text-hero-cn, var(--text-hero));
+  line-height: var(--hero-leading, 1.02);
+  letter-spacing: var(--hero-tracking, -0.045em);
   font-weight: 500;
   color: var(--heading);
 }

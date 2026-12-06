@@ -103,9 +103,9 @@ while read -r want file; do
   fi
 done < "$SUMS"
 
-# scripts/latest 是安装脚本在 gitee API 不可用时的版本来源：必须与本次发布一致，
-# 否则用户跑 `curl … | sh` 会拿到"版本号指向一个不存在的产物"或旧版本。
-# （只对 CLI 版本有意义：GUI 有自己的 gui-v<版本> tag，不参与这条兜底）
+# 版本指针必须与本次发布一致：scripts/latest 是安装脚本在 gitee API 不可用时的版本来源，
+# scripts/latest-gui 是 GUI 自更新的唯一版本来源（`pk-desktop` 启动时读它算"已发布"）。
+# 指针过期时用户会拿到"指向不存在的 tag"或旧版本 —— 0.14.0 的指针就这样在库里存了两周。
 if [ "$GUI" = "0" ]; then
   if [ -f scripts/latest ]; then
     pinned=$(tr -d ' \t\r\n' < scripts/latest)
@@ -115,6 +115,17 @@ if [ "$GUI" = "0" ]; then
     fi
   else
     echo "缺少 scripts/latest（安装脚本的兜底版本源）" >&2
+    fail=1
+  fi
+else
+  if [ -f scripts/latest-gui ]; then
+    pinned=$(tr -d ' \t\r\n' < scripts/latest-gui)
+    if [ "$pinned" != "$VER" ]; then
+      echo "scripts/latest-gui = ${pinned}，但核对的是 ${VER}（GUI 自更新只读它，指针过期等于装到旧版）" >&2
+      fail=1
+    fi
+  else
+    echo "缺少 scripts/latest-gui（GUI 自更新的版本源）" >&2
     fail=1
   fi
 fi

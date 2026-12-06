@@ -290,6 +290,11 @@ func (g *gui) pagePicker(c *ui.Context) {
 			pick = labels[i]
 		}
 	}
+	if pick == "" {
+		// 当前页不在导航里（versions 只能从安装页跳进来）：空白下拉框会让人以为界面坏了。
+		// 给触发器一个显示用的页名；选项仍是导航页，一选就跳走。
+		pick = g.pageLabel(g.page)
+	}
 	ui.Select(c, &pick, labels).Width(118)
 	if pick == "" {
 		return
@@ -300,6 +305,16 @@ func (g *gui) pagePicker(c *ui.Context) {
 			return
 		}
 	}
+}
+
+// pageLabel 返回某页当前语言的标题（不在导航里的页也要有显示文案）。
+func (g *gui) pageLabel(id string) string {
+	for _, p := range pages {
+		if p.id == id {
+			return g.t(p.zh, p.en)
+		}
+	}
+	return id
 }
 
 // navPages 是“画在导航里”的那几页（versions 只能从安装页跳进来，不进导航）。

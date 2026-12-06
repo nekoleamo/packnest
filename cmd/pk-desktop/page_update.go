@@ -87,8 +87,6 @@ func (g *gui) pageUpdate(c *ui.Context) {
 				ui.PrimaryButton(c, g.t("升级界面", "Upgrade app")).
 					Disabled(g.busy["apply"]).
 					OnClick(func() { g.askGUUpdate() })
-			case g.upd.GUI.Restart:
-				ui.Text(c, g.t("已替换，重开这个窗口生效。", "Replaced: reopen the window to use it.")).TextColor(c.Theme().Success)
 			default:
 				ui.Text(c, g.t("已是最新", "Up to date")).TextColor(c.Theme().TextMuted)
 			}
