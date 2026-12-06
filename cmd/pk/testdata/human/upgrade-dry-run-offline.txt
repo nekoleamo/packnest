@@ -1,0 +1,10 @@
+$ pk upgrade --dry-run --offline
+  ✘ node   26.13.0 升级失败：网络失败: node 的版本索引全部不可用：
+  https://registry.npmmirror.com/-/binary/node/index.json: fetch.offline
+  https://nodejs.org/dist/index.json: fetch.offline
+建议：`pk mirror use cn` 换档，或检查代理设置
+  ✘ pnpm   10.4.1 升级失败：网络失败: pnpm 的版本索引全部不可用：
+  https://registry.npmmirror.com/pnpm: fetch.offline
+  https://registry.npmjs.org/pnpm: fetch.offline
+建议：`pk mirror use cn` 换档，或检查代理设置
+dry-run：没有下载任何东西；去掉 --dry-run 才真升。

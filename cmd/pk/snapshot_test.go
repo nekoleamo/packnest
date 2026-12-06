@@ -224,5 +224,7 @@ func snapCases() []snapCase {
 		{name: "install-dry-run", args: []string{"install", "--offline", "--dry-run", "node@26.13.0"}, windowsUnsafe: true},
 		{name: "install-help", args: []string{"install", "--help"}},
 		{name: "upgrade-help", args: []string{"upgrade", "--help"}},
+		// 升级路径的排版（E6 第二片搬进 present 时用它当硬判据；离线跑，不碰网）
+		{name: "upgrade-dry-run-offline", args: []string{"upgrade", "--dry-run", "--offline"}, seed: seedLedger, windowsUnsafe: true},
 	}
 }

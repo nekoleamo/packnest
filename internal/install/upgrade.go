@@ -28,8 +28,10 @@ type UpgradeItem struct {
 	Skipped string `json:"skipped,omitempty"`
 	// SkipErr 是"没升"的原因（码 + 参数）；文案在 cmd/pk/present。
 	SkipErr error `json:"-"`
-	// Err 是这一个工具失败的原因（其他工具继续）。
+	// Err 是这一个工具失败的原因（其他工具继续）。--json 字段；文案由 cmd 渲染后填。
 	Err string `json:"error,omitempty"`
+	// ErrCoded 是同一个失败的码版（文案在 cmd/pk/present；内部包不写人话）。
+	ErrCoded error `json:"-"`
 }
 
 // Upgrade 把 tools 里的工具升到索引最新版；tools 为空时用台账里所有已装工具。
@@ -56,13 +58,13 @@ func (i *Installer) Upgrade(ctx context.Context, tools []string, dryRun bool) ([
 		item := UpgradeItem{Tool: tool, From: from}
 		p, err := i.opt.LookupProvider(tool)
 		if err != nil {
-			item.Err = err.Error()
+			item.ErrCoded = err
 			items = append(items, item)
 			continue
 		}
 		idx, err := i.loadOrTakeIndex(ctx, p)
 		if err != nil {
-			item.Err = err.Error()
+			item.ErrCoded = err
 			items = append(items, item)
 			continue
 		}
@@ -145,7 +147,7 @@ func (i *Installer) upgradeTargets(tools []string) (targets []string, skipped []
 func UpgradeSummary(items []UpgradeItem) (changed, failed int) {
 	for _, it := range items {
 		switch {
-		case it.Err != "":
+		case it.ErrCoded != nil || it.Err != "":
 			failed++
 		case it.Changed:
 			changed++

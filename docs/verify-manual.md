@@ -166,9 +166,14 @@ tasklist | findstr pk-desktop  # Windows，期望空
 失败点与诉求：<没有就写"无">
 ```
 
-**Linux 兜底口径**（口径 §六允许）：没有 Linux 桌面真机时按下面三条收口，并在 `docs/gui.md` 明写限制 ——
-① CI 构建产物齐全（`make gui-cross`）；② `PK_GUI_SMOKE=quit` 在有桌面的机器上跑过（挂在 CI 或人工各一次）；
-③ 文档写明「Linux 桌面未做人工一轮，仅 CI 冒烟」。
+**Linux 兜底口径**（口径 §六允许）：没有 Linux 桌面真机时按下面三条收口 ——
+① CI 构建产物齐全（`make gui-cross` 交叉编译五份，结构断言过）；② `PK_GUI_SMOKE=quit` 在有桌面的机器上跑过
+（挂在 CI 或人工各一次）；③ 文档写明「Linux 桌面未做人工一轮，仅 CI 冒烟」。
+
+**当前状态（2026-12-06，已按 ③ 落地）**：①② 只在 mac 上成立（本机交叉编译 + 无窗口验收全绿），
+Linux 侧既无桌面又无桌面的 CI runner，所以只做到"构建产物齐全"，
+限制声明已写进 `docs/gui.md` 与 `docs/en/gui.md` 的下载章节（>>> Linux 桌面：1.0 前没有做人工一轮）。
+补跑条件：任一 Linux 桌面机器（GNOME/KDE 均可），装 `libayatana-appindicator3` 后按上表跑五项。
 
 ## 记录格式
 

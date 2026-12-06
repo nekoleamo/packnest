@@ -88,6 +88,20 @@ pk env --shell bash    # inspect the five PATH segments and registry variables
 - Installed but `which` finds nothing: make sure `eval "$(pk env --shell bash)"` is active
   (`pk env --write` puts it into the managed rc block).
 
+## 2.4 Slow downloads / connections keep dropping
+
+- **Parallel connections**: `pk install node@22 --jobs 8` (or the `PK_JOBS=8` environment variable). It only kicks in
+  for "cold start + the source supports Range + the artifact is >= 8MB"; anything unexpected falls back to a single
+  stream automatically, so a half-finished download is not a concern. Measured on the 48MB node artifact from
+  npmmirror: single stream 1.46s -> 8 shards 0.84s (~1.7x).
+- Shards use separate HTTP/1.1 connections (over HTTP/2 every shard shares one TCP connection and one flow-control
+  window, which measured *slower*), so behind a proxy that only allows HTTP/2 you may see no gain - keep the single
+  stream in that case.
+- **Resume**: just rerun the same command after an interruption (the `.part` file stays in the cache; a source that
+  supports Range continues from the offset, otherwise it restarts). `pk gc` never deletes an unfinished `.part`.
+- **Switch mirrors**: `pk mirror probe` shows which source is fast; `pk mirror use cn`, or point
+  `PK_MIRROR_NODE_INDEX=<url>` at an internal mirror.
+
 ## 2.5 External provider manifests are ignored
 
 ```bash
@@ -104,6 +118,20 @@ ls ~/.packnest/providers                  # filename must equal the id (zig.toml
 
 A broken external manifest **never** breaks `pk install node`: the file is skipped and recorded as an issue.
 `PK_PROVIDERS_DIR` is **additive** (multiple dirs via the path separator) and may not point at `http(s)://`.
+
+## 2.5.5 "Differs from the local record" - what to do
+
+First decide whether it is **an upstream re-release of the same version** (the artifact *and* upstream's own
+checksum changed together):
+
+- `pk install <tool>@<version>` now handles that cross-source split automatically: when the same-host checksum
+  source accepts the new digest while the other sources still hold the old one, the artifact is accepted as `weak`
+  and the TOFU table is rewritten; the `verify` event's `msg` in `--json` says why.
+- When only one source disagrees with everyone else it still fails hard (that is what a mirror swapping both the
+  artifact and the checksum looks like) - after confirming you trust the source, override once with
+  `pk install <tool>@<version> --force-rehash`.
+- Installed from the old bytes earlier and the cache still holds them: run `pk gc` to drop the cache and install
+  again, or just pass `--force-rehash`.
 
 ## 2.6 pnpm cannot be installed
 

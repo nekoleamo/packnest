@@ -26,6 +26,15 @@ https://github.com/nekoleamo/packnest/releases/tag/gui-v<version>
 macOS ships arm64 only (Apple Silicon); Intel Macs must build it themselves with `make gui-app`.
 The one-time Gatekeeper approval **has been verified** (2026-11-15, GUI 0.11.2 + CLI 1.8.1): blocked → "Open Anyway" in Privacy & Security → the window starts and the CLI is picked up. See `docs/verify-manual.md` §3.
 
+> **Linux desktop: no manual round before 1.0** (the §6 fallback in the 1.0 criteria, decided 2026-12-06).
+> What we have is "**builds, tests, but nobody has looked at it**": the five artifacts come from `make gui-cross`
+> and CI cross-compilation with structural assertions, and the native UI runs the whole acceptance suite
+> headlessly through `ui.Tester` (`make gui-test`) — but there is **no Linux desktop machine** to run the five
+> checks in `docs/verify-manual.md` §6 (window / tray / install-uninstall / single instance / Chinese IME).
+> On Linux these two therefore have **code-level guarantees only**: the tray icon (degrades to "no tray, closing
+> the window exits" when `libayatana-appindicator3` is missing) and Chinese IME input. Once a machine is
+> available, run §6, append the result to the record section of that file, and delete this note.
+
 ### Install with the script (recommended; same verification strength as the CLI)
 
 ```bash

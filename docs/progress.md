@@ -2691,3 +2691,24 @@ present 逐行渲染）、upgrade 的 `Skipped` 4（`UpgradeItem.Skipped` 是 `-
 - `README.en.md` / `docs/en/troubleshooting.md` 的版本声明：GUI `0.14.0`→`0.15.0`、示例 `1.8.1`→`1.9.2`。
 - 4 个零引用符号删除：`cmd/pk` 的 `toolView`、`internal/provider` 测试里的 `contains`、
   `cmd/pk-desktop` 的 `shortTool` 与 `since`（连带清掉不再需要的 import）。
+
+## P3 第五片（2026-12-06）：`pk upgrade` 排版搬进 present，顺手修一个"机器串上屏"
+
+**搬迁**：`cmd/pk/present/upgrade.go`（新）拿走 `pk upgrade` 的逐条结果、dry-run 收尾、`--self` 的三段收尾；
+`cmd_use.go` 只剩取数、退出码与 `--json` 组装。`cmd_use.go` 的 `fmt.*(a.out…)` 从 24 处降到 13 处。
+
+**顺手抓到的真 bug（快照逼出来的）**：`UpgradeItem.Err` 原来是 `err.Error()`，而内部包的 `Error()` 是**机器形式**，
+于是 `pk upgrade` 失败行直接印 `install.network(index.all_failed(node, https://…: fetch.offline))`。
+改成 `ErrCoded`（`json:"-"`）+ present 渲染后，屏幕上才是有用的那句：
+
+```
+  ✘ node   26.13.0 升级失败：网络失败: node 的版本索引全部不可用：
+  https://…/index.json: fetch.offline
+建议：`pk mirror use cn` 换档，或检查代理设置
+```
+
+`--json` 的 `items[].error` 形状不变（仍是字符串，cmd 渲染后填）；`UpgradeSummary` 的失败计数同时认 `ErrCoded`。
+
+**硬判据**：新增人读快照 `upgrade-dry-run-offline.txt`（`pk upgrade --dry-run --offline` + 台账夹具），
+22 份快照全绿。行数：`cmd/pk/present` 1108 → 1246，上限 1180 → 1320（写明理由：呈现层是"搬进来的家"，
+搬一次涨一次，换来 `cmd/pk` 的 fmt 从 24 → 13）；`cmd/pk` 3084 / 3500 未动上限。总量 20908。

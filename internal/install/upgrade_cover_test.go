@@ -34,8 +34,8 @@ func TestUpgradeBranches(t *testing.T) {
 		if len(items) != 1 {
 			t.Fatalf("应有一条结果: %+v", items)
 		}
-		if items[0].Err == "" {
-			t.Fatalf("应把错误记在这个工具上: %+v", items)
+		if items[0].ErrCoded == nil {
+			t.Fatalf("应把错误记在这个工具上（码版 ErrCoded）: %+v", items)
 		}
 	})
 
@@ -80,8 +80,8 @@ func TestUpgradeBranches(t *testing.T) {
 		if len(items) != 1 {
 			t.Fatalf("应有一条结果: %+v", items)
 		}
-		if items[0].Err == "" {
-			t.Fatalf("索引取不到应记错误: %+v", items)
+		if items[0].ErrCoded == nil {
+			t.Fatalf("索引取不到应记错误（码版 ErrCoded）: %+v", items)
 		}
 	})
 

@@ -32,6 +32,13 @@ macOS 只发 arm64（Apple Silicon）；Intel Mac 需要自己 `make gui-app`（
 首次放行这一步**已实测通过**（ad-hoc 签名 → 被拦 → 隐私与安全性点「仍要打开」→ 正常起窗口并读到 CLI），
 详见 `docs/verify-manual.md` §3。
 
+> **Linux 桌面：1.0 前没有做人工一轮**（口径 §六 兜底，2026-12-06 拍板）。
+> 现状是"**能构建、能测、没人工看过**"：五份产物由 `make gui-cross` 与 CI 交叉编译产出并通过结构断言，
+> 原生界面用 `ui.Tester` 无窗口跑全量验收（`make gui-test`），但**没有 Linux 桌面真机**跑
+> `docs/verify-manual.md` §6 的五项（起窗口 / 托盘 / 装卸 / 单实例 / 中文 IME）。
+> 因此 Linux 上以下两条**只有代码级保证**：托盘图标（缺 `libayatana-appindicator3` 时降级为"无托盘、关窗即退"）
+> 与 IME 中文输入。拿到机器后按 §6 跑一轮，把结论追加到该文件「记录」段，并删掉这段限制。
+
 ### 用脚本装（推荐，和 CLI 一样的校验强度）
 
 ```bash

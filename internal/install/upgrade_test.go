@@ -118,8 +118,8 @@ func TestUpgradeErrorBranches(t *testing.T) {
 	for _, it := range items {
 		byTool[it.Tool] = it
 	}
-	if byTool["noindex"].Err == "" {
-		t.Fatalf("没有索引源的工具应报错: %+v", byTool["noindex"])
+	if byTool["noindex"].ErrCoded == nil {
+		t.Fatalf("没有索引源的工具应报错（码版 ErrCoded）: %+v", byTool["noindex"])
 	}
 	if byTool["ghost"].SkipErr == nil {
 		t.Fatalf("未安装的工具应给 skipped 提示: %+v", byTool["ghost"])

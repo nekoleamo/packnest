@@ -274,31 +274,13 @@ func (a *app) cmdUpgrade(args []string) int {
 		return jsonout.ExitOK
 	}
 
-	if len(items) == 0 {
-		fmt.Fprintln(a.out, tr("还没装任何工具：先 `pk install node@22`。", "No tools installed yet: run `pk install node@22` first."))
-		return jsonout.ExitOK
-	}
-	for _, it := range items {
-		switch {
-		case it.Err != "":
-			fmt.Fprintf(a.out, tr("  ✘ %-6s %s 升级失败：%s\n", "  x  %-6s %s upgrade failed: %s\n"), it.Tool, it.From, it.Err)
-		case it.SkipErr != nil || it.Skipped != "":
-			fmt.Fprintf(a.out, "  ·  %-6s %s  %s\n", it.Tool, it.From, upgradeSkipText(it))
-		case *dryRun:
-			fmt.Fprintf(a.out, tr("  → %-6s %s → %s（dry-run，未下载）\n", "  -> %-6s %s -> %s (dry-run, nothing downloaded)\n"), it.Tool, it.From, it.To)
-		default:
-			fmt.Fprintf(a.out, "  ✔ %-6s %s → %s\n", it.Tool, it.From, it.To)
-		}
-	}
+	// 排版搬进 present（E6 第二片）：这里只决定退出码
+	present.UpgradeRun(a.out, items, upgradeSkipText, *dryRun, changed, failed)
 	if *dryRun {
-		fmt.Fprintln(a.out, tr("dry-run：没有下载任何东西；去掉 --dry-run 才真升。", "dry-run: nothing was downloaded; drop --dry-run to really upgrade."))
 		return jsonout.ExitOK
-	}
-	if changed > 0 {
-		fmt.Fprintf(a.out, tr("已升级 %d 个工具（旧版本保留，`pk gc --keep 2` 可清理）\n", "upgraded %d tool(s) (old versions kept; clean up with `pk gc --keep 2`)\n"), changed)
 	}
 	if failed > 0 {
-		fmt.Fprintf(a.errOut, tr("pk: %d 个工具升级失败（见上），其余已完成\n", "pk: %d tool(s) failed to upgrade (see above), the rest completed\n"), failed)
+		present.UpgradeFailedLine(a.errOut, failed)
 		return jsonout.ExitFail
 	}
 	return jsonout.ExitOK
@@ -397,15 +379,7 @@ func (a *app) upgradeSelf(checkOnly, force bool) int {
 		return exitCodeFor(err)
 	}
 
-	fmt.Fprintf(a.out, tr("当前 %s，最新 %s（源：%s）\n", "current %s, latest %s (source: %s)\n"), info.Current, info.Latest, info.Source)
-	switch {
-	case info.Applied:
-		fmt.Fprintln(a.out, tr("已升级完成，重新执行命令即可用上新版本。", "upgraded; the next command already uses the new binary."))
-	case !info.UpdateAvailable:
-		fmt.Fprintln(a.out, tr("已经是最新版本。", "already up to date."))
-	default:
-		fmt.Fprintf(a.out, tr("有新版本可用：pk upgrade --self（渠道：%s）\n", "a newer release is available: pk upgrade --self (channel: %s)\n"), info.Channel)
-	}
+	present.UpgradeSelf(a.out, info)
 	return jsonout.ExitOK
 }
 
@@ -416,6 +390,9 @@ func withSkipText(items []install.UpgradeItem) []install.UpgradeItem {
 	for i := range out {
 		if out[i].SkipErr != nil {
 			out[i].Skipped = present.Text(out[i].SkipErr)
+		}
+		if out[i].ErrCoded != nil {
+			out[i].Err = present.Text(out[i].ErrCoded)
 		}
 	}
 	return out
