@@ -16,6 +16,8 @@ import (
 	"runtime"
 	"strings"
 	"time"
+
+	"github.com/packnest/packnest/cmd/pk-desktop/internal/msg"
 )
 
 // MinSchema 是 GUI 支持的最低契约版本（docs/json-schema.md）。
@@ -25,10 +27,10 @@ const MinSchema = 1
 const MinVersion = "0.10.0"
 
 // ErrNotFound 表示机器上找不到 pk（用户还没装 CLI —— GUI 必须先引导安装）。
-var ErrNotFound = errors.New("找不到 pk：GUI 需要先安装 CLI")
+var ErrNotFound = errors.New(msg.T("找不到 pk：GUI 需要先安装 CLI", "pk not found: the GUI needs the CLI installed"))
 
 // ErrBusy 对应 CLI 的退出码 5：另一个 pk 正在运行（GUI 应提示而不是重试风暴）。
-var ErrBusy = errors.New("另一个 pk 正在运行（CLI 退出码 5）")
+var ErrBusy = errors.New(msg.T("另一个 pk 正在运行（CLI 退出码 5）", "another pk is running (CLI exit code 5)"))
 
 // Info 是 `pk version --json` 的投影。
 type Info struct {
@@ -109,10 +111,12 @@ func (c *Client) Version(ctx context.Context) (Info, error) {
 		return Info{}, err
 	}
 	if info.Schema != MinSchema {
-		return Info{}, fmt.Errorf("CLI 契约 schema=%d，GUI 只支持 %d（升级 pk）", info.Schema, MinSchema)
+		return Info{}, fmt.Errorf(msg.T("CLI 契约 schema=%d，GUI 只支持 %d（升级 pk）",
+			"CLI contract schema=%d but the GUI only supports %d (upgrade pk)"), info.Schema, MinSchema)
 	}
 	if !versionAtLeast(info.Version, MinVersion) {
-		return Info{}, fmt.Errorf("CLI 版本 %s 太旧（GUI 需要 ≥ %s）：请先升级 pk", info.Version, MinVersion)
+		return Info{}, fmt.Errorf(msg.T("CLI 版本 %s 太旧（GUI 需要 ≥ %s）：请先升级 pk",
+			"CLI %s is too old (the GUI needs >= %s); upgrade pk first"), info.Version, MinVersion)
 	}
 	return info, nil
 }
@@ -125,7 +129,7 @@ func (c *Client) runJSON(ctx context.Context, out any, args ...string) error {
 		return err
 	}
 	if err := json.Unmarshal(stdout, out); err != nil {
-		return fmt.Errorf("pk %s 的输出不是 JSON: %w", strings.Join(args, " "), err)
+		return fmt.Errorf(msg.T("pk %s 的输出不是 JSON: %w", "pk %s did not print JSON: %w"), strings.Join(args, " "), err)
 	}
 	return nil
 }
@@ -168,14 +172,14 @@ func (c *Client) run(ctx context.Context, onLine func([]byte) error, args ...str
 		// ctx 到期（用户取消 / 超时）时把原因说清楚：否则用户看到的是 `signal: killed`，
 		// 而 friendly() 里的超时分支永远走不到。
 		if cerr := ctx.Err(); cerr != nil {
-			return buf, fmt.Errorf("pk %s 超时或被取消: %w", strings.Join(args, " "), cerr)
+			return buf, fmt.Errorf(msg.T("pk %s 超时或被取消: %w", "pk %s timed out or was cancelled: %w"), strings.Join(args, " "), cerr)
 		}
-		msg := strings.TrimSpace(stderr.String())
-		if msg == "" {
-			msg = werr.Error()
+		stderrText := strings.TrimSpace(stderr.String())
+		if stderrText == "" {
+			stderrText = werr.Error()
 		}
 		// 把已读到的 stdout 一并返回：`pk doctor` 在有 error 级问题时退出码是 1，但 JSON 是合法的。
-		return buf, fmt.Errorf("pk %s 失败: %s", strings.Join(args, " "), msg)
+		return buf, fmt.Errorf(msg.T("pk %s 失败: %s", "pk %s failed: %s"), strings.Join(args, " "), stderrText)
 	}
 	return buf, nil
 }

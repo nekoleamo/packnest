@@ -34,4 +34,5 @@ cmd/pk-desktop/internal/pkcli   700
 cmd/pk-desktop/internal/update  750  # 0.14.0：replaceFlat（不是 .app 的扁平二进制）+ 自更新平台白名单
 cmd/pk-desktop/internal/autostart 220
 cmd/pk-desktop/internal/state   600  # 0.12.3：progress 钩子 + 带进度的下载
+cmd/pk-desktop/internal/msg     60   # 2026-12-06 P6：GUI 子包的文案入口（T/SetLang，中文即源串），37 行
 cmd/pk-desktop/packaging/genicon  90

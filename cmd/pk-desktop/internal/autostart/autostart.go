@@ -7,10 +7,13 @@
 package autostart
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
+
+	"github.com/packnest/packnest/cmd/pk-desktop/internal/msg"
 )
 
 // Status 是当前自启状态（给 /api/autostart 用）。
@@ -46,10 +49,10 @@ func Get() Status {
 func Set(enable bool) (Status, error) {
 	st := Get()
 	if !st.Supported {
-		return st, fmt.Errorf("%s 不支持自启", runtime.GOOS)
+		return st, fmt.Errorf(msg.T("%s 不支持自启", "autostart is not supported on %s"), runtime.GOOS)
 	}
 	if enable && st.Self == "" {
-		return st, fmt.Errorf("拿不到自己的可执行文件路径")
+		return st, errors.New(msg.T("拿不到自己的可执行文件路径", "cannot determine the executable path"))
 	}
 	var err error
 	if enable {

@@ -1,9 +1,12 @@
 package update
 
 import (
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
+
+	"github.com/packnest/packnest/cmd/pk-desktop/internal/msg"
 )
 
 // ver 是一个够用的三段式版本（GUI 与 CLI 都只有 X.Y.Z；预发布按"比正式小"处理）。
@@ -15,7 +18,7 @@ type ver struct {
 func parseVersion(s string) (ver, error) {
 	s = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(s), "v"))
 	if s == "" {
-		return ver{}, fmt.Errorf("空版本号")
+		return ver{}, errors.New(msg.T("空版本号", "empty version"))
 	}
 	core := s
 	if i := strings.IndexAny(core, "-+"); i >= 0 {
@@ -23,13 +26,13 @@ func parseVersion(s string) (ver, error) {
 	}
 	parts := strings.Split(core, ".")
 	if len(parts) != 3 {
-		return ver{}, fmt.Errorf("版本号 %q 不是 X.Y.Z", s)
+		return ver{}, fmt.Errorf(msg.T("版本号 %q 不是 X.Y.Z", "version %q is not X.Y.Z"), s)
 	}
 	var v ver
 	for i, p := range parts {
 		n, err := strconv.Atoi(p)
 		if err != nil || n < 0 {
-			return ver{}, fmt.Errorf("版本号 %q 的第 %d 段不是数字", s, i+1)
+			return ver{}, fmt.Errorf(msg.T("版本号 %q 的第 %d 段不是数字", "segment %d of version %q is not a number"), s, i+1)
 		}
 		v.nums[i] = n
 	}

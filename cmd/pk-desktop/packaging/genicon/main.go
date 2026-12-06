@@ -22,7 +22,7 @@ func main() {
 	}
 	write("assets/icon.png", render(512, color.RGBA{0x0a, 0x7d, 0x4f, 0xff}, false))
 	write("assets/tray-template.png", render(32, color.RGBA{0, 0, 0, 0xff}, true))
-	log.Println("已生成 assets/icon.png 与 assets/tray-template.png")
+	log.Println("已生成 assets/icon.png 与 assets/tray-template.png") // langcheck:ignore 开发工具的构建日志
 }
 
 func write(path string, img image.Image) {

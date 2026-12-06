@@ -3,10 +3,19 @@
 // langcheck 扫描 Go 源码里没被翻译函数包起来的含汉字字符串字面量。
 //
 //	go run tools/langcheck.go ./cmd/pk ./cmd/pk-desktop ./internal
-//	go run tools/langcheck.go -v ./internal/env        # 逐条打印
-//	go run tools/langcheck.go -update ./cmd/pk ./cmd/pk-desktop ./internal   # 重写基线
+//	go run tools/langcheck.go -v ./internal/env        # 逐条打印//	go run tools/langcheck.go -update ./cmd/pk ./cmd/pk-desktop ./internal   # 重写基线
 //
-// 判定口径：`tr(zh, en)` 与 selector 形式 `g.t(zh, en)` / `present.T(zh, en)` 的参数算"已包"。
+// 判定口径：“中文即源串、英文内联”的两种写法都算“已包”：
+//   - 翻译函数：`tr(zh, en)`、`g.t(zh, en)`、`present.T(zh, en)`（实参全部算已包）
+//   - 中英成对：任何一次调用/一个结构体字面量里，相邻两个字符串前一个含汉字、
+//     后一个不含（`g.head(c, "体检", "Doctor", …)`、`{"installed", "已装工具", "Installed", …}`）
+//   - `{zh: "…", en: "…"}` 键值式双语表项（present/codes.go 的问题码表）
+//
+// 确实不该翻的（日志、启动参数说明、冻结的旧页面）用带理由的注释显式声明：
+//
+//	// langcheck:ignore 理由        —— 忽略同一行 / 下一行的字面量
+//	// langcheck:ignore-file 理由   —— 写在 package 前，整文件跳过
+//
 // 目录参数递归、可给多个；`_test.go` 与 `testdata/` 不扫（测试断中文不是待翻文案）。
 //
 // 存量基线：`tools/lang-baseline.txt` 记当前未包条数，只许降不许升 —— 一上来就红几百条
@@ -45,6 +54,30 @@ func transFn(call *ast.CallExpr) bool {
 		return f.Sel.Name == "t" || f.Sel.Name == "T"
 	}
 	return false
+}
+
+// markPairs 认“中文即源串、英文内联”的成对写法：一次调用/一个字面量里相邻两个字符串
+// 前一个含汉字、后一个不含，就是一对 zh/en（
+// `g.head(c, "体检", "Doctor", …)`、`g.note(c, "装好 CLI…", "Install the CLI…")`、
+// 以及位置式结构体字面量 `{"installed", "已装工具", "Installed", …}`）。
+// 这是本项目的主约定；没包对的单条汉字仍然会被抓住。
+func markPairs(args []ast.Expr, inside map[token.Pos]bool) {
+	str := func(arg ast.Expr) (*ast.BasicLit, bool) {
+		lit, ok := arg.(*ast.BasicLit)
+		if !ok || lit.Kind != token.STRING {
+			return nil, false
+		}
+		return lit, true
+	}
+	for i := 0; i+1 < len(args); i++ {
+		a, ok1 := str(args[i])
+		b, ok2 := str(args[i+1])
+		if ok1 && ok2 && hasHan(a.Value) && !hasHan(b.Value) {
+			inside[a.Pos()] = true
+			inside[b.Pos()] = true
+			i++
+		}
+	}
 }
 
 // bilingual 判 `{zh: "…", en: "…"}` 这种双语表项：它本身就是两种语言的文案，不算漏翻。
@@ -96,10 +129,39 @@ func main() {
 			if !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
 				return nil
 			}
-			f, err := parser.ParseFile(fset, path, nil, 0)
+			f, err := parser.ParseFile(fset, path, nil, parser.ParseComments) // 要注释：`//langcheck:ignore` 靠它
 			if err != nil {
 				fmt.Fprintf(os.Stderr, "langcheck: 解析 %s: %v\n", path, err)
 				os.Exit(2)
+			}
+			// 文件级忽略：`//langcheck:ignore-file 理由` 写在包里（典型：冻结的旧页面）。
+			// 只接受写在 `package` 声明前的注释，掃描时整文件跳过。
+			for _, cg := range f.Comments {
+				skip := false
+				for _, c := range cg.List {
+					if strings.Contains(c.Text, "langcheck:ignore-file") {
+						skip = true
+						break
+					}
+				}
+				if skip {
+					return nil
+				}
+				break // 只看第一组注释（文件头）
+			}
+			// 显式忽略：`//langcheck:ignore 理由` 写在同一行或上一行。
+			// 只用于"确实不该翻"的字面量（日志、启动参数说明、冻结的旧页面），
+			// 每条都要写理由，评审时一眼能看出这是判断而不是遗漏。
+			ignored := map[int]bool{}
+			for _, cg := range f.Comments {
+				for _, c := range cg.List {
+					if !strings.Contains(c.Text, "langcheck:ignore") {
+						continue
+					}
+					line := fset.Position(c.Pos()).Line
+					ignored[line] = true
+					ignored[line+1] = true
+				}
 			}
 			// 第一遍：标出翻译函数实参里的字面量位置。
 			inside := map[token.Pos]bool{}
@@ -119,10 +181,12 @@ func main() {
 							mark(arg)
 						}
 					}
+					markPairs(x.Args, inside)
 				case *ast.CompositeLit:
 					if bilingual(x) {
 						mark(x)
 					}
+					markPairs(x.Elts, inside)
 				}
 				return true
 			})
@@ -130,6 +194,9 @@ func main() {
 			ast.Inspect(f, func(n ast.Node) bool {
 				lit, ok := n.(*ast.BasicLit)
 				if !ok || lit.Kind != token.STRING || inside[lit.Pos()] {
+					return true
+				}
+				if ignored[fset.Position(lit.Pos()).Line] {
 					return true
 				}
 				if hasHan(lit.Value) {

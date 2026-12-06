@@ -14,10 +14,13 @@ import (
 	"context"
 	_ "embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"runtime"
 	"strings"
+
+	"github.com/packnest/packnest/cmd/pk-desktop/internal/msg"
 )
 
 // 发布仓库（与 scripts/install-gui.sh 的默认值一致）。
@@ -108,7 +111,8 @@ func Check(ctx context.Context, guiCurrent string, cliCheck func(context.Context
 		// 发布矩阵只覆盖 5 个 (os,arch)；其它平台还是诚实地说"去下载安装包"，
 		// 而不是摆一个点了必然 404 的"升级"按钮。
 		res.GUI.UpdateAvailable = false
-		res.GUI.ChannelHint = "这个平台没有 GUI 自更新产物，请到发布页下载安装包"
+		res.GUI.ChannelHint = msg.T("这个平台没有 GUI 自更新产物，请到发布页下载安装包",
+			"no GUI self-update artifact for this platform; download the installer from the releases page")
 	}
 	if res.GUI.UpdateAvailable {
 		res.GUI.ArtifactURL = artifactURL(srcName, guiVer, runtime.GOOS, runtime.GOARCH)
@@ -151,13 +155,13 @@ func latestGUI(ctx context.Context, order []Source, get func(context.Context, st
 		}
 		v := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(string(data)), "v"))
 		if _, err := parseVersion(v); err != nil {
-			lastErr = fmt.Errorf("%s 返回的版本号 %q 不合法", u, v)
+			lastErr = fmt.Errorf(msg.T("%s 返回的版本号 %q 不合法", "%s returned an invalid version %q"), u, v)
 			continue
 		}
 		return v, s.Name, nil
 	}
 	if lastErr == nil {
-		lastErr = fmt.Errorf("没有可用的更新源")
+		lastErr = errors.New(msg.T("没有可用的更新源", "no update source is reachable"))
 	}
 	return "", "", lastErr
 }
@@ -206,7 +210,7 @@ func channelOf(exe string) struct{ Name, Hint string } {
 	case strings.Contains(p, "/cellar/packnest-desktop/"):
 		return struct{ Name, Hint string }{"brew", "brew upgrade packnest-desktop"}
 	}
-	return struct{ Name, Hint string }{"script", "sh scripts/install-gui.sh（或应用内“检查更新”）"}
+	return struct{ Name, Hint string }{"script", msg.T("sh scripts/install-gui.sh（或应用内“检查更新”）", "sh scripts/install-gui.sh (or Check for updates in the app)")}
 }
 
 // MarshalCLI 解析 CLI 的 `--json` 输出（只取需要的字段）。

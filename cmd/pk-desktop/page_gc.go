@@ -48,7 +48,7 @@ func (g *gui) pageGC(c *ui.Context) {
 		verb = g.t("已删", "removed")
 	}
 	g.card(c, func() {
-		ui.Textf(c, "%s %d 项 · 释放 %s", verb, len(res.Removed), humanBytes(res.FreedBytes)).Bold()
+		ui.Textf(c, g.t("%s %d 项 · 释放 %s", "%s %d items · freed %s"), verb, len(res.Removed), humanBytes(res.FreedBytes)).Bold()
 		if res.Keep > 0 {
 			ui.Textf(c, g.t("（--keep %d）", "(--keep %d)"), res.Keep).TextColor(c.Theme().TextMuted)
 		}

@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/packnest/packnest/cmd/pk-desktop/internal/autostart"
+	"github.com/packnest/packnest/cmd/pk-desktop/internal/msg"
 	"github.com/packnest/packnest/cmd/pk-desktop/internal/pkcli"
 	"github.com/packnest/packnest/cmd/pk-desktop/internal/update"
 )
@@ -272,7 +273,7 @@ func (s *Service) Versions(ctx context.Context, tool string, all bool) (pkcli.Ve
 		return pkcli.Versions{}, err
 	}
 	if tool == "" {
-		return pkcli.Versions{}, errors.New("需要工具名")
+		return pkcli.Versions{}, errors.New(msg.T("需要工具名", "a tool name is required"))
 	}
 	ctx, cancel := timeout(ctx, 120*time.Second)
 	defer cancel()
@@ -286,7 +287,7 @@ func (s *Service) Which(ctx context.Context, name string) (pkcli.Which, error) {
 		return pkcli.Which{}, err
 	}
 	if name == "" {
-		return pkcli.Which{}, errors.New("需要命令名")
+		return pkcli.Which{}, errors.New(msg.T("需要命令名", "a command name is required"))
 	}
 	ctx, cancel := timeout(ctx, 30*time.Second)
 	defer cancel()
@@ -374,25 +375,26 @@ func (s *Service) UpdateApply(ctx context.Context, target string) (UpdateApply, 
 		}
 		if up.GUI.Channel == "scoop" || up.GUI.Channel == "brew" {
 			return UpdateApply{Target: "gui", Result: up,
-				Error: "这个 GUI 是 " + up.GUI.Channel + " 装的，请用：" + up.GUI.ChannelHint}, nil
+				Error: msg.T("这个 GUI 是 ", "this GUI was installed by ") + up.GUI.Channel +
+					msg.T(" 装的，请用：", "; please use: ") + up.GUI.ChannelHint}, nil
 		}
 		exe, eerr := s.exePath()
 		if eerr != nil {
 			return UpdateApply{}, eerr
 		}
-		s.progress("下载 "+shortName(up.GUI.ArtifactURL), 0, 0)
+		s.progress(msg.T("下载 ", "downloading ")+shortName(up.GUI.ArtifactURL), 0, 0)
 		_, aerr := update.ApplyGUI(ctx, update.ApplyOptions{
 			Current:     up.GUI.Latest,
 			ArtifactURL: up.GUI.ArtifactURL,
 			Exe:         exe,
 			Get:         fetchBytes(),
 			Download:    fetchToFileWithProgress(s),
-			Log:         func(msg string) { s.progress(msg, 0, 0) },
+			Log:         func(line string) { s.progress(line, 0, 0) },
 		})
 		up.GUI.Restart = aerr == nil
 		return UpdateApply{Target: "gui", Result: up, Error: errString(aerr), OK: aerr == nil}, nil
 	}
-	return UpdateApply{}, errors.New("未知的升级目标 " + target)
+	return UpdateApply{}, errors.New(msg.T("未知的升级目标 ", "unknown upgrade target ") + target)
 }
 
 // exePath 返回自己（GUI 二进制）的路径。

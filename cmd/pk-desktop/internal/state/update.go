@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"os"
 	"time"
+
+	"github.com/packnest/packnest/cmd/pk-desktop/internal/msg"
 )
 
 // 这里是 GUI 自更新需要的两个传输原语（取小文件 / 下载大文件）。
@@ -41,7 +43,7 @@ func fetchBytes() func(context.Context, string) ([]byte, error) {
 		}
 		defer resp.Body.Close()
 		if resp.StatusCode != http.StatusOK {
-			return nil, fmt.Errorf("%s 返回 HTTP %d", url, resp.StatusCode)
+			return nil, fmt.Errorf(msg.T("%s 返回 HTTP %d", "%s returned HTTP %d"), url, resp.StatusCode)
 		}
 		return io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	}
@@ -77,7 +79,7 @@ func fetchToFileWithProgress(s *Service) func(context.Context, string, string) e
 		}
 		defer resp.Body.Close()
 		if resp.StatusCode != http.StatusOK {
-			return fmt.Errorf("%s 返回 HTTP %d", url, resp.StatusCode)
+			return fmt.Errorf(msg.T("%s 返回 HTTP %d", "%s returned HTTP %d"), url, resp.StatusCode)
 		}
 		f, err := os.Create(dst)
 		if err != nil {
@@ -94,7 +96,7 @@ func fetchToFileWithProgress(s *Service) func(context.Context, string, string) e
 					return werr
 				}
 				done += int64(n)
-				s.progress("下载 "+shortName(url), done, total)
+				s.progress(msg.T("下载 ", "downloading ")+shortName(url), done, total)
 			}
 			if rerr == io.EOF {
 				break
@@ -121,7 +123,7 @@ func fetchToFile() func(context.Context, string, string) error {
 		}
 		defer resp.Body.Close()
 		if resp.StatusCode != http.StatusOK {
-			return fmt.Errorf("%s 返回 HTTP %d", url, resp.StatusCode)
+			return fmt.Errorf(msg.T("%s 返回 HTTP %d", "%s returned HTTP %d"), url, resp.StatusCode)
 		}
 		f, err := os.Create(dst)
 		if err != nil {

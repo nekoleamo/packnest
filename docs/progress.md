@@ -2473,3 +2473,28 @@ PATH 提示在 `--quiet` 下也会打印 —— `TestInstallQuiet` 当场红。�
 
 还剩 105 处 `fmt.Fprintf(a.out…)`（uninstall_all 30 / cmd_env 25 / cmd_use 24 / cmd_install 19 / cmd_list 6 / main 1）
 可以按"一次一个命令"继续搬，但预算已不再是瓶颈。
+
+## P6 第一片（2026-12-06）：GUI 界面文案英文化，未包汉字 212 → 90
+
+**做了什么**：`cmd/pk-desktop` 整棵（主包 + pkcli/state/update/autostart 四个子包）的界面文案全部走翻译，
+基线从 212 条降到 90 条 —— **GUI 侧归零**（剩 1 条是 `packaging/genicon` 的构建日志，已显式忽略）。
+
+| 位置 | 条数 | 落法 |
+|---|---|---|
+| 主包页标题/卡片/按钮/错误提示 | 62 | `g.t(zh, en)`；`friendly()` 改成 `g.friendly()`（英文界面不再冒中文错误行） |
+| 托盘菜单「打开/退出」 | 2 | `g.t` + `relabelTray()`（原生菜单不随视图重画，切语言要主动改标签） |
+| 子包 `pkcli`/`state`/`update`/`autostart` | 59 | 新增 `cmd/pk-desktop/internal/msg`（`T(zh, en)` + `SetLang`），主包 `setLang()` 一处同步 |
+
+**门禁补牙（`tools/langcheck.go`）**：
+- 认“中英成对”写法：一次调用/一个结构体字面量里相邻两个字符串，前含汉字、后不含
+  （`g.head(c, "体检", "Doctor", …)`、`pages` 里的位置式字面量）—— 一次砍掉 62 条假阳性；
+- 新增 `//langcheck:ignore 理由`（同行/下一行）与 `//langcheck:ignore-file 理由`（整文件）：
+  日志、启动参数说明、冻结的浏览器旧页面用它显式声明，**每条都写理由**，评审时能分清判断与遗漏。
+  没有这层，基线永远到不了 0（日志文案本来就不该翻）。
+
+**验收扩面**：`TestAcceptance_GUI6_I18nComplete` 从 2 页扩到 9 页（侧栏 8 页 + 可选版本），
+逐页断言"英文标题在、界面文案里没有汉字"；夹具/`pk --json` 自带的中文（镜像档 display、doctor 的 msg、
+语言切换器上的「中文」）走白名单 —— 对应 1.8 方案 A 的"数据不翻译"口径。
+
+剩余 90 条都在 `internal/*`（install 28 / mirror 12 / testkit 11 / env 9 / store 6 / verify 5 / …），
+按任务卡 P6 的规矩走"错误码 + 参数"进 `present/codes.go`，下一片处理。

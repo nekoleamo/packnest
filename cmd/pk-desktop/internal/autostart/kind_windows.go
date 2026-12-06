@@ -6,6 +6,8 @@ import (
 	"fmt"
 
 	"golang.org/x/sys/windows/registry"
+
+	"github.com/packnest/packnest/cmd/pk-desktop/internal/msg"
 )
 
 const runKey = `Software\Microsoft\Windows\CurrentVersion\Run`
@@ -24,11 +26,11 @@ func enabled(st Status) bool {
 func add(st Status) error {
 	k, _, err := registry.CreateKey(registry.CURRENT_USER, runKey, registry.SET_VALUE)
 	if err != nil {
-		return fmt.Errorf("打开 Run 键失败: %w", err)
+		return fmt.Errorf(msg.T("打开 Run 键失败: %w", "cannot open the Run key: %w"), err)
 	}
 	defer k.Close()
 	if err := k.SetStringValue(Label, `"`+st.Self+`"`); err != nil {
-		return fmt.Errorf("写自启项失败: %w", err)
+		return fmt.Errorf(msg.T("写自启项失败: %w", "cannot write the autostart entry: %w"), err)
 	}
 	return nil
 }
@@ -40,7 +42,7 @@ func remove(st Status) error {
 	}
 	defer k.Close()
 	if err := k.DeleteValue(Label); err != nil && err != registry.ErrNotExist {
-		return fmt.Errorf("删除自启项失败: %w", err)
+		return fmt.Errorf(msg.T("删除自启项失败: %w", "cannot delete the autostart entry: %w"), err)
 	}
 	return nil
 }

@@ -15,6 +15,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode"
 
 	"github.com/egoist/mygo/ui"
 
@@ -243,33 +244,80 @@ func TestAcceptance_GUI4_GCGuard(t *testing.T) {
 	_ = f
 }
 
-// TestAcceptance_GUI6_I18nComplete：中文是源串，切英文后同一页必须出英文。
+// TestAcceptance_GUI6_I18nComplete：中文是源串，切英文后每一页都必须出英文，
+// 且界面自己的文案里不能残留汉字。
+//
+// 8 页逐页断（侧边栏 8 页 + 安装页跳进去的“可选版本”）。允许出现的中文只有
+// 来自 `pk --json` 的数据（镜像档 display、doctor 的 msg）：那是 1.8 方案 A 的
+// “尽力而为”口径 —— 数据不翻译，界面文案必须翻译。
 func TestAcceptance_GUI6_I18nComplete(t *testing.T) {
 	g, _ := testGUI(t)
-	g.lang = "en"
-	g.langIdx = 1
+	g.setLang("en")
 	tr := ui.NewTester(g.view, 1200, 900)
 	tr.Frame()
 	if !tr.HasText("Installed tools") {
 		t.Fatalf("英文模式没切: %v", tr.Texts())
 	}
-	if tr.HasText("已装工具") {
-		t.Fatalf("英文模式还在画中文: %v", tr.Texts())
+
+	// 不归界面文案管的中文：
+	//  · 夹具/CLI 数据自带的（“官方源”是 pk --json 的 display，“PATH 里没有 pk bin”是 doctor 的 msg）
+	//  · 语言切换器上的“中文”：它是语言的自称写法，英文界面里也照样写“中文”（同 macOS 系统菜单）
+	data := []string{"官方源", "国内镜像", "自动", "PATH 里没有 pk bin", "中文"}
+	strip := func(s string) string {
+		for _, d := range data {
+			s = strings.ReplaceAll(s, d, "")
+		}
+		return s
 	}
-	g.page = "settings"
-	tr.Frame()
-	if !tr.HasText("Launch at login") {
-		t.Fatalf("设置页英文缺失: %v", tr.Texts())
+
+	pages := []struct{ id, title string }{
+		{"installed", "Installed tools"},
+		{"queue", "Install"},
+		{"mirror", "Mirrors"},
+		{"env", "Environment"},
+		{"update", "Update"},
+		{"doctor", "Doctor"},
+		{"gc", "Storage"},
+		{"settings", "Settings"},
+		{"versions", "Versions"},
 	}
+	for _, p := range pages {
+		g.page = p.id
+		g.loaded = true
+		tr.Frame()
+		if !tr.HasText(p.title) {
+			t.Fatalf("%s 页英文标题缺失（要 %q）: %v", p.id, p.title, tr.Texts())
+		}
+		for _, txt := range tr.Texts() {
+			if rest := strip(txt); hasHanRune(rest) {
+				t.Fatalf("%s 页英文模式残留中文文案 %q（完整: %v）", p.id, txt, tr.Texts())
+			}
+		}
+	}
+}
+
+// hasHanRune 判字符串里有没有汉字（界面文案守门用；数据里的中文另算）。
+func hasHanRune(s string) bool {
+	for _, r := range s {
+		if unicode.Is(unicode.Han, r) {
+			return true
+		}
+	}
+	return false
 }
 
 // TestAcceptance_GUI6_NoRawErrorInUI：错误要翻译成人话，不把 err.Error() 原样糊上屏。
 func TestAcceptance_GUI6_NoRawErrorInUI(t *testing.T) {
-	if got := friendly(pkcli.ErrNotFound); got == pkcli.ErrNotFound.Error() {
+	g, _ := testGUI(t)
+	g.setLang("en")
+	if got := g.friendly(pkcli.ErrNotFound); got == pkcli.ErrNotFound.Error() {
 		t.Fatalf("ErrNotFound 没翻译: %q", got)
 	}
-	if got := friendly(pkcli.ErrBusy); got == "" || got == pkcli.ErrBusy.Error() {
+	if got := g.friendly(pkcli.ErrBusy); got == "" || got == pkcli.ErrBusy.Error() {
 		t.Fatalf("ErrBusy 没翻译: %q", got)
+	}
+	if hasHanRune(g.friendly(pkcli.ErrBusy)) {
+		t.Fatalf("英文模式下错误提示还是中文: %q", g.friendly(pkcli.ErrBusy))
 	}
 }
 

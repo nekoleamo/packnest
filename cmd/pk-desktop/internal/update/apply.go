@@ -15,6 +15,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/packnest/packnest/cmd/pk-desktop/internal/msg"
 )
 
 // ApplyOptions 是"升级 GUI 自己"所需的依赖（全部可注入，测试零外网、零 ssh-keygen）。
@@ -38,23 +40,23 @@ func ApplyGUI(ctx context.Context, opt ApplyOptions) (string, error) {
 	}
 	tmp, err := os.MkdirTemp("", "pk-gui-update-")
 	if err != nil {
-		return "", fmt.Errorf("建临时目录失败: %w", err)
+		return "", fmt.Errorf(msg.T("建临时目录失败: %w", "cannot create the temp directory: %w"), err)
 	}
 	defer os.RemoveAll(tmp)
 
-	logf(opt.Log, "下载 "+filepath.Base(opt.ArtifactURL))
+	logf(opt.Log, msg.T("下载 ", "downloading ")+filepath.Base(opt.ArtifactURL))
 	archivePath := filepath.Join(tmp, filepath.Base(opt.ArtifactURL))
 	if err := opt.Download(ctx, opt.ArtifactURL, archivePath); err != nil {
-		return "", fmt.Errorf("下载失败: %w", err)
+		return "", fmt.Errorf(msg.T("下载失败: %w", "download failed: %w"), err)
 	}
 	dirURL := strings.TrimSuffix(opt.ArtifactURL, "/"+filepath.Base(opt.ArtifactURL))
 	sumsPath := filepath.Join(tmp, "checksums.txt")
 	if err := opt.Download(ctx, dirURL+"/checksums.txt", sumsPath); err != nil {
-		return "", fmt.Errorf("下载校验清单失败: %w", err)
+		return "", fmt.Errorf(msg.T("下载校验清单失败: %w", "cannot download the checksum manifest: %w"), err)
 	}
 	sigPath := filepath.Join(tmp, "checksums.txt.sig")
 	if err := opt.Download(ctx, dirURL+"/checksums.txt.sig", sigPath); err != nil {
-		return "", fmt.Errorf("下载清单签名失败: %w", err)
+		return "", fmt.Errorf(msg.T("下载清单签名失败: %w", "cannot download the manifest signature: %w"), err)
 	}
 
 	verify := opt.VerifySignature
@@ -66,18 +68,18 @@ func ApplyGUI(ctx context.Context, opt ApplyOptions) (string, error) {
 	}
 	sums, err := os.ReadFile(sumsPath)
 	if err != nil {
-		return "", fmt.Errorf("读校验清单失败: %w", err)
+		return "", fmt.Errorf(msg.T("读校验清单失败: %w", "cannot read the checksum manifest: %w"), err)
 	}
 	want := sumFor(sums, filepath.Base(archivePath))
 	if want == "" {
-		return "", fmt.Errorf("校验清单里没有 %s 的 sha256", filepath.Base(archivePath))
+		return "", fmt.Errorf(msg.T("校验清单里没有 %s 的 sha256", "the checksum manifest has no sha256 for %s"), filepath.Base(archivePath))
 	}
 	got, err := sha256File(archivePath)
 	if err != nil {
-		return "", fmt.Errorf("读产物失败: %w", err)
+		return "", fmt.Errorf(msg.T("读产物失败: %w", "cannot read the artifact: %w"), err)
 	}
 	if got != want {
-		return "", fmt.Errorf("sha256 不符（期望 %s，实际 %s）", want, got)
+		return "", fmt.Errorf(msg.T("sha256 不符（期望 %s，实际 %s）", "sha256 mismatch (want %s, got %s)"), want, got)
 	}
 
 	unpacked := filepath.Join(tmp, "unpacked")
@@ -96,7 +98,7 @@ func ApplyGUI(ctx context.Context, opt ApplyOptions) (string, error) {
 	if err := replaceGUI(opt.Exe, unpacked, opt.GOOS); err != nil {
 		return "", err
 	}
-	logf(opt.Log, "已替换完成，重启后生效")
+	logf(opt.Log, msg.T("已替换完成，重启后生效", "replaced; takes effect after a restart"))
 	return opt.Current, nil
 }
 
@@ -108,7 +110,8 @@ func ApplyGUI(ctx context.Context, opt ApplyOptions) (string, error) {
 func sshKeygenVerify(sumsPath, sigPath string) error {
 	bin, err := exec.LookPath("ssh-keygen")
 	if err != nil {
-		return errors.New("没找到 ssh-keygen（Windows 需安装 OpenSSH 客户端功能）；请改用 scripts/install-gui.sh / install-gui.ps1 升级")
+		return errors.New(msg.T("没找到 ssh-keygen（Windows 需安装 OpenSSH 客户端功能）；请改用 scripts/install-gui.sh / install-gui.ps1 升级",
+			"ssh-keygen not found (on Windows install the OpenSSH Client feature); upgrade with scripts/install-gui.sh / install-gui.ps1 instead"))
 	}
 	signers := filepath.Join(filepath.Dir(sumsPath), "allowed_signers")
 	if err := os.WriteFile(signers, []byte(allowedSigners), 0o644); err != nil {
@@ -124,7 +127,7 @@ func sshKeygenVerify(sumsPath, sigPath string) error {
 	cmd.Stdin = sums
 	out, err := cmd.CombinedOutput()
 	if err != nil {
-		return fmt.Errorf("清单签名校验失败: %v（%s）", err, strings.TrimSpace(string(out)))
+		return fmt.Errorf(msg.T("清单签名校验失败: %v（%s）", "manifest signature check failed: %v (%s)"), err, strings.TrimSpace(string(out)))
 	}
 	return nil
 }
@@ -146,27 +149,27 @@ func replaceGUI(exe, unpacked, goos string) error {
 		}
 		newApp := findDir(unpacked, "packnest.app")
 		if newApp == "" {
-			return fmt.Errorf("更新包里没有 packnest.app")
+			return errors.New(msg.T("更新包里没有 packnest.app", "the update archive has no packnest.app"))
 		}
 		old := fmt.Sprintf("%s.old.%d", app, time.Now().Unix())
 		if err := os.Rename(app, old); err != nil {
-			return fmt.Errorf("挪开旧版本失败: %w", err)
+			return fmt.Errorf(msg.T("挪开旧版本失败: %w", "cannot move the old version aside: %w"), err)
 		}
 		if err := copyTree(newApp, app); err != nil {
 			// 先把拷了一半的新版本清掉：留着它的话，下面的还原 rename 会因为
 			// 目标目录已存在而失败——那就变成"旧应用没了、新应用也不完整"。
 			_ = os.RemoveAll(app)
 			if rerr := os.Rename(old, app); rerr != nil {
-				return fmt.Errorf("放入新版本失败: %w（旧版本暂存在 %s，可手动改回）", err, old)
+				return fmt.Errorf(msg.T("放入新版本失败: %w（旧版本暂存在 %s，可手动改回）", "cannot install the new version: %w (the old one is kept at %s; you can move it back)"), err, old)
 			}
-			return fmt.Errorf("放入新版本失败: %w", err)
+			return fmt.Errorf(msg.T("放入新版本失败: %w", "cannot install the new version: %w"), err)
 		}
 		_ = os.RemoveAll(old) // 删不掉就算了（可能还在被引用）
 		return nil
 	case "windows":
 		newExe := findFile(unpacked, "pk-desktop.exe")
 		if newExe == "" {
-			return fmt.Errorf("更新包里没有 pk-desktop.exe")
+			return errors.New(msg.T("更新包里没有 pk-desktop.exe", "the update archive has no pk-desktop.exe"))
 		}
 		tmpNew := exe + ".new"
 		if err := copyFileTo(newExe, tmpNew, 0o755); err != nil {
@@ -175,12 +178,12 @@ func replaceGUI(exe, unpacked, goos string) error {
 		old := fmt.Sprintf("%s.old.%d", exe, time.Now().Unix())
 		if err := os.Rename(exe, old); err != nil {
 			_ = os.Remove(tmpNew)
-			return fmt.Errorf("挪开旧版本失败: %w", err)
+			return fmt.Errorf(msg.T("挪开旧版本失败: %w", "cannot move the old version aside: %w"), err)
 		}
 		if err := os.Rename(tmpNew, exe); err != nil {
 			_ = os.Rename(old, exe)
 			_ = os.Remove(tmpNew)
-			return fmt.Errorf("放入新版本失败: %w", err)
+			return fmt.Errorf(msg.T("放入新版本失败: %w", "cannot install the new version: %w"), err)
 		}
 		_ = os.Remove(old)
 		return nil
@@ -194,7 +197,7 @@ func replaceGUI(exe, unpacked, goos string) error {
 func replaceFlat(exe, unpacked, name string) error {
 	newBin := findFile(unpacked, name)
 	if newBin == "" {
-		return fmt.Errorf("更新包里没有 %s", name)
+		return fmt.Errorf(msg.T("更新包里没有 %s", "the update archive has no %s"), name)
 	}
 	tmpNew := exe + ".new"
 	if err := copyFileTo(newBin, tmpNew, 0o755); err != nil {
@@ -202,7 +205,7 @@ func replaceFlat(exe, unpacked, name string) error {
 	}
 	if err := os.Rename(tmpNew, exe); err != nil {
 		_ = os.Remove(tmpNew)
-		return fmt.Errorf("替换失败: %w", err)
+		return fmt.Errorf(msg.T("替换失败: %w", "replace failed: %w"), err)
 	}
 	return nil
 }
@@ -250,7 +253,7 @@ func appBundleOf(exe string) string {
 func unzip(path, dst string) error {
 	r, err := zip.OpenReader(path)
 	if err != nil {
-		return fmt.Errorf("解压失败: %w", err)
+		return fmt.Errorf(msg.T("解压失败: %w", "extract failed: %w"), err)
 	}
 	defer r.Close()
 	for _, f := range r.File {
@@ -299,7 +302,7 @@ func untargz(path, dst string) error {
 	defer f.Close()
 	gz, err := gzip.NewReader(f)
 	if err != nil {
-		return fmt.Errorf("解压失败: %w", err)
+		return fmt.Errorf(msg.T("解压失败: %w", "extract failed: %w"), err)
 	}
 	defer gz.Close()
 	tr := tar.NewReader(gz)
@@ -309,7 +312,7 @@ func untargz(path, dst string) error {
 			return nil
 		}
 		if err != nil {
-			return fmt.Errorf("解压失败: %w", err)
+			return fmt.Errorf(msg.T("解压失败: %w", "extract failed: %w"), err)
 		}
 		target, err := safeJoin(dst, h.Name)
 		if err != nil {
@@ -345,7 +348,7 @@ func untargz(path, dst string) error {
 func safeJoin(dst, name string) (string, error) {
 	clean := filepath.Clean(filepath.Join(dst, name))
 	if !strings.HasPrefix(clean, filepath.Clean(dst)+string(os.PathSeparator)) {
-		return "", fmt.Errorf("归档里的路径越界: %s", name)
+		return "", fmt.Errorf(msg.T("归档里的路径越界: %s", "archive entry escapes the target directory: %s"), name)
 	}
 	return clean, nil
 }

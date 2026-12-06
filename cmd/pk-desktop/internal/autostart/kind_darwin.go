@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/packnest/packnest/cmd/pk-desktop/internal/msg"
 )
 
 // macOS：~/Library/LaunchAgents 里一个 RunAtLoad 的 plist。
@@ -18,7 +20,7 @@ func enabled(st Status) bool {
 
 func add(st Status) error {
 	if err := os.MkdirAll(filepath.Dir(st.Path), 0o755); err != nil {
-		return fmt.Errorf("创建 LaunchAgents 目录失败: %w", err)
+		return fmt.Errorf(msg.T("创建 LaunchAgents 目录失败: %w", "cannot create the LaunchAgents directory: %w"), err)
 	}
 	plist := fmt.Sprintf(`<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -44,7 +46,7 @@ func xmlEscape(s string) string {
 
 func remove(st Status) error {
 	if err := os.Remove(st.Path); err != nil && !os.IsNotExist(err) {
-		return fmt.Errorf("删除 %s 失败: %w", st.Path, err)
+		return fmt.Errorf(msg.T("删除 %s 失败: %w", "cannot remove %s: %w"), st.Path, err)
 	}
 	return nil
 }

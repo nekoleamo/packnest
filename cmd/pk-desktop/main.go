@@ -46,13 +46,13 @@ var trayTemplate []byte
 var frontendFS embed.FS
 
 func main() {
-	showVersion := flag.Bool("version", false, "打印 GUI 版本并退出")
-	serve := flag.Bool("serve", false, "只起 HTTP（用浏览器打开，不建桌面窗口）")
-	addr := flag.String("addr", "127.0.0.1:7799", "--serve 时监听的地址")
-	token := flag.String("token", "", "非回环地址时必须给：访问 /api/* 要带 ?token= 或 Authorization: Bearer")
+	showVersion := flag.Bool("version", false, "打印 GUI 版本并退出")                                  // langcheck:ignore 启动参数说明拿不到偏好里的语言
+	serve := flag.Bool("serve", false, "只起 HTTP（用浏览器打开，不建桌面窗口）")                                // langcheck:ignore 同上
+	addr := flag.String("addr", "127.0.0.1:7799", "--serve 时监听的地址")                             // langcheck:ignore 同上
+	token := flag.String("token", "", "非回环地址时必须给：访问 /api/* 要带 ?token= 或 Authorization: Bearer") // langcheck:ignore 同上
 	flag.Parse()
 	if *showVersion {
-		fmt.Printf("pk-desktop %s（原生 UI / mygo，需要 pk CLI）\n", guiVersion)
+		fmt.Printf("pk-desktop %s（原生 UI / mygo，需要 pk CLI）\n", guiVersion) // langcheck:ignore 走管道给脚本看的版本行
 		return
 	}
 
@@ -77,15 +77,16 @@ func main() {
 
 	if *serve {
 		if !loopback(*addr) && *token == "" {
+			// langcheck:ignore 严重误配的救命提示，此时还没有偏好/界面语言
 			log.Fatal("拒绝启动：--serve 绑到非回环地址却没有 --token（这等于把装/卸软件的接口暴露到网络）")
 		}
-		log.Printf("pk-desktop --serve：http://%s/（需要本机已安装 pk；这是冻结的旧页面）", *addr)
+		log.Printf("pk-desktop --serve：http://%s/（需要本机已安装 pk；这是冻结的旧页面）", *addr) // langcheck:ignore 控制台启动行
 		log.Fatal(http.Serve(single.ln, web))
 	}
 	// 桌面壳也顺带把同一个地址服务起来：单实例锁 + "浏览器里也能用"一举两得
 	go func() {
 		if loopback(*addr) || *token != "" {
-			log.Printf("同一个界面也在 http://%s/ 提供（可选用浏览器打开）", *addr)
+			log.Printf("同一个界面也在 http://%s/ 提供（可选用浏览器打开）", *addr) // langcheck:ignore 控制台启动行
 			_ = http.Serve(single.ln, web)
 		}
 	}()
@@ -154,10 +155,14 @@ func (g *gui) start() {
 		_ = g.win.SetIcon(appIcon)
 	}
 	menu := mygo.NewMenu([]*mygo.MenuItem{
-		{Label: "打开 packnest", Click: func(*mygo.MenuItem, *mygo.Window) { g.show() }},
+		{Label: g.t("打开 packnest", "Open packnest"), Click: func(*mygo.MenuItem, *mygo.Window) { g.show() }},
 		{Type: mygo.MenuItemSeparator},
-		{Label: "退出", Click: func(*mygo.MenuItem, *mygo.Window) { g.quit() }},
+		{Label: g.t("退出", "Quit"), Click: func(*mygo.MenuItem, *mygo.Window) { g.quit() }},
 	})
+	// 留一手：托盘菜单是原生元素，切语言时靠 relabelTray 改标签（不会整页重画）
+	if items := menu.Items(); len(items) >= 3 {
+		g.trayOpen, g.trayQuit = items[0], items[2]
+	}
 	_, trayErr := mygo.NewTray(mygo.TrayOptions{
 		ID:             "packnest",
 		Icon:           iconForTray(),
@@ -167,7 +172,7 @@ func (g *gui) start() {
 	})
 	if trayErr != nil {
 		// Linux 缺 libayatana-appindicator3 时会失败：降级为"无托盘、关窗即退"
-		log.Printf("托盘不可用（%v）：关窗口将直接退出", trayErr)
+		log.Printf("托盘不可用（%v）：关窗口将直接退出", trayErr) // langcheck:ignore 日志（界面上另有提示）
 	}
 
 	// 关窗口：有托盘就收进托盘，没有托盘就真的退出（只注册一次，避免两个 hook 打架）。
@@ -223,7 +228,7 @@ func (g *gui) markQuitting() {
 	}
 	go func() {
 		time.Sleep(grace)
-		log.Println("退出流程未在预期时间内完成，强制结束进程")
+		log.Println("退出流程未在预期时间内完成，强制结束进程") // langcheck:ignore 退出兜底的日志（进程马上要死）
 		exit(0)
 	}()
 }
@@ -288,7 +293,8 @@ func (s *singleInstance) release() {
 func singleInstanceMsg(addr string, err error) string {
 	// 两种原因共用一个回环端口当锁：①真的已经开着一个界面；②端口被别的程序占了。
 	// 以前只说①，端口冲突的用户会一直在找那个不存在的窗口。
-	return fmt.Sprintf("已经有一个 packnest 界面在运行（%s），或者这个端口被别的程序占着：%v。"+
+	// langcheck:ignore 单实例检查发生在偏好加载之前（这时还不知道界面语言），且走的是 stderr
+	return fmt.Sprintf("已经有一个 packnest 界面在运行（%s），或者这个端口被别的程序占着：%v。"+ // langcheck:ignore
 		"先关掉那个窗口（托盘菜单里点退出）再打开；如果确认没开着，换一个端口：pk-desktop --addr 127.0.0.1:7899", addr, err)
 }
 

@@ -114,6 +114,10 @@ type gui struct {
 	// clipboard 是测试用：没有窗口时 copyText 记在这里（不碰真实剪贴板）
 	clipboard string
 
+	// 托盘菜单项：切语言时改标签（原生菜单不会随视图重画，见 relabelTray）
+	trayOpen *mygo.MenuItem
+	trayQuit *mygo.MenuItem
+
 	// 自升级的进度与结果（点「升级界面」之后页面上要有东西可看）
 	applyStage string
 	applyPct   float64
@@ -410,10 +414,11 @@ func (g *gui) header(c *ui.Context) {
 		}
 		ui.Button(c, g.t("刷新", "Refresh")).FontSize(fontButton).OnClick(g.refreshAll)
 		lang := g.lang
-		ui.Segmented(c, &g.langIdx, "中文", "EN")
+		ui.Segmented(c, &g.langIdx, "中文", "EN") // langcheck:ignore “中文”是语言名自身的写法，不翻译
 		if gotLang := langOf(g.langIdx); gotLang != lang {
-			g.lang = gotLang
+			g.setLang(gotLang)
 			g.prefsSave()
+			g.relabelTray() // 托盘/菜单是原生元素，不重画就会一直是旧语言
 		}
 		ui.Segmented(c, &g.themeMode, g.t("跟随", "Auto"), g.t("浅", "Light"), g.t("深", "Dark"))
 	}).Height(40)
@@ -512,7 +517,7 @@ func (g *gui) load(key string, work func() (commit, error)) {
 			delete(g.busy, key) // 无论成功、失败还是 panic，这里一定要解掉
 			if err != nil {
 				g.flashErr = true
-				g.flash = friendly(err)
+				g.flash = g.friendly(err)
 				return
 			}
 			if done != nil {
@@ -522,17 +527,28 @@ func (g *gui) load(key string, work func() (commit, error)) {
 	}()
 }
 
+// internalError 是 safeWork 兜住 panic 后包出来的错误：文案留给界面按语言渲染，
+// 不在这里写死中文（否则英文界面会冒出一句中文）。
+type internalError struct{ v any }
+
+func (e internalError) Error() string { return fmt.Sprintf("panic: %v", e.v) }
+
 // friendly 把错误翻译成用户能懂的话（退出码 5 = 另一个 pk 正在运行）。
-func friendly(err error) string {
+func (g *gui) friendly(err error) string {
+	var ie internalError
 	switch {
 	case err == nil:
 		return ""
 	case err == pkcli.ErrNotFound:
-		return "找不到 pk：这个界面需要先安装 CLI"
+		return g.t("找不到 pk：这个界面需要先安装 CLI", "pk not found: this app needs the CLI installed first")
 	case err == pkcli.ErrBusy:
-		return "另一个 pk 正在运行，稍后再试"
+		return g.t("另一个 pk 正在运行，稍后再试", "another pk is running; try again in a moment")
 	case errors.Is(err, context.DeadlineExceeded):
-		return "超时：这次请求 20 秒没完成（网络不通或源被墙），稍后再试或换镜像档"
+		return g.t(
+			"超时：这次请求 20 秒没完成（网络不通或源被墙），稍后再试或换镜像档",
+			"timed out: this request did not finish in 20s (no network, or the source is blocked); retry later or switch mirrors")
+	case errors.As(err, &ie):
+		return g.t("内部错误：", "Internal error: ") + fmt.Sprint(ie.v)
 	}
 	return err.Error()
 }
@@ -542,7 +558,7 @@ func friendly(err error) string {
 func safeWork(work func() (commit, error)) (done commit, err error) {
 	defer func() {
 		if r := recover(); r != nil {
-			err = fmt.Errorf("内部错误：%v", r)
+			err = internalError{v: r}
 		}
 	}()
 	return work()

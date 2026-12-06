@@ -38,6 +38,7 @@ func (g *gui) prefsLoad() {
 	// 反序列化时自然被忽略，不会影响读写。
 	if p.Schema > prefsSchema {
 		g.prefsFrozen = true
+		// langcheck:ignore 日志（界面上不会显示；写日志时语言本身就还没定）
 		log.Printf("偏好文件由更新版本（schema %d > %d）写入，本次按默认值运行且不回写：%s",
 			p.Schema, prefsSchema, prefsPath())
 		return
@@ -45,16 +46,12 @@ func (g *gui) prefsLoad() {
 	g.themeMode = p.Theme
 	themeModeSeen = p.Theme
 	if p.Lang == "en" || p.Lang == "zh" {
-		g.lang = p.Lang
+		g.setLang(p.Lang)
 	}
 	for _, pg := range pages {
 		if pg.id == p.Page {
 			g.page = p.Page
 		}
-	}
-	g.langIdx = 0
-	if g.lang == "en" {
-		g.langIdx = 1
 	}
 	pageSeen = g.page
 }

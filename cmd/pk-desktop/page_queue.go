@@ -207,14 +207,14 @@ func (g *gui) runQueue() {
 				break
 			}
 			err := g.svc.Install(context.Background(), item.Spec, func(ev installEvent) {
-				g.onMain(func() { applyEvent(item, ev) })
+				g.onMain(func() { g.applyEvent(item, ev) })
 			})
 			g.onMain(func() {
 				if err != nil {
 					item.State = "fail"
-					item.Msg = friendly(err)
+					item.Msg = g.friendly(err)
 					g.flashErr = true
-					g.flash = friendly(err)
+					g.flash = g.friendly(err)
 				} else {
 					item.State = "done"
 					item.Percent = 1
@@ -241,7 +241,7 @@ func nextWaitingItem(queue []*queueItem) *queueItem {
 }
 
 // applyEvent 把一行 NDJSON 事件画进队列行：progress 用字节数算百分比。
-func applyEvent(item *queueItem, ev installEvent) {
+func (g *gui) applyEvent(item *queueItem, ev installEvent) {
 	switch ev.Ev {
 	case "progress":
 		if ev.BytesTotal > 0 {
@@ -255,7 +255,7 @@ func applyEvent(item *queueItem, ev installEvent) {
 		item.Msg = ev.Ev + " " + ev.Tool + " " + ev.Version
 	case "done":
 		item.Tool, item.Version = ev.Tool, ev.Version
-		item.Msg = fmt.Sprintf("%s %s 装好了", ev.Tool, ev.Version)
+		item.Msg = fmt.Sprintf(g.t("%s %s 装好了", "%s %s installed"), ev.Tool, ev.Version)
 	case "error":
 		item.State = "fail"
 		item.Msg = ev.Msg
