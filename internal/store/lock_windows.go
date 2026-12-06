@@ -3,7 +3,6 @@
 package store
 
 import (
-	"errors"
 	"github.com/packnest/packnest/internal/coded"
 	"os"
 	"path/filepath"

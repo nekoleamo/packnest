@@ -277,6 +277,7 @@ var codeTable = map[string]codeText{
 	"index.empty":                   {zh: "%s 的索引是空的（镜像异常？）", en: "the index for %s is empty (mirror anomaly?)"},
 	"index.no_lts":                  {zh: "%s 没有标记 LTS 的版本（镜像可能未同步）", en: "%s has no LTS-tagged version (the mirror may be out of sync)"},
 	"index.no_stable":               {zh: "%s 索引里没有稳定版本", en: "%s has no stable version in the index"},
+	"env.sentinel_no_user_path":     {zh: "当前平台没有用户 Path 环境变量（用 rc 文件）", en: "this platform has no user Path variable (rc files are used instead)"},
 	"json.encode":                   {zh: "序列化 JSON 失败: %v", en: "cannot encode JSON: %v"},
 	"provider.external_conflict":    {zh: "%s 已由先加载的清单定义，外部清单被忽略", en: "%s is already defined by an earlier manifest; the external one is ignored"},
 	"index.no_match":                {zh: "%s 没有满足 %q 的版本%s", en: "%s has no version matching %q%s"},

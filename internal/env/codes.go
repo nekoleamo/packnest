@@ -9,4 +9,5 @@ const (
 	CodeWrite            = "env.write"
 	CodeRegOpen          = "env.registry_open"
 	CodeRegWrite         = "env.registry_write"
+	CodeNoUserPath       = "env.sentinel_no_user_path" // 非 Windows 平台没有注册表用户 Path
 )

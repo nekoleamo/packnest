@@ -86,12 +86,12 @@ func TestAcceptance_M3_GoNoDoubleDownload(t *testing.T) {
 	if !strings.Contains(vars["GOPROXY"], "goproxy.cn") {
 		t.Fatalf("cn 档的 GOPROXY 应指向国内代理: %q", vars["GOPROXY"])
 	}
-	if msg := env.CheckGoToolchain(func(k string) string { return vars[k] }); msg != "" {
-		t.Fatalf("环境齐全时不该告警: %q", msg)
+	if env.GoToolchainNotLocal(func(k string) string { return vars[k] }) {
+		t.Fatal("环境齐全时不该告警")
 	}
-	// 缺了就要告警并给出处置（doctor 对应用例在 cmd/pk 里）
-	if msg := env.CheckGoToolchain(func(string) string { return "" }); !strings.Contains(msg, "GOTOOLCHAIN") {
-		t.Fatalf("缺 GOTOOLCHAIN 时应告警: %q", msg)
+	// 缺了就要告警（处置文案在 cmd/pk 里渲染，internal 只回答是与否）
+	if !env.GoToolchainNotLocal(func(string) string { return "" }) {
+		t.Fatal("缺 GOTOOLCHAIN 时应告警")
 	}
 }
 

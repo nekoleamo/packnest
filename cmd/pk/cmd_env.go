@@ -263,7 +263,8 @@ func (a *app) mirrorList() int {
 		if p.Name == current {
 			mark = "*"
 		}
-		fmt.Fprintf(a.out, "  %s %-8s %-16s %s\n      %s\n", mark, p.Name, p.Display, p.Registry, p.Note)
+		display, note := p.Localized(present.LangIsEN())
+		fmt.Fprintf(a.out, "  %s %-8s %-16s %s\n      %s\n", mark, p.Name, display, p.Registry, note)
 	}
 	fmt.Fprintln(a.out, tr("  (auto 表示自动探测：普通命令只探首选 + 上轮最优，结果缓存 6h)", "  (auto = detect automatically: regular commands probe the preferred source plus last round's best; cached 6h)"))
 	if current == mirror.AutoProfile {
@@ -320,7 +321,12 @@ func (a *app) mirrorProbe(args []string) int {
 		}
 		fmt.Fprintf(a.out, "  %s %5dms %s\n", status, r.LatencyMS, r.URL)
 		if !r.OK && r.Err != "" {
-			fmt.Fprintf(a.out, "       └ %s\n", r.Err)
+			advice := ""
+			if r.Advice {
+				advice = tr("（建议：`pk mirror use cn` 或检查代理 HTTPS_PROXY）",
+					" (suggestion: `pk mirror use cn` or check the HTTPS_PROXY setting)")
+			}
+			fmt.Fprintf(a.out, "       └ %s%s\n", r.Err, advice)
 		}
 	}
 	fmt.Fprintf(a.out, tr("\n%d/%d 可用（结果缓存 6h 于 %s）\n", "\n%d/%d reachable (cached 6h in %s)\n"), ok, len(results), a.paths.Probe())

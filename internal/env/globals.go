@@ -6,7 +6,6 @@ package env
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -33,11 +32,13 @@ type GlobalPackage struct {
 }
 
 // GlobalProblem 是一条全局包告警。
+//
+// 只有稳定码 + 参数性质的 Detail（pkg/needs/have/bin/owner/…）：人读句子由
+// cmd/pk 按当前语言渲染（present 层），internal/env 里不写界面文案。
 type GlobalProblem struct {
-	Code    string         `json:"code"`
-	Pkg     string         `json:"pkg"`
-	Message string         `json:"message"`
-	Detail  map[string]any `json:"detail,omitempty"`
+	Code   string         `json:"code"`
+	Pkg    string         `json:"pkg"`
+	Detail map[string]any `json:"detail,omitempty"`
 }
 
 // ScanGlobals 扫描全局包目录（<prefix>/lib/node_modules，Windows 为 <prefix>/node_modules）。
@@ -168,19 +169,17 @@ func CheckGlobals(pkgs []GlobalPackage, nodeVersion string) []GlobalProblem {
 			ok, err := spec.EnginesSatisfied(pkg.EnginesNode, nodeVersion)
 			if err == nil && !ok {
 				problems = append(problems, GlobalProblem{
-					Code:    "GLOBAL_ENGINES_UNMET",
-					Pkg:     pkg.Name,
-					Message: fmt.Sprintf("全局包 %s 要求 node %s，当前生效的是 %s", pkg.Name, pkg.EnginesNode, nodeVersion),
-					Detail:  map[string]any{"pkg": pkg.Name, "needs": pkg.EnginesNode, "have": nodeVersion},
+					Code:   "GLOBAL_ENGINES_UNMET",
+					Pkg:    pkg.Name,
+					Detail: map[string]any{"pkg": pkg.Name, "needs": pkg.EnginesNode, "have": nodeVersion},
 				})
 			}
 		}
 		if pkg.Native && !pkg.NAPI {
 			problems = append(problems, GlobalProblem{
-				Code:    "GLOBAL_NATIVE_ABI",
-				Pkg:     pkg.Name,
-				Message: fmt.Sprintf("全局包 %s 含原生模块（与 node ABI 绑定），切到其他 node 版本会失效；可 `npm rebuild %s`（离线）", pkg.Name, pkg.Name),
-				Detail:  map[string]any{"pkg": pkg.Name, "path": pkg.Path},
+				Code:   "GLOBAL_NATIVE_ABI",
+				Pkg:    pkg.Name,
+				Detail: map[string]any{"pkg": pkg.Name, "path": pkg.Path},
 			})
 		}
 	}
@@ -194,10 +193,9 @@ func CheckShadowing(pkgs []GlobalPackage, projectBins map[string]string) []Globa
 		for _, bin := range pkg.Bins {
 			if owner, ok := projectBins[bin]; ok {
 				problems = append(problems, GlobalProblem{
-					Code:    "GLOBAL_SHADOWS_PROJECT",
-					Pkg:     pkg.Name,
-					Message: fmt.Sprintf("全局命令 %s（来自 %s）会遮蔽项目的 %s；`npm run` 不受影响", bin, pkg.Name, owner),
-					Detail:  map[string]any{"bin": bin, "global_pkg": pkg.Name, "project_pkg": owner},
+					Code:   "GLOBAL_SHADOWS_PROJECT",
+					Pkg:    pkg.Name,
+					Detail: map[string]any{"bin": bin, "global_pkg": pkg.Name, "project_pkg": owner},
 				})
 			}
 		}
@@ -230,10 +228,10 @@ func ProbeNative(pkgs []GlobalPackage, nodeBin string, timeout time.Duration) []
 				continue
 			}
 			out = append(out, GlobalProblem{
-				Code:    "GLOBAL_NATIVE_ABI",
-				Pkg:     pkg.Name,
-				Message: fmt.Sprintf("全局包 %s 的原生模块在当前 node 上加载失败（%s）", pkg.Name, filepath.Base(file)),
-				Detail:  map[string]any{"pkg": pkg.Name, "file": file, "node": nodeBin, "probe": err.Error()},
+				Code: "GLOBAL_NATIVE_ABI",
+				Pkg:  pkg.Name,
+				Detail: map[string]any{"pkg": pkg.Name, "file": file, "node": nodeBin,
+					"probe": err.Error()},
 			})
 			break // 一个包报一次就够
 		}

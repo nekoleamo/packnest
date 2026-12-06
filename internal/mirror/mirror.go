@@ -36,50 +36,80 @@ type Profile struct {
 	GoProxy  string `json:"go_proxy"`  // GOPROXY
 	PipIndex string `json:"pip_index"` // PIP_INDEX_URL
 	Note     string `json:"note,omitempty"`
+
+	// DisplayEN / NoteEN 是给人读输出用的英文列（`pk --lang en mirror list`）。
+	// 刻意 `json:"-"`：`display` / `note` 是 --json 的契约字段，本轮不动契约（1.8 方案 A）。
+	DisplayEN string `json:"-"`
+	NoteEN    string `json:"-"`
+}
+
+// Localized 返回按语言挑好的档位名与说明（渲染层用；--json 仍走 Display/Note）。
+func (p Profile) Localized(en bool) (display, note string) {
+	if en && p.DisplayEN != "" {
+		display = p.DisplayEN
+	} else {
+		display = p.Display
+	}
+	if en && p.NoteEN != "" {
+		note = p.NoteEN
+	} else {
+		note = p.Note
+	}
+	return display, note
 }
 
 // builtins 是内嵌档位表，顺序即回退优先级。
 func builtins() []Profile {
 	return []Profile{
 		{
-			Name:     "default",
-			Display:  "官方源",
-			Registry: "https://registry.npmjs.org",
-			GoProxy:  "https://proxy.golang.org",
-			PipIndex: "https://pypi.org/simple",
-			Note:     "境外直连，无代理时可能不可达",
+			Name:      "default",
+			Display:   "官方源",
+			DisplayEN: "Official",
+			Registry:  "https://registry.npmjs.org",
+			GoProxy:   "https://proxy.golang.org",
+			PipIndex:  "https://pypi.org/simple",
+			Note:      "境外直连，无代理时可能不可达",
+			NoteEN:    "direct overseas access; usually unreachable without a proxy",
 		},
 		{
-			Name:     "cn",
-			Display:  "npmmirror（阿里）",
-			Registry: "https://registry.npmmirror.com",
-			GoProxy:  "https://goproxy.cn",
-			PipIndex: "https://mirrors.aliyun.com/pypi/simple",
-			Note:     "国内默认；npm 生态唯一完整镜像",
+			Name:      "cn",
+			Display:   "npmmirror（阿里）",
+			DisplayEN: "npmmirror (Alibaba)",
+			Registry:  "https://registry.npmmirror.com",
+			GoProxy:   "https://goproxy.cn",
+			PipIndex:  "https://mirrors.aliyun.com/pypi/simple",
+			Note:      "国内默认；npm 生态唯一完整镜像",
+			NoteEN:    "the default in China; the only complete npm mirror",
 		},
 		{
-			Name:     "tuna",
-			Display:  "清华 TUNA",
-			Registry: "https://registry.npmmirror.com",
-			GoProxy:  "https://mirrors.tuna.tsinghua.edu.cn/goproxy",
-			PipIndex: "https://pypi.tuna.tsinghua.edu.cn/simple",
-			Note:     "node 产物与校验和齐全；npm registry 借用 npmmirror",
+			Name:      "tuna",
+			Display:   "清华 TUNA",
+			DisplayEN: "Tsinghua TUNA",
+			Registry:  "https://registry.npmmirror.com",
+			GoProxy:   "https://mirrors.tuna.tsinghua.edu.cn/goproxy",
+			PipIndex:  "https://pypi.tuna.tsinghua.edu.cn/simple",
+			Note:      "node 产物与校验和齐全；npm registry 借用 npmmirror",
+			NoteEN:    "full node artifacts and checksums; npm registry borrowed from npmmirror",
 		},
 		{
-			Name:     "aliyun",
-			Display:  "阿里云",
-			Registry: "https://registry.npmmirror.com",
-			GoProxy:  "https://mirrors.aliyun.com/goproxy",
-			PipIndex: "https://mirrors.aliyun.com/pypi/simple",
-			Note:     "go 与 node 产物均可用；npm registry 借用 npmmirror",
+			Name:      "aliyun",
+			Display:   "阿里云",
+			DisplayEN: "Alibaba Cloud",
+			Registry:  "https://registry.npmmirror.com",
+			GoProxy:   "https://mirrors.aliyun.com/goproxy",
+			PipIndex:  "https://mirrors.aliyun.com/pypi/simple",
+			Note:      "go 与 node 产物均可用；npm registry 借用 npmmirror",
+			NoteEN:    "go and node artifacts both work; npm registry borrowed from npmmirror",
 		},
 		{
-			Name:     "ustc",
-			Display:  "中科大 USTC",
-			Registry: "https://registry.npmmirror.com",
-			GoProxy:  "https://goproxy.cn",
-			PipIndex: "https://mirrors.ustc.edu.cn/pypi/simple",
-			Note:     "node 校验和可用；npm registry 借用 npmmirror",
+			Name:      "ustc",
+			Display:   "中科大 USTC",
+			DisplayEN: "USTC",
+			Registry:  "https://registry.npmmirror.com",
+			GoProxy:   "https://goproxy.cn",
+			PipIndex:  "https://mirrors.ustc.edu.cn/pypi/simple",
+			Note:      "node 校验和可用；npm registry 借用 npmmirror",
+			NoteEN:    "node checksums work; npm registry borrowed from npmmirror",
 		},
 	}
 }
@@ -103,7 +133,7 @@ func Get(name string) (Profile, error) {
 		name = AutoProfile
 	}
 	if name == AutoProfile {
-		return Profile{Name: AutoProfile, Display: "自动探测"}, nil
+		return Profile{Name: AutoProfile, Display: "自动探测", DisplayEN: "auto-detect"}, nil
 	}
 	for _, p := range builtins() {
 		if p.Name == name {
@@ -183,6 +213,8 @@ type Result struct {
 	Err       string    `json:"err,omitempty"`
 	// Cached 表示这次没发请求、直接用 6h 内的缓存结论（不落盘）。
 	Cached bool `json:"-"`
+	// Advice 表示这条失败建议"换镜像档或查代理"（文案在 cmd/pk，不进 --json）。
+	Advice bool `json:"-"`
 }
 
 // CacheFile 是探测结果缓存（state/probe.json）。
@@ -251,9 +283,7 @@ func (p *Prober) ProbeOne(ctx context.Context, url string) Result {
 		if res.Status > 0 {
 			out.Status = res.Status
 		}
-		if shortcut := describeFailure(url, err); shortcut != "" {
-			out.Err = shortcut
-		}
+		out.Advice = needsProxyAdvice(err) // 建议那半句由 cmd/pk 按语言渲染（--json 的 err 保持原始错误）
 		return out
 	}
 	out.OK = true
@@ -262,13 +292,11 @@ func (p *Prober) ProbeOne(ctx context.Context, url string) Result {
 	return out
 }
 
-// describeFailure 给失败探测附上可执行建议（不静默降级）。
-func describeFailure(url string, err error) string {
+// needsProxyAdvice 判这条探测失败是不是"网络不通"（该建议换档或查代理）。
+// 判决留在这里，句子留给 cmd/pk —— internal 不写界面文案。
+func needsProxyAdvice(err error) bool {
 	msg := err.Error()
-	if strings.Contains(msg, ": network is unreachable") || strings.Contains(msg, "no such host") {
-		return msg + "（建议：`pk mirror use cn` 或检查代理 HTTPS_PROXY）"
-	}
-	return msg
+	return strings.Contains(msg, ": network is unreachable") || strings.Contains(msg, "no such host")
 }
 
 // Probe 全量并行探测（仅 `pk mirror probe` 用）。

@@ -7,7 +7,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -252,13 +251,33 @@ func TestLoadCorruptCache(t *testing.T) {
 	}
 }
 
-func TestDescribeFailureHint(t *testing.T) {
-	got := describeFailure("http://x", errString("dial tcp: lookup x: no such host"))
-	if !strings.Contains(got, "mirror use cn") {
-		t.Fatalf("应给换档建议: %q", got)
+// Localized 挑语言：英文列缺了就退回中文（--json 的 display/note 永远是中文）。
+func TestProfileLocalized(t *testing.T) {
+	p, err := Get("cn")
+	if err != nil {
+		t.Fatal(err)
 	}
-	if got := describeFailure("http://x", errString("boom")); got != "boom" {
-		t.Fatalf("普通错误不该加建议: %q", got)
+	if zh, note := p.Localized(false); zh != p.Display || note != p.Note {
+		t.Fatalf("中文档应原样返回: %q / %q", zh, note)
+	}
+	en, noteEN := p.Localized(true)
+	if en != p.DisplayEN || noteEN != p.NoteEN {
+		t.Fatalf("英文档应用 DisplayEN/NoteEN: %q / %q", en, noteEN)
+	}
+	// 没有英文列的档位（用户自定义档）退回中文，不留空
+	bare := Profile{Display: "自定义", Note: "说明"}
+	if en, note := bare.Localized(true); en != "自定义" || note != "说明" {
+		t.Fatalf("缺英文列应退回中文: %q / %q", en, note)
+	}
+}
+
+// 只判"要不要给建议"，句子在 cmd/pk（internal 不写界面文案）。
+func TestDescribeFailureHint(t *testing.T) {
+	if !needsProxyAdvice(errString("dial tcp: lookup x: no such host")) {
+		t.Fatal("DNS 失败应给换档/查代理建议")
+	}
+	if needsProxyAdvice(errString("boom")) {
+		t.Fatal("普通错误不该给建议")
 	}
 }
 

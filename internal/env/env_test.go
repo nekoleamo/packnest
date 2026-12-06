@@ -144,8 +144,8 @@ func TestToolchainVars(t *testing.T) {
 	if len(vars) != 2 || vars[0].Key != "A" || vars[1].Key != "GOTOOLCHAIN" {
 		t.Fatalf("应排序输出: %+v", vars)
 	}
-	if PathHint([]string{"/a", "/b"}) == "" {
-		t.Fatal("PathHint 不该为空")
+	if PathHint([]string{"/a", "/b"}) != "/a → /b" {
+		t.Fatalf("PathHint 应只给顺序，句子在 cmd/pk: %q", PathHint([]string{"/a", "/b"}))
 	}
 }
 

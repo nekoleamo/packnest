@@ -237,7 +237,8 @@ func (a *app) doctorPath(add issueAdder) {
 	segs := splitPath(os.Getenv("PATH"))
 	want := a.paths.Bin()
 	if len(segs) == 0 || segs[0] != want {
-		detail := map[string]any{"want_first": want, "hint": env.PathHint(a.paths.PathSegments())}
+		detail := map[string]any{"want_first": want,
+			"hint": fmt.Sprintf(tr("PATH 需要（顺序固定）: %s", "PATH order (fixed): %s"), env.PathHint(a.paths.PathSegments()))}
 		if slices.Contains(segs, want) {
 			add(jsonout.SeverityWarn, "PATH_ORDER", fmt.Sprintf(tr("%s 不在 PATH 最前", "%s is not first on PATH"), want), detail)
 		} else {
@@ -273,8 +274,11 @@ func (a *app) doctorProbe(add issueAdder) {
 func (a *app) doctorGoAndPython(add issueAdder, ledger *store.Ledger) {
 	// 6b. go 的 GOTOOLCHAIN（方案 §6.6：不是 local 就多一个下载面）
 	if ledger != nil && len(ledger.Versions("go")) > 0 {
-		if msg := env.CheckGoToolchain(os.Getenv); msg != "" {
-			add(jsonout.SeverityWarn, "GO_TOOLCHAIN_NOT_LOCAL", msg, map[string]any{"current": os.Getenv("GOTOOLCHAIN")})
+		if env.GoToolchainNotLocal(os.Getenv) {
+			add(jsonout.SeverityWarn, "GO_TOOLCHAIN_NOT_LOCAL",
+				tr("GOTOOLCHAIN 不是 local：go 会按 go.mod 的 toolchain 声明自己再下一次工具链（多一个下载面）。用 `eval \"$(pk env --shell bash)\"` 让 GOTOOLCHAIN=local 生效",
+					"GOTOOLCHAIN is not local: go re-downloads a toolchain declared in go.mod (one more download surface). Run `eval \"$(pk env --shell bash)\"` to get GOTOOLCHAIN=local"),
+				map[string]any{"current": os.Getenv("GOTOOLCHAIN")})
 		}
 	}
 
@@ -314,16 +318,16 @@ func (a *app) doctorGlobals(add issueAdder, ledger *store.Ledger, probe bool) {
 		}
 		for _, problem := range env.CheckGlobals(pkgs, nodeVersion) {
 			problem.Detail["manager"] = m.name // 码沿用 GLOBAL_*，来源靠 detail.manager 区分
-			add(jsonout.SeverityWarn, problem.Code, problem.Message, problem.Detail)
+			add(jsonout.SeverityWarn, problem.Code, globalProblemText(tr, problem), problem.Detail)
 		}
 		for _, problem := range env.CheckShadowing(pkgs, projectBins(a.cwd())) {
 			problem.Detail["manager"] = m.name
-			add(jsonout.SeverityInfo, problem.Code, problem.Message, problem.Detail)
+			add(jsonout.SeverityInfo, problem.Code, globalProblemText(tr, problem), problem.Detail)
 		}
 		if probe { // --probe：真用 node 的 dlopen 试加载 .node（只加载二进制，不跑包代码）
 			for _, problem := range env.ProbeNative(pkgs, a.nodeBin(ledger), 5*time.Second) {
 				problem.Detail["manager"] = m.name
-				add(jsonout.SeverityWarn, problem.Code, problem.Message, problem.Detail)
+				add(jsonout.SeverityWarn, problem.Code, globalProblemText(tr, problem), problem.Detail)
 			}
 		}
 		if len(pkgs) == 0 && m.name == "npm" {
@@ -530,4 +534,32 @@ func (a *app) projectPathSegments() ([]string, error) {
 		segs = append(segs, filepath.Join(in.Path, "bin"))
 	}
 	return segs, nil
+}
+
+// globalProblemText 把 internal/env 的全局包告警（码 + detail）渲染成当前语言的一句话。
+//
+// 为什么不放在 internal/env：那里不许写界面文案（E1 的 L2），否则翻不了。
+func globalProblemText(tr func(zh, en string) string, p env.GlobalProblem) string {
+	str := func(k string) string { v, _ := p.Detail[k].(string); return v }
+	switch p.Code {
+	case "GLOBAL_ENGINES_UNMET":
+		return fmt.Sprintf(tr("全局包 %s 要求 node %s，当前生效的是 %s",
+			"global package %s needs node %s, but %s is active"),
+			str("pkg"), str("needs"), str("have"))
+	case "GLOBAL_SHADOWS_PROJECT":
+		return fmt.Sprintf(tr("全局命令 %s（来自 %s）会遮蔽项目的 %s；`npm run` 不受影响",
+			"global command %s (from %s) shadows %s from the project; `npm run` is unaffected"),
+			str("bin"), str("global_pkg"), str("project_pkg"))
+	case "GLOBAL_NATIVE_ABI":
+		if file := str("file"); file != "" {
+			// --probe 真加载失败那一条：detail.file 一定在
+			return fmt.Sprintf(tr("全局包 %s 的原生模块在当前 node 上加载失败（%s）",
+				"the native module of global package %s fails to load on the current node (%s)"),
+				str("pkg"), filepath.Base(file))
+		}
+		return fmt.Sprintf(tr("全局包 %s 含原生模块（与 node ABI 绑定），切到其他 node 版本会失效；可 `npm rebuild %s`（离线）",
+			"global package %s ships native modules (bound to the node ABI) and breaks after switching node versions; run `npm rebuild %s` (offline)"),
+			str("pkg"), str("pkg"))
+	}
+	return p.Code
 }

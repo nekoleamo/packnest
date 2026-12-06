@@ -2556,3 +2556,26 @@ verify 共 13 个）。这条顺手修掉一个真 bug：`fetch.ErrOffline` 原�
 改成断言"码 + 参数里的子码"（用例名未改）。基线 **79 → 50**，gates 全绿。
 剩余 50 条：install 19（lock 的 problems/notes、lifecycle 的卸载提示、upgrade 的 Skipped）、mirror 12（档位 Display/Note，
 属 `--json` 数据口径，待定 ignore 还是加英文列）、env 10、selfupdate 4（进度日志）。
+
+## P6 第三片（2026-12-06）：env + mirror 归零，50 → 39
+
+**env（10 条 → 0）**
+- `GlobalProblem` 去掉 `Message` 字段，只留 `Code + Detail`；四句告警文案搬到 `cmd/pk/cmd_doctor.go`
+  的 `globalProblemText(tr, problem)`（`GLOBAL_ENGINES_UNMET` / `GLOBAL_SHADOWS_PROJECT` / `GLOBAL_NATIVE_ABI` 两支）。
+  这么做是因为 doctor 的问题码（大写 `GLOBAL_*`）走 `docs/json-schema.md` 的契约表，不进 present 的小写码表。
+- `PathHint` 只返回"顺序"（`/a → /b`），句子在 doctor 里拼；`CheckGoToolchain` 改名 `GoToolchainNotLocal` 只回答是与否。
+- `ErrNoUserPath` 改哨兵码 `env.sentinel_no_user_path`（非 Windows 平台）。
+- "坚果云 / 百度网盘"是云盘品牌名（用于匹配挂载路径），显式 `//langcheck:ignore`。
+
+**mirror（11 条 → 0）**
+- `Profile` 加 `DisplayEN` / `NoteEN`（`json:"-"`，**不动 `--json` 契约**）+ `Localized(en)`，
+  `pk --lang en mirror list` 的档位名/说明跟着语言走；`--json` 里的 `display`/`note` 仍是中文（1.8 方案 A）。
+- 探测失败的建议半句改成 `Result.Advice` 布尔标记，句子在 `cmd/env` 渲染；`--json` 的 `err` 恢复成原始网络错误
+  （以前把中文建议拼进 `err`，既是数据污染又翻译不了）。`describeFailure` 换成 `needsProxyAdvice`。
+
+**测试同步**：`TestCheckGoToolchain` / `TestPathHint`（新）/`TestProfileLocalized`（新）/`TestDescribeFailureHint` /
+`TestAcceptance_M1_NpmPinConflict` / `TestAcceptance_M3_GoNoDoubleDownload` 改成断码/断行为（用例名未改）。
+`internal/mirror` 覆盖率 85.6% → 89.2%（补 `Localized` 两分支），make check 14 项全绿。
+
+**剩 39 条**：install 35（lock 的 problems/notes 6、lifecycle 卸载提示与失败 6、upgrade 的 Skipped 4、
+install.go 2、parallel 1、lock 文件头 1，其余为同一行的多段字面量）+ selfupdate 4（升级进度日志）。

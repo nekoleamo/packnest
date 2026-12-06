@@ -6,12 +6,15 @@ package acceptance
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/packnest/packnest/internal/coded"
+	"github.com/packnest/packnest/internal/companion"
 	"github.com/packnest/packnest/internal/fetch"
 	"github.com/packnest/packnest/internal/install"
 	"github.com/packnest/packnest/internal/paths"
@@ -115,8 +118,10 @@ func TestAcceptance_M1_NpmPinConflict(t *testing.T) {
 	if err == nil {
 		t.Fatal("npm 11.21.2 要求 node >=22.9，与 node 18.20.4 冲突，必须失败")
 	}
-	if !strings.Contains(err.Error(), "上限 = 10.9.10") {
-		t.Fatalf("错误应给出该 node 可用的 npm 上限: %v", err)
+	// 内部包只给码 + 参数；"上限 = 10.9.10" 这句话由 cmd/pk/present 渲染
+	ce, ok := coded.Of(err)
+	if !ok || ce.Code != companion.CodeEnginesIncompatCapped || !strings.Contains(fmt.Sprint(ce.Args), "10.9.10") {
+		t.Fatalf("错误应带上该 node 可用的 npm 上限参数: %v", err)
 	}
 }
 

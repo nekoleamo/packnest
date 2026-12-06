@@ -132,9 +132,10 @@ func ExportScript(vars []KV, pathSegs []string, shell Shell) string {
 	return b.String()
 }
 
-// PathHint 返回给人看的一行 PATH 建议（doctor 用）。
+// PathHint 返回"PATH 该有的顺序"本身（doctor 用）：句子（"PATH 需要（顺序固定）: %s"）
+// 由 cmd/pk 按当前语言拼，这里只给数据。
 func PathHint(pathSegs []string) string {
-	return "PATH 需要（顺序固定）: " + strings.Join(pathSegs, " → ")
+	return strings.Join(pathSegs, " → ")
 }
 
 func shellQuote(s string) string {
@@ -449,7 +450,7 @@ func OnSyncDir(path string) bool {
 	segs := strings.Split(strings.ToLower(strings.ReplaceAll(path, `\`, "/")), "/")
 	for _, seg := range segs {
 		for _, name := range []string{"onedrive", "dropbox", "icloud", "mobile documents",
-			"google drive", "googledrive", "nutstore", "坚果云", "百度网盘"} {
+			"google drive", "googledrive", "nutstore", "坚果云", "百度网盘"} { // langcheck:ignore 云盘品牌名，用于匹配挂载路径不翻译
 			if seg == name || strings.HasPrefix(seg, name+" ") { // 真实目录常带后缀，如 "OneDrive - Contoso"
 				return true
 			}
@@ -471,15 +472,11 @@ func OnSyncDir(path string) bool {
 // GoToolchainEnv 是 go 必须写进环境的那一条。
 const GoToolchainEnv = "GOTOOLCHAIN=local"
 
-// CheckGoToolchain 检查已生效的环境里是否有 GOTOOLCHAIN=local（doctor 用）。
-// 返回空字符串表示没问题；否则返回给人看的告警文本。
-func CheckGoToolchain(lookup func(string) string) string {
+// GoToolchainNotLocal 判"已生效的环境里 GOTOOLCHAIN 不是 local"（doctor 用）。
+// 只回答是与否：告警文案由 cmd/pk 按当前语言渲染。
+func GoToolchainNotLocal(lookup func(string) string) bool {
 	if lookup == nil {
-		return ""
+		return false
 	}
-	if v := strings.TrimSpace(lookup("GOTOOLCHAIN")); v != "local" {
-		return "GOTOOLCHAIN 不是 local：go 会按 go.mod 的 toolchain 声明自己再下一次工具链（多一个下载面）。" +
-			"用 `eval \"$(pk env --shell bash)\"` 让 GOTOOLCHAIN=local 生效"
-	}
-	return ""
+	return strings.TrimSpace(lookup("GOTOOLCHAIN")) != "local"
 }
