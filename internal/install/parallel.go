@@ -61,10 +61,8 @@ func cloneKnown(k *verify.Known) *verify.Known {
 	return out
 }
 
-// prepare 执行"能并行"的全部步骤。
-//
-// emitNow 为 true 时事件即时发出（单工具路径，行为与旧版完全一致）；
-// 为 false 时收集到 prepared.events，由 commit 补发（并行路径）。
+// prepare 执行"能并行"的全部步骤：先问版本 → 已装/演练就返回 → 交给 stage 落盘。
+// emitNow 为 true 时事件即时发出（单工具路径），为 false 时收集到 prepared.events 由 commit 补发。
 func (i *Installer) prepare(ctx context.Context, tool, specStr string, emitNow bool) (*prepared, error) {
 	p, err := i.opt.LookupProvider(tool)
 	if err != nil {
@@ -74,50 +72,13 @@ func (i *Installer) prepare(ctx context.Context, tool, specStr string, emitNow b
 		return nil, err
 	}
 
-	var evs *eventSink
-	sub := i
-	if !emitNow {
-		evs = &eventSink{}
-		sub = i.worker(evs)
-		// 并行路径：每个 worker 的 Client 是副本，这里挂上"只属于这个工具"的进度回调
-		// （闭包 tool）。单工具路径（emitNow）沿用 CLI 直接设在共享 Client 上的回调，
-		// 行为与 1.6 完全一致。
-		if i.opt.ProgressFor != nil && sub.opt.Client != nil {
-			if cb := i.opt.ProgressFor(tool); cb != nil {
-				prev := sub.opt.Client.Progress
-				sub.opt.Client.Progress = func(done, total int64) {
-					if prev != nil {
-						prev(done, total)
-					}
-					cb(done, total)
-				}
-			}
-		}
-	}
+	sub, evs := i.subInstall(tool, emitNow)
 
-	// prep 在算版本之前就建好：下面任何一步失败都要把它带回给调用方 ——
-	// 已经发过 resolve/download/verify 的事件不能因为后面失败就整段丢掉。
+	// prep 先建好：任何一步失败都要带回给调用方（已发出的事件不能整段丢）。
 	prep := &prepared{p: p, events: evs, known: sub.known}
 
-	var lockedSHA string
-	var resolved provider.Version
-	var idx *provider.Index
-	if i.opt.Frozen {
-		version, sha, err := i.lockedVersion(i.opt.Lock, tool)
-		if err != nil {
-			return prep, err
-		}
-		lockedSHA = sha
-		resolved = provider.Version{Version: version}
-	} else {
-		sub.resolveAutoProfile(ctx, p)
-		resolved, idx, err = sub.resolveVersion(ctx, p, specStr)
-		if err != nil {
-			return prep, err
-		}
-	}
-	version := resolved.Version
-	if err := checkMinVersion(p, version); err != nil {
+	version, lockedSHA, resolved, idx, err := sub.resolveFor(ctx, p, tool, specStr)
+	if err != nil {
 		return prep, err
 	}
 	sub.emit(jsonout.Event{Ev: "resolve", Tool: tool, Version: version})
@@ -147,28 +108,85 @@ func (i *Installer) prepare(ctx context.Context, tool, specStr string, emitNow b
 		return prep, nil
 	}
 
-	archivePath, _, sha, vr, err := sub.fetchArtifactVerified(ctx, p, resolved, idx)
-	if err != nil {
+	if err := sub.stage(ctx, p, resolved, idx, tool, version, lockedSHA, prep); err != nil {
 		return prep, err
 	}
-	prep.res.SHA256, prep.res.Verified = sha, vr.Verified
-	sub.emit(jsonout.Event{Ev: "verify", Tool: tool, Version: version, Mode: vr.Mode, OK: boolPtr(true),
-		Msg: vr.Note, MsgCode: vr.NoteCode, MsgArgs: vr.NoteArgs})
+	return prep, nil
+}
 
+// subInstall 造"子安装器"与事件出口：并行路径下每个工具一份 Client 副本与自己的进度回调，
+// 单工具路径（emitNow）沿用 CLI 设在共享 Client 上的回调。
+func (i *Installer) subInstall(tool string, emitNow bool) (*Installer, *eventSink) {
+	if emitNow {
+		return i, nil
+	}
+	evs := &eventSink{}
+	sub := i.worker(evs)
+	if i.opt.ProgressFor != nil && sub.opt.Client != nil {
+		if cb := i.opt.ProgressFor(tool); cb != nil {
+			prev := sub.opt.Client.Progress
+			sub.opt.Client.Progress = func(done, total int64) {
+				if prev != nil {
+					prev(done, total)
+				}
+				cb(done, total)
+			}
+		}
+	}
+	return sub, evs
+}
+
+// resolveFor 决定装哪个版本（冻结读锁 / 探测后查索引），并统一过一遍最低版本检查。
+func (i *Installer) resolveFor(ctx context.Context, p *provider.Provider, tool, specStr string) (string, string, provider.Version, *provider.Index, error) {
+	var lockedSHA string
+	var resolved provider.Version
+	var idx *provider.Index
+	if i.opt.Frozen {
+		version, sha, err := i.lockedVersion(i.opt.Lock, tool)
+		if err != nil {
+			return "", "", provider.Version{}, nil, err
+		}
+		lockedSHA = sha
+		resolved = provider.Version{Version: version}
+	} else {
+		i.resolveAutoProfile(ctx, p)
+		var err error
+		resolved, idx, err = i.resolveVersion(ctx, p, specStr)
+		if err != nil {
+			return "", "", provider.Version{}, nil, err
+		}
+	}
+	version := resolved.Version
+	if err := checkMinVersion(p, version); err != nil {
+		return "", "", provider.Version{}, nil, err
+	}
+	return version, lockedSHA, resolved, idx, nil
+}
+
+// stage 把产物落到 <target>.tmp.<rand>（下载 → 校验 → 解压 → 伴生包），失败删临时目录。
+func (i *Installer) stage(ctx context.Context, p *provider.Provider, resolved provider.Version, idx *provider.Index, tool, version, lockedSHA string, prep *prepared) error {
+	archivePath, _, sha, vr, err := i.fetchArtifactVerified(ctx, p, resolved, idx)
+	if err != nil {
+		return err
+	}
+	prep.res.SHA256, prep.res.Verified = sha, vr.Verified
+	i.emit(jsonout.Event{Ev: "verify", Tool: tool, Version: version, Mode: vr.Mode, OK: boolPtr(true),
+		Msg: vr.Note, MsgCode: vr.NoteCode, MsgArgs: vr.NoteArgs})
 	if i.opt.Frozen && lockedSHA != "" {
 		if err := verifyLockedSHA(archivePath, lockedSHA); err != nil {
-			return prep, err
+			return err
 		}
 	}
 
+	target := prep.res.Path
 	tmpDir := target + ".tmp." + randomSuffix()
 	layout := archive.Layout{Strip: p.Layout.Strip, Single: p.Layout.Single, Bins: p.Layout.Bins, BinTargets: p.Layout.BinTargets}
 	format, err := archive.FormatFor(extOrDefault(p, i.opt.GOOS))
 	if err != nil {
-		return prep, err
+		return err
 	}
-	// 解压要 1s 上下（纯 CPU），这段时间把伴生包的索引先拉回来。
-	sub.prefetchCompanionIndex(ctx, p)
+	// 解压要 1s 上下（纯 CPU），这段时间把伴生包索引先拉回来。
+	i.prefetchCompanionIndex(ctx, p)
 
 	placed := false
 	defer func() {
@@ -178,23 +196,23 @@ func (i *Installer) prepare(ctx context.Context, tool, specStr string, emitNow b
 	}()
 	if err := archive.Extract(archivePath, tmpDir, format, layout, i.opt.GOOS); err != nil {
 		_ = os.Remove(archivePath) // 归档损坏：缓存也删掉，下次重下
-		return prep, coded.Wrap(err, CodeExtractFailed)
+		return coded.Wrap(err, CodeExtractFailed)
 	}
 
-	npmVersion, npmBundled, err := sub.applyCompanion(ctx, p, version, tmpDir, idx)
+	npmVersion, npmBundled, err := i.applyCompanion(ctx, p, version, tmpDir, idx)
 	if err != nil {
-		return prep, err
+		return err
 	}
 	prep.res.NPMVersion, prep.res.NPMReplaced = npmVersion, npmBundled
 
-	if err := sub.applyGenericCompanions(ctx, p, version, tmpDir); err != nil {
-		return prep, err
+	if err := i.applyGenericCompanions(ctx, p, version, tmpDir); err != nil {
+		return err
 	}
 
 	prep.tmpDir = tmpDir
 	prep.knownKey = verify.Key(p.ID, version, i.opt.GOOS+"-"+i.opt.GOARCH)
 	placed = true // 交给 commit 决定去留
-	return prep, nil
+	return nil
 }
 
 // commit 是单写者阶段：改名落盘、写台账/TOFU、切默认、装 shim、corepack。

@@ -2386,3 +2386,44 @@ paths / cmd/pk 五个包的 ≥5% 余量（合计还要砍约 379 行，只能�
 - 口径纠偏：`docs/progress.md` 里程碑表 M2 还列着 deno（0.8.0 已移除，provider 是 6 个）。
 
 验证：`make check` 14 项全绿（2m20s）· `make accept` 全绿 · `make site` 两页 `<main>`×1 / `h3`×9 / `h4`×0。
+
+## P3 第二片（2026-12-06）：帮助层搬出 cmd/pk、外管探测独立成包、四个超长函数拆开
+
+**4 个 >150 行的函数拆到 0（原来 6 个）**，行为靠 20 份人读快照兜底（`make golden` 全绿、快照零改动）：
+
+| 函数 | 前 | 后（拆成） |
+|---|---|---|
+| `cmdDoctor` | 286 | 45 + 10 个 `doctor*` 方法（provider / 配置镜像 / 根目录 / 台账 / 入口 / PATH / 探测 / go-python / 全局包 / 外管） |
+| `listToolVersions` | 201 | 45 + `toolVersionsJSON` 34 + `printToolVersions` 116（`toolView` 一份输入，两条出口） |
+| `uninstallAll` | 137 | 40 + `printUninstallPlan` / `cleanupAfterUninstall` / `uninstallAllJSON` / `printUninstallResult` |
+| `parallel.prepare` | 131 | 55 + `subInstall` / `resolveFor` / `stage`（按"问版本 → 落盘"分界） |
+
+**帮助/补全搬进呈现层**：`cmd/pk/help.go` 连同 `help/`、`help/en/`、`completion/`（都是数据）搬到
+`cmd/pk/present/`，导出 `CommandHelp` / `CommandNames` / `Summary` / `WriteCompletion`；
+**外管探测独立成 `internal/foreign`**（只读扫描 proto/nvm/volta/asdf/mise/fnm/nodenv + PATH 抢占判定，
+覆盖率 94.1%），`cmd/pk` 不再自己 walk 别人的目录。
+
+行数变化（`make loc`）：
+
+| 包 | 前 | 后 | 上限 |
+|---|---|---|---|
+| cmd/pk | 3361 | **3283** | 3400 |
+| cmd/pk/present | 694 | **791** | 950（2026-12-06 拍板的新上限）|
+| internal/foreign | — | **91** | 120（新包）|
+| internal/install | 3141 | 3159 | 3160 |
+
+**⚠️ 两条 P3 目标互相拉扯（本轮实测）**：拆函数是"净增行"的（每个新函数 +签名 +注释 + return，
+四次拆分合计 +124 行），而 ≥5% 余量要求"净减行"。当前距 P3 验收：
+
+| 包 | 现用/上限 | 余量 | 5% 要求 | 还差 |
+|---|---|---|---|---|
+| internal/archive | 481/510 | 29 (5.7%) | — | **已达标** |
+| cmd/pk | 3283/3400 | 117 (3.4%) | 170 | -53 |
+| internal/install | 3159/3160 | 1 (0.03%) | 158 | -157 |
+| internal/provider | 1683/1700 | 17 (1.0%) | 85 | -68 |
+| internal/verify | 889/900 | 11 (1.2%) | 45 | -34 |
+| internal/paths | 284/290 | 6 (2.1%) | 14 | -8 |
+
+剩下的 2 个超长函数（`cmdInstall` 191、`cmdEnv` 175）与本轮四个同理。
+`install/provider/verify/paths` 的差额只能靠**删功能**（deadcode 已扫过：除 testkit 外无不可达函数），
+按任务卡的风险条目，这一步要你拍板"砍什么"；继续搬渲染进 present 能补上 cmd/pk 的 -53。

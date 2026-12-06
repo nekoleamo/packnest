@@ -11,11 +11,12 @@
 #
 # 包路径              上限
 cmd/pk                3400
-cmd/pk/present         800
+cmd/pk/present         950  # 2026-12-06 拍板：呈现层的家（help/补全/表格/进度都在这），渲染搬迁会继续涨；其余包仍只降不抬
 internal/install      3160  # 1.9.x：review P2 收尾（事件补发/主 bin 缺失报错/cache 锁/TOFU 合并的取舍说明）
 internal/selfupdate    800
 internal/provider     1700
 internal/env          1050
+internal/foreign       120  # 只读探测其他版本管理器（proto/nvm/…），从 cmd/pk 的 help.go 搬来（E6）
 internal/fetch         900
 internal/verify        900
 internal/store         820  # 1.9.x：版本树内深层残留清扫（sweepDeep，已抽到 sweep.go）

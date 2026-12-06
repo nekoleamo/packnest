@@ -116,11 +116,11 @@ func run(args []string, out, errOut io.Writer) int {
 	}
 	switch cmd {
 	case "help", "-h", "--help":
-		if len(cmdArgs) > 0 && printCommandHelp(out, cmdArgs[0]) {
+		if len(cmdArgs) > 0 && present.CommandHelp(out, cmdArgs[0]) {
 			return jsonout.ExitOK
 		}
 		printUsage(out)
-		helpSummary(out)
+		present.Summary(out)
 		return jsonout.ExitOK
 	case "version", "--version":
 		return a.cmdVersion()
@@ -224,7 +224,7 @@ func (a *app) fail(err error) int {
 // usageFor 给子命令设 Usage（`pk install --help` 输出详细说明）。
 func (a *app) usageFor(fs *flag.FlagSet, name string) {
 	fs.Usage = func() {
-		if !printCommandHelp(a.errOut, name) {
+		if !present.CommandHelp(a.errOut, name) {
 			fmt.Fprintf(a.errOut, tr("用法见 `pk help %s`\n", "usage: see `pk help %s`\n"), name)
 		}
 		fmt.Fprintln(a.errOut, tr("\n开关（默认值见括号）：", "\nFlags (defaults in parentheses):"))

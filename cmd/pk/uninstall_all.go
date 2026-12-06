@@ -16,11 +16,13 @@ import (
 )
 
 // uninstallAll 清掉 pk 装过的一切（运行时、shim、PATH/rc 托管块），并按渠道告诉用户怎么删掉 pk 自己。
+//
+// 四段：列计划 → 二次确认 → 删 + 清托管块 → 汇报（--json 一条出口、文本一条出口）。
 func (a *app) uninstallAll(inst *install.Installer, purge, keepCache, self bool) int {
 	plan := inst.PlanUninstallAll(install.UninstallAllOptions{Purge: purge, KeepCache: keepCache})
 	exe, _ := os.Executable()
 	ch := install.DetectInstallChannel(exe, goos())
-	// 安装脚本会记下tr("装到哪个目录", "install directory")，比按路径猜更准（自托管/自定义 --dir 都覆盖）
+	// 安装脚本会记下"装到哪个目录"，比按路径猜更准（自托管/自定义 --dir 都覆盖）
 	info := store.LoadInstallInfo(a.paths.InstallInfo())
 	if info != nil && info.Dir != "" && (ch.Name == "manual" || strings.HasPrefix(ch.Name, "script")) {
 		name := ch.Name
@@ -30,38 +32,8 @@ func (a *app) uninstallAll(inst *install.Installer, purge, keepCache, self bool)
 		ch = install.InstallChannel{Name: name, Hint: install.SelfRemoveHint(info.Dir, goos()), Dir: info.Dir}
 	}
 
-	// 先把tr("会删什么", "what will be deleted")列清楚，再二次确认（--yes 跳过；非交互且没有 --yes 一律不动）
 	if !a.json {
-		fmt.Fprintln(a.out, tr("将要删除：", "about to delete:"))
-		if len(plan.Tools) == 0 {
-			fmt.Fprintln(a.out, tr("  · 没有已装的运行时", "  · no runtimes installed"))
-		} else {
-			fmt.Fprintf(a.out, tr("  · %d 个已装运行时：\n", "  · %d installed runtime(s):\n"), len(plan.Tools))
-			for _, t := range plan.Tools {
-				mark := " "
-				parts := strings.SplitN(t, "@", 2)
-				if len(parts) == 2 && plan.Active[parts[0]] == parts[1] {
-					mark = "*"
-				}
-				fmt.Fprintf(a.out, "      %s %s\n", mark, t)
-			}
-			fmt.Fprintln(a.out, tr("    （* 是当前全局默认）", "    (* marks the current global default)"))
-		}
-		fmt.Fprintf(a.out, tr("  · shim 目录与 PATH/rc 里的 packnest 托管块（%s）\n", "  · shim dir and packnest managed blocks in PATH/rc (%s)\n"), plan.BinDir)
-		if purge {
-			if keepCache {
-				fmt.Fprintf(a.out, tr("  · %s 下除 cache/ 之外的全部内容\n", "  · everything under %s except cache/\n"), plan.Root)
-			} else {
-				fmt.Fprintf(a.out, tr("  · 整个 %s（含缓存）\n", "  · the whole %s (including cache)\n"), plan.Root)
-			}
-			// PK_CACHE 指到 PK_ROOT 外面时，--purge 不动它：那通常是 CI 挂的共享卷
-			if plan.Cache != "" {
-				fmt.Fprintf(a.out, tr("  · 缓存目录 %s 由 PK_CACHE 单独指定，--purge 不动它（要清就自己删）\n", "  · cache dir %s is set by PK_CACHE; --purge leaves it alone (delete it yourself if you want)\n"), plan.Cache)
-			}
-		} else {
-			fmt.Fprintf(a.out, tr("  · 保留 %s（缓存/台账仍在；要连根删加 --purge）\n", "  · keep %s (cache and ledger stay; add --purge to remove it all)\n"), plan.Root)
-		}
-		fmt.Fprintf(a.out, tr("\npk 二进制本身（%s 渠道）：%s\n", "\nthe pk binary itself (installed via %s): %s\n"), ch.Name, ch.Hint)
+		a.printUninstallPlan(plan, ch, purge, keepCache)
 	}
 	if !a.confirm(fmt.Sprintf(tr("确认删除以上 %d 个运行时及其 shim/PATH 项？", "delete these %d runtime(s) plus their shims/PATH entries?"), len(plan.Tools))) {
 		a.emitError(errors.New(tr("未确认，什么都没做", "not confirmed, nothing was done")), "", "", jsonout.ExitFail)
@@ -70,8 +42,52 @@ func (a *app) uninstallAll(inst *install.Installer, purge, keepCache, self bool)
 
 	// 真正的删除（运行时 + 自入口 shim + 可选连根删）由 install 层负责，cmd 只管输出
 	res := inst.ApplyUninstallAll(plan)
-	removed, failures := res.Removed, res.Failures
+	failures, selfHandled := a.cleanupAfterUninstall(info, ch, res, purge, keepCache, self, exe)
 
+	if a.json {
+		return a.uninstallAllJSON(res.Removed, purge, ch, failures)
+	}
+	return a.printUninstallResult(res.Removed, ch, failures, selfHandled)
+}
+
+// printUninstallPlan 先把"会删什么"列清楚，再问确认（--yes 跳过确认；非交互且没有 --yes 一律不动）。
+func (a *app) printUninstallPlan(plan install.UninstallPlan, ch install.InstallChannel, purge, keepCache bool) {
+	fmt.Fprintln(a.out, tr("将要删除：", "about to delete:"))
+	if len(plan.Tools) == 0 {
+		fmt.Fprintln(a.out, tr("  · 没有已装的运行时", "  · no runtimes installed"))
+	} else {
+		fmt.Fprintf(a.out, tr("  · %d 个已装运行时：\n", "  · %d installed runtime(s):\n"), len(plan.Tools))
+		for _, t := range plan.Tools {
+			mark := " "
+			parts := strings.SplitN(t, "@", 2)
+			if len(parts) == 2 && plan.Active[parts[0]] == parts[1] {
+				mark = "*"
+			}
+			fmt.Fprintf(a.out, "      %s %s\n", mark, t)
+		}
+		fmt.Fprintln(a.out, tr("    （* 是当前全局默认）", "    (* marks the current global default)"))
+	}
+	fmt.Fprintf(a.out, tr("  · shim 目录与 PATH/rc 里的 packnest 托管块（%s）\n", "  · shim dir and packnest managed blocks in PATH/rc (%s)\n"), plan.BinDir)
+	if purge {
+		if keepCache {
+			fmt.Fprintf(a.out, tr("  · %s 下除 cache/ 之外的全部内容\n", "  · everything under %s except cache/\n"), plan.Root)
+		} else {
+			fmt.Fprintf(a.out, tr("  · 整个 %s（含缓存）\n", "  · the whole %s (including cache)\n"), plan.Root)
+		}
+		// PK_CACHE 指到 PK_ROOT 外面时，--purge 不动它：那通常是 CI 挂的共享卷
+		if plan.Cache != "" {
+			fmt.Fprintf(a.out, tr("  · 缓存目录 %s 由 PK_CACHE 单独指定，--purge 不动它（要清就自己删）\n", "  · cache dir %s is set by PK_CACHE; --purge leaves it alone (delete it yourself if you want)\n"), plan.Cache)
+		}
+	} else {
+		fmt.Fprintf(a.out, tr("  · 保留 %s（缓存/台账仍在；要连根删加 --purge）\n", "  · keep %s (cache and ledger stay; add --purge to remove it all)\n"), plan.Root)
+	}
+	fmt.Fprintf(a.out, tr("\npk 二进制本身（%s 渠道）：%s\n", "\nthe pk binary itself (installed via %s): %s\n"), ch.Name, ch.Hint)
+}
+
+// cleanupAfterUninstall 删完运行时之后的收尾：PATH/rc 托管块、Windows 用户 Path 里的安装目录、
+// 可选的自删、--purge 的根目录。返回需要人工处理的失败列表与"自删是否已安排"。
+func (a *app) cleanupAfterUninstall(info *store.InstallInfo, ch install.InstallChannel, res install.UninstallResult, purge, keepCache, self bool, exe string) ([]string, bool) {
+	failures := res.Failures
 	// PATH / rc 里的托管块：posix 的 rc、Windows 的 profile（两份）+ 注册表用户 Path 的四段
 	unset := a.cmdEnv([]string{"--unset"})
 	// install.ps1 另外把「安装目录」写进了用户 Path，这一段常被漏掉（删了目录还留个死 PATH 项）
@@ -104,31 +120,36 @@ func (a *app) uninstallAll(inst *install.Installer, purge, keepCache, self bool)
 	}
 	if purge && !a.json {
 		if keepCache {
-			fmt.Fprintf(a.out, tr("已清空 %s（保留了 cache/）\n", "cleared %s (cache/ kept)\n"), plan.Root)
+			fmt.Fprintf(a.out, tr("已清空 %s（保留了 cache/）\n", "cleared %s (cache/ kept)\n"), a.paths.Root)
 		} else if res.Purged {
-			fmt.Fprintf(a.out, tr("已删除整个 %s\n", "deleted %s entirely\n"), plan.Root)
+			fmt.Fprintf(a.out, tr("已删除整个 %s\n", "deleted %s entirely\n"), a.paths.Root)
 		}
 	}
+	return failures, selfHandled
+}
 
-	if a.json {
-		out := struct {
-			Schema   int      `json:"schema"`
-			Removed  []string `json:"removed"`
-			Purged   bool     `json:"purged"`
-			Root     string   `json:"root"`
-			Channel  string   `json:"channel"`
-			SelfHint string   `json:"self_hint"`
-			Failures []string `json:"failures,omitempty"`
-		}{jsonout.SchemaVersion, removed, purge, a.paths.Root, ch.Name, ch.Hint, failures}
-		if err := jsonout.WriteJSON(a.out, out); err != nil {
-			return a.fail(err)
-		}
-		if len(failures) > 0 {
-			return jsonout.ExitFail
-		}
-		return jsonout.ExitOK
+// uninstallAllJSON 是 `--json` 的出口（schema 1；failures 为空时省略）。
+func (a *app) uninstallAllJSON(removed []string, purge bool, ch install.InstallChannel, failures []string) int {
+	out := struct {
+		Schema   int      `json:"schema"`
+		Removed  []string `json:"removed"`
+		Purged   bool     `json:"purged"`
+		Root     string   `json:"root"`
+		Channel  string   `json:"channel"`
+		SelfHint string   `json:"self_hint"`
+		Failures []string `json:"failures,omitempty"`
+	}{jsonout.SchemaVersion, removed, purge, a.paths.Root, ch.Name, ch.Hint, failures}
+	if err := jsonout.WriteJSON(a.out, out); err != nil {
+		return a.fail(err)
 	}
+	if len(failures) > 0 {
+		return jsonout.ExitFail
+	}
+	return jsonout.ExitOK
+}
 
+// printUninstallResult 是人读的收尾：删了几个、清理了什么、还要不要手动删 pk 自己。
+func (a *app) printUninstallResult(removed []string, ch install.InstallChannel, failures []string, selfHandled bool) int {
 	if len(removed) > 0 {
 		fmt.Fprintf(a.out, tr("\n已卸载 %d 个运行时：%s\n", "\nuninstalled %d runtime(s): %s\n"), len(removed), strings.Join(removed, ", "))
 	} else {

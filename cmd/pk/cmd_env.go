@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"github.com/packnest/packnest/cmd/pk/present"
 	"github.com/packnest/packnest/internal/env"
 	"github.com/packnest/packnest/internal/jsonout"
 	"github.com/packnest/packnest/internal/mirror"
@@ -29,7 +30,7 @@ func (a *app) cmdEnv(args []string) int {
 		return a.failUsage(err)
 	}
 	if *completion != "" {
-		if err := writeCompletion(a.out, *completion); err != nil {
+		if err := present.WriteCompletion(a.out, *completion); err != nil {
 			return a.failUsage(err)
 		}
 		return jsonout.ExitOK

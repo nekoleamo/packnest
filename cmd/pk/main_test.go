@@ -760,19 +760,7 @@ func TestCLIUninstallRepoints(t *testing.T) {
 }
 
 func TestWriteCompletion(t *testing.T) {
-	for _, shell := range []string{"bash", "zsh", "powershell"} {
-		var buf bytes.Buffer
-		if err := writeCompletion(&buf, shell); err != nil {
-			t.Fatalf("%s 补全脚本生成失败: %v", shell, err)
-		}
-		if !strings.Contains(buf.String(), "install") {
-			t.Fatalf("%s 补全里应包含命令名:\n%s", shell, buf.String())
-		}
-	}
-	if err := writeCompletion(&bytes.Buffer{}, "fish"); err == nil {
-		t.Fatal("不支持的 shell 应报错")
-	}
-
+	// 脚本生成本身由 present.TestWriteCompletion 守；这里只验 CLI 接线。
 	var out bytes.Buffer
 	code := run([]string{"env", "--completion", "bash"}, &out, &bytes.Buffer{})
 	if code != 0 || !strings.Contains(out.String(), "complete -F _packnest pk") {
@@ -839,15 +827,6 @@ func TestDoctorForeign(t *testing.T) {
 	_, out, _ = execCLI(t, "--root", root, "--json", "doctor", "--foreign")
 	if !strings.Contains(out, "FOREIGN_SHIM_PRIORITY") {
 		t.Fatalf("应告警 shim 优先级: %s", out)
-	}
-}
-
-func TestScanForeignManagersEmpty(t *testing.T) {
-	if got := scanForeignManagers(t.TempDir()); len(got) != 0 {
-		t.Fatalf("空 home 应返回空: %+v", got)
-	}
-	if got := foreignPathConflicts("", "/x/bin"); len(got) != 0 {
-		t.Fatalf("空 PATH 应返回空: %+v", got)
 	}
 }
 

@@ -7,6 +7,7 @@ import (
 
 	"github.com/packnest/packnest/cmd/pk/present"
 	"github.com/packnest/packnest/internal/env"
+	foreignmgr "github.com/packnest/packnest/internal/foreign"
 	"github.com/packnest/packnest/internal/install"
 	"github.com/packnest/packnest/internal/jsonout"
 	"github.com/packnest/packnest/internal/mirror"
@@ -21,6 +22,10 @@ import (
 )
 
 // cmdDoctor 体检并给可执行建议（M0 覆盖：配置/镜像档/provider/台账/shim/PATH 顺序）。
+//
+// 各段拆成 doctor* 方法：原来一个 286 行的函数，改一处要读完整个体检流程才能确认上下文。
+// 分段顺序就是用户看到的顺序（provider → 配置/镜像 → 根目录 → 台账 → 入口 → PATH →
+// （可选）探测 / 全局包 / 其他管理器），每段只往同一个 issues 列表里塞问题。
 func (a *app) cmdDoctor(args []string) int {
 	fs := a.newFlagSet("doctor")
 	globals := fs.Bool("globals", false, tr("检查全局包（engines / 原生 ABI / 命令遮蔽）", "check global packages (engines / native ABI / command shadowing)"))
@@ -36,6 +41,55 @@ func (a *app) cmdDoctor(args []string) int {
 		issues = append(issues, jsonout.Issue{Code: code, Severity: sev, Message: msg, Detail: detail})
 	}
 
+	a.doctorProviders(add)
+	a.doctorConfigAndMirror(add)
+	a.doctorRoot(add)
+	ledger := a.doctorLedger(add)
+	a.doctorShims(add)
+	a.doctorPath(add)
+	if *probe {
+		a.doctorProbe(add)
+	}
+	a.doctorGoAndPython(add, ledger)
+	if *globals {
+		a.doctorGlobals(add, ledger, *probe)
+	}
+	if *foreign {
+		a.doctorForeign(add)
+	}
+	a.doctorOtherManagers(add)
+
+	out := jsonout.NewDoctor(issues)
+	if *fix {
+		out.Fixed = a.fixIssues(issues)
+		// 修 PATH 托管块 / 用户 Path 后，当前 shell 拿不到新环境：把"怎么生效"一并给出去，
+		// 让 GUI 与脚本能提示重开 shell 或 source 一次（1.8.2）。
+		out.Reload = a.lastReload
+	}
+	if a.json {
+		if err := jsonout.WriteJSON(a.out, out); err != nil {
+			return a.fail(err)
+		}
+	} else {
+		present.Issues(a.out, issues)
+		if *fix {
+			present.Fixed(a.out, out.Fixed)
+			if out.Reload != nil {
+				present.Reload(a.out, out.Reload)
+			}
+		}
+	}
+	if !out.OK {
+		return jsonout.ExitFail
+	}
+	return jsonout.ExitOK
+}
+
+// issueAdder 是 doctor 各段往同一个 issues 列表里追加问题的回调（拆函数时只传它）。
+type issueAdder func(sev jsonout.Severity, code, msg string, detail map[string]any)
+
+// doctorProviders 查 provider 清单自洽性与内置发布公钥（不联网）。
+func (a *app) doctorProviders(add issueAdder) {
 	// 1. provider 清单（内嵌 TOML 自洽性 + 外部清单）
 	if _, err := provider.All(); err != nil {
 		add(jsonout.SeverityErr, "PROVIDERS_BAD", err.Error(), nil)
@@ -72,6 +126,10 @@ func (a *app) cmdDoctor(args []string) int {
 	}
 
 	// 1b. 配置可读性
+}
+
+// doctorConfigAndMirror 查配置可读性、老机器遗留的 0644 备份、镜像档名。
+func (a *app) doctorConfigAndMirror(add issueAdder) {
 	if a.cfgErr != nil {
 		add(jsonout.SeverityErr, "CONFIG_BROKEN", a.cfgErr.Error(), map[string]any{"path": a.paths.Config()})
 	}
@@ -100,6 +158,10 @@ func (a *app) cmdDoctor(args []string) int {
 	}
 
 	// 3. 根目录状态（首次运行不算错）
+}
+
+// doctorRoot 查根目录存在性与云同步目录（首次运行不算错）。
+func (a *app) doctorRoot(add issueAdder) {
 	if _, err := os.Stat(a.paths.Root); err != nil {
 		add(jsonout.SeverityInfo, "ROOT_ABSENT", tr("还没有安装过任何工具（目录不存在）", "nothing installed yet (directory does not exist)"), map[string]any{"root": a.paths.Root})
 	}
@@ -111,6 +173,10 @@ func (a *app) cmdDoctor(args []string) int {
 	}
 
 	// 4. 台账自洽
+}
+
+// doctorLedger 读台账并自洽校验，返回台账（读不出来返回 nil，后续段据此跳过）。
+func (a *app) doctorLedger(add issueAdder) *store.Ledger {
 	ledger, recovered, err := store.LoadLedgerWithRecovery(a.paths.Ledger())
 	if err != nil {
 		add(jsonout.SeverityErr, "LEDGER_BROKEN", err.Error(), map[string]any{"path": a.paths.Ledger()})
@@ -132,6 +198,11 @@ func (a *app) cmdDoctor(args []string) int {
 	}
 
 	// 5. 自身双名 shim
+	return ledger
+}
+
+// doctorShims 查 pk/packnest 双名入口（缺失、损坏、指向不一致）。
+func (a *app) doctorShims(add issueAdder) {
 	selfTarget := map[string]string{}
 	for _, name := range []string{shim.SelfName, shim.AliasName} {
 		path, isShim, err := shim.Resolve(a.paths.Bin(), name, goos())
@@ -158,6 +229,10 @@ func (a *app) cmdDoctor(args []string) int {
 	}
 
 	// 6. PATH 顺序（bin 必须在最前，方案 §6.7）
+}
+
+// doctorPath 查 PATH 顺序：bin 目录必须在最前（方案 §6.7）。
+func (a *app) doctorPath(add issueAdder) {
 	segs := splitPath(os.Getenv("PATH"))
 	want := a.paths.Bin()
 	if len(segs) == 0 || segs[0] != want {
@@ -170,26 +245,31 @@ func (a *app) cmdDoctor(args []string) int {
 	}
 
 	// 6a. 镜像可达性（--probe 才探网，默认零网络）
-	if *probe {
-		loader := &mirror.Prober{Client: a.client, Path: a.paths.Probe(), TTL: mirror.DefaultTTL}
-		all, err := provider.All()
-		if err == nil {
-			for _, p := range all {
-				urls := p.IndexURLs(a.cfg.Mirror)
-				if len(urls) == 0 {
-					continue
-				}
-				res := loader.ProbeOne(a.context(), urls[0])
-				if !res.OK {
-					add(jsonout.SeverityErr, "MIRROR_UNREACHABLE",
-						fmt.Sprintf(tr("%s 的索引源不可达：%s", "index source unreachable for %s: %s"), p.ID, urls[0]),
-						map[string]any{"tool": p.ID, "url": urls[0], "err": res.Err,
-							"advice": tr("用 `pk mirror use cn` 换档，或用 PK_MIRROR 指向内网源", "switch with `pk mirror use cn`, or point PK_MIRROR at an internal source")})
-				}
+}
+
+// doctorProbe 探镜像可达性（只有 --probe 才会联网，默认零网络）。
+func (a *app) doctorProbe(add issueAdder) {
+	loader := &mirror.Prober{Client: a.client, Path: a.paths.Probe(), TTL: mirror.DefaultTTL}
+	all, err := provider.All()
+	if err == nil {
+		for _, p := range all {
+			urls := p.IndexURLs(a.cfg.Mirror)
+			if len(urls) == 0 {
+				continue
+			}
+			res := loader.ProbeOne(a.context(), urls[0])
+			if !res.OK {
+				add(jsonout.SeverityErr, "MIRROR_UNREACHABLE",
+					fmt.Sprintf(tr("%s 的索引源不可达：%s", "index source unreachable for %s: %s"), p.ID, urls[0]),
+					map[string]any{"tool": p.ID, "url": urls[0], "err": res.Err,
+						"advice": tr("用 `pk mirror use cn` 换档，或用 PK_MIRROR 指向内网源", "switch with `pk mirror use cn`, or point PK_MIRROR at an internal source")})
 			}
 		}
 	}
+}
 
+// doctorGoAndPython 查 go 的 GOTOOLCHAIN / GOBIN 与 pip 用户级安装（只提示，不改环境）。
+func (a *app) doctorGoAndPython(add issueAdder, ledger *store.Ledger) {
 	// 6b. go 的 GOTOOLCHAIN（方案 §6.6：不是 local 就多一个下载面）
 	if ledger != nil && len(ledger.Versions("go")) > 0 {
 		if msg := env.CheckGoToolchain(os.Getenv); msg != "" {
@@ -217,57 +297,62 @@ func (a *app) cmdDoctor(args []string) int {
 			tr("pip 的用户级安装（~/.local/lib/pythonX）不归 pk 管；要隔离请用 venv（我们不改 site-packages）", "pip user installs (~/.local/lib/pythonX) are outside pk's scope; use a venv to isolate (we never touch site-packages)"), nil)
 	}
 
-	// 6c. 全局包 L1/L2/L3 体检（方案 §8.5）：npm 前缀 + pnpm/bun 的全局目录（方案 B.5），只读不改。
-	if *globals && ledger != nil {
-		nodeVersion := a.cfg.Tools["node"]
-		if nodeVersion == "" {
-			nodeVersion = ledger.Active("node")
+}
+
+// doctorGlobals 查全局包 engines / 原生 ABI / 命令遮蔽（方案 §8.5，只读不改）；
+// probe 为真时还会用 node 的 dlopen 实测原生模块。
+func (a *app) doctorGlobals(add issueAdder, ledger *store.Ledger, probe bool) {
+	nodeVersion := a.cfg.Tools["node"]
+	if nodeVersion == "" {
+		nodeVersion = ledger.Active("node")
+	}
+	for _, m := range a.globalPrefixes(nodeVersion) {
+		pkgs, err := env.ScanGlobals(m.prefix, goos())
+		if err != nil {
+			add(jsonout.SeverityWarn, "GLOBALS_SCAN_FAILED", err.Error(), map[string]any{"prefix": m.prefix, "manager": m.name})
 		}
-		for _, m := range a.globalPrefixes(nodeVersion) {
-			pkgs, err := env.ScanGlobals(m.prefix, goos())
-			if err != nil {
-				add(jsonout.SeverityWarn, "GLOBALS_SCAN_FAILED", err.Error(), map[string]any{"prefix": m.prefix, "manager": m.name})
-			}
-			for _, problem := range env.CheckGlobals(pkgs, nodeVersion) {
-				problem.Detail["manager"] = m.name // 码沿用 GLOBAL_*，来源靠 detail.manager 区分
+		for _, problem := range env.CheckGlobals(pkgs, nodeVersion) {
+			problem.Detail["manager"] = m.name // 码沿用 GLOBAL_*，来源靠 detail.manager 区分
+			add(jsonout.SeverityWarn, problem.Code, problem.Message, problem.Detail)
+		}
+		for _, problem := range env.CheckShadowing(pkgs, projectBins(a.cwd())) {
+			problem.Detail["manager"] = m.name
+			add(jsonout.SeverityInfo, problem.Code, problem.Message, problem.Detail)
+		}
+		if probe { // --probe：真用 node 的 dlopen 试加载 .node（只加载二进制，不跑包代码）
+			for _, problem := range env.ProbeNative(pkgs, a.nodeBin(ledger), 5*time.Second) {
+				problem.Detail["manager"] = m.name
 				add(jsonout.SeverityWarn, problem.Code, problem.Message, problem.Detail)
 			}
-			for _, problem := range env.CheckShadowing(pkgs, projectBins(a.cwd())) {
-				problem.Detail["manager"] = m.name
-				add(jsonout.SeverityInfo, problem.Code, problem.Message, problem.Detail)
-			}
-			if *probe { // --probe：真用 node 的 dlopen 试加载 .node（只加载二进制，不跑包代码）
-				for _, problem := range env.ProbeNative(pkgs, a.nodeBin(ledger), 5*time.Second) {
-					problem.Detail["manager"] = m.name
-					add(jsonout.SeverityWarn, problem.Code, problem.Message, problem.Detail)
-				}
-			}
-			if len(pkgs) == 0 && m.name == "npm" {
-				add(jsonout.SeverityInfo, "GLOBALS_NONE", fmt.Sprintf(tr("全局包目录里没有包（%s）", "no global packages (%s)"), m.prefix), map[string]any{"prefix": m.prefix})
-			}
+		}
+		if len(pkgs) == 0 && m.name == "npm" {
+			add(jsonout.SeverityInfo, "GLOBALS_NONE", fmt.Sprintf(tr("全局包目录里没有包（%s）", "no global packages (%s)"), m.prefix), map[string]any{"prefix": m.prefix})
 		}
 	}
+}
 
-	// 6d. 其他管理器（--foreign 才逐个列版本；默认只做一次轻量探测）
-	if *foreign {
-		home, _ := os.UserHomeDir()
-		managers := scanForeignManagers(home)
-		if len(managers) == 0 {
-			add(jsonout.SeverityInfo, "FOREIGN_NONE", tr("没有检测到 proto/nvm/volta/asdf/mise/fnm/nodenv 的 node 版本目录", "no proto/nvm/volta/asdf/mise/fnm/nodenv node version dirs detected"), nil)
-		}
-		for _, m := range managers {
-			add(jsonout.SeverityInfo, "FOREIGN_MANAGER",
-				fmt.Sprintf(tr("%s 里有 %d 个 node 版本（%s…）", "%s has %d node versions (%s...)"), m.Name, len(m.Versions), strings.Join(tailVersions(m.Versions, 3), ", ")),
-				map[string]any{"manager": m.Name, "path": m.Path, "versions": m.Versions,
-					"advice": tr("只让一方管 node：把 ~/.packnest/bin 放到它前面，或移除对方的 shell 初始化行（我们不会自动改别人目录）", "let only one manager own node: put ~/.packnest/bin ahead of it, or drop the other tool's shell init line (we never modify other tools' dirs)")})
-		}
-		if conflicts := foreignPathConflicts(os.Getenv("PATH"), a.paths.Bin()); len(conflicts) > 0 {
-			add(jsonout.SeverityWarn, "FOREIGN_SHIM_PRIORITY",
-				tr("PATH 里这些目录排在 pk 前面，会抢走 node 命令：", "these dirs come before pk on PATH and will shadow node:")+strings.Join(conflicts, ", "),
-				map[string]any{"dirs": conflicts, "advice": tr("把 ~/.packnest/bin 移到 PATH 最前（pk env --write 会加托管块）", "move ~/.packnest/bin to the front of PATH (`pk env --write` adds a managed block)")})
-		}
+// doctorForeign 列出其他管理器里的 node 版本与 PATH 抢占（--foreign 才跑）。
+func (a *app) doctorForeign(add issueAdder) {
+	home, _ := os.UserHomeDir()
+	managers := foreignmgr.Scan(home)
+	if len(managers) == 0 {
+		add(jsonout.SeverityInfo, "FOREIGN_NONE", tr("没有检测到 proto/nvm/volta/asdf/mise/fnm/nodenv 的 node 版本目录", "no proto/nvm/volta/asdf/mise/fnm/nodenv node version dirs detected"), nil)
 	}
+	for _, m := range managers {
+		add(jsonout.SeverityInfo, "FOREIGN_MANAGER",
+			fmt.Sprintf(tr("%s 里有 %d 个 node 版本（%s…）", "%s has %d node versions (%s...)"), m.Name, len(m.Versions), strings.Join(tailVersions(m.Versions, 3), ", ")),
+			map[string]any{"manager": m.Name, "path": m.Path, "versions": m.Versions,
+				"advice": tr("只让一方管 node：把 ~/.packnest/bin 放到它前面，或移除对方的 shell 初始化行（我们不会自动改别人目录）", "let only one manager own node: put ~/.packnest/bin ahead of it, or drop the other tool's shell init line (we never modify other tools' dirs)")})
+	}
+	if conflicts := foreignmgr.PathConflicts(os.Getenv("PATH"), a.paths.Bin()); len(conflicts) > 0 {
+		add(jsonout.SeverityWarn, "FOREIGN_SHIM_PRIORITY",
+			tr("PATH 里这些目录排在 pk 前面，会抢走 node 命令：", "these dirs come before pk on PATH and will shadow node:")+strings.Join(conflicts, ", "),
+			map[string]any{"dirs": conflicts, "advice": tr("把 ~/.packnest/bin 移到 PATH 最前（pk env --write 会加托管块）", "move ~/.packnest/bin to the front of PATH (`pk env --write` adds a managed block)")})
+	}
+}
 
+// doctorOtherManagers 只看一眼常见目录是否存在（不读版本，只 stat 5 次）。
+func (a *app) doctorOtherManagers(add issueAdder) {
 	// 7. 其他管理器共存提示（只读，不自动改，方案 §18.10）
 	for _, other := range []string{".proto", ".nvm", ".volta", ".asdf", ".mise"} {
 		home, err := os.UserHomeDir()
@@ -281,31 +366,6 @@ func (a *app) cmdDoctor(args []string) int {
 				map[string]any{"path": dir})
 		}
 	}
-
-	out := jsonout.NewDoctor(issues)
-	if *fix {
-		out.Fixed = a.fixIssues(issues)
-		// 修 PATH 托管块 / 用户 Path 后，当前 shell 拿不到新环境：把"怎么生效"一并给出去，
-		// 让 GUI 与脚本能提示重开 shell 或 source 一次（1.8.2）。
-		out.Reload = a.lastReload
-	}
-	if a.json {
-		if err := jsonout.WriteJSON(a.out, out); err != nil {
-			return a.fail(err)
-		}
-	} else {
-		present.Issues(a.out, issues)
-		if *fix {
-			present.Fixed(a.out, out.Fixed)
-			if out.Reload != nil {
-				present.Reload(a.out, out.Reload)
-			}
-		}
-	}
-	if !out.OK {
-		return jsonout.ExitFail
-	}
-	return jsonout.ExitOK
 }
 
 // fixIssues 只修能安全自愈的三类：PATH 托管块（复用 `pk env --write`）、pk/packnest 入口、

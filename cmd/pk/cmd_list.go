@@ -142,8 +142,9 @@ func (a *app) indexLoader() *provider.IndexLoader {
 
 // listToolVersions 打印某一个工具的全部可装版本 + 本机已装（`pk list node`）。
 //
-// 单工具视图和 `--available` 的tr("每个工具一行", "one line per tool")是两件事：这里要能看见完整版本集，
-// 而不是只有最新版和tr("近几个", "recent")。
+// 单工具视图和 `--available` 的"每个工具一行"是两件事：这里要能看见完整版本集，
+// 而不是只有最新版和"近几个"。三段：取数（provider/台账/索引）→ 过滤（大版本）→ 渲染
+// （`--json` 与文本各一条出口；渲染见 printToolVersions / toolVersionsJSON）。
 func (a *app) listToolVersions(name string, refresh bool, limit int, major string) int {
 	p, err := provider.Get(name)
 	if err != nil {
@@ -191,86 +192,113 @@ func (a *app) listToolVersions(name string, refresh bool, limit int, major strin
 		versions = kept
 	}
 	latest, hasLatest := idx.Latest()
-	ltsVer, hasLTS := idx.LatestLTS()
 	ltsLatest := ""
-	if hasLTS {
+	if ltsVer, hasLTS := idx.LatestLTS(); hasLTS {
 		ltsLatest = ltsVer.Version
 	}
 
+	v := toolView{
+		name: name, installed: installed, active: active[name],
+		versions: versions, ltsOf: ltsOf, latest: latest.Version,
+		hasLatest: hasLatest, ltsLatest: ltsLatest, limit: limit, stale: idx.Stale, major: major,
+	}
 	if a.json {
-		type instEntry struct {
-			Version string `json:"version"`
-			Active  bool   `json:"active"`
-		}
-		type availEntry struct {
-			Version   string `json:"version"`
-			LTS       string `json:"lts,omitempty"`
-			Installed bool   `json:"installed,omitempty"`
-		}
-		inst := make([]instEntry, 0, len(installed))
-		for _, v := range installed {
-			inst = append(inst, instEntry{Version: v, Active: active[name] == v})
-		}
-		avail := make([]availEntry, 0, len(versions))
-		for _, v := range versions {
-			avail = append(avail, availEntry{Version: v, LTS: ltsOf[v], Installed: slices.Contains(installed, v)})
-		}
-		out := struct {
-			Schema    int          `json:"schema"`
-			Tool      string       `json:"tool"`
-			Latest    string       `json:"latest,omitempty"`
-			LTS       string       `json:"lts,omitempty"`
-			Total     int          `json:"total"`
-			Installed []instEntry  `json:"installed"`
-			Available []availEntry `json:"available"`
-			Stale     bool         `json:"stale,omitempty"`
-		}{jsonout.SchemaVersion, name, latest.Version, ltsLatest, len(versions), inst, avail, idx.Stale}
-		return a.emit(out)
+		return a.toolVersionsJSON(v)
 	}
+	return a.printToolVersions(v)
+}
 
-	head := name + tr("：可装 ", ": installable ") + fmt.Sprint(len(versions)) + tr(" 个版本", " version(s)")
-	if major != "" {
-		head = name + " " + major + ".x：" + fmt.Sprint(len(versions)) + tr(" 个版本", " version(s)")
+// toolView 是 `pk list <工具>` 的渲染输入（文本与 --json 共用同一份，避免两处各拼一遍）。
+type toolView struct {
+	name      string
+	installed []string
+	active    string // 当前默认版本（空 = 没有）
+	versions  []string
+	ltsOf     map[string]string
+	latest    string
+	hasLatest bool
+	ltsLatest string
+	limit     int
+	stale     bool
+	major     string // 只看某个大版本（空 = 全部）
+}
+
+// toolVersionsJSON 输出 `pk list <工具> --json`（schema 1；字段只增不改）。
+func (a *app) toolVersionsJSON(v toolView) int {
+	type instEntry struct {
+		Version string `json:"version"`
+		Active  bool   `json:"active"`
 	}
-	if hasLatest {
-		head += tr("（索引最新 ", "(latest in index ") + latest.Version
-		if hasLTS && ltsLatest != "" {
-			head += " · lts " + ltsLatest
+	type availEntry struct {
+		Version   string `json:"version"`
+		LTS       string `json:"lts,omitempty"`
+		Installed bool   `json:"installed,omitempty"`
+	}
+	inst := make([]instEntry, 0, len(v.installed))
+	for _, ver := range v.installed {
+		inst = append(inst, instEntry{Version: ver, Active: v.active == ver})
+	}
+	avail := make([]availEntry, 0, len(v.versions))
+	for _, ver := range v.versions {
+		avail = append(avail, availEntry{Version: ver, LTS: v.ltsOf[ver], Installed: slices.Contains(v.installed, ver)})
+	}
+	return a.emit(struct {
+		Schema    int          `json:"schema"`
+		Tool      string       `json:"tool"`
+		Latest    string       `json:"latest,omitempty"`
+		LTS       string       `json:"lts,omitempty"`
+		Total     int          `json:"total"`
+		Installed []instEntry  `json:"installed"`
+		Available []availEntry `json:"available"`
+		Stale     bool         `json:"stale,omitempty"`
+	}{jsonout.SchemaVersion, v.name, v.latest, v.ltsLatest, len(v.versions), inst, avail, v.stale})
+}
+
+// printToolVersions 是人读渲染：标题行 → 已装列表 → 可装网格（少量版本一版一行）。
+func (a *app) printToolVersions(v toolView) int {
+	head := v.name + tr("：可装 ", ": installable ") + fmt.Sprint(len(v.versions)) + tr(" 个版本", " version(s)")
+	if v.major != "" {
+		head = v.name + " " + v.major + ".x：" + fmt.Sprint(len(v.versions)) + tr(" 个版本", " version(s)")
+	}
+	if v.hasLatest {
+		head += tr("（索引最新 ", "(latest in index ") + v.latest
+		if v.ltsLatest != "" {
+			head += " · lts " + v.ltsLatest
 		}
 		head += tr("）", ")")
 	}
-	if idx.Stale {
+	if v.stale {
 		head += tr(" [索引来自过期缓存]", " [index from stale cache]")
 	}
 	fmt.Fprintln(a.out, head)
-	if len(installed) == 0 {
+	if len(v.installed) == 0 {
 		fmt.Fprintln(a.out, tr("  已装   （本机还没装）", "  installed   (not installed locally)"))
 	} else {
-		for i, v := range installed {
+		for i, ver := range v.installed {
 			label := "       "
 			if i == 0 {
 				label = tr("  已装 ", "  installed ")
 			}
 			mark := " "
-			if active[name] == v {
+			if v.active == ver {
 				mark = "*"
 			}
-			fmt.Fprintf(a.out, "%s%s %s\n", label, mark, v)
+			fmt.Fprintf(a.out, "%s%s %s\n", label, mark, ver)
 		}
 	}
-	if len(versions) == 0 {
+	if len(v.versions) == 0 {
 		fmt.Fprintln(a.out, tr("  可装   （索引里没有稳定版本）", "  installable   (no stable version in the index)"))
 		return jsonout.ExitOK
 	}
 	// versions 是降序；展示用升序（最新在最下面），窗口取升序序列的尾部 = 最近 N 个。
-	asc := make([]string, 0, len(versions))
-	for i := len(versions) - 1; i >= 0; i-- {
-		asc = append(asc, versions[i])
+	asc := make([]string, 0, len(v.versions))
+	for i := len(v.versions) - 1; i >= 0; i-- {
+		asc = append(asc, v.versions[i])
 	}
 	shown := asc
 	truncated := 0
-	if limit > 0 && len(asc) > limit {
-		truncated = len(asc) - limit
+	if v.limit > 0 && len(asc) > v.limit {
+		truncated = len(asc) - v.limit
 		shown = asc[truncated:]
 	}
 	if truncated > 0 {
@@ -279,20 +307,18 @@ func (a *app) listToolVersions(name string, refresh bool, limit int, major strin
 		fmt.Fprintf(a.out, tr("  可装   （全部 %d 个，旧 → 新，最新在最下面）\n", "  installable   (all %d, oldest first, newest at the bottom)\n"), len(shown))
 	}
 
-	// 行多的时候改成tr("按大版本分组 + 多列网格", "grouped by major + multi-column grid")：877 行逐行铺开没法看（参考 nvm/pyenv 用户
+	// 行多的时候改成"按大版本分组 + 多列网格"：877 行逐行铺开没法看（参考 nvm/pyenv 用户
 	// 都靠 grep 也是因为如此）。少量版本仍用一版一行 + 文字标签，读起来更清楚。
-	mark := func(v string) string {
+	mark := func(ver string) string {
 		m := ""
-		if v == latest.Version && hasLatest {
+		if v.hasLatest && ver == v.latest {
 			m = "*"
 		}
-		if lts := ltsOf[v]; lts != "" {
-			if m == "" {
-				m = "l"
-			}
+		if lts := v.ltsOf[ver]; lts != "" && m == "" {
+			m = "l"
 		}
-		if slices.Contains(installed, v) {
-			if active[name] == v {
+		if slices.Contains(v.installed, ver) {
+			if v.active == ver {
 				m = "@"
 			} else if m == "" {
 				m = "+"
@@ -301,22 +327,22 @@ func (a *app) listToolVersions(name string, refresh bool, limit int, major strin
 		return m
 	}
 	if len(shown) > gridThreshold {
-		a.printVersionGrid(shown, ltsOf, mark)
+		a.printVersionGrid(shown, v.ltsOf, mark)
 		fmt.Fprintln(a.out, tr("         图例：* 最新 · l 长期支持(LTS) · + 已装 · @ 当前默认", "         legend: * latest · l LTS · + installed · @ current default"))
 	} else {
 		width := 0
-		for _, v := range shown {
-			if len(v) > width {
-				width = len(v)
+		for _, ver := range shown {
+			if len(ver) > width {
+				width = len(ver)
 			}
 		}
 		lastLTS := ""
-		for _, v := range shown {
+		for _, ver := range shown {
 			tags := make([]string, 0, 3)
-			if v == latest.Version && hasLatest {
+			if v.hasLatest && ver == v.latest {
 				tags = append(tags, "latest")
 			}
-			if lts := ltsOf[v]; lts != "" {
+			if lts := v.ltsOf[ver]; lts != "" {
 				// 同一个代号连续出现时只标一次，否则整列都是 "lts: Jod"，噪声太大
 				if strings.EqualFold(lts, "lts") || strings.EqualFold(lts, lastLTS) {
 					tags = append(tags, "lts")
@@ -325,24 +351,24 @@ func (a *app) listToolVersions(name string, refresh bool, limit int, major strin
 					lastLTS = lts
 				}
 			}
-			if slices.Contains(installed, v) {
-				if active[name] == v {
+			if slices.Contains(v.installed, ver) {
+				if v.active == ver {
 					tags = append(tags, tr("已装 · 当前默认", "installed · current default"))
 				} else {
 					tags = append(tags, tr("已装", "installed"))
 				}
 			}
 			if len(tags) == 0 {
-				fmt.Fprintf(a.out, "         %*s\n", width, v)
+				fmt.Fprintf(a.out, "         %*s\n", width, ver)
 				continue
 			}
-			fmt.Fprintf(a.out, "         %*s  %s\n", width, v, strings.Join(tags, " · "))
+			fmt.Fprintf(a.out, "         %*s  %s\n", width, ver, strings.Join(tags, " · "))
 		}
 	}
 	if truncated > 0 {
-		fmt.Fprintf(a.out, tr("         …还有前面 %d 个更旧的版本（pk list %s --all 看全部，或 --limit N）\n", "         ...%d older versions not shown (pk list %s --all, or --limit N)\n"), truncated, name)
+		fmt.Fprintf(a.out, tr("         …还有前面 %d 个更旧的版本（pk list %s --all 看全部，或 --limit N）\n", "         ...%d older versions not shown (pk list %s --all, or --limit N)\n"), truncated, v.name)
 	}
-	fmt.Fprintf(a.out, tr("  想装某个版本：pk install %s@<版本>\n", "  to install one: pk install %s@<version>\n"), name)
+	fmt.Fprintf(a.out, tr("  想装某个版本：pk install %s@<版本>\n", "  to install one: pk install %s@<version>\n"), v.name)
 	return jsonout.ExitOK
 }
 
