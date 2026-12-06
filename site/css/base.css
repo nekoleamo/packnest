@@ -559,5 +559,6 @@ section { margin-bottom: var(--section-gap); }
 @media print {
   .nav-wrap { position: static; }
   .foot { background: none; color: var(--olive); margin: 0; padding: 24px 0; }
-  .foot a, .foot .mark p { color: var(--olive); }
+  /* 页脚里写死的浅色（#fff / --band-ink）在白纸上等于看不见：一起压成 --olive */
+  .foot a, .foot .mark p, .foot .mark .name, .foot-col h3, .foot-bottom b { color: var(--olive); }
 }

@@ -829,3 +829,61 @@ func TestInstallShimsFailsWithoutPrimaryBin(t *testing.T) {
 		t.Fatalf("只有别名缺失时不该失败: %v", err)
 	}
 }
+
+// TestGCRefusesPathOutsideTools：台账是可手改的纯文件，一条 path 被改到 tools/ 外就绝不能删
+// （与 Uninstall 的 insideTools 校验对称；审查 2026-12-06 high）。
+func TestGCRefusesPathOutsideTools(t *testing.T) {
+	inst := newInstaller(t, nil, nil)
+	outside := t.TempDir() // 故意在 <root>/tools 之外
+	if err := os.MkdirAll(filepath.Join(outside, "keep-me"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	inst.ledger.Upsert(store.Install{Tool: "node", Version: "1.0.0", Path: outside})
+
+	res, err := inst.GC(context.Background(), 0, false, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Removed) != 0 {
+		t.Fatalf("越界路径不该被计数为已删: %+v", res)
+	}
+	if len(res.Failures) != 1 || !hasCode(res.Failures[0], CodePathOutsideTools) {
+		t.Fatalf("应记一条 path_outside_tools 的失败: %+v", res.Failures)
+	}
+	if _, err := os.Stat(outside); err != nil {
+		t.Fatalf("tools/ 之外的目录必须还在: %v", err)
+	}
+}
+
+// TestGCRemovingActiveRepoints：GC 删掉 active 版本后必须重指到剩下的版本，
+// 否则 shim 被删光、命令静默从 PATH 消失（审查 2026-12-06 medium）。
+func TestGCRemovingActiveRepoints(t *testing.T) {
+	fm := testkit.NewFakeNode(t, testkit.FakeNodeOptions{
+		Versions: []testkit.NodeSpec{{Version: "1.0.0", NPMVersion: "11.20.0"}, {Version: "2.0.0", NPMVersion: "11.20.0"}},
+		NPM:      npmMatrix(),
+	})
+	inst := newInstaller(t, fm, nil)
+	ctx := context.Background()
+	for _, v := range []string{"2.0.0", "1.0.0"} { // 先装 2.0.0 → 它成为 active；1.0.0 只装不切
+		if _, err := inst.Install(ctx, "node", v); err != nil {
+			t.Fatalf("装 %s: %v", v, err)
+		}
+	}
+	if got := inst.ActiveVersion("node"); got != "2.0.0" {
+		t.Fatalf("先装的 2.0.0 应是 active，得到 %q", got)
+	}
+	// 模拟 gc 删掉 active 版本之后的收尾（GC 里就是这两步：先摘台账条目，再清 active + 重指）
+	inst.ledger.Remove("node", "2.0.0")
+	inst.clearActive("node")
+	if err := inst.repointAfterRemoval("node"); err != nil {
+		t.Fatalf("重指失败: %v", err)
+	}
+	if got := inst.ActiveVersion("node"); got != "1.0.0" {
+		t.Fatalf("应重指到剩下的 1.0.0，得到 %q", got)
+	}
+	// shim 必须真的指向剩下的版本
+	shim := filepath.Join(inst.opt.Paths.Bin(), "node")
+	if _, err := os.Stat(shim); err != nil {
+		t.Fatalf("重指后 shim 应存在: %v", err)
+	}
+}

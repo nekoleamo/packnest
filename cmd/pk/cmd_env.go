@@ -131,6 +131,12 @@ func (a *app) envWrite(sh env.Shell, vars []env.KV, pathSegs []string, rcFile st
 			fmt.Fprintf(a.out, tr("已写入 %s 的托管块（块外内容未改动；备份在 %s.pk.bak）\n", "wrote the managed block into %s (nothing outside it changed; backup at %s.pk.bak)\n"), rc, rc)
 		}
 	}
+	// targets 可能被 envEffectiveTargets 过滤空（PowerShell 执行策略禁止脚本、只剩 PS5 profile）：
+	// 那样没有"要写的文件"，但也不该 panic —— --json 契约要求总是给出结构。
+	rc := ""
+	if len(targets) > 0 {
+		rc = targets[0]
+	}
 	a.lastReload = reloadAdviceFor(sh, goos(), targets, os.Getenv("SHELL"))
 	if a.json {
 		return a.emit(struct {
@@ -139,13 +145,13 @@ func (a *app) envWrite(sh env.Shell, vars []env.KV, pathSegs []string, rcFile st
 			RCs    []string              `json:"rcs"`
 			Block  string                `json:"block"`
 			Reload *jsonout.ReloadAdvice `json:"reload,omitempty"`
-		}{jsonout.SchemaVersion, targets[0], targets, block, a.lastReload})
+		}{jsonout.SchemaVersion, rc, targets, block, a.lastReload})
 	}
 	if sh == env.ShellPowerShell {
 		fmt.Fprintln(a.out, tr("新开一个 PowerShell 窗口生效（当前窗口可先执行上面的片段，或用 `pk env --shell powershell | Invoke-Expression`）", "open a new PowerShell window (or run the snippet above / `pk env --shell powershell | Invoke-Expression`)"))
 		fmt.Fprint(a.out, tr("确认写到哪个 profile：pwsh 里执行 `$PROFILE`；Windows PowerShell 5.1 是另一个路径（两块都已写）\n", "to confirm which profile: run `$PROFILE` in pwsh; Windows PowerShell 5.1 uses another path (both blocks were written)\n"))
 	} else {
-		fmt.Fprintln(a.out, tr("新开一个 shell，或 `source ", "open a new shell, or `source ")+targets[0]+tr("` 生效", "`"))
+		fmt.Fprintln(a.out, tr("新开一个 shell，或 `source ", "open a new shell, or `source ")+rc+tr("` 生效", "`"))
 	}
 	return jsonout.ExitOK
 }
@@ -198,8 +204,10 @@ func (a *app) envEffectiveTargets(targets []string, sh env.Shell) (bool, []strin
 	effective := make([]string, 0, len(targets))
 	for _, t := range targets {
 		if blocked && strings.Contains(strings.ToLower(t), "windowspowershell") {
+			// 清不掉旧块不该阻断本次写入，但不能静默吞：这个目标已被排除出 effective，
+			// 后面不会再碰它，不报就永远没人知道旧块还在。
 			if err := env.RemoveManagedBlock(t); err != nil {
-				continue // 清不掉旧块不该阻断；写新块的路径会再报一次
+				fmt.Fprintf(a.errOut, tr("警告：清理 %s 里的 packnest 托管块失败：%v\n", "warning: failed to remove the packnest block from %s: %v\n"), t, err)
 			}
 			if !a.json {
 				fmt.Fprintf(a.out, tr("跳过 %s（执行策略禁止加载脚本；已清掉其中的 packnest 托管块）\n", "skipping %s (execution policy blocks scripts; the packnest block was removed)\n"), t)

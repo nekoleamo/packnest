@@ -2649,3 +2649,45 @@ present 逐行渲染）、upgrade 的 `Skipped` 4（`UpgradeItem.Skipped` 是 `-
 修法：侧栏同名的页面要求命中 **≥2 次**（侧栏 + 正文），`installed`（侧栏是 `Installed`、正文是 `Installed tools`）
 与 `versions`（不在侧栏）仍按 1 次。改完再验证：清空 `page_doctor` 的英文标题 → 红（`要 "Doctor" ×2，实际 1 次`），
 恢复后绿。这条用例现在真的能挡住"正文漏翻"。
+
+## 审查待修处置（2026-12-06，台账 27 条）：high 3 + medium 11 + low 13 全部过了一遍
+
+台账来源 `.pi/wf/out/20261206-134643-52dfbc/report.md`（范围 dcfbbb7..HEAD）。逐条对当前 HEAD 核实后：
+**修了 20 条，4 条判为"已不成立/误报"并写明理由，2 条是同一根因的重复条目，1 条只改文档口径**。
+
+### high（3 条，都是真的）
+1. **`pk doctor --globals` 在台账损坏时 panic**（`cmd_doctor.go`）：`doctorLedger` 在"主文件坏 + 没有可用 .bak"时返回 nil，
+   而拆出来的 `doctorGlobals` / `nodeBin` 直接 `ledger.Active("node")` → nil 解引用。
+   修法：两处都改成 `if ... && ledger != nil`（保持"不知道 node 版本"的降级，台账问题本身已由 `LEDGER_BROKEN` 报过）。
+   新增 `TestDoctorBrokenLedgerNoPanic`（把主文件与 .bak 都写坏，再直接喂 nil 给两处）。
+   **反向验证**：去掉守卫 → 该用例 panic 失败；加回 → 绿。
+2. **gc 删台账路径没有 `insideTools` 校验**（`internal/install/lifecycle.go`）：台账可手改，一条 path 就能让 `pk gc` 删任意目录。
+   修法：与 `Uninstall` 对齐，删前校验，不通过记 `Failures` 并跳过。新增 `TestGCRefusesPathOutsideTools`（tools/ 外的目录必须还在）。
+3. **gc 删掉 active 版本不重指**：`clearActive` 之后没重建 shim，命令会静默从 PATH 消失。
+   修法：接 `repointAfterRemoval`（与 Uninstall 收尾一致）。新增 `TestGCRemovingActiveRepoints`。
+
+### medium（11 条）
+- Windows 下 POSIX 权限检查恒误报（`os.Stat` 恒 0666、chmod 是空操作）→ 加 `goos() != "windows"` 门控。
+- `envEffectiveTargets` 里清理托管块失败被裸 `continue` 吞掉 → 改成打警告（并修正那句不成立的注释）。
+- 页脚打印样式：`.mark .name` / `.foot-col h3` / `.foot-bottom b` 的浅色没重置 → 与 `.foot a` 同一行压成 `--olive`。
+- `benchcheck.awk` 缺 B/op 或 allocs/op 列时当 n/a 通过 → 直接判 FAIL。**反向验证**：手工造一份只有 ns/op 的日志 → 红。
+- `sync-versions.sh` ④ 只查中文 README → 纳 `README.en.md` 的 `current **X**`，并修掉它写着的 `0.14.0`（实际 0.15.0）；
+  ③⑤⑥ 的"取不到就跳过"改成 `die`；新增 ⑦ 查 `docs/en/gui.md` 的同一句（顺手把它过期的 `v1.3.1 / 0.10.3` 改成当前值）。
+  **反向验证**：把 en 那句改回 `1.3.0` → `make sync` 红。
+- `langcheck.go` 无参默认只扫 `./cmd/pk`（与基线口径不一致，误跑 `-update` 会悄悄缩窄基线）→ 默认三目录。
+- `langcheck.go` 的 `ignore-file` 只看"第一组注释"，与文档写的"package 之前"不符 → 改成按 `Pos()` 与 `package` 比较；
+  `cmd/pk-desktop/serve.go` 的标记随之移到 `package` 之前。
+  顺带修掉一个连带缺陷：行级 `//langcheck:ignore` 会匹配到 `ignore-file` 这个子串，把标记后第一行也忽略掉。
+- `site/css/pk.css:71` 的"英文页被套中文 hero 字号" → **已不成立**：`--text-hero-cn` 只在 `:root:lang(zh-CN)` 定义，
+  `.hero-split h1` 写的是 `var(--text-hero-cn, var(--text-hero))`，英文页天然回落拉丁档（上一轮修 token 作用域时已解决）。
+
+### low（13 条）
+- 两处"测试失败路径自己 panic"（`acceptance/sec_test.go`、`internal/paths/paths_test.go` ×3）：Stat 失败时 `fi` 是 nil，
+  却在 `t.Fatalf` 参数里 `fi.Mode().Perm()` → 拆成先判 err 再断言。
+- `pk env --json` 在 targets 被过滤空时 `targets[0]` 越界 → 加守卫（rc 置空，结构照常输出）。
+- `ApplyUninstallAll` 的 `os.ReadDir` 错误被忽略却仍 `Purged=true` → 记失败并如实返回。
+- `site/css/pk.css` 打印态终端窗：补 `.term .p/.cmd/.dim/.ok` 与 `background:none`。
+- `site/en/index.html` 语言切换链接的 `aria-label` 还是中文 → 改 `Switch to Chinese`。
+- `README.en.md` / `docs/en/troubleshooting.md` 的版本声明：GUI `0.14.0`→`0.15.0`、示例 `1.8.1`→`1.9.2`。
+- 4 个零引用符号删除：`cmd/pk` 的 `toolView`、`internal/provider` 测试里的 `contains`、
+  `cmd/pk-desktop` 的 `shortTool` 与 `since`（连带清掉不再需要的 import）。

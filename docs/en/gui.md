@@ -10,7 +10,7 @@
 ## 1. Download and install
 
 Artifacts live under a **separate tag** `gui-v<version>` (the GUI version is independent of the CLI version: the CLI may
-be `v1.3.1` while the GUI is `0.10.3`). Both hosts publish the same three files:
+be `v1.9.2` while the GUI is `0.15.0`). Both hosts publish the same three files:
 
 ```
 https://gitee.com/null_593_5354/packnest/releases/tag/gui-v<version>

@@ -137,7 +137,10 @@ func (a *app) doctorConfigAndMirror(add issueAdder) {
 
 	// 1d. 备份文件权限：老版本 pk 用 0644 复制 0600 的 .npmrc / rc（里面有 token）。
 	// 改代码只管新备份，老机器上的 0644 残留得靠这里抓出来并给可执行的 chmod。
-	if home, err := os.UserHomeDir(); err == nil {
+	//
+	// Windows 不查：os.Stat 对普通文件恒报 0666（ACL 才是真权限），查了就是永久误报，
+	// 而且建议的 chmod / os.Chmod 在 Windows 是空操作，永远消不掉。
+	if home, err := os.UserHomeDir(); err == nil && goos() != "windows" {
 		for _, bak := range env.LooseBackupCandidates(home, goos(), os.Getenv) {
 			fi, err := os.Stat(bak)
 			if err != nil || fi.Mode().Perm()&0o044 == 0 {
@@ -308,7 +311,9 @@ func (a *app) doctorGoAndPython(add issueAdder, ledger *store.Ledger) {
 // probe 为真时还会用 node 的 dlopen 实测原生模块。
 func (a *app) doctorGlobals(add issueAdder, ledger *store.Ledger, probe bool) {
 	nodeVersion := a.cfg.Tools["node"]
-	if nodeVersion == "" {
+	// ledger 可能为 nil（台账损坏且没有可用 .bak，doctorLedger 已经把问题报过了）：
+	// 这里不能再崩一次，退化成"不知道 node 版本"即可。
+	if nodeVersion == "" && ledger != nil {
 		nodeVersion = ledger.Active("node")
 	}
 	for _, m := range a.globalPrefixes(nodeVersion) {
@@ -426,7 +431,7 @@ type globalPrefix struct {
 // nodeBin 返回当前生效 node 的真实路径（--probe 用它加载原生模块，走 shim 会多一层）。
 func (a *app) nodeBin(ledger *store.Ledger) string {
 	v := a.cfg.Tools["node"]
-	if v == "" {
+	if v == "" && ledger != nil {
 		v = ledger.Active("node")
 	}
 	if v == "" {

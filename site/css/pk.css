@@ -511,8 +511,9 @@
 
 /* 打印：终端窗和深色带不浪费墨水 */
 @media print {
-  .term { border: 1px solid var(--line); box-shadow: none; }
-  .term pre { color: #333; }
+  /* 浏览器默认不打印背景，终端窗的深底会消失：字色必须一起压深，否则浅色语法高亮在白纸上等于空白 */
+  .term { border: 1px solid var(--line); box-shadow: none; background: none; }
+  .term pre, .term .p, .term .cmd, .term .dim, .term .ok { color: #333; }
   .install, .frag, .gui-lede, .en-card { background: none; }
 }
 

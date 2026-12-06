@@ -7,11 +7,8 @@ package main
 import (
 	"context"
 	_ "embed"
-	"fmt"
 
 	"github.com/egoist/mygo/ui"
-
-	"github.com/packnest/packnest/cmd/pk-desktop/internal/pkcli"
 )
 
 // moreSVG 是行尾的「更多」图标：三个点自己画，比字符 "⋯" 的对齐可控
@@ -226,6 +223,3 @@ func (g *gui) toolNames() []string {
 	}
 	return out
 }
-
-// shortTool 把 pkcli.Tool 压成一行文字（日志/提示里用）。
-func shortTool(t pkcli.Tool) string { return fmt.Sprintf("%s@%s", t.Name, t.Version) }

@@ -39,31 +39,43 @@ fi
 
 # ③ 文档里的 gui-v<实版本>：排除 gui-v<版本> / gui-v<version> 这类占位
 for f in README.md README.en.md docs/gui.md docs/en/gui.md cmd/pk-desktop/README.md; do
-	[ -f "$f" ] || continue
+	# 这几份是版本门禁的对象：文件没了就是门禁失效，不许静默跳过
+	[ -f "$f" ] || die "版本门禁的对象文件不存在：$f"
 	for v in $(grep -o 'gui-v[0-9][0-9.]*' "$f" | sed 's/^gui-v//' | sort -u); do
 		[ "$v" = "$gui" ] || die "$f 写着 gui-v${v}，当前 GUI 版本是 ${gui}"
 	done
 done
 
-# ④ README 的「当前 GUI 版本」指针
+# ④ README（中/英）的「当前 GUI 版本」指针：中文是 `pk-desktop`，当前 **X**，英文是 current **X**
 for v in $(grep -o 'pk-desktop`，当前 \*\*[0-9][0-9.]*\*\*' README.md | sed 's/.*\*\*\([0-9.]*\)\*\*/\1/' | sort -u); do
 	[ "$v" = "$gui" ] || die "README.md 的「当前 ${v}」与 GUI 版本 ${gui} 不符"
+done
+for v in $(grep -o 'current \*\*[0-9][0-9.]*\*\*' README.en.md | sed 's/.*\*\*\([0-9.]*\)\*\*/\1/' | sort -u); do
+	[ "$v" = "$gui" ] || die "README.en.md 的「current ${v}」与 GUI 版本 ${gui} 不符"
 done
 
 # ⑤ cmd/pk-desktop/README.md 标题里的版本
 title_ver=$(sed -n '1s/.*（\([0-9][0-9.]*\)，.*/\1/p' cmd/pk-desktop/README.md)
-if [ -n "$title_ver" ] && [ "$title_ver" != "$gui" ]; then
+[ -n "$title_ver" ] || die "cmd/pk-desktop/README.md 第一行没有「（<版本>，」式的标题，门禁拿不到版本"
+if [ "$title_ver" != "$gui" ]; then
 	die "cmd/pk-desktop/README.md 标题写着 ${title_ver}，当前 GUI 版本是 ${gui}"
 fi
 
 # ⑥ docs/gui.md 的「CLI 是 vX 时 GUI 是 Y」一句必须两处都对
 pair=$(grep -o 'CLI 是 `v[0-9][0-9.]*` 时 GUI 是 `[0-9][0-9.]*`' docs/gui.md | head -1)
-if [ -n "$pair" ]; then
-	pcli=$(printf '%s' "$pair" | sed 's/.*CLI 是 `v\([0-9.]*\)`.*/\1/')
-	pgui=$(printf '%s' "$pair" | sed 's/.*GUI 是 `\([0-9.]*\)`.*/\1/')
-	[ "$pcli" = "$cli" ] || die "docs/gui.md 写 CLI 是 v${pcli}，scripts/latest 是 ${cli}"
-	[ "$pgui" = "$gui" ] || die "docs/gui.md 写 GUI 是 ${pgui}，scripts/latest-gui 是 ${gui}"
-fi
+[ -n "$pair" ] || die "docs/gui.md 里找不到「CLI 是 \`vX\` 时 GUI 是 \`Y\`」这句，门禁拿不到值"
+pcli=$(printf '%s' "$pair" | sed 's/.*CLI 是 `v\([0-9.]*\)`.*/\1/')
+pgui=$(printf '%s' "$pair" | sed 's/.*GUI 是 `\([0-9.]*\)`.*/\1/')
+[ "$pcli" = "$cli" ] || die "docs/gui.md 写 CLI 是 v${pcli}，scripts/latest 是 ${cli}"
+[ "$pgui" = "$gui" ] || die "docs/gui.md 写 GUI 是 ${pgui}，scripts/latest-gui 是 ${gui}"
+
+# ⑦ docs/en/gui.md 的同一句（英文版）：`be \`vX\` while the GUI is \`Y\``
+epair=$(grep -o 'be `v[0-9][0-9.]*` while the GUI is `[0-9][0-9.]*`' docs/en/gui.md | head -1)
+[ -n "$epair" ] || die "docs/en/gui.md 里找不到「be \`vX\` while the GUI is \`Y\`」这句，门禁拿不到值"
+ecli=$(printf '%s' "$epair" | sed 's/.*be `v\([0-9.]*\)`.*/\1/')
+egui=$(printf '%s' "$epair" | sed 's/.*while the GUI is `\([0-9.]*\)`.*/\1/')
+[ "$ecli" = "$cli" ] || die "docs/en/gui.md 写 CLI 是 v${ecli}，scripts/latest 是 ${cli}"
+[ "$egui" = "$gui" ] || die "docs/en/gui.md 写 GUI 是 ${egui}，scripts/latest-gui 是 ${gui}"
 
 if [ "$fail" -ne 0 ]; then
 	printf '\n✘ 版本指针不一致（改真源之后把这几处一起改；历史记录类文本不要硬改）\n' >&2

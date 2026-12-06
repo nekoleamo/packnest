@@ -56,8 +56,10 @@ END {
     }
     fail = 0;
     if (best_ns[name] > ns_max[name]) fail = 1;
-    if ((name in best_b) && best_b[name] > b_max[name]) fail = 1;
-    if ((name in best_a) && best_a[name] > a_max[name]) fail = 1;
+    # 缺列不许当 n/a 放行：没有 B/op 或 allocs/op 说明 -benchmem 没生效（Go 1.24 起默认开），
+    # 那样这两条门禁等于不存在。
+    if (!(name in best_b) || best_b[name] > b_max[name]) fail = 1;
+    if (!(name in best_a) || best_a[name] > a_max[name]) fail = 1;
     printf "%s %-30s %10.0f ns/op (≤%d)  %8s B/op (≤%d)  %5s allocs/op (≤%d)  best-of %d\n",
       fail ? "FAIL" : "ok  ", name, best_ns[name], ns_max[name],
       (name in best_b) ? sprintf("%.0f", best_b[name]) : "n/a", b_max[name],

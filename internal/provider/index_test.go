@@ -337,17 +337,6 @@ func TestFileFor(t *testing.T) {
 	}
 }
 
-func contains(haystack, needle string) bool {
-	return len(haystack) >= len(needle) && (func() bool {
-		for i := 0; i+len(needle) <= len(haystack); i++ {
-			if haystack[i:i+len(needle)] == needle {
-				return true
-			}
-		}
-		return false
-	})()
-}
-
 func TestParseJSONIndexFilesShapes(t *testing.T) {
 	// node 的形状：files 是字符串数组
 	node := []byte(`[{"version":"v22.22.2","files":["linux-x64","headers","win-x64-zip"]}]`)

@@ -209,21 +209,6 @@ func (a *app) listToolVersions(name string, refresh bool, limit int, major strin
 	return jsonout.ExitOK
 }
 
-// toolView 是 `pk list <工具>` 的渲染输入（文本与 --json 共用同一份，避免两处各拼一遍）。
-type toolView struct {
-	name      string
-	installed []string
-	active    string // 当前默认版本（空 = 没有）
-	versions  []string
-	ltsOf     map[string]string
-	latest    string
-	hasLatest bool
-	ltsLatest string
-	limit     int
-	stale     bool
-	major     string // 只看某个大版本（空 = 全部）
-}
-
 // toolVersionsJSON 输出 `pk list <工具> --json`（schema 1；字段只增不改）。
 func (a *app) toolVersionsJSON(v present.ToolVersionsView) int {
 	type instEntry struct {

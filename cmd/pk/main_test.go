@@ -1744,3 +1744,36 @@ func TestReloadAdviceForUnknownRC(t *testing.T) {
 		t.Fatal("至少要给一句人话（重开终端）")
 	}
 }
+
+// TestDoctorBrokenLedgerNoPanic：台账损坏且没有可用 .bak 时，doctorLedger 返回 nil，
+// `pk doctor --globals` / `--probe` 不能再崩一次（审查 2026-12-06 high：拆函数时丢了 nil 守卫）。
+func TestDoctorBrokenLedgerNoPanic(t *testing.T) {
+	root := t.TempDir()
+	p, err := paths.New(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(p.Ledger()), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// 主文件与 .bak 都写成坏 JSON：LoadLedgerWithRecovery 会报错且没有可恢复的备份
+	for _, name := range []string{p.Ledger(), p.Ledger() + ".bak"} {
+		if err := os.WriteFile(name, []byte("{ 坏掉的"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	var out, errOut bytes.Buffer
+	a := &app{out: &out, errOut: &errOut, paths: p, cfg: store.DefaultConfig(), json: true}
+	add := issueAdder(func(sev jsonout.Severity, code, msg string, detail map[string]any) {
+		if code == "" {
+			t.Fatalf("问题条目缺 code")
+		}
+	})
+
+	// 直接喂 nil：这两处以前会在 ledger.Active("node") 上 panic
+	a.doctorGlobals(add, nil, false)
+	if got := a.nodeBin(nil); got != "" {
+		t.Fatalf("没有台账时 nodeBin 应返回空: %q", got)
+	}
+}

@@ -8,7 +8,6 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -105,18 +104,6 @@ func humanBytes(n int64) string {
 		exp++
 	}
 	return fmt.Sprintf("%.1f %ciB", float64(n)/float64(div), "KMGTPE"[exp])
-}
-
-// since 是"多久以前"，用于首屏的时间戳。
-func since(t time.Time) string {
-	if t.IsZero() {
-		return ""
-	}
-	d := time.Since(t).Truncate(time.Second)
-	if d < time.Minute {
-		return d.String()
-	}
-	return d.Truncate(time.Minute).String()
 }
 
 // platformHint 在设置页显示（排障时第一句要问的）。

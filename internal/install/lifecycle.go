@@ -97,6 +97,8 @@ type GCResult struct {
 	// FreedBytes 是释放的字节数。
 	FreedBytes int64
 	DryRun     bool
+	// Failures 是跳过的条目及原因（例如台账路径越界，拒绝删除）。
+	Failures []error
 }
 
 // GC 回收零引用版本与超限缓存。
@@ -122,6 +124,13 @@ func (i *Installer) GC(ctx context.Context, cacheMax int64, dryRun, force bool) 
 			keep = append(keep, in)
 			continue
 		}
+		// 与 Uninstall 对称：台账是可手改的文件，路径不在 tools/ 下绝不删
+		// （--root 指错或记录被改成 "../.." 时，没有这条就是"gc 删任意目录"）。
+		if !i.insideTools(in.Path) {
+			res.Failures = append(res.Failures, coded.New(CodePathOutsideTools, in.Path))
+			keep = append(keep, in)
+			continue
+		}
 		res.Removed = append(res.Removed, in.Tool+"@"+in.Version)
 		res.FreedBytes += store.DirSize(in.Path)
 		if dryRun {
@@ -140,6 +149,11 @@ func (i *Installer) GC(ctx context.Context, cacheMax int64, dryRun, force bool) 
 		}
 		if i.ActiveVersion(in.Tool) == in.Version {
 			i.clearActive(in.Tool)
+			// 清掉默认版本后必须重新指向剩下的版本，否则 shim 被删光、命令静默从 PATH 消失
+			// （与 Uninstall 的收尾对齐）。
+			if err := i.repointAfterRemoval(in.Tool); err != nil {
+				return res, err
+			}
 		}
 	}
 	if !dryRun {
@@ -420,7 +434,12 @@ func (i *Installer) ApplyUninstallAll(p UninstallPlan) UninstallResult {
 		return res
 	}
 	// 连根删但保留 cache/（离线可重装）
-	entries, _ := os.ReadDir(p.Root)
+	entries, rerr := os.ReadDir(p.Root)
+	if rerr != nil {
+		// 读不到根目录（不存在 / 不可读）时什么也没删，不能骗用户说"已连根删除"
+		res.FailureErrs = append(res.FailureErrs, coded.Wrap(rerr, CodeRemoveFailed, p.Root))
+		return res
+	}
 	for _, e := range entries {
 		if e.Name() == "cache" {
 			continue

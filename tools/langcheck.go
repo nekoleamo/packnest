@@ -2,6 +2,7 @@
 
 // langcheck 扫描 Go 源码里没被翻译函数包起来的含汉字字符串字面量。
 //
+//	go run tools/langcheck.go                    # 默认扫 cmd/pk + cmd/pk-desktop + internal（与基线口径一致）
 //	go run tools/langcheck.go ./cmd/pk ./cmd/pk-desktop ./internal
 //	go run tools/langcheck.go -v ./internal/env        # 逐条打印//	go run tools/langcheck.go -update ./cmd/pk ./cmd/pk-desktop ./internal   # 重写基线
 //
@@ -136,7 +137,9 @@ func main() {
 
 	dirs := flag.Args()
 	if len(dirs) == 0 {
-		dirs = []string{"./cmd/pk"}
+		// 默认必须与基线口径一致（Makefile 的 make lang 扫这三个）：
+		// 否则 `-update` 不带参数会把基线悄悄重写成 cmd/pk 的局部条数，其余目录从此漏检。
+		dirs = []string{"./cmd/pk", "./cmd/pk-desktop", "./internal"}
 	}
 
 	var bad []string
@@ -161,20 +164,18 @@ func main() {
 				fmt.Fprintf(os.Stderr, "langcheck: 解析 %s: %v\n", path, err)
 				os.Exit(2)
 			}
-			// 文件级忽略：`//langcheck:ignore-file 理由` 写在包里（典型：冻结的旧页面）。
-			// 只接受写在 `package` 声明前的注释，掃描时整文件跳过。
+			// 文件级忽略：`//langcheck:ignore-file 理由` 必须写在 `package` 声明**之前**
+			// （典型：冻结的旧页面）。位置判据用 Pos 比，而不是"第一组注释"——
+			// 否则 package 之后再出现标记、或文件头多一段 build tag 注释都会让结论变味。
 			for _, cg := range f.Comments {
-				skip := false
+				if cg.Pos() >= f.Package {
+					break
+				}
 				for _, c := range cg.List {
 					if strings.Contains(c.Text, "langcheck:ignore-file") {
-						skip = true
-						break
+						return nil
 					}
 				}
-				if skip {
-					return nil
-				}
-				break // 只看第一组注释（文件头）
 			}
 			// 显式忽略：`//langcheck:ignore 理由` 写在同一行或上一行。
 			// 只用于"确实不该翻"的字面量（日志、启动参数说明、冻结的旧页面），
@@ -182,7 +183,9 @@ func main() {
 			ignored := map[int]bool{}
 			for _, cg := range f.Comments {
 				for _, c := range cg.List {
-					if !strings.Contains(c.Text, "langcheck:ignore") {
+					// `ignore-file` 不是行级标记：它的字符串里含 "langcheck:ignore"，
+					// 不排除的话会把紧跟其后的第一行字面量也顺手忽略掉。
+					if !strings.Contains(c.Text, "langcheck:ignore") || strings.Contains(c.Text, "langcheck:ignore-file") {
 						continue
 					}
 					line := fset.Position(c.Pos()).Line

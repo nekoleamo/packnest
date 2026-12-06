@@ -62,8 +62,12 @@ func TestAcceptance_Sec_UnsetAtomicKeepsMode(t *testing.T) {
 	if out, err := write.CombinedOutput(); err != nil {
 		t.Fatalf("env --write 失败: %v\n%s", err, out)
 	}
-	if fi, err := os.Stat(rc); err != nil || fi.Mode().Perm() != 0o600 {
-		t.Fatalf("env --write 后 rc 权限变了: %v %v", fi.Mode().Perm(), err)
+	fi, err := os.Stat(rc)
+	if err != nil {
+		t.Fatalf("env --write 后 rc 不存在: %v", err)
+	}
+	if fi.Mode().Perm() != 0o600 {
+		t.Fatalf("env --write 后 rc 权限变了: %04o", fi.Mode().Perm())
 	}
 	// 记下写之前的文件身份：原子写 = 新临时文件 rename 覆盖（换 inode），
 	// 就地截断写会保留同一个 inode。这是"真的原子"在可观测层面唯一稳的判据。
@@ -78,7 +82,7 @@ func TestAcceptance_Sec_UnsetAtomicKeepsMode(t *testing.T) {
 		t.Fatalf("env --write --unset 失败: %v\n%s", err, out)
 	}
 
-	fi, err := os.Stat(rc)
+	fi, err = os.Stat(rc)
 	if err != nil {
 		t.Fatal(err)
 	}

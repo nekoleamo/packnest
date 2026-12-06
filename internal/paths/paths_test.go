@@ -251,16 +251,16 @@ func TestWriteBackup(t *testing.T) {
 	if err := WriteBackup(bak, []byte("//r/:_authToken=x\n"), src); err != nil {
 		t.Fatalf("WriteBackup: %v", err)
 	}
-	if fi, err := os.Stat(bak); err != nil || fi.Mode().Perm() != 0o600 {
-		t.Fatalf("备份权限应跟随源文件 0600，实际 %v %v", fi.Mode().Perm(), err)
+	if fi, err := statOrFail(t, bak); err != nil || fi.Mode().Perm() != 0o600 {
+		t.Fatalf("备份权限应跟随源文件 0600，实际 %v %v", permOf(fi), err)
 	}
 	// 源文件不存在（被删了才想起备份）：收紧到 0600 而不是 0644
 	gone := filepath.Join(dir, ".zshrc")
 	if err := WriteBackup(gone+".pk.bak", []byte("x\n"), gone); err != nil {
 		t.Fatal(err)
 	}
-	if fi, err := os.Stat(gone + ".pk.bak"); err != nil || fi.Mode().Perm() != 0o600 {
-		t.Fatalf("源文件不存在时备份应是 0600，实际 %v %v", fi.Mode().Perm(), err)
+	if fi, err := statOrFail(t, gone+".pk.bak"); err != nil || fi.Mode().Perm() != 0o600 {
+		t.Fatalf("源文件不存在时备份应是 0600，实际 %v %v", permOf(fi), err)
 	}
 	// 已存在的 0644 旧备份会被收紧（rename 覆盖，而不是保留旧权限）
 	loose := filepath.Join(dir, ".bashrc.pk.bak")
@@ -270,8 +270,8 @@ func TestWriteBackup(t *testing.T) {
 	if err := WriteBackup(loose, []byte("new\n"), src); err != nil {
 		t.Fatal(err)
 	}
-	if fi, err := os.Stat(loose); err != nil || fi.Mode().Perm() != 0o600 {
-		t.Fatalf("旧 0644 备份应被收紧成 0600，实际 %v %v", fi.Mode().Perm(), err)
+	if fi, err := statOrFail(t, loose); err != nil || fi.Mode().Perm() != 0o600 {
+		t.Fatalf("旧 0644 备份应被收紧成 0600，实际 %v %v", permOf(fi), err)
 	}
 }
 
@@ -309,4 +309,23 @@ func TestLongPath(t *testing.T) {
 	if got := longPath(deep, "darwin"); got != deep {
 		t.Fatalf("非 Windows 不该动路径: %q", got)
 	}
+}
+
+// statOrFail 取文件信息：Stat 失败立刻报错，别把 nil 传进后面的格式化参数里
+// （以前 `fi.Mode().Perm()` 在 t.Fatalf 参数里求值，Stat 失败直接 nil panic，真错误被吞）。
+func statOrFail(t *testing.T, path string) (os.FileInfo, error) {
+	t.Helper()
+	fi, err := os.Stat(path)
+	if err != nil {
+		t.Fatalf("Stat %s: %v", path, err)
+	}
+	return fi, nil
+}
+
+// permOf 在 fi 可能为 nil 时也不 panic（配合 statOrFail 的早退）。
+func permOf(fi os.FileInfo) any {
+	if fi == nil {
+		return "nil"
+	}
+	return fi.Mode().Perm()
 }
