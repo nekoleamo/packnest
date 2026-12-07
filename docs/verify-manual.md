@@ -170,11 +170,12 @@ tasklist | findstr pk-desktop  # Windows，期望空
 ① CI 构建产物齐全（`make gui-cross` 交叉编译五份，结构断言过）；② `PK_GUI_SMOKE=quit` 在有桌面的机器上跑过
 （挂在 CI 或人工各一次）；③ 文档写明「Linux 桌面未做人工一轮，仅 CI 冒烟」。
 
-**当前状态（2026-12-06，已按 ③ 落地）**：① 在 mac 上成立（本机 `make gui-cross` 交叉编译五份产物）；
-② 截至 2026-12-06 只在 mac 本机跑过（GUI 0.15.0，见文末「记录」）；Windows 与 Linux 侧均未执行——
+**当前状态（2026-12-07）**：① 在 mac 上成立（本机 `make gui-cross` 交叉编译五份产物）；
+② `PK_GUI_SMOKE=quit` 已在 mac 本机真跑（GUI 0.15.0 源码构建，见文末 2026-12-06 条）；Windows 侧未跑——
 目前**没有**带桌面的 CI runner，`make gui-test` 的无窗口验收（`ui.Tester` 渲染）**不等于**真窗口退出冒烟，两件事别混用；
+人工五项：**macOS + Windows 已由用户执行并报告全部通过**（2026-12-07，见文末「记录」；未留档细节）。
 Linux 侧既无桌面又无桌面的 CI runner，所以只做到"构建产物齐全"，
-限制声明已写进 `docs/gui.md` 与 `docs/en/gui.md` 的下载章节（>>> Linux 桌面：1.0 前没有做人工一轮）。
+限制声明已写进 `docs/gui.md` 与 `docs/en/gui.md` 的下载章节（>>> Linux 桌面：仍没做人工一轮）。
 补跑条件：任一 Linux 桌面机器（GNOME/KDE 均可），装 `libayatana-appindicator3` 后按上表跑五项。
 
 ## 记录格式
@@ -193,6 +194,15 @@ Linux 侧既无桌面又无桌面的 CI runner，所以只做到"构建产物齐
 - GUI ↔ CLI 的 `--json` 契约：`ci.yml` 的 `gui-contract` job（真 `pk`）
 
 ## 记录
+
+### 2026-12-07 第 6 项 H4 · 五项人工验证（用户执行）✅
+平台/版本：macOS + Windows（用户本机；具体系统大版本未记录）
+结果：**五项全部通过**（①装产物起窗口 ②装/卸 node ③托盘与退出 ④单实例 ⑤IME 中文），失败点与诉求：无
+结论来源：**用户口述**，未逐项留档 —— 不是我在本文件跑出来的证据；可自动化的对应项在
+`make gui-test` / `verify-release --gui` / `PK_GUI_SMOKE=quit`（见上文本条 §6 表格与 2026-12-06 第 3 项记录）。
+待补：验证时用的 GUI 版本没记。`gui-v0.15.0` 之后到 `gui-v1.0.0` 之间有真实代码改动（i18n 切换、自升级 apply、
+视图与覆盖），两者**不等价**；发版后建议在 `gui-v1.0.0` 发布产物上只复核最便宜那两项（#1 起窗口读到 CLI 版本、#4 单实例），
+把日期补进本段即可。
 
 ### 2026-12-06 第 3 项（退出流程）✅ · 仅 macOS 本机、非发布产物
 平台/版本：macOS（Apple Silicon）· GUI **0.15.0**（源码 `make gui` 出来的 `bin/pk-desktop`，不是 .app）· CLI 1.9.2
