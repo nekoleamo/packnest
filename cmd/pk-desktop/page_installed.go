@@ -28,7 +28,7 @@ var toolCols = [6]struct {
 }{
 	{1.4, 56},  // 名称
 	{1.4, 66},  // 版本
-	{2.0, 112}, // 状态（最多挂三个徐标）
+	{2.0, 132}, // 状态（最多挂三个徐标：默认 + weak/跳过校验 + npm x.y.z，三个合起来过 112）
 	{3.4, 0},   // 路径（吃剩下的宽度，不设下限，反正单行截断）
 	{1.1, 54},  // 大小
 	{0.7, 34},  // 操作
@@ -134,7 +134,11 @@ func (g *gui) pageInstalled(c *ui.Context) {
 			col(ui.Text(c, size).TextColor(c.Theme().TextMuted).TextAlign(ui.End), 4)
 			// 行内动作收进一个菜单：三个按钮平铺会把"路径"挤没，也不好看
 			// 幽灵按钮：常驻不画底色（不然深色下像个浮在行上的小块），悬停/聚焦时才有面
-			col(ui.Button(c, "").Label(g.t("更多", "More")).Height(22), 5).
+			// Padding(0) 不是审美而是对齐：mygo 的 flex 把元素自身的左右内边距算进 base
+			// （ui/layout.go 的 `it.base = max(it.base, pad)`），而表头那一格是 0 内边距的
+			// ui.Text —— 按钮若留着主题内边距（≈21px），整行各列相对表头按比例缩水，越靠右
+			// 漂得越多（「操作」表头比「更多」右 20px，2026-12-14 审查实测）。
+			col(ui.Button(c, "").Label(g.t("更多", "More")).Height(22).Padding(0), 5).
 				Background(ui.Transparent).BorderWidth(0).Menu(func(m *ui.Menu) {
 				if m.Item(g.t("设为默认版本", "Make active")).Disabled(t.Active).Chosen() {
 					g.useVersion(t.Name, t.Version)

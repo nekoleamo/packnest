@@ -300,15 +300,23 @@ func (g *gui) pagePicker(c *ui.Context) {
 		pick = g.pageLabel(g.page)
 	}
 	ui.Select(c, &pick, labels).Width(118)
+	if id := pageIDForLabel(labels, ids, pick); id != "" {
+		g.page = id
+	}
+}
+
+// pageIDForLabel 把顶栏下拉的**文案**反查回页 id：文案随语言变，不能存中文字面量。
+// 抽成纯函数是为了能被测：窄窗下页切换完全依赖它（2026-12-05 审查发现没有用例覆盖）。
+func pageIDForLabel(labels, ids []string, pick string) string {
 	if pick == "" {
-		return
+		return ""
 	}
 	for i, l := range labels {
 		if l == pick {
-			g.page = ids[i]
-			return
+			return ids[i]
 		}
 	}
+	return ""
 }
 
 // pageLabel 返回某页当前语言的标题（不在导航里的页也要有显示文案）。

@@ -47,11 +47,12 @@ func (g *gui) pageUpdate(c *ui.Context) {
 	if g.applyMsg != "" {
 		ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Padding(spaceLG).
 			Background(c.Theme().Surface).Radius(radiusCard).Border(1, c.Theme().Border).Children(func() {
-			col := c.Theme().Success
+			// 不叫 col：包级已有 col() 列宽函数（page_installed.go），同名局部变量会遮蔽它
+			tint := c.Theme().Success
 			if g.applyErr {
-				col = c.Theme().Warning
+				tint = c.Theme().Warning
 			}
-			ui.Text(c, g.applyMsg).Grow(1).TextColor(col)
+			ui.Text(c, g.applyMsg).Grow(1).TextColor(tint)
 			if g.applyErr {
 				ui.Button(c, g.t("复制错误", "Copy error")).FontSize(fontButton).OnClick(func() { g.copyText(g.applyMsg) })
 			}

@@ -48,7 +48,10 @@ func themeFor(base *ui.Theme) *ui.Theme {
 	// 这样"信息密度"是统一的一个数，而不是每页各写一套 Padding。
 	t.FontSize = fontBody
 	t.Spacing = 3
-	t.Radius = radiusCard
+	// Theme.Radius 是**控件**的默认圆角（按钮/输入框/Select 触发器，mygo 默认 6），
+	// 卡片自己单独设 Radius(radiusCard=8)。这里误用 radiusCard 会让所有控件比卡片还圆，
+	// 而 radiusRow(6)「行内小块」反而没用上（2026-12-05 审查：令牌语义与作用域错位）。
+	t.Radius = radiusRow
 
 	t.Background = ui.Hex(p.bg)
 	t.Surface = ui.Hex(p.surface)
@@ -59,7 +62,10 @@ func themeFor(base *ui.Theme) *ui.Theme {
 	t.TextMuted = ui.Hex(p.textMuted)
 	t.Selection = ui.Hex(p.selection)
 
-	// 非活动窗口里的选中态：太淡会和 Background 糊成一片（对比度 <3 就认不出选的是谁）。
+	// 非活动窗口里的选中态：选中项的文字就压在它上面，所以它相对的基准是 AccentText 而不是 Background。
+	// 以前手拍的 #8a8780 / #6a675f 与 AccentText 只有 3.46 / 3.25:1，非活动窗口里选中项会糊；
+	// 换到 #6b6862 / #8d8a83（5.36 / 5.33:1），仍由 _GUI8_ThemeContrast 钉住（2026-12-05 审查）。
+	// 注：不赋值会让 mygo 自动算，但 headless 下算出来是 Transparent（测试量不到），所以显式给值。
 	t.InactiveAccent = ui.Hex(p.inactive)
 
 	t.Accent = ui.Hex(p.accent)

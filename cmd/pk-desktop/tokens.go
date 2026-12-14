@@ -62,7 +62,7 @@ var pageEnter = ui.ElementTransition{
 }
 
 // navResize 让侧栏宽度在 150↔120 之间平滑收放（§8.2 的“几何咬合”），不动内容布局。
-var navResize = ui.ElementTransition{Size: true, Duration: durBase, Ease: easeOut}
+var navResize = ui.ElementTransition{Width: true, Duration: durBase, Ease: easeOut}
 
 // palette 是"我们的配色"的字段表（§2 灰阶 + §3 四层表面 + §5 发丝边的落点）。
 //
@@ -84,7 +84,7 @@ type palette struct {
 var lightPalette = palette{
 	bg: "#f9f9f7", surface: "#ffffff", surfaceHover: "#f6f6f4", surfacePressed: "#ecebe5",
 	border: "#e1e0d9",
-	text:   "#20201f", textMuted: "#6e6c66", selection: "#f2ddd2", inactive: "#8a8780",
+	text:   "#20201f", textMuted: "#6e6c66", selection: "#f2ddd2", inactive: "#6b6862",
 	accent: "#b0512f", accentHover: "#a04526", accentPressed: "#8e3c20", accentText: "#fffaf7",
 	danger: "#b3261e", warning: "#8a5a00", success: "#1a7f4b",
 	inverse: "#20201f", inverseText: "#fcfcfb", scrollbar: "#d6d4cd",
@@ -95,7 +95,7 @@ var lightPalette = palette{
 var darkPalette = palette{
 	bg: "#0b0b0b", surface: "#151514", surfaceHover: "#1c1c1a", surfacePressed: "#232321",
 	border: "#2a2a28",
-	text:   "#f0efec", textMuted: "#9a978f", selection: "#3d2f28", inactive: "#6a675f",
+	text:   "#f0efec", textMuted: "#9a978f", selection: "#3d2f28", inactive: "#8d8a83",
 	accent: "#d97757", accentHover: "#e08363", accentPressed: "#c86848", accentText: "#1a1310",
 	danger: "#f08a78", warning: "#e3aa4a", success: "#6fcf97",
 	inverse: "#f0efec", inverseText: "#151514", scrollbar: "#3a3a37",

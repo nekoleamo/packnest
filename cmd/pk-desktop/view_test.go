@@ -422,6 +422,10 @@ func TestAcceptance_GUI8_ThemeContrast(t *testing.T) {
 			{"强调色/背景（UI 部件）", th.Accent, th.Background, 3},
 			// 非活动窗口里的选中态：view_theme.go 那条注释写着 "<3 就认不出选的是谁"，
 			// 所以这里必须有测试钉住，否则改配色时没人会想起来量它。
+			// 非活动窗口里的选中态：文字压在 InactiveAccent 上，真正的门槛是它与 AccentText 的
+			// 对比度（mygo 的 inactiveAccent() 也以 4.5 为口径），同时别和画布淹成一片。
+			// 2026-12-05 审查：手拍的 #8a8780 / #6a675f 只有 3.46 / 3.25:1，这里曾经量不到。
+			{"非活动选中/选中文字", th.InactiveAccent, th.AccentText, 4.5},
 			{"非活动选中/背景（UI 部件）", th.InactiveAccent, th.Background, 3},
 			{"徽标字/徽标底", th.Text, th.SurfacePressed, 4.5},
 		}
@@ -727,27 +731,70 @@ func TestAcceptance_GUI13_NarrowLayout(t *testing.T) {
 
 	// 宽窗：侧栏在（"镜像"只在侧栏里出现，当前页是已装工具）
 	wide := ui.NewTester(g.view, 1200, 900)
-	wide.Frame()
-	wide.Frame()
+	for i := 0; i < 3; i++ {
+		wide.Frame()
+		wide.Advance(200 * time.Millisecond)
+	}
 	if !wide.HasText("镜像") {
 		t.Fatalf("宽窗下侧栏丢了：%v", wide.Texts())
 	}
+	// 列头与数据行必须共用同一套列宽：行内「更多」是按钮，它的主题内边距一旦算进
+	// mygo 的 flex base，右边各列就相对表头按比例缩水（2026-12-14 审查实测 20px 漂移）。
+	for _, tc := range [][2]string{{"名称", "node"}, {"大小", "52.0 MiB"}, {"操作", "更多"}} {
+		h, okH := wide.Find(tc[0])
+		row, okR := wide.Find(tc[1])
+		if !okH || !okR {
+			t.Fatalf("宽窗下找不到列头/数据 %q/%q：%v", tc[0], tc[1], wide.Texts())
+		}
+		if math.Abs(float64(h.X-row.X)) > 1 || math.Abs(float64(h.W-row.W)) > 1 {
+			t.Fatalf("列头 %q 在 x=%.0f w=%.0f，数据 %q 在 x=%.0f w=%.0f（列宽没有共用）",
+				tc[0], h.X, h.W, tc[1], row.X, row.W)
+		}
+	}
 
-	// 窄窗：宽度是量出来的，收栏发生在下一帧，所以要多跑几帧
+	// 窄窗：宽度是量出来的，收栏发生在下一帧；页面入场（pageEnter）还会把"宽窗那一帧的 x"
+	// 平滑过来，不推进时钟就停在中间态 —— 页面整体右移 150，右边两列被压成 0 宽
+	// （2026-12-14 审查在这个中间态上量到过）。真窗口每帧推进时钟，测试里要显式 Advance。
 	narrow := ui.NewTester(g.view, 560, 820)
-	narrow.Frame()
-	narrow.Frame()
-	narrow.Frame()
+	for i := 0; i < 3; i++ {
+		narrow.Frame()
+		narrow.Advance(200 * time.Millisecond)
+	}
 	if narrow.HasText("镜像") {
 		t.Fatalf("窄窗下侧栏没收（还占着 150 宽）：%v", narrow.Texts())
 	}
-	for _, want := range []string{"已装工具", "22.1.0", "名称", "刷新"} {
+	for _, want := range []string{"已装工具", "22.1.0", "名称", "刷新", "大小", "更多"} {
 		r, ok := narrow.Find(want)
 		if !ok {
 			t.Fatalf("窄窗下找不到 %q：%v", want, narrow.Texts())
 		}
 		if r.W <= 0 || r.H <= 0 {
-			t.Fatalf("窄窗下 %q 被压成 %.0fx%.0f", want, r.W, r.H)
+			t.Fatalf("窄窗下 %q 被压成 %.0fx%.0f：%v", want, r.W, r.H, narrow.Texts())
 		}
+	}
+
+	// 窄窗的页切换全靠顶栏下拉：选一个**不在导航里**的页（versions）时触发器必须有字，
+	// 而“文案 → 页 id”的反查是纯函数 pageIDForLabel，以前没有任何用例覆盖（2026-12-05 审查）。
+	labels, ids := g.navPages()
+	if got := pageIDForLabel(labels, ids, "已装工具"); got != "installed" {
+		t.Fatalf("标签「已装工具」应反查到 installed，实际 %q（labels=%v ids=%v）", got, labels, ids)
+	}
+	if got := pageIDForLabel(labels, ids, "可选版本"); got != "" {
+		t.Fatalf("不在导航里的页不应被反查到，实际 %q", got)
+	}
+	g.page = "versions"
+	pick := ui.NewTester(g.view, 560, 820)
+	for i := 0; i < 3; i++ {
+		pick.Frame()
+		pick.Advance(200 * time.Millisecond)
+	}
+	n := 0
+	for _, txt := range pick.Texts() {
+		if txt == "可选版本" {
+			n++
+		}
+	}
+	if n < 2 {
+		t.Fatalf("versions 页的顶栏下拉触发器是空的（只找到 %d 个「可选版本」）：%v", n, pick.Texts())
 	}
 }
