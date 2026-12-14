@@ -73,7 +73,9 @@ cat > packaging/scoop/packnest.json <<JSON
     }
   },
   "bin": [["packnest.exe", "pk"], "packnest.exe"],
-  "checkver": { "url": "https://gitee.com/$REPO/releases", "regex": "v([\\\\d.]+)" },
+  # 排除 gui-v*：lookbehind 在 checkver 的 JS 正则里不支持，用 (?:^|[^-]) 保证 v 前面不是连字符。
+  # 否则 GUI release 排在 releases 列表前面时，CLI 清单会抢到 GUI 版本（2026-12-06 审查）。
+  "checkver": { "url": "https://gitee.com/$REPO/releases", "regex": "(?:^|[^-])\\bv([\\\\d.]+)" },
   "autoupdate": {
     "architecture": {
       "64bit": { "url": "https://gitee.com/$REPO/releases/download/v\$version/packnest_\$version_windows_amd64.zip" },
