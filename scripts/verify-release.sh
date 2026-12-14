@@ -33,7 +33,6 @@ done
 if [ "$GUI" = "1" ]; then
   # GUI 与 CLI 版本解耦（CLI 1.7.0 时 GUI 可能是 0.10.x），产物挂在独立的 gui-v<版本> tag
   [ -n "$VER" ] || VER=$(cat "$DIST/gui/latest" 2>/dev/null | tr -d ' \t\r\n' || true)
-  [ -n "$VER" ] || VER=$(cat "$DIST/latest" 2>/dev/null | tr -d ' \t\r\n' || true)
   VER=${VER#v}
   [ -n "$TAG" ] || TAG="gui-v$VER"
   SUMS="$DIST/gui/checksums.txt"
@@ -42,7 +41,15 @@ else
   [ -n "$TAG" ] || TAG="v$VER"
   SUMS="$DIST/v$VER/checksums.txt"
 fi
-[ -n "$VER" ] || { echo "拿不到版本号（先构建产物，或用 --version 指定）" >&2; exit 1; }
+# 拿不到版本就停：GUI 路径**不要**回退到 CLI 的 dist/latest（那是 CLI 版本，会去核对一个不存在的 gui-v<CLI版本>）
+if [ -z "$VER" ]; then
+  if [ "$GUI" = "1" ]; then
+    echo "拿不到 GUI 版本号（先跑 sh scripts/release-gui.sh，或用 --version 指定）" >&2
+  else
+    echo "拿不到版本号（先构建产物，或用 --version 指定）" >&2
+  fi
+  exit 1
+fi
 [ -n "$BASE" ] || BASE="https://gitee.com/${GITEE_REPO}/releases/download/${TAG}"
 
 [ -f "$SUMS" ] || {

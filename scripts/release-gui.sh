@@ -1,7 +1,7 @@
 #!/bin/sh
 # 构建并上传 **GUI（pk-desktop）** 的 mac 产物到已发布的 release（gitee + GitHub）。
 #
-#   sh scripts/release-gui.sh [--dry-run] [--version 0.11.1]
+#   sh scripts/release-gui.sh [--dry-run] [--version 0.11.1]   # --version 必须**完全等于** main.go 的 guiVersion
 #   sh scripts/release-gui.sh --prune-only --prune 3 [--dry-run]   # 只回收旧 gui-v*，不构建不上传
 #
 # 0.12 起界面是纯 Go 原生 UI（无 cgo、无 webview），**四份产物都在本机交叉编译**：
@@ -127,24 +127,45 @@ if [ "$PRUNE_ONLY" = "1" ]; then
   exit 0
 fi
 
+# ── 版本门禁：必须在任何副作用之前 ────────────────────────
+# 写 scripts/latest-gui（受版本控制、也是 GUI 自更新的唯一真源）之后再报版本不一致，
+# 就会留下「指针指向不存在的 release」的半更新状态；guiVersion 取不到时更不能静默跳过
+# （2026-12-14 审查：fail-open + 校验点太靠后）。--prune-only 已在上面的分支退出，不受此门禁影响。
+_gv=$(gui_version || true)
+[ -n "$_gv" ] || {
+  echo "取不到 cmd/pk-desktop/main.go 的 guiVersion：拒绝继续（写 scripts/latest-gui 会让已装 GUI 去下载不存在的产物）" >&2
+  exit 2
+}
+[ "$_gv" = "$VER" ] || {
+  echo "GUI 版本不一致：本次 ${VER}，cmd/pk-desktop/main.go 的 guiVersion=${_gv}" >&2
+  echo "  （先改 main.go 的 guiVersion 再发，或 --version 跟着它走）" >&2
+  exit 2
+}
+[ "$TAG" = "gui-v$VER" ] || {
+  echo "--tag ${TAG} 与 gui-v${VER} 不一致：GUI 自更新按 gui-v<版本> 下载，会打到不存在的 release" >&2
+  echo "  （去掉 --tag，用默认的 gui-v<版本>）" >&2
+  exit 2
+}
+
 mkdir -p "$DIST/gui"
+build_gui=1
 if [ -n "$FROM" ]; then
   if [ "$(cd "$FROM" && pwd)" = "$(cd "$DIST/gui" && pwd)" ]; then
-    echo "产物已在 $DIST/gui，跳过拷贝"
-    FROM=""
+    # --from-dir 就是 $DIST/gui：产物已在位，直接用，既不拷贝也不许重建
+    # （2026-12-15 干跑实锤：之前这里清空 FROM 后又落到下面的 else，
+    # build_gui 被重置成 1，对着空目录重建还撞到 `zip error: Nothing to do`）
+    echo "产物已在 $DIST/gui，跳过拷贝与构建"
+    build_gui=0
+  else
+    # CI（gui-build.yml）已经构建好三平台产物：拷进来直接上传，字节与 CI 一致
+    echo "使用预构建产物：${FROM}"
+    for f in "$FROM"/*; do
+      case "$f" in *.zip|*.tar.gz|*.exe) cp "$f" "$DIST/gui"/ ;; esac
+    done
+    ls "$DIST/gui" | sed 's|^|  |'
     build_gui=0
   fi
-fi
-if [ -n "$FROM" ]; then
-  # CI（gui-build.yml）已经构建好三平台产物：拷进来直接上传，字节与 CI 一致
-  echo "使用预构建产物：${FROM}"
-  for f in "$FROM"/*; do
-    case "$f" in *.zip|*.tar.gz|*.exe) cp "$f" "$DIST/gui"/ ;; esac
-  done
-  ls "$DIST/gui" | sed 's|^|  |'
-  build_gui=0
 else
-  build_gui=1
   echo "构建 GUI（pk-desktop ${VER}）"
 fi
 if [ "${build_gui}" = "1" ]; then
@@ -212,16 +233,13 @@ _expected=$(printf '%s\n' "$_gui_names" | grep -c . || true)
   echo "校验和行数不对：应有 ${_expected} 行，实际 ${_lines} 行（先看 $DIST/gui/checksums.txt）" >&2
   exit 4
 }
-# 写版本指针前先对齐源码里的 guiVersion：scripts/latest-gui 是 GUI 自更新的唯一版本源，
-# 写了与产物不一致的版本，装过的 GUI 会去下载不存在的产物（2026-12-14 审查的实锤路径）。
-_gv=$(gui_version || true)
-if [ -n "$_gv" ] && [ "$_gv" != "$VER" ]; then
-  echo "GUI 版本不一致：本次 ${VER}，cmd/pk-desktop/main.go 的 guiVersion=${_gv}" >&2
-  echo "  （先改 main.go 的 guiVersion 再发，或 --version 跟着它走；--prune-only 不受影响）" >&2
-  exit 2
+# 版本指针：dry-run 一律不写（这两个文件受版本控制，会让工作树变脏，也可能指向未发布的产物）
+if [ "$DRY" -eq 1 ]; then
+  echo "dry-run：不写 $DIST/gui/latest 与 scripts/latest-gui（版本指针只由真发版更新）"
+else
+  printf '%s\n' "$VER" > "$DIST/gui/latest"   # verify-release --gui / gen-manifests 靠它取版本
+  printf '%s\n' "$VER" > scripts/latest-gui  # GUI 版本的单一真源（GUI 的"检查更新"读它；记得提交）
 fi
-printf '%s\n' "$VER" > "$DIST/gui/latest"   # verify-release --gui / gen-manifests 靠它取版本
-printf '%s\n' "$VER" > scripts/latest-gui  # GUI 版本的单一真源（GUI 的"检查更新"读它；记得提交）
 echo "已生成 $DIST/gui/checksums.txt（${_lines} 个产物）"
 
 . scripts/lib/sign.sh

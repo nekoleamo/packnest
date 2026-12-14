@@ -1,0 +1,1088 @@
+{
+  "README.md|en_unsynced": {
+    "file": "README.md",
+    "first_seen": "2026-12-05 10:55",
+    "rule": "en_unsynced",
+    "sev": "low",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-06 15:56"
+  },
+  "acceptance/sec_test.go|凭据面（信息性，非漏洞）": {
+    "file": "acceptance/sec_test.go",
+    "first_seen": "2026-12-06 15:58",
+    "rule": "凭据面（信息性，非漏洞）",
+    "sev": "low"
+  },
+  "acceptance/sec_test.go|错误路径 nil 解引用": {
+    "file": "acceptance/sec_test.go",
+    "first_seen": "2026-12-06 15:56",
+    "rule": "错误路径 nil 解引用",
+    "sev": "low",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-06 15:56"
+  },
+  "cmd/pk-desktop/README.md|发版提交未同步版本号到同组件的用户文档": {
+    "file": "cmd/pk-desktop/README.md",
+    "first_seen": "2026-12-05 19:52",
+    "rule": "发版提交未同步版本号到同组件的用户文档",
+    "sev": "medium",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-05 19:52"
+  },
+  "cmd/pk-desktop/README.md|发版文档同步遗漏（当前版本指针仍指旧版）": {
+    "file": "cmd/pk-desktop/README.md",
+    "first_seen": "2026-12-05 20:21",
+    "rule": "发版文档同步遗漏（当前版本指针仍指旧版）",
+    "sev": "low",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-05 20:21"
+  },
+  "cmd/pk-desktop/README.md|文档版本号过期": {
+    "file": "cmd/pk-desktop/README.md",
+    "first_seen": "2026-12-05 22:49",
+    "rule": "文档版本号过期",
+    "sev": "low",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-05 22:49"
+  },
+  "cmd/pk-desktop/README.md|版本串与代码不一致（发版物料未同步）": {
+    "file": "cmd/pk-desktop/README.md",
+    "first_seen": "2026-12-05 12:08",
+    "rule": "版本串与代码不一致（发版物料未同步）",
+    "sev": "medium",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-05 12:08"
+  },
+  "cmd/pk-desktop/main.go|版本号 bump 未同步文档，违反本仓库既定先例": {
+    "file": "cmd/pk-desktop/main.go",
+    "first_seen": "2026-12-05 17:32",
+    "rule": "版本号 bump 未同步文档，违反本仓库既定先例",
+    "sev": "medium",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-05 17:32"
+  },
+  "cmd/pk-desktop/main.go|版本号升级与文档脱节": {
+    "file": "cmd/pk-desktop/main.go",
+    "first_seen": "2026-12-06 01:06",
+    "rule": "版本号升级与文档脱节",
+    "sev": "medium",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-06 01:06"
+  },
+  "cmd/pk-desktop/main.go|版本号提升未同步文档与下载链接": {
+    "file": "cmd/pk-desktop/main.go",
+    "first_seen": "2026-12-05 23:48",
+    "rule": "版本号提升未同步文档与下载链接",
+    "sev": "low",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-05 23:48"
+  },
+  "cmd/pk-desktop/page_doctor.go|rowPadY 令牌被当成四向内边距用，与它在 tokens.go 的定义和同一": {
+    "file": "cmd/pk-desktop/page_doctor.go",
+    "first_seen": "2026-12-05 15:57",
+    "rule": "rowPadY 令牌被当成四向内边距用，与它在 tokens.go 的定义和同一次改动的用法不一致",
+    "sev": "low",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-05 15:57"
+  },
+  "cmd/pk-desktop/page_installed.go|unused_code": {
+    "file": "cmd/pk-desktop/page_installed.go",
+    "first_seen": "2026-12-05 23:48",
+    "rule": "unused_code",
+    "sev": "low",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-06 15:56"
+  },
+  "cmd/pk-desktop/page_installed.go|状态列最小宽 112 小于三个徽标实际需要的宽度，徽标溢出到路径列上": {
+    "file": "cmd/pk-desktop/page_installed.go",
+    "first_seen": "2026-12-05 15:57",
+    "rule": "状态列最小宽 112 小于三个徽标实际需要的宽度，徽标溢出到路径列上",
+    "sev": "medium",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-05 15:57"
+  },
+  "cmd/pk-desktop/page_installed.go|窄窗下列最小宽未生效，行操作整体不可用": {
+    "file": "cmd/pk-desktop/page_installed.go",
+    "first_seen": "2026-12-05 23:48",
+    "rule": "窄窗下列最小宽未生效，行操作整体不可用",
+    "sev": "high"
+  },
+  "cmd/pk-desktop/page_installed.go|表头与数据行不再共用同一套列宽——列头相对数值整体漂移（本次改动引入的回归）": {
+    "file": "cmd/pk-desktop/page_installed.go",
+    "first_seen": "2026-12-05 15:57",
+    "rule": "表头与数据行不再共用同一套列宽——列头相对数值整体漂移（本次改动引入的回归）",
+    "sev": "high"
+  },
+  "cmd/pk-desktop/page_installed.go|表头用 Text、行内用 Button 套同一套 Grow 权重，列宽不一致（按": {
+    "file": "cmd/pk-desktop/page_installed.go",
+    "first_seen": "2026-12-12 15:18",
+    "rule": "表头用 Text、行内用 Button 套同一套 Grow 权重，列宽不一致（按钮内边距不参与基准分配）",
+    "sev": "medium"
+  },
+  "cmd/pk-desktop/page_update.go|不可达分支（重复 case）": {
+    "file": "cmd/pk-desktop/page_update.go",
+    "first_seen": "2026-12-06 12:56",
+    "rule": "不可达分支（重复 case）",
+    "sev": "low",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-06 12:56"
+  },
+  "cmd/pk-desktop/page_update.go|局部变量 col 遮蔽了本次新增的包级函数 col()": {
+    "file": "cmd/pk-desktop/page_update.go",
+    "first_seen": "2026-12-05 15:57",
+    "rule": "局部变量 col 遮蔽了本次新增的包级函数 col()",
+    "sev": "low",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-05 15:57"
+  },
+  "cmd/pk-desktop/tokens.go|Transition 单轴动画用错开关": {
+    "file": "cmd/pk-desktop/tokens.go",
+    "first_seen": "2026-12-05 21:24",
+    "rule": "Transition 单轴动画用错开关",
+    "sev": "medium",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-05 21:24"
+  },
+  "cmd/pk-desktop/tokens.go|Unused constants claim to be single sour": {
+    "file": "cmd/pk-desktop/tokens.go",
+    "first_seen": "2026-12-05 11:34",
+    "rule": "Unused constants claim to be single source of truth",
+    "sev": "low",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-05 11:34"
+  },
+  "cmd/pk-desktop/tokens.go|dead_code": {
+    "file": "cmd/pk-desktop/tokens.go",
+    "first_seen": "2026-12-06 12:56",
+    "rule": "dead_code",
+    "sev": "low",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-06 12:56"
+  },
+  "cmd/pk-desktop/tokens.go|unused_code": {
+    "file": "cmd/pk-desktop/tokens.go",
+    "first_seen": "2026-12-05 23:48",
+    "rule": "unused_code",
+    "sev": "low",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-06 01:06"
+  },
+  "cmd/pk-desktop/tokens.go|令牌定义但全仓无引用，注释/进度文档声称已落地": {
+    "file": "cmd/pk-desktop/tokens.go",
+    "first_seen": "2026-12-05 11:00",
+    "rule": "令牌定义但全仓无引用，注释/进度文档声称已落地",
+    "sev": "low",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-05 11:00"
+  },
+  "cmd/pk-desktop/tokens.go|动效维度开错：Size 连高度一起补间": {
+    "file": "cmd/pk-desktop/tokens.go",
+    "first_seen": "2026-12-05 22:00",
+    "rule": "动效维度开错：Size 连高度一起补间",
+    "sev": "medium",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-05 22:00"
+  },
+  "cmd/pk-desktop/tokens.go|死代码与自身声明矛盾": {
+    "file": "cmd/pk-desktop/tokens.go",
+    "first_seen": "2026-12-05 23:48",
+    "rule": "死代码与自身声明矛盾",
+    "sev": "low",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-05 23:48"
+  },
+  "cmd/pk-desktop/tokens.go|死代码与自述原则矛盾": {
+    "file": "cmd/pk-desktop/tokens.go",
+    "first_seen": "2026-12-05 22:00",
+    "rule": "死代码与自述原则矛盾",
+    "sev": "low",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-05 22:00"
+  },
+  "cmd/pk-desktop/tokens.go|死代码：四个令牌全包无引用": {
+    "file": "cmd/pk-desktop/tokens.go",
+    "first_seen": "2026-12-06 01:06",
+    "rule": "死代码：四个令牌全包无引用",
+    "sev": "low",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-06 01:06"
+  },
+  "cmd/pk-desktop/tokens.go|死令牌与自身声明矛盾": {
+    "file": "cmd/pk-desktop/tokens.go",
+    "first_seen": "2026-12-05 21:24",
+    "rule": "死令牌与自身声明矛盾",
+    "sev": "low",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-05 21:24"
+  },
+  "cmd/pk-desktop/tokens.go|死令牌违反文件自述": {
+    "file": "cmd/pk-desktop/tokens.go",
+    "first_seen": "2026-12-05 16:28",
+    "rule": "死令牌违反文件自述",
+    "sev": "low",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-05 16:28"
+  },
+  "cmd/pk-desktop/tokens.go|死令牌：声明为「观感唯一出处」但从未被引用": {
+    "file": "cmd/pk-desktop/tokens.go",
+    "first_seen": "2026-12-05 12:08",
+    "rule": "死令牌：声明为「观感唯一出处」但从未被引用",
+    "sev": "low",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-05 12:08"
+  },
+  "cmd/pk-desktop/tokens.go|非活动态选中文字对比度不足": {
+    "file": "cmd/pk-desktop/tokens.go",
+    "first_seen": "2026-12-06 01:06",
+    "rule": "非活动态选中文字对比度不足",
+    "sev": "medium",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-06 01:06"
+  },
+  "cmd/pk-desktop/ui_helpers.go|unused_code": {
+    "file": "cmd/pk-desktop/ui_helpers.go",
+    "first_seen": "2026-12-05 23:48",
+    "rule": "unused_code",
+    "sev": "low",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-06 15:56"
+  },
+  "cmd/pk-desktop/view.go|Narrow mode page navigation doesn't hand": {
+    "file": "cmd/pk-desktop/view.go",
+    "first_seen": "2026-12-05 11:34",
+    "rule": "Narrow mode page navigation doesn't handle non-nav pages",
+    "sev": "medium",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-05 11:34"
+  },
+  "cmd/pk-desktop/view.go|versions 页窄窗下页下拉渲染空白": {
+    "file": "cmd/pk-desktop/view.go",
+    "first_seen": "2026-12-06 01:06",
+    "rule": "versions 页窄窗下页下拉渲染空白",
+    "sev": "low",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-06 01:06"
+  },
+  "cmd/pk-desktop/view.go|响应式分支不收敛：measure 只记新宽度不请求后续帧": {
+    "file": "cmd/pk-desktop/view.go",
+    "first_seen": "2026-12-06 01:06",
+    "rule": "响应式分支不收敛：measure 只记新宽度不请求后续帧",
+    "sev": "medium",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-06 01:06"
+  },
+  "cmd/pk-desktop/view.go|当前页不在选项集时选择器空白": {
+    "file": "cmd/pk-desktop/view.go",
+    "first_seen": "2026-12-05 21:24",
+    "rule": "当前页不在选项集时选择器空白",
+    "sev": "low",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-05 21:24"
+  },
+  "cmd/pk-desktop/view.go|窄窗 pagePicker 在 versions 页显示空白": {
+    "file": "cmd/pk-desktop/view.go",
+    "first_seen": "2026-12-05 12:08",
+    "rule": "窄窗 pagePicker 在 versions 页显示空白",
+    "sev": "low",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-05 12:08"
+  },
+  "cmd/pk-desktop/view.go|窄窗导航下拉在未登记页上为空": {
+    "file": "cmd/pk-desktop/view.go",
+    "first_seen": "2026-12-06 01:06",
+    "rule": "窄窗导航下拉在未登记页上为空",
+    "sev": "low",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-06 01:06"
+  },
+  "cmd/pk-desktop/view.go|窄窗页下拉在 versions 页显示空白": {
+    "file": "cmd/pk-desktop/view.go",
+    "first_seen": "2026-12-05 11:00",
+    "rule": "窄窗页下拉在 versions 页显示空白",
+    "sev": "medium",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-05 11:00"
+  },
+  "cmd/pk-desktop/view.go|窄窗页下拉在 versions 页渲染成空白触发器": {
+    "file": "cmd/pk-desktop/view.go",
+    "first_seen": "2026-12-12 15:18",
+    "rule": "窄窗页下拉在 versions 页渲染成空白触发器",
+    "sev": "medium"
+  },
+  "cmd/pk-desktop/view.go|窄窗页下拉在 versions 页触发器显示为空": {
+    "file": "cmd/pk-desktop/view.go",
+    "first_seen": "2026-12-05 15:06",
+    "rule": "窄窗页下拉在 versions 页触发器显示为空",
+    "sev": "low",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-05 15:06"
+  },
+  "cmd/pk-desktop/view.go|窄窗页选择器出现空白触发器": {
+    "file": "cmd/pk-desktop/view.go",
+    "first_seen": "2026-12-05 22:00",
+    "rule": "窄窗页选择器出现空白触发器",
+    "sev": "low",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-05 22:00"
+  },
+  "cmd/pk-desktop/view.go|窄窗页选择器在非导航页显示空白": {
+    "file": "cmd/pk-desktop/view.go",
+    "first_seen": "2026-12-05 23:48",
+    "rule": "窄窗页选择器在非导航页显示空白",
+    "sev": "low",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-05 23:48"
+  },
+  "cmd/pk-desktop/view_test.go|新增导航路径未覆盖": {
+    "file": "cmd/pk-desktop/view_test.go",
+    "first_seen": "2026-12-06 01:06",
+    "rule": "新增导航路径未覆盖",
+    "sev": "low",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-06 01:06"
+  },
+  "cmd/pk-desktop/view_test.go|窄窗断言跑在未收敛的一帧上，会漏掉真正被压扁的列": {
+    "file": "cmd/pk-desktop/view_test.go",
+    "first_seen": "2026-12-12 15:18",
+    "rule": "窄窗断言跑在未收敛的一帧上，会漏掉真正被压扁的列",
+    "sev": "medium"
+  },
+  "cmd/pk-desktop/view_theme.go|test_coverage_gap": {
+    "file": "cmd/pk-desktop/view_theme.go",
+    "first_seen": "2026-12-06 12:56",
+    "rule": "test_coverage_gap",
+    "sev": "medium",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-06 12:56"
+  },
+  "cmd/pk-desktop/view_theme.go|令牌语义与作用域错位": {
+    "file": "cmd/pk-desktop/view_theme.go",
+    "first_seen": "2026-12-05 21:24",
+    "rule": "令牌语义与作用域错位",
+    "sev": "low",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-05 21:24"
+  },
+  "cmd/pk-desktop/view_theme.go|对比度不足：InactiveAccent 与 AccentText 低于 4.5": {
+    "file": "cmd/pk-desktop/view_theme.go",
+    "first_seen": "2026-12-05 15:06",
+    "rule": "对比度不足：InactiveAccent 与 AccentText 低于 4.5:1",
+    "sev": "medium",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-05 15:06"
+  },
+  "cmd/pk/cmd_doctor.go|Windows 下 POSIX 权限检查产生永久误报": {
+    "file": "cmd/pk/cmd_doctor.go",
+    "first_seen": "2026-12-06 15:56",
+    "rule": "Windows 下 POSIX 权限检查产生永久误报",
+    "sev": "medium",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-06 15:56"
+  },
+  "cmd/pk/cmd_doctor.go|nil 指针解引用（重构丢保护）": {
+    "file": "cmd/pk/cmd_doctor.go",
+    "first_seen": "2026-12-06 15:56",
+    "rule": "nil 指针解引用（重构丢保护）",
+    "sev": "high"
+  },
+  "cmd/pk/cmd_doctor.go|越权/权限修改": {
+    "file": "cmd/pk/cmd_doctor.go",
+    "first_seen": "2026-12-06 15:58",
+    "rule": "越权/权限修改",
+    "sev": "low"
+  },
+  "cmd/pk/cmd_doctor.go|重构丢失 ledger 非空守卫，导致 nil 指针崩溃": {
+    "file": "cmd/pk/cmd_doctor.go",
+    "first_seen": "2026-12-06 15:56",
+    "rule": "重构丢失 ledger 非空守卫，导致 nil 指针崩溃",
+    "sev": "high"
+  },
+  "cmd/pk/cmd_env.go|空切片索引 panic": {
+    "file": "cmd/pk/cmd_env.go",
+    "first_seen": "2026-12-06 15:56",
+    "rule": "空切片索引 panic",
+    "sev": "low"
+  },
+  "cmd/pk/cmd_env.go|错误被静默吞掉": {
+    "file": "cmd/pk/cmd_env.go",
+    "first_seen": "2026-12-06 15:56",
+    "rule": "错误被静默吞掉",
+    "sev": "medium"
+  },
+  "cmd/pk/cmd_list.go|unused_code": {
+    "file": "cmd/pk/cmd_list.go",
+    "first_seen": "2026-12-06 15:56",
+    "rule": "unused_code",
+    "sev": "low"
+  },
+  "cmd/pk/doctor_hint_test.go|测试缺 Windows 守卫，在支持的平台上必然失败": {
+    "file": "cmd/pk/doctor_hint_test.go",
+    "first_seen": "2026-12-07 13:05",
+    "rule": "测试缺 Windows 守卫，在支持的平台上必然失败",
+    "sev": "low"
+  },
+  "cmd/pk/present/upgrade.go|失败文案仍可能露出机器串": {
+    "file": "cmd/pk/present/upgrade.go",
+    "first_seen": "2026-12-06 21:41",
+    "rule": "失败文案仍可能露出机器串",
+    "sev": "medium"
+  },
+  "docs/cli.md|inconsistent Go version across two outpu": {
+    "file": "docs/cli.md",
+    "first_seen": "2026-12-07 13:05",
+    "rule": "inconsistent Go version across two outputs of same binary",
+    "sev": "low",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-07 13:05"
+  },
+  "docs/cli.md|upgrade --self 示例输出缺两行，与实际输出不符": {
+    "file": "docs/cli.md",
+    "first_seen": "2026-12-14 01:46",
+    "rule": "upgrade --self 示例输出缺两行，与实际输出不符",
+    "sev": "low",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-14 01:46"
+  },
+  "docs/cli.md|同一段示例里 go 版本自相矛盾（go1.27.4 vs go1.27.3）": {
+    "file": "docs/cli.md",
+    "first_seen": "2026-12-14 01:23",
+    "rule": "同一段示例里 go 版本自相矛盾（go1.27.4 vs go1.27.3）",
+    "sev": "low",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-14 01:23"
+  },
+  "docs/cli.md|文档示例自相矛盾：同一二进制的 go 版本出现两个值": {
+    "file": "docs/cli.md",
+    "first_seen": "2026-12-14 07:54",
+    "rule": "文档示例自相矛盾：同一二进制的 go 版本出现两个值",
+    "sev": "low"
+  },
+  "docs/cli.md|示例输出与实现不符：upgrade --self 缺收尾两行": {
+    "file": "docs/cli.md",
+    "first_seen": "2026-12-14 07:54",
+    "rule": "示例输出与实现不符：upgrade --self 缺收尾两行",
+    "sev": "low"
+  },
+  "docs/en/gui.md|文档声称 1.0.0 做过五项人工验证，与自己引用的记录矛盾": {
+    "file": "docs/en/gui.md",
+    "first_seen": "2026-12-14 01:23",
+    "rule": "文档声称 1.0.0 做过五项人工验证，与自己引用的记录矛盾",
+    "sev": "medium",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-14 01:23"
+  },
+  "docs/en/gui.md|文档把未记录版本的口述验证说成「1.0.0 五项人工验证」": {
+    "closed_at": "2026-12-14 08:37",
+    "evidence": "human:已修并提交 11b39b9：docs/gui.md 与 docs/en/gui.md 改写成「只有用户口述的一轮、未记录 GUI 版本、不等于 1.0.0 产物验证」，并写明 gui-v1.0.0 上的 #1/#4 复核尚未做",
+    "file": "docs/en/gui.md",
+    "first_seen": "2026-12-14 01:38",
+    "note": "已修并提交 11b39b9：docs/gui.md 与 docs/en/gui.md 改写成「只有用户口述的一轮、未记录 GUI 版本、不等于 1.0.0 产物验证」，并写明 gui-v1.0.0 上的 #1/#4 复核尚未做",
+    "rule": "文档把未记录版本的口述验证说成「1.0.0 五项人工验证」",
+    "sev": "high",
+    "status": "fixed",
+    "still_streak": 3,
+    "verified_by": "human",
+    "verify_at": "2026-12-14 07:57",
+    "verify_count": 3,
+    "verify_head": "7db9d6d",
+    "verify_why": ""
+  },
+  "docs/en/troubleshooting.md|doc_overstates_safety_guarantee": {
+    "file": "docs/en/troubleshooting.md",
+    "first_seen": "2026-12-05 14:03",
+    "rule": "doc_overstates_safety_guarantee",
+    "sev": "medium",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-05 14:03"
+  },
+  "docs/en/troubleshooting.md|文档描述的 weak 放行条件与实现不一致": {
+    "file": "docs/en/troubleshooting.md",
+    "first_seen": "2026-12-06 21:41",
+    "rule": "文档描述的 weak 放行条件与实现不一致",
+    "sev": "low",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-06 21:41"
+  },
+  "docs/gui.md|en_unsynced": {
+    "file": "docs/gui.md",
+    "first_seen": "2026-12-05 10:55",
+    "rule": "en_unsynced",
+    "sev": "low",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-05 14:03"
+  },
+  "docs/gui.md|release_pointer_vs_docs_stale": {
+    "file": "docs/gui.md",
+    "first_seen": "2026-12-05 22:40",
+    "rule": "release_pointer_vs_docs_stale",
+    "sev": "medium",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-05 22:40"
+  },
+  "docs/gui.md|历史事实句写成版本指针，会被版本门禁当待同步项": {
+    "file": "docs/gui.md",
+    "first_seen": "2026-12-15 00:28",
+    "rule": "历史事实句写成版本指针，会被版本门禁当待同步项",
+    "sev": "low"
+  },
+  "docs/gui.md|文档把结构断言归到 CI 产物，实际断言跑在等价新编译产物上": {
+    "file": "docs/gui.md",
+    "first_seen": "2026-12-06 21:41",
+    "rule": "文档把结构断言归到 CI 产物，实际断言跑在等价新编译产物上",
+    "sev": "low",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-06 21:41"
+  },
+  "docs/gui.md|文档版本号过期": {
+    "file": "docs/gui.md",
+    "first_seen": "2026-12-05 22:49",
+    "rule": "文档版本号过期",
+    "sev": "low",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-05 22:49"
+  },
+  "docs/gui.md|限制声明引用了不存在/不支持其结论的证据（文档与实况不符）": {
+    "file": "docs/gui.md",
+    "first_seen": "2026-12-14 01:23",
+    "rule": "限制声明引用了不存在/不支持其结论的证据（文档与实况不符）",
+    "sev": "medium",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-14 01:23"
+  },
+  "docs/progress.md|Markdown 加粗未闭合": {
+    "file": "docs/progress.md",
+    "first_seen": "2026-12-06 01:06",
+    "rule": "Markdown 加粗未闭合",
+    "sev": "low",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-06 01:06"
+  },
+  "docs/progress.md|Markdown 未闭合粗体 + 多余反引号": {
+    "file": "docs/progress.md",
+    "first_seen": "2026-12-05 15:06",
+    "rule": "Markdown 未闭合粗体 + 多余反引号",
+    "sev": "low",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-05 15:06"
+  },
+  "docs/progress.md|Markdown 未闭合：** 粗体开标记无闭合 + 多余反引号": {
+    "file": "docs/progress.md",
+    "first_seen": "2026-12-05 11:00",
+    "rule": "Markdown 未闭合：** 粗体开标记无闭合 + 多余反引号",
+    "sev": "low",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-05 11:00"
+  },
+  "docs/progress.md|doc_accuracy": {
+    "file": "docs/progress.md",
+    "first_seen": "2026-12-06 12:56",
+    "rule": "doc_accuracy",
+    "sev": "medium",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-06 12:56"
+  },
+  "docs/progress.md|markdown 反引号与加粗未闭合，吞掉后续正文": {
+    "file": "docs/progress.md",
+    "first_seen": "2026-12-12 15:18",
+    "rule": "markdown 反引号与加粗未闭合，吞掉后续正文",
+    "sev": "medium",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-12 15:18"
+  },
+  "docs/progress.md|markdown 标记损坏": {
+    "file": "docs/progress.md",
+    "first_seen": "2026-12-05 22:00",
+    "rule": "markdown 标记损坏",
+    "sev": "low",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-05 22:00"
+  },
+  "docs/progress.md|不可复现问题的归因范围过窄（会误导后续补传）": {
+    "file": "docs/progress.md",
+    "first_seen": "2026-12-14 01:23",
+    "rule": "不可复现问题的归因范围过窄（会误导后续补传）",
+    "sev": "medium",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-14 01:23"
+  },
+  "docs/progress.md|发布记录内容与 git 历史不符（版本内容范围被写窄）": {
+    "file": "docs/progress.md",
+    "first_seen": "2026-12-14 01:23",
+    "rule": "发布记录内容与 git 历史不符（版本内容范围被写窄）",
+    "sev": "medium",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-14 01:23"
+  },
+  "docs/progress.md|发布记录把未留档的人工验证写成已对发布产物完成": {
+    "file": "docs/progress.md",
+    "first_seen": "2026-12-14 01:23",
+    "rule": "发布记录把未留档的人工验证写成已对发布产物完成",
+    "sev": "low",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-14 01:23"
+  },
+  "docs/progress.md|台账数字与实测不符": {
+    "file": "docs/progress.md",
+    "first_seen": "2026-12-05 21:24",
+    "rule": "台账数字与实测不符",
+    "sev": "low",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-05 21:24"
+  },
+  "docs/progress.md|台账数字与门禁实测不符": {
+    "file": "docs/progress.md",
+    "first_seen": "2026-12-05 16:28",
+    "rule": "台账数字与门禁实测不符",
+    "sev": "low",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-05 16:28"
+  },
+  "docs/progress.md|声称新增调色板字段过 GUI8，但 GUI8 并未断言它们": {
+    "file": "docs/progress.md",
+    "first_seen": "2026-12-12 15:18",
+    "rule": "声称新增调色板字段过 GUI8，但 GUI8 并未断言它们",
+    "sev": "low",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-12 15:18"
+  },
+  "docs/progress.md|把未记录版本的口述验证说成“1.0 的”人工验证已完成": {
+    "file": "docs/progress.md",
+    "first_seen": "2026-12-14 01:46",
+    "rule": "把未记录版本的口述验证说成“1.0 的”人工验证已完成",
+    "sev": "medium"
+  },
+  "docs/progress.md|文档记录的门禁数字失实": {
+    "file": "docs/progress.md",
+    "first_seen": "2026-12-05 23:48",
+    "rule": "文档记录的门禁数字失实",
+    "sev": "low",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-05 23:48"
+  },
+  "docs/progress.md|脚本默认行为描述错误（坑的缓解措施不成立）": {
+    "file": "docs/progress.md",
+    "first_seen": "2026-12-14 01:23",
+    "rule": "脚本默认行为描述错误（坑的缓解措施不成立）",
+    "sev": "medium",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-14 01:23"
+  },
+  "docs/progress.md|行数记账与实际门禁输出不符": {
+    "file": "docs/progress.md",
+    "first_seen": "2026-12-12 15:18",
+    "rule": "行数记账与实际门禁输出不符",
+    "sev": "low",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-12 15:18"
+  },
+  "docs/progress.md|进度记录数字与仓库不符": {
+    "file": "docs/progress.md",
+    "first_seen": "2026-12-06 21:41",
+    "rule": "进度记录数字与仓库不符",
+    "sev": "low",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-06 21:41"
+  },
+  "docs/progress.md|验收数字与实测不符": {
+    "file": "docs/progress.md",
+    "first_seen": "2026-12-05 15:06",
+    "rule": "验收数字与实测不符",
+    "sev": "low",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-06 01:06"
+  },
+  "docs/progress.md|验收数字与实际测试数不一致": {
+    "file": "docs/progress.md",
+    "first_seen": "2026-12-05 11:00",
+    "rule": "验收数字与实际测试数不一致",
+    "sev": "low",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-05 11:00"
+  },
+  "docs/progress.md|验收数字与提交说明不一致": {
+    "file": "docs/progress.md",
+    "first_seen": "2026-12-05 15:06",
+    "rule": "验收数字与提交说明不一致",
+    "sev": "low",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-05 15:06"
+  },
+  "docs/progress.md|验收数据与实测不符": {
+    "file": "docs/progress.md",
+    "first_seen": "2026-12-05 22:00",
+    "rule": "验收数据与实测不符",
+    "sev": "low",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-05 22:00"
+  },
+  "docs/publishing.md|doc_internal_contradiction": {
+    "file": "docs/publishing.md",
+    "first_seen": "2026-12-05 14:03",
+    "rule": "doc_internal_contradiction",
+    "sev": "medium"
+  },
+  "docs/publishing.md|文档自相矛盾 / 与脚本实际行为不符": {
+    "file": "docs/publishing.md",
+    "first_seen": "2026-12-05 10:55",
+    "rule": "文档自相矛盾 / 与脚本实际行为不符",
+    "sev": "medium",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-05 10:55"
+  },
+  "docs/troubleshooting.md|en_unsynced": {
+    "file": "docs/troubleshooting.md",
+    "first_seen": "2026-12-05 10:55",
+    "rule": "en_unsynced",
+    "sev": "low"
+  },
+  "docs/verify-manual.md|broken command in documentation example": {
+    "file": "docs/verify-manual.md",
+    "first_seen": "2026-12-07 13:05",
+    "rule": "broken command in documentation example",
+    "sev": "high"
+  },
+  "docs/verify-manual.md|fallback condition contradicts updated g": {
+    "file": "docs/verify-manual.md",
+    "first_seen": "2026-12-07 13:05",
+    "rule": "fallback condition contradicts updated gui.md",
+    "sev": "medium",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-07 13:05"
+  },
+  "docs/verify-manual.md|验证记录声称的核验项与所引证据不符": {
+    "file": "docs/verify-manual.md",
+    "first_seen": "2026-12-06 21:41",
+    "rule": "验证记录声称的核验项与所引证据不符",
+    "sev": "medium",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-06 21:41"
+  },
+  "internal/install/lifecycle.go|GC 删除 active 版本后不 repoint，工具静默从 PATH 消失": {
+    "file": "internal/install/lifecycle.go",
+    "first_seen": "2026-12-06 15:56",
+    "rule": "GC 删除 active 版本后不 repoint，工具静默从 PATH 消失",
+    "sev": "medium"
+  },
+  "internal/install/lifecycle.go|ReadDir 错误被忽略但 Purged 仍报 true": {
+    "file": "internal/install/lifecycle.go",
+    "first_seen": "2026-12-06 15:56",
+    "rule": "ReadDir 错误被忽略但 Purged 仍报 true",
+    "sev": "low"
+  },
+  "internal/install/lifecycle.go|删除前缺台账路径校验（与 Uninstall 不对称）": {
+    "closed_at": "2026-12-14 07:54",
+    "evidence": "verify:第129-133行已在删除前校验 insideTools(in.Path)，不通过则记 CodePathOutsideTools 并保留。",
+    "file": "internal/install/lifecycle.go",
+    "first_seen": "2026-12-06 15:56",
+    "rule": "删除前缺台账路径校验（与 Uninstall 不对称）",
+    "sev": "high",
+    "status": "fixed",
+    "verified_by": "deepseek-v4.1-flash-1017",
+    "verify_at": "2026-12-14 07:54",
+    "verify_count": 1,
+    "verify_head": "7db9d6d",
+    "verify_why": "第129-133行已在删除前校验 insideTools(in.Path)，不通过则记 CodePathOutsideTools 并保留。"
+  },
+  "internal/install/upgrade.go|修复不完整：失败路径仍写机器串到用户可见字段": {
+    "file": "internal/install/upgrade.go",
+    "first_seen": "2026-12-06 21:41",
+    "rule": "修复不完整：失败路径仍写机器串到用户可见字段",
+    "sev": "high"
+  },
+  "internal/install/upgrade_cover_test.go|test_assertion_vacuous_after_refactor": {
+    "file": "internal/install/upgrade_cover_test.go",
+    "first_seen": "2026-12-07 13:05",
+    "rule": "test_assertion_vacuous_after_refactor",
+    "sev": "low"
+  },
+  "internal/paths/paths_test.go|测试失败路径 nil-fileinfo panic 掩盖真实错误": {
+    "file": "internal/paths/paths_test.go",
+    "first_seen": "2026-12-06 15:56",
+    "rule": "测试失败路径 nil-fileinfo panic 掩盖真实错误",
+    "sev": "low"
+  },
+  "internal/provider/index_test.go|unused_code": {
+    "file": "internal/provider/index_test.go",
+    "first_seen": "2026-12-06 15:56",
+    "rule": "unused_code",
+    "sev": "low"
+  },
+  "packaging/scoop/packnest.json|checkver 正则未锚定，会被同仓库 gui-v* tag 抢走（本次发布让": {
+    "file": "packaging/scoop/packnest.json",
+    "first_seen": "2026-12-14 01:23",
+    "rule": "checkver 正则未锚定，会被同仓库 gui-v* tag 抢走（本次发布让隐患生效）",
+    "sev": "low",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-14 01:23"
+  },
+  "scripts/release-gui.sh|GUI 版本回退到 CLI 版本文件": {
+    "closed_at": "2026-12-14 08:33",
+    "evidence": "human:已修并提交 11b39b9：无 --version 时从 cmd/pk-desktop/main.go 的 guiVersion 派生；写 scripts/latest-gui 前校验一致，实测 --version 0.9.9 被拦（dry-run）",
+    "file": "scripts/release-gui.sh",
+    "first_seen": "2026-12-05 23:07",
+    "note": "已修并提交 11b39b9：无 --version 时从 cmd/pk-desktop/main.go 的 guiVersion 派生；写 scripts/latest-gui 前校验一致，实测 --version 0.9.9 被拦（dry-run）",
+    "rule": "GUI 版本回退到 CLI 版本文件",
+    "sev": "high",
+    "status": "fixed",
+    "still_streak": 3,
+    "verified_by": "human",
+    "verify_at": "2026-12-14 07:57",
+    "verify_count": 3,
+    "verify_head": "7db9d6d",
+    "verify_why": ""
+  },
+  "scripts/verify-release.sh|--gui 分支缺少 scripts/latest-gui 一致性校验": {
+    "file": "scripts/verify-release.sh",
+    "first_seen": "2026-12-05 23:07",
+    "rule": "--gui 分支缺少 scripts/latest-gui 一致性校验",
+    "sev": "medium"
+  },
+  "scripts/verify-release.sh|发布校验缺版本源一致性断言": {
+    "file": "scripts/verify-release.sh",
+    "first_seen": "2026-12-05 22:49",
+    "rule": "发布校验缺版本源一致性断言",
+    "sev": "medium"
+  },
+  "site/css/base.css|打印样式重置不完整导致文字不可见": {
+    "file": "site/css/base.css",
+    "first_seen": "2026-12-06 15:56",
+    "rule": "打印样式重置不完整导致文字不可见",
+    "sev": "medium",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-06 15:56"
+  },
+  "site/css/pk.css|lang_token": {
+    "file": "site/css/pk.css",
+    "first_seen": "2026-12-05 14:35",
+    "rule": "lang_token",
+    "sev": "medium",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-06 21:41"
+  },
+  "site/css/pk.css|print 样式只重置父元素颜色，终端 span 配色未跟随": {
+    "file": "site/css/pk.css",
+    "first_seen": "2026-12-06 15:56",
+    "rule": "print 样式只重置父元素颜色，终端 span 配色未跟随",
+    "sev": "low",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-06 15:56"
+  },
+  "site/css/pk.css|移动端触屏目标加宽与顶栏容量实测冲突": {
+    "file": "site/css/pk.css",
+    "first_seen": "2026-12-06 21:41",
+    "rule": "移动端触屏目标加宽与顶栏容量实测冲突",
+    "sev": "medium",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-06 21:41"
+  },
+  "site/css/tokens-pk.css|token 作用域错误：中文专用字号泄漏到英文页": {
+    "file": "site/css/tokens-pk.css",
+    "first_seen": "2026-12-05 14:35",
+    "rule": "token 作用域错误：中文专用字号泄漏到英文页",
+    "sev": "medium",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-05 14:35"
+  },
+  "site/css/tokens-pk.css|重复声明：同一选择器块内 --on-brand 出现两遍": {
+    "file": "site/css/tokens-pk.css",
+    "first_seen": "2026-12-05 14:35",
+    "rule": "重复声明：同一选择器块内 --on-brand 出现两遍",
+    "sev": "low",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-05 14:35"
+  },
+  "site/en/index.html|aria-label 未本地化": {
+    "file": "site/en/index.html",
+    "first_seen": "2026-12-06 15:56",
+    "rule": "aria-label 未本地化",
+    "sev": "low",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-06 15:56"
+  },
+  "site/en/index.html|heading_skip": {
+    "file": "site/en/index.html",
+    "first_seen": "2026-12-05 10:55",
+    "rule": "heading_skip",
+    "sev": "medium",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-05 14:35"
+  },
+  "site/en/index.html|main_missing": {
+    "file": "site/en/index.html",
+    "first_seen": "2026-12-05 10:55",
+    "rule": "main_missing",
+    "sev": "medium",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-05 14:35"
+  },
+  "site/en/index.html|nav_unnamed": {
+    "file": "site/en/index.html",
+    "first_seen": "2026-12-05 10:55",
+    "rule": "nav_unnamed",
+    "sev": "low",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-05 14:35"
+  },
+  "site/index.html|heading_skip": {
+    "file": "site/index.html",
+    "first_seen": "2026-12-05 10:55",
+    "rule": "heading_skip",
+    "sev": "medium",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-05 14:35"
+  },
+  "site/index.html|main_missing": {
+    "file": "site/index.html",
+    "first_seen": "2026-12-05 10:55",
+    "rule": "main_missing",
+    "sev": "medium",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-05 14:35"
+  },
+  "site/index.html|nav_unnamed": {
+    "file": "site/index.html",
+    "first_seen": "2026-12-05 10:55",
+    "rule": "nav_unnamed",
+    "sev": "low",
+    "status": "open",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-05 14:35"
+  },
+  "site/index.html|skip link 目标被 sticky 顶栏遮挡": {
+    "file": "site/index.html",
+    "first_seen": "2026-12-06 21:41",
+    "rule": "skip link 目标被 sticky 顶栏遮挡",
+    "sev": "low"
+  },
+  "tools/benchcheck.awk|阈值检查在指标列缺失时被静默跳过": {
+    "file": "tools/benchcheck.awk",
+    "first_seen": "2026-12-06 15:56",
+    "rule": "阈值检查在指标列缺失时被静默跳过",
+    "sev": "medium"
+  },
+  "tools/langcheck.go|ignore-file directive placement check is": {
+    "file": "tools/langcheck.go",
+    "first_seen": "2026-12-06 15:56",
+    "rule": "ignore-file directive placement check is wrong",
+    "sev": "medium"
+  },
+  "tools/langcheck.go|ignore-file 生效条件与文档口径不符，靠巧合成立": {
+    "file": "tools/langcheck.go",
+    "first_seen": "2026-12-06 15:56",
+    "rule": "ignore-file 生效条件与文档口径不符，靠巧合成立",
+    "sev": "low"
+  },
+  "tools/langcheck.go|默认目录与基线口径不一致，误跑 -update 会静默缩窄基线": {
+    "file": "tools/langcheck.go",
+    "first_seen": "2026-12-06 15:56",
+    "rule": "默认目录与基线口径不一致，误跑 -update 会静默缩窄基线",
+    "sev": "medium"
+  },
+  "tools/sync-versions.sh|version gate misses English-doc CLI/GUI ": {
+    "file": "tools/sync-versions.sh",
+    "first_seen": "2026-12-06 15:56",
+    "rule": "version gate misses English-doc CLI/GUI pair",
+    "sev": "medium"
+  },
+  "tools/sync-versions.sh|版本门禁漏检已存在的过期英文指针": {
+    "file": "tools/sync-versions.sh",
+    "first_seen": "2026-12-06 15:56",
+    "rule": "版本门禁漏检已存在的过期英文指针",
+    "sev": "medium"
+  },
+  "tools/sync-versions.sh|门禁对目标句式缺失静默放行": {
+    "file": "tools/sync-versions.sh",
+    "first_seen": "2026-12-06 15:56",
+    "rule": "门禁对目标句式缺失静默放行",
+    "sev": "medium"
+  }
+}
