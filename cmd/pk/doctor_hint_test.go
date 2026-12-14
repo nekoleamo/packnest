@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -109,6 +110,11 @@ func TestAcceptance_SEC_BackupLooseWarn(t *testing.T) {
 // TestIsPkBackupPath：--fix 只认 pk 自己的 4 个备份名字，别的一律不碰。
 // 反向验证：把这个函数改成 `return true`，下面的反例用例立即变红。
 func TestIsPkBackupPath(t *testing.T) {
+	// isPkBackupPath 在 windows 上恒返回 false（POSIX 权限在 Windows 无意义，chmod 是空操作），
+	// 这条断言只适用于非 windows；Windows 是一等平台，本地 go test 不能必红。
+	if runtime.GOOS == "windows" {
+		t.Skip("isPkBackupPath 在 windows 上恒 false（cmd_doctor.go），备份名断言不适用")
+	}
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)

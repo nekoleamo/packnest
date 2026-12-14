@@ -54,8 +54,14 @@ func TestUpgradeBranches(t *testing.T) {
 			t.Fatalf("应有一条结果: %+v", items)
 		}
 		// 只用预发布版本装过：不 panic，也不瞎升级
+		// Upgrade() 现在只设 ErrCoded、不设 Err（internal/install/upgrade.go:89），
+		// 断言必须盯 ErrCoded，否则这里永远通过，抓不住“该路径被误设错误”的回归
+		// （2026-12-06 审查：断言已空转）。
+		if items[0].ErrCoded != nil {
+			t.Fatalf("不该报错: %+v", items[0].ErrCoded)
+		}
 		if items[0].Err != "" {
-			t.Fatalf("不该报错: %+v", items)
+			t.Fatalf("不该有人读 Err 字段（已统一走 ErrCoded）: %q", items[0].Err)
 		}
 		if items[0].SkipErr == nil && !items[0].Changed {
 			t.Fatalf("要么跳过并说明，要么真的升: %+v", items)
