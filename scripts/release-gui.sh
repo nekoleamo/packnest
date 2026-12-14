@@ -36,7 +36,22 @@ while [ $# -gt 0 ]; do
     *) echo "未知参数: $1" >&2; exit 2 ;;
   esac
 done
-[ -n "$VER" ] || VER=$(cat "$DIST/latest")
+# GUI 自己的版本（与 CLI 解耦，见 cmd/pk-desktop/main.go:30-32：guiVersion 是编译期常量，
+# 没有 ldflags 覆盖）。为什么不再回退到 $DIST/latest（2026-12-14 审查，high）：
+# 那是 Makefile 写的 **CLI** 版本（当时 1.9.2），会被原样写进 scripts/latest-gui，
+# 而已装 GUI 按 `gui-v$VER` 下载产物 → tag 根本不存在，直接 404。
+gui_version() {
+  sed -n 's/^[[:space:]]*const[[:space:]]*guiVersion[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' \
+    cmd/pk-desktop/main.go 2>/dev/null | head -1
+}
+
+if [ -z "$VER" ]; then
+  VER=$(gui_version || true)
+  [ -n "$VER" ] || {
+    echo "拿不到 GUI 版本：给 --version <ver>，或在 cmd/pk-desktop/main.go 里找 guiVersion" >&2
+    exit 2
+  }
+fi
 [ -n "$TAG" ] || TAG="gui-v$VER"
 
 PYBIN=$(command -v python3 || command -v python || true)
@@ -197,6 +212,14 @@ _expected=$(printf '%s\n' "$_gui_names" | grep -c . || true)
   echo "校验和行数不对：应有 ${_expected} 行，实际 ${_lines} 行（先看 $DIST/gui/checksums.txt）" >&2
   exit 4
 }
+# 写版本指针前先对齐源码里的 guiVersion：scripts/latest-gui 是 GUI 自更新的唯一版本源，
+# 写了与产物不一致的版本，装过的 GUI 会去下载不存在的产物（2026-12-14 审查的实锤路径）。
+_gv=$(gui_version || true)
+if [ -n "$_gv" ] && [ "$_gv" != "$VER" ]; then
+  echo "GUI 版本不一致：本次 ${VER}，cmd/pk-desktop/main.go 的 guiVersion=${_gv}" >&2
+  echo "  （先改 main.go 的 guiVersion 再发，或 --version 跟着它走；--prune-only 不受影响）" >&2
+  exit 2
+fi
 printf '%s\n' "$VER" > "$DIST/gui/latest"   # verify-release --gui / gen-manifests 靠它取版本
 printf '%s\n' "$VER" > scripts/latest-gui  # GUI 版本的单一真源（GUI 的"检查更新"读它；记得提交）
 echo "已生成 $DIST/gui/checksums.txt（${_lines} 个产物）"

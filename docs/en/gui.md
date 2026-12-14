@@ -27,8 +27,12 @@ macOS ships arm64 only (Apple Silicon); Intel Macs must build it themselves with
 The one-time Gatekeeper approval **has been verified** (2026-11-15, GUI 0.11.2 + CLI 1.8.1): blocked → "Open Anyway" in Privacy & Security → the window starts and the CLI is picked up. See `docs/verify-manual.md` §3.
 
 > **Linux desktop: still no manual round** (the §6 fallback in the criteria, decided 2026-12-06).
-> The 1.0.0 five-item manual verification only ran on macOS and Windows (see the record section of
-> `docs/verify-manual.md`); Linux is still "**builds, tests, but nobody has looked at it**": the five artifacts come from `make gui-cross`
+> The one manual five-item round exists **only as an oral report from the user** (macOS + Windows,
+> 2026-12-07) and **the GUI version used was never recorded** — so it does **not** amount to a
+> verification of the 1.0.0 release artifacts (see the record section of `docs/verify-manual.md`).
+> Re-checking #1/#4 (window reads CLI version / single instance) on the `gui-v1.0.0` artifacts
+> **has not been done yet**.
+> Linux stays "**builds, tests, but nobody has looked at it**": the five artifacts come from `make gui-cross`
 > and CI cross-compilation; **the structural assertions only run in `make gui-test`** (against freshly built
 > artifacts of the same configuration, `cmd/pk-desktop/acceptance_test.go`) — CI only cross-compiles and uploads
 > the artifact, it runs no assertions, so the asserted bytes are not the CI-produced ones.
