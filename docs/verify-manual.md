@@ -126,7 +126,8 @@ agent 只能静态核对 PE 头 `subsystem=2`。
 **前置**（每平台都从**发布产物**开始，不是本地 `make gui`）：
 
 ```bash
-sh scripts/verify-release.sh --gui 0.15.0     # 可自动：产物齐全 + 签名清单一致（本地 mac 即可跑）
+sh scripts/verify-release.sh --gui --version 1.0.0   # 可自动：产物齐全 + 签名清单一致（本地 mac 即可跑）
+                                                     # 版本号必须用 --version 传，脚本不认位置参数（会报「未知参数」退 2）
 ```
 
 装法见 `docs/gui.md` 的「下载与安装」。装完先在终端确认 CLI 在位：`pk --version`。
@@ -167,8 +168,9 @@ tasklist | findstr pk-desktop  # Windows，期望空
 ```
 
 **Linux 兜底口径**（口径 §六允许）：没有 Linux 桌面真机时按下面三条收口 ——
-① CI 构建产物齐全（`make gui-cross` 交叉编译五份，结构断言过）；② `PK_GUI_SMOKE=quit` 在有桌面的机器上跑过
-（挂在 CI 或人工各一次）；③ 文档写明「Linux 桌面未做人工一轮，仅 CI 冒烟」。
+① CI 构建产物齐全（`make gui-cross` 交叉编译五份，结构断言在那之前由 `make gui-test` 对新编译的等价产物跑过）；
+② `PK_GUI_SMOKE=quit` 在有桌面的机器上跑过（挂在 CI 或人工各一次）；
+③ 文档写明「Linux 桌面未做人工一轮」，且**不把 CI 说成做过断言/冒烟**（CI 只交叉编译、不跑断言，见 `docs/gui.md`）。
 
 **当前状态（2026-12-07）**：① 在 mac 上成立（本机 `make gui-cross` 交叉编译五份产物）；
 ② `PK_GUI_SMOKE=quit` 已在 mac 本机真跑（GUI 0.15.0 源码构建，见文末 2026-12-06 条）；Windows 侧未跑——

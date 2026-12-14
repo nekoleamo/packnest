@@ -30,7 +30,7 @@ The one-time Gatekeeper approval **has been verified** (2026-11-15, GUI 0.11.2 +
 > The one manual five-item round exists **only as an oral report from the user** (macOS + Windows,
 > 2026-12-07) and **the GUI version used was never recorded** — so it does **not** amount to a
 > verification of the 1.0.0 release artifacts (see the record section of `docs/verify-manual.md`).
-> Re-checking #1/#4 (window reads CLI version / single instance) on the `gui-v1.0.0` artifacts
+> Re-checking #1/#4 (window reads CLI version / single instance) on the 1.0.0 artifacts
 > **has not been done yet**.
 > Linux stays "**builds, tests, but nobody has looked at it**": the five artifacts come from `make gui-cross`
 > and CI cross-compilation; **the structural assertions only run in `make gui-test`** (against freshly built

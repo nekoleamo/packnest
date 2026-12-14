@@ -947,7 +947,7 @@ Windows 侧核查（无 Windows 机器，靠静态+构建期）：PE 头 `subsys
 
 **验收**：`_GUI13_NarrowLayout`（新增：宽窗有侧栏 / 窄窗没侧栏但正文还在且没被压扁 / 顶栏「刷新」仍可见）、`_GUI8_ThemeContrast`、`_GUI5_LayoutNotCollapsed` 全绿；`go test -race ./...` 26 passed；`make gui-cross` 五份产物全成（`CGO_ENABLED=0`）；`make loc` 通过（`cmd/pk-desktop` 2,743 → 2,961，预算 2800 → 3050）。
 
-**没做/没验**：真窗口截图（本机 `screencapture` 无屏幕录制权限），视觉核对改用 `ui.Tester.Image()` 导出的 PNG（浅/深/窄窗各一张）；Windows WebView 无关（本界面无 webview），但**Windows/Linux 真机外观未看`。
+**没做/没验**：真窗口截图（本机 `screencapture` 无屏幕录制权限），视觉核对改用 `ui.Tester.Image()` 导出的 PNG（浅/深/窄窗各一张）；Windows WebView 无关（本界面无 webview），但**Windows/Linux 真机外观未看**。
 
 ## GUI 0.12.0 已发布（2026-11-15）
 
@@ -2747,7 +2747,8 @@ present 逐行渲染）、upgrade 的 `Skipped` 4（`UpgradeItem.Skipped` 是 `-
 **CLI 1.9.3**（tag `v1.9.3`，8 产物 + sshsig 签名）：内容 = 本仓库 12-06 两轮审查的修复
 （doctor nil 台账崩溃、GC 删除路径校验与删后重指、升级失败不再印机器串、`--fix` 的 chmod 只认 pk 自己的备份名、
 门禁补牙：bench 缺列判 FAIL / sync-versions 取不到标记即 die / langcheck 默认三目录），没有命令面与 `--json` 契约变更。
-**GUI 1.0.0**（tag `gui-v1.0.0`，5 产物 + 签名）：H4 五项人工验证完成后的正式 1.0；Linux 桌面仍未做人工一轮（`docs/gui.md` 的限制声明保留）。
+**GUI 1.0.0**（tag `gui-v1.0.0`，5 产物 + 签名）：正式 1.0；H4 五项人工只有一轮、且是用户口述（2026-12-07，**当时用的 GUI 版本没记**），
+所以它**不等于** `gui-v1.0.0` 产物的验证 —— 该产物上只复核了 #1/#4（见 `docs/verify-manual.md` 记录段）；Linux 桌面仍未做人工一轮（`docs/gui.md` 的限制声明保留）。
 
 发布链路（照 `docs/publishing.md`）：
 `make check` 14 项 → `make release`（6 平台）→ `sign-release.sh`（sshsig）→ `release-gitee.sh` → `make github-release`
@@ -2756,6 +2757,9 @@ present 逐行渲染）、upgrade 的 `Skipped` 4（`UpgradeItem.Skipped` 是 `-
 
 踩到的两个坑（下次别再撞）：
 - **gitee 附件配额**：第一次传 GUI 时 4/5 个包返回 400 —— 不是网络问题，是老 `gui-v*` release 把 1GB 附件配额吃满了。
-  `release-gui.sh --prune-only --prune 2` 先回收，再传就成功了（脚本本身有默认只留 3 个的回收，但只在重跑时触发）。
-- **GUI 的 .app.zip 不可字节复现**：同一天重跑 `release-gui.sh` 会得到不同的 darwin 包 → 已上传的包与新一轮 checksums.txt 对不上，
+  `release-gui.sh --prune-only --prune 2` 先回收，再传就成功了。**默认不回收**（`--prune` 不传就不删，
+  只在带 `--prune [N]` 时才回收），所以发版前要自己看看配额。
+- **GUI 产物不可字节复现（不只是 `.app.zip`）**：五份产物都带构建时间戳（zip 内层时间、tar 的 mtime），
+  因为 `release-gui.sh` 用 `zip -X`/`tar -czf` 且没归一 mtime（CLI 侧 `make release` 有 `touch -t` 归一）。
+  所以同一天重跑 `release-gui.sh` 会得到不同的五份包 → 已上传的包与新一轮 `checksums.txt` 对不上，
   `verify-release --gui` 报「签名不符 / 一个产物 hash 不符」。正确处置是 `--republish`（整条 release 删掉重传），不要在旧 release 上补传。

@@ -44,11 +44,13 @@ make publish-manifests                  # ⑥ verify-release → gen-manifests �
 
 # ⑦ GUI（可选，独立 tag gui-v<ver>；见「五点五」）
 make gui-test                           # 先跑 GUI 契约测试（用真 bin/pk 校验 --json）
-PK_SIGNING_KEY=~/.packnest-signing/pk-release-2026 sh scripts/release-gui.sh --version 0.14.0
+PK_SIGNING_KEY=~/.packnest-signing/pk-release-2026 sh scripts/release-gui.sh
+#    版本号取自 cmd/pk-desktop/main.go 的 guiVersion（--version 只在与之**完全相同**时才接受，
+#    不一致或取不到就 exit 2，且发生在构建/写 scripts/latest-gui **之前**）
 #    0.12 起纯 Go 原生界面：mac/win/linux **四份产物都在本机交叉编译**（不再需要 CI 的 --from-dir）
 #    重发同一个 tag 必须加 --republish（详见「五点六」）
 #    旧做法（仅存档）：gh run download <run-id> -n gui-all -D /tmp/gui && \
-#                      sh scripts/release-gui.sh --version 0.14.0 --from-dir /tmp/gui
+#                      sh scripts/release-gui.sh --from-dir /tmp/gui
 ```
 
 **顺序不能乱**：清单里的 sha256 必须指向**已经发布**的那批产物。`make publish-manifests` 依赖
@@ -160,8 +162,8 @@ GUI 是**独立产物**（需要 cgo + 各平台 WebView 工具链），但有�
 ### 本机打包（macOS，arm64 单架构）
 
 ```bash
-sh scripts/release-gui.sh --version 0.14.0            # 构建 arm64 .app.zip 并上传
-sh scripts/release-gui.sh --version 0.14.0 --from-dir dist/gui --prune 3   # 收 CI 产物上传并只留最近 3 个 gui-v*
+sh scripts/release-gui.sh                         # 构建 arm64 .app.zip 并上传（版本取自 main.go 的 guiVersion）
+sh scripts/release-gui.sh --from-dir dist/gui --prune 3   # 收 CI 产物上传并只留最近 3 个 gui-v*
 # 只打包不上传：
 sh cmd/pk-desktop/packaging/build-macos.sh 0.10.2 arm64   # → dist/gui/packnest.app
 ```
@@ -215,8 +217,8 @@ Windows 靠 `CGO_ENABLED=0` 在 x64 runner 上交叉出 arm64。
 （API 不返回附件 id），同名附件会被"已存在，跳过"。于是重跑一次就会得到
 **"产物是上一批、清单是新的"** → `verify-release --gui` 必然报 hash 不符。
 
-- 重发同一版本：`sh scripts/release-gui.sh --republish --version X`（先删整条 release 再整套重传，
-  tag 也会跟着删，重建后仍指向远端 main）
+- 重发同一版本：`sh scripts/release-gui.sh --republish`（先删整条 release 再整套重传，
+  tag 也会跟着删，重建后仍指向远端 main；版本必须等于 main.go 的 guiVersion）
 - **附件配额**：gitee 单仓库附件总量 **1GB**，满了会返回
   `400 验证失败：文件大小已超出仓库附件配额：1 GB`（表现是某个产物 404）。先回收：
   `sh scripts/release-gui.sh --prune-only --prune 3`
@@ -263,7 +265,7 @@ gitee 不允许替换同名附件，所以**先删 release 再重建**：
 # 取 id：curl -s "https://gitee.com/api/v5/repos/<owner>/<repo>/releases/tags/gui-v0.10.0"
 curl -s -X DELETE "https://gitee.com/api/v5/repos/<owner>/<repo>/releases/<id>?access_token=$GITEE_TOKEN"
 gh release delete gui-v0.10.0 --repo nekoleamo/packnest --yes
-sh scripts/release-gui.sh --version 0.10.2             # 重建 + 上传
+sh scripts/release-gui.sh                            # 重建 + 上传（版本取自 main.go 的 guiVersion）
 ```
 
 ## 六、官网

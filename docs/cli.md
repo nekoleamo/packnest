@@ -582,6 +582,8 @@ $ pk upgrade --self             # 真升级（下载 → 验签 → 比 sha256 �
   源：gitee（298ms）
   下载 packnest_1.9.3_darwin_arm64.tar.gz（gitee）
   已升级到 1.9.3：/Users/you/.local/bin/pk
+当前 1.9.2，最新 1.9.3（源：gitee）
+已升级完成，重新执行命令即可用上新版本。
 ```
 
 - **地址自动选**：候选源 gitee / GitHub 先用 `pk mirror probe` 同款探测排序（6h 缓存），最快的优先，
@@ -602,7 +604,7 @@ $ pk --json version
   "schema": 1,
   "name": "packnest",
   "version": "1.9.3",
-  "go": "go1.27.3",
+  "go": "go1.27.4",
   "os": "darwin",
   "arch": "arm64"
 }
