@@ -15,9 +15,28 @@
     "status": "skipped"
   },
   ".pi/wf/todo-meta.json|机器派生台账文件被误入库（违背其设计口径）": {
+    "closed_at": "2026-12-15 14:11",
+    "evidence": "commit:1bded627 —— .gitignore:55 加规则 + git rm --cached（工作树文件保留，harness 照旧读写）",
     "file": ".pi/wf/todo-meta.json",
     "first_seen": "2026-12-15 07:50",
+    "note": "台账核对(2026-12-15)：该 commit 后 `git ls-files .pi/wf` 只剩 todo-state.json，缺陷不再成立。",
     "rule": "机器派生台账文件被误入库（违背其设计口径）",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "wf-code",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-15 13:59"
+  },
+  ".pi/wf/todo-state.json|duplicate counting": {
+    "file": ".pi/wf/todo-state.json",
+    "first_seen": "2026-12-15 14:40",
+    "rule": "duplicate counting",
+    "sev": "low"
+  },
+  ".pi/wf/todo-state.json|stale open entry": {
+    "file": ".pi/wf/todo-state.json",
+    "first_seen": "2026-12-15 14:40",
+    "rule": "stale open entry",
     "sev": "medium"
   },
   "README.md|en_unsynced": {
@@ -162,24 +181,41 @@
     "weak_streak_at": "2026-12-05 15:57"
   },
   "cmd/pk-desktop/page_doctor.go|表头/行水平 padding 不一致导致列错位": {
+    "closed_at": "2026-12-15 14:40",
+    "evidence": "dup: 同一处的合并条目是 表头与数据列不对齐（容器水平 padding 只加在数据行）",
     "file": "cmd/pk-desktop/page_doctor.go",
     "first_seen": "2026-12-15 06:14",
+    "note": "code:page_doctor.go:42 表头 Padding(0, spaceSM) / :48 数据行 Padding(rowPadY, spaceSM)，水平口径与 page_installed.go:98/114 一致（d1fc67f 修）",
     "rule": "表头/行水平 padding 不一致导致列错位",
     "sev": "medium",
+    "status": "dup",
+    "verified_by": "dedupe",
     "weak_streak": 1,
     "weak_streak_at": "2026-12-15 06:14"
   },
   "cmd/pk-desktop/page_doctor.go|表头与数据列不对齐（容器水平 padding 只加在数据行）": {
+    "closed_at": "2026-12-15 14:40",
+    "evidence": "code:page_doctor.go:42 表头 Padding(0, spaceSM) / :48 数据行 Padding(rowPadY, spaceSM)，水平口径与 page_installed.go:98/114 一致（d1fc67f 修）",
     "file": "cmd/pk-desktop/page_doctor.go",
     "first_seen": "2026-12-15 07:50",
+    "note": "三条同现象合并到此条（最完整表述）：表头补水平 padding 后与数据行列对齐。",
     "rule": "表头与数据列不对齐（容器水平 padding 只加在数据行）",
-    "sev": "medium"
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "wf-code",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-15 13:59"
   },
   "cmd/pk-desktop/page_doctor.go|表头与数据行内边距不一致": {
+    "closed_at": "2026-12-15 14:40",
+    "evidence": "dup: 同一处的合并条目是 表头与数据列不对齐（容器水平 padding 只加在数据行）",
     "file": "cmd/pk-desktop/page_doctor.go",
     "first_seen": "2026-12-15 06:14",
+    "note": "code:page_doctor.go:42 表头 Padding(0, spaceSM) / :48 数据行 Padding(rowPadY, spaceSM)，水平口径与 page_installed.go:98/114 一致（d1fc67f 修）",
     "rule": "表头与数据行内边距不一致",
     "sev": "low",
+    "status": "dup",
+    "verified_by": "dedupe",
     "weak_streak": 1,
     "weak_streak_at": "2026-12-15 06:14"
   },
@@ -213,7 +249,9 @@
     "file": "cmd/pk-desktop/page_installed.go",
     "first_seen": "2026-12-15 07:50",
     "rule": "状态列最小宽仍小于真实三徽标组合",
-    "sev": "medium"
+    "sev": "medium",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-15 13:59"
   },
   "cmd/pk-desktop/page_installed.go|窄窗下列最小宽未生效，行操作整体不可用": {
     "closed_at": "2026-12-15 03:37",
@@ -597,6 +635,14 @@
     "weak_streak": 1,
     "weak_streak_at": "2026-12-05 23:48"
   },
+  "cmd/pk-desktop/view_test.go|守护测试只覆盖 zh，en 组合未验证": {
+    "file": "cmd/pk-desktop/view_test.go",
+    "first_seen": "2026-12-15 14:25",
+    "rule": "守护测试只覆盖 zh，en 组合未验证",
+    "sev": "low",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-15 14:25"
+  },
   "cmd/pk-desktop/view_test.go|新增导航路径未覆盖": {
     "closed_at": "2026-12-15 04:33",
     "evidence": "human:本轮修：GUI13 新增 pageIDForLabel 标签→ID 反查断言",
@@ -757,7 +803,9 @@
     "file": "cmd/pk/doctor_hint_test.go",
     "first_seen": "2026-12-15 07:50",
     "rule": "Windows 守卫过度：整个用例 Skip 导致反向验证保证失效",
-    "sev": "medium"
+    "sev": "medium",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-15 13:59"
   },
   "cmd/pk/doctor_hint_test.go|测试在 windows 全量 skip，丢掉了本可保留的跨平台回归断言": {
     "file": "cmd/pk/doctor_hint_test.go",
@@ -782,7 +830,9 @@
     "file": "cmd/pk/doctor_hint_test.go",
     "first_seen": "2026-12-15 07:50",
     "rule": "软链用例依赖 POSIX 语义：TestAcceptance_SEC_BackupLooseSymlinkSkipped",
-    "sev": "medium"
+    "sev": "medium",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-15 13:59"
   },
   "cmd/pk/present/upgrade.go|失败文案仍可能露出机器串": {
     "closed_at": "2026-12-15 04:15",
@@ -1179,7 +1229,9 @@
     "file": "docs/progress.md",
     "first_seen": "2026-12-15 07:50",
     "rule": "文档间矛盾：progress 声称 #1/#4 已复核，gui.md 说尚未做",
-    "sev": "medium"
+    "sev": "medium",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-15 13:59"
   },
   "docs/progress.md|脚本默认行为描述错误（坑的缓解措施不成立）": {
     "closed_at": "2026-12-15 04:36",
@@ -1485,11 +1537,27 @@
     "verify_head": "7db9d6d",
     "verify_why": ""
   },
+  "scripts/release-gui.sh|cp_failure_silent_in_partial_copy": {
+    "file": "scripts/release-gui.sh",
+    "first_seen": "2026-12-15 14:28",
+    "rule": "cp_failure_silent_in_partial_copy",
+    "sev": "medium"
+  },
+  "scripts/release-gui.sh|守卫不足以拒绝静默不完整发布": {
+    "file": "scripts/release-gui.sh",
+    "first_seen": "2026-12-15 14:25",
+    "rule": "守卫不足以拒绝静默不完整发布",
+    "sev": "medium",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-15 14:25"
+  },
   "scripts/release-gui.sh|边界未校验：--from-dir 无效时静默复用旧产物": {
     "file": "scripts/release-gui.sh",
     "first_seen": "2026-12-15 07:50",
     "rule": "边界未校验：--from-dir 无效时静默复用旧产物",
-    "sev": "medium"
+    "sev": "medium",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-15 13:59"
   },
   "scripts/release-gui.sh|错误恢复建议无效": {
     "file": "scripts/release-gui.sh",

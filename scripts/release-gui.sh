@@ -163,7 +163,13 @@ if [ -n "$FROM" ]; then
     copied=0
     for f in "$FROM"/*; do
       case "$f" in
-        *.zip|*.tar.gz|*.exe) cp "$f" "$DIST/gui"/ && copied=$((copied + 1)) ;;
+        # cp 失败必须立刻中止：`cp … && copied=…` 里的 cp 不是 AND-list 的最后一条，
+        # set -e 对它无效（2026-12-15 实测：3 个源里 1 个不可读 → copied=2、脚本 rc=0，
+        # 下面 copied>0 守卫照样放行，等于把**缺件的部分产物**当成 CI 全套上传）。
+        *.zip|*.tar.gz|*.exe)
+          cp "$f" "$DIST/gui"/ || { echo "拷贝失败：${f}（--from-dir 产物不完整，拒绝上传部分产物）" >&2; exit 2; }
+          copied=$((copied + 1))
+          ;;
       esac
     done
     # 0 个拷贝不能静默继续：会把 $DIST/gui 里的旧产物（或空目录）当成预构建产物上传
