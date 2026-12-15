@@ -10,7 +10,7 @@
 ## 1. Download and install
 
 Artifacts live under a **separate tag** `gui-v<version>` (the GUI version is independent of the CLI version: the CLI may
-be `v1.9.3` while the GUI is `1.0.0`). Both hosts publish the same three files:
+be `v1.9.3` while the GUI is `1.0.1`). Both hosts publish the same three files:
 
 ```
 https://gitee.com/null_593_5354/packnest/releases/tag/gui-v<version>
@@ -62,7 +62,7 @@ nothing to open without one**.
 |---|---|---|
 | Install script (curl / iwr) | ✅ available | Same release key and same manifest verification as the CLI; `--skip-verify` only when the manifest is unreachable |
 | Manual zip download | ✅ | See the table above; run `shasum -a 256` against the manifest first |
-| Scoop | ✅ published (1.0.0, amd64 + arm64) | `scoop install packnest-desktop` (`depends: packnest`, so the CLI comes first); the manifest ships `shortcuts` (Start menu) and keeps the GUI off `PATH`; the unsigned exe triggers a SmartScreen prompt on first launch. **The manifest only declares architectures that `checksums.txt` actually has** — never an empty hash |
+| Scoop | ✅ published (1.0.1, amd64 + arm64) | `scoop install packnest-desktop` (`depends: packnest`, so the CLI comes first); the manifest ships `shortcuts` (Start menu) and keeps the GUI off `PATH`; the unsigned exe triggers a SmartScreen prompt on first launch. **The manifest only declares architectures that `checksums.txt` actually has** — never an empty hash |
 | **Homebrew cask** | ❌ **not planned** | The artifact is ad-hoc signed (not notarized) and cannot pass Gatekeeper, and Homebrew removed `--no-quarantine` and disables casks that fail the check. A cask needs a **Developer ID + notarization ($99/yr)** first; decided 2026-11-14 to **not schedule it** |
 | winget | ❌ not planned | Dropped 2026-11-11 |
 
