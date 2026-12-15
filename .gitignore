@@ -52,3 +52,4 @@ secrets.env
 .pi/wf/tasks/
 .pi/wf/reviewed.jsonl
 .pi/wf/gate-cache.json
+.pi/wf/todo-meta.json
