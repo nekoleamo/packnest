@@ -2763,3 +2763,24 @@ present 逐行渲染）、upgrade 的 `Skipped` 4（`UpgradeItem.Skipped` 是 `-
   因为 `release-gui.sh` 用 `zip -X`/`tar -czf` 且没归一 mtime（CLI 侧 `make release` 有 `touch -t` 归一）。
   所以同一天重跑 `release-gui.sh` 会得到不同的五份包 → 已上传的包与新一轮 `checksums.txt` 对不上，
   `verify-release --gui` 报「签名不符 / 一个产物 hash 不符」。正确处置是 `--republish`（整条 release 删掉重传），不要在旧 release 上补传。
+
+## GUI 1.0.1 已发布（2026-12-15）
+
+**只发 GUI**：`v1.9.3..HEAD` 的 CLI 侧改动全在测试/脚本/文档（非测试源码 0 行），二进制字节不变，
+所以 CLI 仍停在 1.9.3，没发 1.9.4、也没重跑 `make release`（重跑会换 sha256，而线上附件不会替换）。
+**GUI 1.0.1**（tag `gui-v1.0.1`，5 产物 + sshsig 签名）内容 = 两轮审查回流的界面修复：
+26aeff6 的列宽共用 / 令牌语义 / 非活动态对比度，加 d1fc67f 的 doctor 页表头 padding 口径
+（数据行有 `Padding(rowPadY, spaceSM)`、表头没有 → 整表相对表头右漂 6px）、状态列 min 132→152
+（560 窄窗下「默认 + weak + npm x.y.z」三个徽标实测占到 ~144，旧值会让最后一个压到路径列）。
+
+链路（照 `docs/publishing.md`，GUI 段）：
+`make check` 14 项 → 推 main（gitee + origin）→ `release-gui.sh --prune-only --prune 3` 探配额
+（线上只有 2 个 `gui-v*`，报"不需要回收"，没动配额）→ `PK_SIGNING_KEY=~/.packnest-signing/pk-release-2026 sh scripts/release-gui.sh`
+（本机交叉编译 5 份 → 签 `checksums.txt` → gitee 7 个附件全 201 → GitHub 同步）
+→ `verify-release.sh --gui` **对 gitee 与 GitHub 各跑一轮**（5 产物一致 + 验签 OK）
+→ `make publish-manifests`（scoop bucket 的 `packnest-desktop.json` 升到 1.0.1；brew tap 的 CLI formula
+按 1.9.3 重生成后与库里一致 → 无改动跳过提交，远端回读核对 OK）→ 官网由 push 触发 Pages 自动重建。
+
+**没做的事**（口径已写进 `docs/gui.md` / `docs/en/gui.md` / `docs/verify-manual.md`）：
+H4 的 #1（起窗口读到 CLI 版本）与 #4（单实例）**没在 1.0.1 产物上人工复核**，#2/#3/#5 同理未在新版本重跑
+—— 本轮拍板"一条龙先发产物与清单，事后补记录"。补跑口径与待勾项见 `docs/verify-manual.md` 文首的 2026-12-15 记录条。

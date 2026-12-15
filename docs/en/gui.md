@@ -29,9 +29,12 @@ The one-time Gatekeeper approval **has been verified** (2026-11-15, GUI 0.11.2 +
 > **Linux desktop: still no manual round** (the §6 fallback in the criteria, decided 2026-12-06).
 > The one manual five-item round exists **only as an oral report from the user** (macOS + Windows,
 > 2026-12-07) and **the GUI version used was never recorded** — so it does **not** amount to a
-> verification of the 1.0.0 release artifacts (see the record section of `docs/verify-manual.md`).
-> Re-checking #1/#4 (window reads CLI version / single instance) on the 1.0.0 artifacts
-> **has not been done yet**.
+> verification of the release artifacts (see the record section of `docs/verify-manual.md`).
+> Re-checking #1/#4 (window reads CLI version / single instance) on **1.0.1** (the current release,
+> published 2026-12-15) **has not been done yet**: that round deliberately shipped the artifacts and
+> channel manifests first and backfills the manual item later (decided 2026-12-15), while everything
+> automated (build / signing / dual-host upload / live verification) is green. The same item is still
+> open for the 1.0.0 artifacts.
 > Linux stays "**builds, tests, but nobody has looked at it**": the five artifacts come from `make gui-cross`
 > and CI cross-compilation; **the structural assertions only run in `make gui-test`** (against freshly built
 > artifacts of the same configuration, `cmd/pk-desktop/acceptance_test.go`) — CI only cross-compiles and uploads
@@ -71,7 +74,7 @@ compare `shasum -a 256 <file>` with the manifest, then
 `ssh-keygen -Y verify -f <allowed_signers> -I release@packnest.dev -n pk-release -s checksums.txt.sig < checksums.txt`
 to prove the manifest itself was not swapped by a mirror. The public key is `internal/verify/keys/allowed_signers`
 (the same one built into `pk doctor`). Verify an existing release with `sh scripts/verify-release.sh --gui`
-(version from `dist/gui/latest`, or pass `--version 1.0.0`).
+(version from `dist/gui/latest`, or pass `--version 1.0.1`).
 
 ## 2. Install the CLI first
 
