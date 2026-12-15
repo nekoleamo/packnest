@@ -150,6 +150,7 @@ _gv=$(gui_version || true)
 mkdir -p "$DIST/gui"
 build_gui=1
 if [ -n "$FROM" ]; then
+  [ -d "$FROM" ] || { echo "--from-dir 不是目录: $FROM" >&2; exit 2; }
   if [ "$(cd "$FROM" && pwd)" = "$(cd "$DIST/gui" && pwd)" ]; then
     # --from-dir 就是 $DIST/gui：产物已在位，直接用，既不拷贝也不许重建
     # （2026-12-15 干跑实锤：之前这里清空 FROM 后又落到下面的 else，
@@ -159,9 +160,14 @@ if [ -n "$FROM" ]; then
   else
     # CI（gui-build.yml）已经构建好三平台产物：拷进来直接上传，字节与 CI 一致
     echo "使用预构建产物：${FROM}"
+    copied=0
     for f in "$FROM"/*; do
-      case "$f" in *.zip|*.tar.gz|*.exe) cp "$f" "$DIST/gui"/ ;; esac
+      case "$f" in
+        *.zip|*.tar.gz|*.exe) cp "$f" "$DIST/gui"/ && copied=$((copied + 1)) ;;
+      esac
     done
+    # 0 个拷贝不能静默继续：会把 $DIST/gui 里的旧产物（或空目录）当成预构建产物上传
+    [ "$copied" -gt 0 ] || { echo "--from-dir ${FROM} 里没有 zip/tar.gz/exe 产物：拒绝继续（检查 CI 产物路径）" >&2; exit 2; }
     ls "$DIST/gui" | sed 's|^|  |'
     build_gui=0
   fi

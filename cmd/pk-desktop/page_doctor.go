@@ -39,7 +39,7 @@ func (g *gui) pageDoctor(c *ui.Context) {
 		}
 		tl := g.table("issues")
 		tl.Key = func(i int) any { return rows[i][1] + rows[i][2] }
-		ui.Row(c).FillWidth().Gap(8).Children(func() {
+		ui.Row(c).FillWidth().Gap(8).Padding(0, spaceSM).Children(func() {
 			ui.Text(c, g.t("级别", "Severity")).TextColor(c.Theme().TextMuted).Width(80)
 			ui.Text(c, g.t("代码", "Code")).TextColor(c.Theme().TextMuted).Width(220)
 			ui.Text(c, g.t("说明", "Message")).TextColor(c.Theme().TextMuted)

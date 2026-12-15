@@ -696,6 +696,41 @@ func TestAcceptance_GUI12_PrefsSchemaForwardCompat(t *testing.T) {
 	}
 }
 
+// TestGUINarrowStatusBadges：560 宽下状态列要容得下最长的合法徽标组合
+// （默认 + weak + npm x.y.z）。min 宽不足时徽标会溢出列、压到「路径」上（2026-12-15 审查）。
+func TestGUINarrowStatusBadges(t *testing.T) {
+	g, _ := testGUI(t)
+	// 造出最长组合：node 同时是默认版本、校验 weak、且带伴生 npm 版本
+	g.tools.Tools[0].Verified = "weak"
+	g.tools.Tools[0].NPM = &struct {
+		Version  string `json:"version"`
+		Replaced string `json:"replaced"`
+	}{Version: "11.21.2"}
+	narrow := ui.NewTester(g.view, 560, 820)
+	for i := 0; i < 3; i++ {
+		narrow.Frame()
+		narrow.Advance(200 * time.Millisecond)
+	}
+	col, ok := narrow.Find("状态")
+	if !ok {
+		t.Fatalf("窄窗下找不到「状态」列头：%v", narrow.Texts())
+	}
+	last, ok := narrow.Find("npm 11.21.2")
+	if !ok {
+		t.Fatalf("窄窗下找不到 npm 徽标：%v", narrow.Texts())
+	}
+	pathH, ok := narrow.Find("路径")
+	if !ok {
+		t.Fatalf("窄窗下找不到「路径」列头：%v", narrow.Texts())
+	}
+	if right := last.X + last.W; right > col.X+col.W {
+		t.Fatalf("npm 徽标右缘 %.0f 越过状态列右缘 %.0f（列宽 %.0f）", right, col.X+col.W, col.W)
+	}
+	if right := last.X + last.W; right > pathH.X {
+		t.Fatalf("npm 徽标右缘 %.0f 压到路径列（x=%.0f）", right, pathH.X)
+	}
+}
+
 func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }

@@ -2748,7 +2748,7 @@ present 逐行渲染）、upgrade 的 `Skipped` 4（`UpgradeItem.Skipped` 是 `-
 （doctor nil 台账崩溃、GC 删除路径校验与删后重指、升级失败不再印机器串、`--fix` 的 chmod 只认 pk 自己的备份名、
 门禁补牙：bench 缺列判 FAIL / sync-versions 取不到标记即 die / langcheck 默认三目录），没有命令面与 `--json` 契约变更。
 **GUI 1.0.0**（tag `gui-v1.0.0`，5 产物 + 签名）：正式 1.0；H4 五项人工只有一轮、且是用户口述（2026-12-07，**当时用的 GUI 版本没记**），
-所以它**不等于** `gui-v1.0.0` 产物的验证 —— 该产物上只复核了 #1/#4（见 `docs/verify-manual.md` 记录段）；Linux 桌面仍未做人工一轮（`docs/gui.md` 的限制声明保留）。
+所以它**不等于** `gui-v1.0.0` 产物的验证 —— `gui-v1.0.0` 发布产物上的 #1/#4 复核**尚未做**（待补日期到 `docs/verify-manual.md` 记录段）；Linux 桌面仍未做人工一轮（`docs/gui.md` 的限制声明保留）。
 
 发布链路（照 `docs/publishing.md`）：
 `make check` 14 项 → `make release`（6 平台）→ `sign-release.sh`（sshsig）→ `release-gitee.sh` → `make github-release`

@@ -73,6 +73,9 @@ func writeFakeLedger(t *testing.T, root, tool, version string) {
 // TestAcceptance_SEC_BackupLooseWarn：老机器上残留的 0644 备份要被 doctor 抓出来，
 // 并给可直接执行的 chmod；收紧后不再报（改代码只管新备份，残留靠这条兜）。
 func TestAcceptance_SEC_BackupLooseWarn(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("ENV_BACKUP_LOOSE 依赖 POSIX 权限，Windows 上 doctor 不查（os.Stat 恒报 0666）")
+	}
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
@@ -110,16 +113,19 @@ func TestAcceptance_SEC_BackupLooseWarn(t *testing.T) {
 // TestIsPkBackupPath：--fix 只认 pk 自己的 4 个备份名字，别的一律不碰。
 // 反向验证：把这个函数改成 `return true`，下面的反例用例立即变红。
 func TestIsPkBackupPath(t *testing.T) {
-	// isPkBackupPath 在 windows 上恒返回 false（POSIX 权限在 Windows 无意义，chmod 是空操作），
-	// 这条断言只适用于非 windows；Windows 是一等平台，本地 go test 不能必红。
-	if runtime.GOOS == "windows" {
-		t.Skip("isPkBackupPath 在 windows 上恒 false（cmd_doctor.go），备份名断言不适用")
-	}
+	// isPkBackupPath 在 windows 上恒返回 false（POSIX 权限在 Windows 无意义，chmod 是空操作）。
+	// 正例按平台取期望值、反例两平台都跑：把它改成 `return true` 时 windows 上的正例（期望 false）也会变红，
+	// 不会在 Windows 白丢回归断言。
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
 	t.Setenv("SHELL", "/bin/zsh")
-	if !isPkBackupPath(filepath.Join(home, ".npmrc.pk.bak")) {
+	got := isPkBackupPath(filepath.Join(home, ".npmrc.pk.bak"))
+	if runtime.GOOS == "windows" {
+		if got {
+			t.Fatal("windows 上 isPkBackupPath 应恒为 false（chmod 是空操作）")
+		}
+	} else if !got {
 		t.Fatal("~/.npmrc.pk.bak 是 pk 的备份名字，应认")
 	}
 	for _, bad := range []string{
@@ -138,6 +144,9 @@ func TestIsPkBackupPath(t *testing.T) {
 // TestAcceptance_SEC_BackupLooseSymlinkSkipped：候选路径是符号链接时不报也不改权限。
 // chmod 会跟着链走到链那头的文件，那是别人的文件，不属于「pk 写下的备份」。
 func TestAcceptance_SEC_BackupLooseSymlinkSkipped(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("软链权限断言依赖 POSIX 语义（Windows 上 doctor 不查备份权限）")
+	}
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
