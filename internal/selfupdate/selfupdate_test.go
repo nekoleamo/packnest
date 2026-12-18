@@ -83,12 +83,18 @@ func (r *release) signFor(t *testing.T, priv ed25519.PrivateKey, goos, goarch st
 // serve 起一个只提供这一份发布的假源（路径与真实 release 一致）。
 func (r *release) serve(t *testing.T) *httptest.Server {
 	t.Helper()
+	return r.serveFor(t, runtime.GOOS, runtime.GOARCH)
+}
+
+// serveFor 按指定平台提供产物（跨平台用例不需要 runtime.GOOS 一致）。
+func (r *release) serveFor(t *testing.T, goos, goarch string) *httptest.Server {
+	t.Helper()
 	mux := http.NewServeMux()
 	mux.HandleFunc("/scripts/latest", func(w http.ResponseWriter, _ *http.Request) {
 		fmt.Fprint(w, r.ver+"\n")
 	})
 	dir := "/v" + r.ver + "/"
-	mux.HandleFunc(dir+artifactName(r.ver, runtime.GOOS, runtime.GOARCH), func(w http.ResponseWriter, _ *http.Request) {
+	mux.HandleFunc(dir+artifactName(r.ver, goos, goarch), func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write(r.arch)
 	})
 	mux.HandleFunc(dir+"checksums.txt", func(w http.ResponseWriter, _ *http.Request) {
@@ -278,37 +284,63 @@ func TestReplaceCompanionBranches(t *testing.T) {
 }
 
 // TestApplyForceSameVersionCompanionRetry：current 与 latest 同版（v 前缀 / 1.2 vs 1.2.0 两种写法）时，
-// `--force` 要能绕过提前返回并补齐/替换旧 pk-mcp。
+// `--force` 要能绕过提前返回并补齐/替换旧 pk-mcp；windows/zip 伴生路径也显式覆盖。
 func TestApplyForceSameVersionCompanionRetry(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("归档夹具固定 tar.gz + pk-mcp（无 .exe）")
-	}
-	for _, tc := range []struct{ name, current, ver string }{
-		{"v-prefix", "v9.9.9", "9.9.9"},
-		{"short-semver", "1.2", "1.2.0"},
+	for _, tc := range []struct{ name, current, ver, goos, goarch string }{
+		{"v-prefix", "v9.9.9", "9.9.9", runtime.GOOS, runtime.GOARCH},
+		{"short-semver", "1.2", "1.2.0", runtime.GOOS, runtime.GOARCH},
+		{"windows-zip", "9.9.9", "9.9.9", "windows", "amd64"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			e := newEnv(t, tc.current)
-			body := []byte("#!/bin/sh\necho packnest " + tc.ver + "\n")
-			mcp := []byte("#!/bin/sh\necho pk-mcp " + tc.ver + "\n")
-			rel := &release{ver: tc.ver, arch: tarGzFiles(t, map[string][]byte{"packnest": body, "pk-mcp": mcp})}
-			rel.sign(t, e.priv)
-			srv := rel.serve(t)
-			defer srv.Close()
-			oldMcp := filepath.Join(filepath.Dir(e.exe), "pk-mcp")
-			if err := os.WriteFile(oldMcp, []byte("old pk-mcp"), 0o755); err != nil {
-				t.Fatal(err)
+			var arch []byte
+			var exePath, mcpPath string
+			if tc.goos == "windows" {
+				arch = zipOfTwo(t, "packnest.exe", []byte("MZ fake exe "+tc.ver), "pk-mcp.exe", []byte("MZ fake pk-mcp "+tc.ver))
+				binDir := filepath.Join(t.TempDir(), "packnest", "bin")
+				if err := os.MkdirAll(binDir, 0o755); err != nil {
+					t.Fatal(err)
+				}
+				exePath = filepath.Join(binDir, "pk.exe")
+				mcpPath = filepath.Join(binDir, "pk-mcp.exe")
+				if err := os.WriteFile(exePath, []byte("old exe"), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(mcpPath, []byte("old mcp"), 0o755); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				body := []byte("#!/bin/sh\necho packnest " + tc.ver + "\n")
+				mcp := []byte("#!/bin/sh\necho pk-mcp " + tc.ver + "\n")
+				arch = tarGzFiles(t, map[string][]byte{"packnest": body, "pk-mcp": mcp})
+				exePath = e.exe
+				mcpPath = filepath.Join(filepath.Dir(e.exe), "pk-mcp")
+				if err := os.WriteFile(mcpPath, []byte("old mcp"), 0o755); err != nil {
+					t.Fatal(err)
+				}
 			}
-			info, err := ApplyForce(context.Background(), e.with(t, srv))
+			rel := &release{ver: tc.ver, arch: arch}
+			rel.signFor(t, e.priv, tc.goos, tc.goarch)
+			srv := rel.serveFor(t, tc.goos, tc.goarch)
+			defer srv.Close()
+			opt := e.with(t, srv)
+			opt.Exe = exePath
+			opt.GOOS, opt.GOARCH = tc.goos, tc.goarch
+			opt.Current = tc.current
+			info, err := ApplyForce(context.Background(), opt)
 			if err != nil {
 				t.Fatalf("ApplyForce: %v", err)
 			}
 			if !info.Applied || info.DirURL == "" || info.ArchiveURL == "" {
 				t.Fatalf("应已应用且 URL 非空: %+v", info)
 			}
-			got, err := os.ReadFile(oldMcp)
-			if err != nil || !strings.Contains(string(got), "pk-mcp "+tc.ver) {
+			got, err := os.ReadFile(mcpPath)
+			if err != nil || !strings.Contains(string(got), tc.ver) {
 				t.Fatalf("pk-mcp 没被替换: %q %v", got, err)
+			}
+			self, err := os.ReadFile(exePath)
+			if err != nil || !strings.Contains(string(self), tc.ver) {
+				t.Fatalf("pk 没被替换: %q %v", self, err)
 			}
 		})
 	}
@@ -860,6 +892,29 @@ func zipOf(t *testing.T, name string, body []byte) []byte {
 	}
 	if _, err := w.Write(body); err != nil {
 		t.Fatal(err)
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+// zipOfTwo 造含两个文件的 zip（packnest.exe + pk-mcp.exe）。
+func zipOfTwo(t *testing.T, n1 string, b1 []byte, n2 string, b2 []byte) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	for _, f := range []struct {
+		name string
+		body []byte
+	}{{n1, b1}, {n2, b2}} {
+		w, err := zw.Create(f.name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.Write(f.body); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if err := zw.Close(); err != nil {
 		t.Fatal(err)
