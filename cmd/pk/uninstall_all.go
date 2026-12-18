@@ -159,9 +159,9 @@ func (a *app) printUninstallResult(removed []string, ch install.InstallChannel, 
 	fmt.Fprintln(a.out, tr("已清理：shim 目录、shell rc 里的托管块、Windows 用户 Path 里的 packnest 目录", "cleaned: shim dir, managed blocks in shell rc, packnest dirs in the Windows user Path"))
 	if selfHandled {
 		if goos() == "windows" {
-			fmt.Fprintln(a.out, tr("\npk 已安排删除：关掉所有窗口后约 3 秒，安装目录里的 pk.exe / packnest.exe 会被删掉（目录空了再一并移除）。", "\npk scheduled its own removal: about 3 seconds after every window closes, pk.exe / packnest.exe are deleted (the empty dir goes too)."))
+			fmt.Fprintln(a.out, tr("\npk 已安排删除：关掉所有窗口后约 3 秒，安装目录里的 pk.exe / packnest.exe / pk-mcp.exe 会被删掉（目录空了再一并移除）。", "\npk scheduled its own removal: about 3 seconds after every window closes, pk.exe / packnest.exe / pk-mcp.exe are deleted (the empty dir goes too)."))
 		} else {
-			fmt.Fprintln(a.out, tr("\npk 二进制已经删掉了（同目录下的 pk / packnest 也一并清理）。", "\nthe pk binary has been deleted (pk / packnest in the same dir too)."))
+			fmt.Fprintln(a.out, tr("\npk 二进制已经删掉了（同目录下的 pk / packnest / pk-mcp 也一并清理）。", "\nthe pk binary has been deleted (pk / packnest / pk-mcp in the same dir too)."))
 		}
 	} else {
 		fmt.Fprintf(a.out, tr("\n最后一步 —— 删掉 pk 自己（检测到 %s 渠道）：\n  %s\n", "\nlast step - remove pk itself (installed via %s):\n  %s\n"), ch.Name, hintOf(ch))

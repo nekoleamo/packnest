@@ -107,6 +107,21 @@ for arch in ("amd64", "arm64"):
         z.write(os.path.join(work, "pk-mcp.exe"), "pk-mcp.exe")
 PY
 }
+# 老版本归档（v1.10.0 前）：只有 packnest，没有 pk-mcp（测安装脚本向后兼容）
+make_artifacts_old() {
+  printf '#!/bin/sh\necho "packnest %s"\n' "$VERSION" > "$WORK/packnest"
+  chmod +x "$WORK/packnest"
+  printf 'fake packnest.exe %s\n' "$VERSION" > "$WORK/packnest.exe"
+  tar -czf "$VDIR/packnest_${VERSION}_${OS}_${ARCH}.tar.gz" -C "$WORK" packnest
+  "$PY" - "$WORK" "$VDIR" "$VERSION" <<'PY'
+import os, sys, zipfile
+work, vdir, ver = sys.argv[1], sys.argv[2], sys.argv[3]
+for arch in ("amd64", "arm64"):
+    name = os.path.join(vdir, f"packnest_{ver}_windows_{arch}.zip")
+    with zipfile.ZipFile(name, "w", zipfile.ZIP_STORED) as z:
+        z.write(os.path.join(work, "packnest.exe"), "packnest.exe")
+PY
+}
 make_artifacts
 
 # GUI 产物（R-GUI-1）：mac 是 .app.zip，里面必须有 packnest.app
@@ -293,6 +308,12 @@ if [ "$WANT_SH" = "1" ]; then
   c=$(run_sh skip --skip-verify)
   expect_exit "--skip-verify 放行被改产物" 0 "$c"
   expect_in "--skip-verify：不做校验" "$WORK/sh.skip.log" "装好了" "sha256 校验失败"
+
+  make_artifacts_old
+  make_checksums
+  c=$(run_sh legacy)
+  expect_exit "旧归档（无 pk-mcp）兼容安装" 0 "$c"
+  if [ -x "$WORK/bin-sh-legacy/pk" ] && [ ! -e "$WORK/bin-sh-legacy/pk-mcp" ]; then ok "旧归档：pk 照常落地、不造 pk-mcp"; else bad "旧归档兼容安装不对"; fi
 fi
 
 # ─────────────────────────── install-gui.sh（GUI，mac arm64）
@@ -432,6 +453,13 @@ if [ "$WANT_PS1" = "1" ]; then
   c=$(run_ps skip -SkipVerify)
   expect_in "-SkipVerify：照装不校验" "$WORK/ps.skip.log" "Installed:" "SHA256 mismatch"
   if [ "$ON_WINDOWS" = "1" ]; then expect_exit "-SkipVerify 放行被改产物" 0 "$c"; fi
+
+  make_artifacts_old
+  make_checksums
+  c=$(run_ps legacy)
+  expect_in "旧归档（无 pk-mcp）兼容：哈希通过" "$WORK/ps.legacy.log" "verify: sha256 OK"
+  if [ -f "$WORK/bin-ps-legacy/pk.exe" ] && [ ! -f "$WORK/bin-ps-legacy/pk-mcp.exe" ]; then ok "旧归档：pk.exe 落地、不造 pk-mcp.exe"; else bad "旧归档兼容安装不对"; fi
+  if [ "$ON_WINDOWS" = "1" ]; then expect_exit "旧归档正常安装" 0 "$c"; fi
 fi
 
 say ""

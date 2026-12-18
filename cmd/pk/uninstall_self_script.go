@@ -15,7 +15,7 @@ func selfRemoveScript(dir, batPath string) string {
 		`del /f /q "%DIR%\packnest.exe" >nul 2>&1` + "\r\n" +
 		`del /f /q "%DIR%\pk-mcp.exe" >nul 2>&1` + "\r\n" +
 		`rd "%DIR%" >nul 2>&1` + "\r\n" +
-		`if exist "%DIR%\pk.exe" (echo [%DATE% %TIME%] FAILED %DIR% >> "` + logFile + `") else (echo [%DATE% %TIME%] REMOVED %DIR% >> "` + logFile + `")` + "\r\n" +
+		`if exist "%DIR%\pk.exe" (echo [%DATE% %TIME%] FAILED %DIR% >> "` + logFile + `") else if exist "%DIR%\packnest.exe" (echo [%DATE% %TIME%] FAILED %DIR% >> "` + logFile + `") else if exist "%DIR%\pk-mcp.exe" (echo [%DATE% %TIME%] FAILED %DIR% >> "` + logFile + `") else (echo [%DATE% %TIME%] REMOVED %DIR% >> "` + logFile + `")` + "\r\n" +
 		// 脚本自己也要清掉（%~f0 是自身完整路径）
 		`del /f /q "%~f0" >nul 2>&1` + "\r\n" +
 		"endlocal\r\n"

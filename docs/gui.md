@@ -38,7 +38,7 @@ macOS 只发 arm64（Apple Silicon）；Intel Mac 需要自己 `make gui-app`（
 > `1.0.1`（2026-12-15 发的当前版）产物上的 #1/#4 复核（起窗口读到 CLI 版本 / 单实例）**尚未做**：本轮走
 > 「先发产物与清单、事后补人工」（2026-12-15 拍板），自动化部分（构建 / 签名 / 双源上传 / 线上核对）已全绿；
 > `1.0.0` 产物上的同一项也仍未补。
-> Linux 的现状是"**能构建、能测、没人工看过**"：五份产物由 `make gui-cross` 与 CI 交叉编译产出；
+> Linux 的现状是"**能构建、能测、没人工看过**"：五份产物中 **4 份 Windows/Linux 产物由 `make gui-cross` / CI 交叉编译，macOS `.app.zip` 由 `build-macos.sh` 原生构建**；
 > **结构断言只在 `make gui-test` 里跑**（对同配置新编译的产物，`cmd/pk-desktop/acceptance_test.go`），
 > CI 只交叉编译并上传 artifact、不跑断言 —— 断言对象不是 CI 产出的那批字节。
 > 原生界面用 `ui.Tester` 无窗口跑全量验收（`make gui-test`），但**没有 Linux 桌面真机**跑

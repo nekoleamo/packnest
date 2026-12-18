@@ -191,7 +191,7 @@ func apply(ctx context.Context, opt Option, force bool) (Info, error) {
 		return info, coded.New(CodeSumMismatch, artifact, wantSum, gotSum)
 	}
 
-	// 解压：发布包就是"一个 packnest 可执行文件"（tar.gz 单文件 / zip 单文件）
+	// 解压：归档含 packnest 与 pk-mcp 两个二进制（tar.gz/zip 多文件）
 	extractDir := filepath.Join(tmp, "unpacked")
 	if err := os.MkdirAll(extractDir, 0o755); err != nil {
 		return info, coded.Wrap(err, CodeTempDir)
@@ -212,11 +212,11 @@ func apply(ctx context.Context, opt Option, force bool) (Info, error) {
 	if err != nil {
 		return info, coded.Wrap(err, CodeExtractLayout, binName)
 	}
-	// v1.10.0 起归档同时带 pk-mcp（MCP server）：同目录存在/应安装时一并换新。
-	if err := replaceCompanion(extractDir, filepath.Dir(opt.Exe), opt.GOOS, "pk-mcp"); err != nil {
+	// v1.10.0 起归档同时带 pk-mcp（MCP server）：先换 pk 自身，再换同目录伴生二进制。
+	if err := replaceSelf(opt.Exe, newBin, opt.GOOS); err != nil {
 		return info, err
 	}
-	if err := replaceSelf(opt.Exe, newBin, opt.GOOS); err != nil {
+	if err := replaceCompanion(extractDir, filepath.Dir(opt.Exe), opt.GOOS, "pk-mcp"); err != nil {
 		return info, err
 	}
 	info.Applied = true
@@ -224,7 +224,8 @@ func apply(ctx context.Context, opt Option, force bool) (Info, error) {
 	return info, nil
 }
 
-// CleanupOld 清掉上次 Windows 替换留下的 `<exe>.old*`（进程启动时调用，失败无妨）。
+// CleanupOld 清掉上次替换留下的 `<exe>.old*` 与 `pk-mcp.old*` / `pk-mcp.exe.old*` 残留
+// （Windows 替换/伴生更新都会留 .old；进程启动时调用，失败无妨）。
 func CleanupOld(exe, goos string) {
 	if exe == "" || goos != "windows" {
 		return
@@ -236,8 +237,12 @@ func CleanupOld(exe, goos string) {
 	}
 	base := filepath.Base(exe)
 	for _, e := range entries {
-		if !e.IsDir() && strings.HasPrefix(e.Name(), base+".old") {
-			_ = os.Remove(filepath.Join(dir, e.Name()))
+		if e.IsDir() {
+			continue
+		}
+		name := e.Name()
+		if strings.HasPrefix(name, base+".old") || strings.HasPrefix(name, "pk-mcp.old") || strings.HasPrefix(name, "pk-mcp.exe.old") {
+			_ = os.Remove(filepath.Join(dir, name))
 		}
 	}
 }
@@ -423,8 +428,11 @@ func replaceCompanion(extractDir, dir, goos, base string) error {
 		name += ".exe"
 	}
 	src, err := findBin(extractDir, name)
-	if err != nil {
+	if errors.Is(err, os.ErrNotExist) {
 		return nil
+	}
+	if err != nil {
+		return coded.Wrap(err, CodeExtractLayout, name)
 	}
 	dst := filepath.Join(dir, name)
 	tmp := dst + ".new." + randomSuffix()
@@ -528,7 +536,7 @@ func findBin(root, name string) (string, error) {
 		return "", err
 	}
 	if found == "" {
-		return "", errors.New("not found: " + name)
+		return "", fmt.Errorf("%w: %s", os.ErrNotExist, name)
 	}
 	return found, nil
 }

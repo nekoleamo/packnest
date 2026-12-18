@@ -41,7 +41,6 @@ type release struct {
 	noSum    bool // 清单里故意不写本产物的哈希
 	mismatch bool // 清单里的哈希与实际产物不符
 	badSig   bool // 签名与内置公钥不匹配
-	noBin    bool // 归档里没有 packnest（考察解压布局失败分支）
 }
 
 // newRelease 造一份合法发布（默认 tar.gz + 单个 packnest）。
@@ -217,6 +216,9 @@ func TestApplyReplacesSelf(t *testing.T) {
 
 // TestApplyReplacesPkMcpCompanion：v1.10.0 归档含 pk-mcp 时，自更新同目录伴生二进制一起换新。
 func TestApplyReplacesPkMcpCompanion(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("归档夹具固定 tar.gz + pk-mcp（无 .exe）；Windows 路径由 TestReplaceCompanionBranches 覆盖")
+	}
 	e := newEnv(t, "1.7.0")
 	body := []byte("#!/bin/sh\necho packnest 9.9.9\n")
 	mcp := []byte("#!/bin/sh\necho pk-mcp 9.9.9\n")
@@ -514,7 +516,7 @@ func findBinMissing(t *testing.T) error {
 	return err
 }
 
-// TestCleanupOld：清掉 `<exe>.old*`（Windows 的替换残留）。
+// TestCleanupOld：清掉 `<exe>.old*` 与 pk-mcp 伴生更新的 .old 残留（Windows）。
 func TestCleanupOld(t *testing.T) {
 	dir := t.TempDir()
 	exe := filepath.Join(dir, "pk")
@@ -527,6 +529,17 @@ func TestCleanupOld(t *testing.T) {
 	if runtime.GOOS != "windows" {
 		if _, err := os.Stat(filepath.Join(dir, "pk.old.1")); err != nil {
 			t.Fatal("非 Windows 上不该删 .old 文件")
+		}
+	}
+	for _, name := range []string{"pk-mcp.old.1", "pk-mcp.exe.old.2"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	CleanupOld(exe, "windows")
+	for _, name := range []string{"pk.old.1", "pk-mcp.old.1", "pk-mcp.exe.old.2"} {
+		if _, err := os.Stat(filepath.Join(dir, name)); err == nil {
+			t.Fatalf("CleanupOld 没清掉 %s", name)
 		}
 	}
 	_ = errors.New("keep import")

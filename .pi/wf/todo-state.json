@@ -893,11 +893,25 @@
     "status": "fixed",
     "verified_by": "human"
   },
+  "cmd/pk/uninstall_all.go|用户文案与实现不符": {
+    "file": "cmd/pk/uninstall_all.go",
+    "first_seen": "2026-12-18 20:34",
+    "rule": "用户文案与实现不符",
+    "sev": "low"
+  },
+  "cmd/pk/uninstall_self_script.go|状态判定只覆盖部分删除目标": {
+    "file": "cmd/pk/uninstall_self_script.go",
+    "first_seen": "2026-12-18 20:34",
+    "rule": "状态判定只覆盖部分删除目标",
+    "sev": "medium"
+  },
   "docs/agents.md|文档与冻结契约不一致（字段漏报）": {
     "file": "docs/agents.md",
     "first_seen": "2026-12-18 19:31",
     "rule": "文档与冻结契约不一致（字段漏报）",
-    "sev": "low"
+    "sev": "low",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-18 19:31"
   },
   "docs/cli.md|inconsistent Go version across two outpu": {
     "closed_at": "2026-12-15 04:36",
@@ -972,7 +986,9 @@
     "file": "docs/en/gui.md",
     "first_seen": "2026-12-18 19:51",
     "rule": "文档与实现不符：产物来源归属错误",
-    "sev": "low"
+    "sev": "low",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-18 19:51"
   },
   "docs/en/gui.md|文档声称 1.0.0 做过五项人工验证，与自己引用的记录矛盾": {
     "closed_at": "2026-12-15 04:33",
@@ -1065,6 +1081,12 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "human"
+  },
+  "docs/gui.md|文档中英不一致且与实现不符": {
+    "file": "docs/gui.md",
+    "first_seen": "2026-12-18 20:34",
+    "rule": "文档中英不一致且与实现不符",
+    "sev": "medium"
   },
   "docs/gui.md|文档把结构断言归到 CI 产物，实际断言跑在等价新编译产物上": {
     "closed_at": "2026-12-15 04:36",
@@ -1552,6 +1574,42 @@
     "status": "fixed",
     "verified_by": "human"
   },
+  "internal/selfupdate/selfupdate.go|升级步骤顺序导致部分成功状态": {
+    "file": "internal/selfupdate/selfupdate.go",
+    "first_seen": "2026-12-18 20:34",
+    "rule": "升级步骤顺序导致部分成功状态",
+    "sev": "low"
+  },
+  "internal/selfupdate/selfupdate.go|残留文件无清理路径": {
+    "file": "internal/selfupdate/selfupdate.go",
+    "first_seen": "2026-12-18 20:34",
+    "rule": "残留文件无清理路径",
+    "sev": "medium"
+  },
+  "internal/selfupdate/selfupdate.go|注释与实现不符（事实性陈述过时）": {
+    "file": "internal/selfupdate/selfupdate.go",
+    "first_seen": "2026-12-18 20:34",
+    "rule": "注释与实现不符（事实性陈述过时）",
+    "sev": "low"
+  },
+  "internal/selfupdate/selfupdate.go|错误归并：遍历错误被当作“无伴生文件”静默跳过": {
+    "file": "internal/selfupdate/selfupdate.go",
+    "first_seen": "2026-12-18 20:34",
+    "rule": "错误归并：遍历错误被当作“无伴生文件”静默跳过",
+    "sev": "low"
+  },
+  "internal/selfupdate/selfupdate_test.go|unused_code": {
+    "file": "internal/selfupdate/selfupdate_test.go",
+    "first_seen": "2026-12-18 20:34",
+    "rule": "unused_code",
+    "sev": "low"
+  },
+  "internal/selfupdate/selfupdate_test.go|测试平台可移植性：写死 tar.gz 与 pk-mcp 命名": {
+    "file": "internal/selfupdate/selfupdate_test.go",
+    "first_seen": "2026-12-18 20:34",
+    "rule": "测试平台可移植性：写死 tar.gz 与 pk-mcp 命名",
+    "sev": "low"
+  },
   "packaging/scoop/packnest.json|checkver 正则未锚定，会被同仓库 gui-v* tag 抢走（本次发布让": {
     "closed_at": "2026-12-15 04:33",
     "evidence": "human:本轮修：checkver 正则改 (?:^|[^-])\\bv([\\d.]+)",
@@ -1639,7 +1697,9 @@
     "file": "scripts/release-gui.sh",
     "first_seen": "2026-12-18 19:51",
     "rule": "守卫与注释承诺不符：残件仍被放行",
-    "sev": "low"
+    "sev": "low",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-18 19:51"
   },
   "scripts/release-gui.sh|守卫与注释承诺不符：部分产物集仍被放行": {
     "file": "scripts/release-gui.sh",
@@ -1653,7 +1713,9 @@
     "file": "scripts/release-gui.sh",
     "first_seen": "2026-12-18 19:51",
     "rule": "完整性门禁可被空文件绕过",
-    "sev": "medium"
+    "sev": "medium",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-18 19:51"
   },
   "scripts/release-gui.sh|边界未校验：--from-dir 无效时静默复用旧产物": {
     "file": "scripts/release-gui.sh",
@@ -1670,6 +1732,12 @@
     "sev": "low",
     "weak_streak": 1,
     "weak_streak_at": "2026-12-15 05:54"
+  },
+  "scripts/test-installers.sh|新兼容分支缺对应用例": {
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-18 20:34",
+    "rule": "新兼容分支缺对应用例",
+    "sev": "low"
   },
   "scripts/verify-release.sh|--gui 分支缺少 scripts/latest-gui 一致性校验": {
     "closed_at": "2026-12-15 04:15",

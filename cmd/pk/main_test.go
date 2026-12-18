@@ -1347,6 +1347,7 @@ func TestSelfRemoveScript(t *testing.T) {
 		`del /f /q "%DIR%\packnest.exe"`,
 		`del /f /q "%DIR%\pk-mcp.exe"`,
 		`rd "%DIR%"`,
+		`else if exist "%DIR%\pk-mcp.exe" (`,
 		`packnest-self-remove.log`,
 		`del /f /q "%~f0"`,
 	} {
