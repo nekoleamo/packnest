@@ -47,6 +47,7 @@ class Packnest < Formula
 
   def install
     bin.install "packnest"
+    bin.install "pk-mcp"
     bin.install_symlink "packnest" => "pk"
   end
 
@@ -75,7 +76,7 @@ cat > packaging/scoop/packnest.json <<JSON
       "hash": "$(sha "packnest_${VER}_windows_arm64.zip")"
     }
   },
-  "bin": [["packnest.exe", "pk"], "packnest.exe"],
+  "bin": [["packnest.exe", "pk"], "packnest.exe", ["pk-mcp.exe", "pk-mcp"]],
   "checkver": { "url": "https://gitee.com/$REPO/releases", "regex": "(?:^|[^-])\\\\bv([\\\\d.]+)" },
   "autoupdate": {
     "architecture": {

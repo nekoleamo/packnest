@@ -133,6 +133,13 @@ make verify-release                                     # 远端有 .sig 就一�
   这里之所以安全，是因为本机还是同一批产物、字节一致 —— "线上已存在"就等于"已经是正确的字节"。
   反过来，腾完**别**再跑 `make release`：重建会换掉 sha256，而旧附件仍挂在 release 上，线上就对不上了。
 
+## 四点五、归档内容（v1.10.0 起）
+
+每个平台的 `packnest_<ver>_<os>_<arch>.{tar.gz,zip}` 同时包含 `packnest`（`pk` 别名）与 `pk-mcp`
+（零依赖 MCP stdio server）：`install.sh` / `install.ps1` 把两者装进同一目录，brew formula 与 scoop
+清单也安装 `pk-mcp`；`pk upgrade --self` 会把同目录的 `pk-mcp` 一并换新，`pk uninstall --all --self`
+一并清理。checksums.txt 仍只列归档与 provenance/sbom，不单独出 pk-mcp 附件。
+
 ## 五、Homebrew tap / Scoop bucket
 
 - 模板：`packaging/brew/packnest.rb`、`packaging/scoop/packnest.json`（由 `scripts/gen-manifests.sh` 从

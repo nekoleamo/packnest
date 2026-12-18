@@ -280,6 +280,24 @@ make site       # render the website into site/dist/ (version injected from the 
 make npm-dry    # build the npm packages and validate manifests (no publish, no credentials)
 ```
 
+## Agent integration
+
+Agents (pi / Claude / Cursor, etc.) can use pk out of the box: start with [docs/en/agents.md](docs/en/agents.md)
+(the agent-facing guide for the 10 commands, exit codes 0/1/2/3/4/5, `--json` field table, install NDJSON
+grouped by `tool`, and four common tasks; Chinese: [docs/agents.md](docs/agents.md)).
+The repo ships an Agent Skills–standard skill at [`.agents/skills/pk/SKILL.md`](.agents/skills/pk/SKILL.md)
+(mirrored to `~/.agents/skills/pk/`), discovered by pi and other hosts from ancestor directories.
+
+For MCP, use `pk-mcp` (shipped with release archives and install scripts since v1.10.0; build from
+`cmd/pk-mcp` otherwise): a dependency-free stdio JSON-RPC server exposing the same 10 commands as
+`pk_install` / `pk_uninstall` / `pk_use` / `pk_list` / `pk_which` / `pk_mirror` / `pk_doctor` /
+`pk_env` / `pk_gc` / `pk_upgrade`, driving `pk --json` in a subprocess (same contract as the GUI).
+
+```bash
+pi mcp add pk -- "$(command -v pk-mcp)"   # or: go build -o bin/pk-mcp ./cmd/pk-mcp
+sh scripts/mcp-smoke.sh   # offline protocol smoke in this repo
+```
+
 ## Documentation
 
 | Document | Contents |
@@ -287,6 +305,7 @@ make npm-dry    # build the npm packages and validate manifests (no publish, no 
 | [docs/en/cli.md](docs/en/cli.md) | **CLI reference** — all ten commands with examples |
 | [docs/en/troubleshooting.md](docs/en/troubleshooting.md) | Troubleshooting, including coexistence with proto/nvm/mise |
 | [docs/json-schema.md](docs/json-schema.md) | The `--json` v1 contract (fields and issue codes) |
+| [docs/en/agents.md](docs/en/agents.md) | **Agent integration guide**: 10 commands, exit codes, NDJSON grouping, MCP |
 | [docs/cli.md](docs/cli.md) | The Chinese manual (more narrative detail) |
 | [docs/progress.md](docs/progress.md) | Milestone progress, per-round deliveries and pitfalls |
 

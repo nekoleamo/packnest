@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// removeSelf 在 unix 上直接 unlink 正在运行的二进制（合法），并删掉同目录的 packnest 别名。
+// removeSelf 在 unix 上直接 unlink 正在运行的二进制，并删掉同目录的 packnest 别名与 pk-mcp。
 func removeSelf(exe, goos string) (bool, string) {
 	if exe == "" {
 		return false, tr("拿不到自身路径", "cannot determine own path")
@@ -16,7 +16,7 @@ func removeSelf(exe, goos string) (bool, string) {
 	dir := filepath.Dir(exe)
 	removed := make([]string, 0, 3)
 	seen := map[string]bool{}
-	for _, name := range []string{filepath.Base(exe), "pk", "packnest"} {
+	for _, name := range []string{filepath.Base(exe), "pk", "packnest", "pk-mcp"} {
 		p := filepath.Join(dir, name)
 		if seen[p] {
 			continue

@@ -122,4 +122,5 @@ pk gc --keep 2 --json       # 每个工具保留最新 2 个版本，其余零�
 仓库自带 `cmd/pk-mcp`（零第三方依赖的 stdio JSON-RPC MCP server）：把 10 个命令直接映射成
 `pk_install` / `pk_uninstall` / `pk_use` / `pk_list` / `pk_which` / `pk_mirror` / `pk_doctor` /
 `pk_env` / `pk_gc` / `pk_upgrade` 十个 tool，内部仍是子进程调用 `pk --json`，行为与 CLI、GUI 同构。
+v1.10.0 起发布归档与安装脚本会同时装好 `pk-mcp`（与 `pk` 同目录），`pk upgrade --self` 一并换新。
 不确定直接用 shell 还是 MCP 时，两者语义完全一致，按宿主环境选即可。

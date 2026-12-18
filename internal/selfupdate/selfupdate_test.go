@@ -103,14 +103,22 @@ func (r *release) serve(t *testing.T) *httptest.Server {
 
 func tarGz(t *testing.T, name string, body []byte) []byte {
 	t.Helper()
+	return tarGzFiles(t, map[string][]byte{name: body})
+}
+
+// tarGzFiles 造多文件 tar.gz（packnest + pk-mcp 伴生二进制）。
+func tarGzFiles(t *testing.T, files map[string][]byte) []byte {
+	t.Helper()
 	var buf bytes.Buffer
 	gz := gzip.NewWriter(&buf)
 	tw := tar.NewWriter(gz)
-	if err := tw.WriteHeader(&tar.Header{Name: name, Mode: 0o755, Size: int64(len(body)), Typeflag: tar.TypeReg}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := tw.Write(body); err != nil {
-		t.Fatal(err)
+	for name, body := range files {
+		if err := tw.WriteHeader(&tar.Header{Name: name, Mode: 0o755, Size: int64(len(body)), Typeflag: tar.TypeReg}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tw.Write(body); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if err := tw.Close(); err != nil {
 		t.Fatal(err)
@@ -204,6 +212,66 @@ func TestApplyReplacesSelf(t *testing.T) {
 	}
 	if info2.Applied || info2.UpdateAvailable {
 		t.Fatalf("已是最新时不该再替换: %+v", info2)
+	}
+}
+
+// TestApplyReplacesPkMcpCompanion：v1.10.0 归档含 pk-mcp 时，自更新同目录伴生二进制一起换新。
+func TestApplyReplacesPkMcpCompanion(t *testing.T) {
+	e := newEnv(t, "1.7.0")
+	body := []byte("#!/bin/sh\necho packnest 9.9.9\n")
+	mcp := []byte("#!/bin/sh\necho pk-mcp 9.9.9\n")
+	rel := &release{ver: "9.9.9", arch: tarGzFiles(t, map[string][]byte{"packnest": body, "pk-mcp": mcp})}
+	rel.sign(t, e.priv)
+	srv := rel.serve(t)
+	defer srv.Close()
+	oldMcp := filepath.Join(filepath.Dir(e.exe), "pk-mcp")
+	if err := os.WriteFile(oldMcp, []byte("old pk-mcp"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	info, err := Apply(context.Background(), e.with(t, srv))
+	if err != nil {
+		t.Fatalf("Apply: %v", err)
+	}
+	if !info.Applied {
+		t.Fatalf("应已应用升级: %+v", info)
+	}
+	got, err := os.ReadFile(oldMcp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(got), "pk-mcp 9.9.9") {
+		t.Fatalf("pk-mcp 没被换新: %q", got)
+	}
+	self, _ := os.ReadFile(e.exe)
+	if !strings.Contains(string(self), "packnest 9.9.9") {
+		t.Fatalf("自身没被换新: %q", self)
+	}
+}
+
+// TestReplaceCompanionBranches：伴生二进制安装的边界——老归档没有它时 no-op、目标不存在时新建、
+// 目录不可用时报错；补齐 replaceCompanion 的分支覆盖。
+func TestReplaceCompanionBranches(t *testing.T) {
+	extract := t.TempDir()
+	// ① 归档里没有 pk-mcp：直接跳过
+	dstDir := t.TempDir()
+	if err := replaceCompanion(extract, dstDir, "linux", "pk-mcp"); err != nil {
+		t.Fatalf("no companion in archive should be no-op: %v", err)
+	}
+	// ② 目标不存在 + windows 命名（.exe）：新建
+	if err := os.WriteFile(filepath.Join(extract, "pk-mcp.exe"), []byte("new mcp"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := replaceCompanion(extract, dstDir, "windows", "pk-mcp"); err != nil {
+		t.Fatalf("install new companion: %v", err)
+	}
+	got, err := os.ReadFile(filepath.Join(dstDir, "pk-mcp.exe"))
+	if err != nil || string(got) != "new mcp" {
+		t.Fatalf("companion not installed: %q %v", got, err)
+	}
+	// ③ 目标目录不存在：写临时文件失败→报错
+	badDir := filepath.Join(t.TempDir(), "missing", "dir")
+	if err := replaceCompanion(extract, badDir, "windows", "pk-mcp"); err == nil {
+		t.Fatal("missing target dir should error")
 	}
 }
 

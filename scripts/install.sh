@@ -179,6 +179,8 @@ tar -xzf "$tmp/pk.tar.gz" -C "$tmp"
 mkdir -p "$DIR"
 install -m 0755 "$tmp/packnest" "$DIR/packnest"
 ln -sf "$DIR/packnest" "$DIR/pk"
+# v1.10.0 起归档同时带 pk-mcp（MCP server）；老版本归档没有它，保持向后兼容
+[ ! -f "$tmp/pk-mcp" ] || install -m 0755 "$tmp/pk-mcp" "$DIR/pk-mcp"
 
 # 记一笔"自己是怎么装的"，`pk uninstall --all` 才能精确告诉你/替你删掉哪个文件
 ROOT="${PK_ROOT:-$HOME/.packnest}"

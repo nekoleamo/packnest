@@ -307,14 +307,13 @@ agent（pi / Claude / Cursor 等）零门槛使用 pk：先读 [docs/agents.md](
 仓库内置 Agent Skills 标准位置的技能 [`.agents/skills/pk/SKILL.md`](.agents/skills/pk/SKILL.md)
 （本机 `~/.agents/skills/pk/` 同步一份），pi 等宿主可从工作目录祖先递归发现。
 
-需要 MCP 时用 `cmd/pk-mcp`：零第三方依赖的 stdio JSON-RPC server，把 10 个命令直接映射成
+需要 MCP 时用 `pk-mcp`：v1.10.0 起随发布归档与安装脚本安装（与 `pk` 同目录；也可从本仓库 `cmd/pk-mcp` 构建）。它是零第三方依赖的 stdio JSON-RPC server，把 10 个命令直接映射成
 `pk_install` / `pk_uninstall` / `pk_use` / `pk_list` / `pk_which` / `pk_mirror` / `pk_doctor` /
 `pk_env` / `pk_gc` / `pk_upgrade` 十个 tool，内部子进程调 `pk --json`（与 GUI 同构）。
 
 ```bash
-go build -o bin/pk-mcp ./cmd/pk-mcp
-pi mcp add pk -- "$PWD/bin/pk-mcp"
-sh scripts/mcp-smoke.sh   # 离线协议冒烟（initialize / tools/list / tools/call）
+pi mcp add pk -- "$(command -v pk-mcp)"   # 或 go build -o bin/pk-mcp ./cmd/pk-mcp
+sh scripts/mcp-smoke.sh   # 源码仓库离线协议冒烟（initialize / tools/list / tools/call）
 ```
 
 ## 文档

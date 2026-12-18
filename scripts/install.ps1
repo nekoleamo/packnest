@@ -255,6 +255,9 @@ try {
   Copy-Item $final (Join-Path $Dir 'packnest.exe') -Force
   # pk 与 packnest 指向同一个二进制（Windows 没有可靠的 symlink，直接复制一份）
   Copy-Item (Join-Path $Dir 'packnest.exe') (Join-Path $Dir 'pk.exe') -Force
+  # v1.10.0 起归档同时带 pk-mcp.exe（MCP server）；老版本归档没有它（向后兼容）
+  $mcp = Join-Path $extract 'pk-mcp.exe'
+  if (Test-Path $mcp) { Copy-Item $mcp (Join-Path $Dir 'pk-mcp.exe') -Force }
 
   # record how pk itself was installed (used by `pk uninstall --all --self`)
   try {

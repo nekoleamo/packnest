@@ -125,4 +125,5 @@ pk gc --keep 2 --json       # keep the latest 2 versions per tool and reclaim th
 This repo ships `cmd/pk-mcp`, a dependency-free stdio JSON-RPC MCP server that maps the 10 commands
 directly to 10 tools (`pk_install` / `pk_uninstall` / `pk_use` / `pk_list` / `pk_which` / `pk_mirror` /
 `pk_doctor` / `pk_env` / `pk_gc` / `pk_upgrade`). Internally it still spawns `pk --json`, so behavior is
-identical to the CLI and GUI. Pick whichever fits the host environment.
+identical to the CLI and GUI. Since v1.10.0 release archives and install scripts ship `pk-mcp` next to `pk`,
+and `pk upgrade --self` replaces both together. Pick whichever fits the host environment.

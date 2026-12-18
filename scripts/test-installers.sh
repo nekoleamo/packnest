@@ -92,7 +92,10 @@ make_artifacts() {
   printf '#!/bin/sh\necho "packnest %s"\n' "$VERSION" > "$WORK/packnest"
   chmod +x "$WORK/packnest"
   printf 'fake packnest.exe %s\n' "$VERSION" > "$WORK/packnest.exe"
-  tar -czf "$VDIR/packnest_${VERSION}_${OS}_${ARCH}.tar.gz" -C "$WORK" packnest
+  printf '#!/bin/sh\necho "pk-mcp %s"\n' "$VERSION" > "$WORK/pk-mcp"
+  chmod +x "$WORK/pk-mcp"
+  printf 'fake pk-mcp.exe %s\n' "$VERSION" > "$WORK/pk-mcp.exe"
+  tar -czf "$VDIR/packnest_${VERSION}_${OS}_${ARCH}.tar.gz" -C "$WORK" packnest pk-mcp
   # zip 用 python 造（CI 的 windows 镜像不保证有 zip 命令，python 反正要用）
   "$PY" - "$WORK" "$VDIR" "$VERSION" <<'PY'
 import os, sys, zipfile
@@ -101,6 +104,7 @@ for arch in ("amd64", "arm64"):
     name = os.path.join(vdir, f"packnest_{ver}_windows_{arch}.zip")
     with zipfile.ZipFile(name, "w", zipfile.ZIP_STORED) as z:
         z.write(os.path.join(work, "packnest.exe"), "packnest.exe")
+        z.write(os.path.join(work, "pk-mcp.exe"), "pk-mcp.exe")
 PY
 }
 make_artifacts
@@ -191,7 +195,7 @@ tamper_artifact() { # 产物被改（清单与签名仍是真的）→ 只能被
 }
 swap_artifact() { # 合法但内容不同：sha256 变了、解压仍然成功（--skip-verify 用例要的就是这个）
   printf 'extra\n' > "$WORK/extra.txt"
-  tar -czf "$VDIR/packnest_${VERSION}_${OS}_${ARCH}.tar.gz" -C "$WORK" packnest extra.txt
+  tar -czf "$VDIR/packnest_${VERSION}_${OS}_${ARCH}.tar.gz" -C "$WORK" packnest pk-mcp extra.txt
   "$PY" - "$WORK" "$VDIR" "$VERSION" <<'PY'
 import os, sys, zipfile
 work, vdir, ver = sys.argv[1], sys.argv[2], sys.argv[3]
@@ -199,6 +203,7 @@ for arch in ("amd64", "arm64"):
     name = os.path.join(vdir, f"packnest_{ver}_windows_{arch}.zip")
     with zipfile.ZipFile(name, "w", zipfile.ZIP_STORED) as z:
         z.write(os.path.join(work, "packnest.exe"), "packnest.exe")
+        z.write(os.path.join(work, "pk-mcp.exe"), "pk-mcp.exe")
         z.writestr("extra.txt", "extra\n")
 PY
 }
@@ -255,6 +260,7 @@ if [ "$WANT_SH" = "1" ]; then
   expect_in "正常安装：验签通过" "$WORK/sh.normal.log" "sshsig OK"
   expect_in "正常安装：哈希通过" "$WORK/sh.normal.log" "sha256 OK"
   if [ -x "$WORK/bin-sh-normal/pk" ]; then ok "正常安装：产物落到 --dir"; else bad "正常安装：--dir 里没有 pk"; fi
+  if [ -x "$WORK/bin-sh-normal/pk-mcp" ]; then ok "正常安装：pk-mcp 一并落地"; else bad "正常安装：--dir 里没有 pk-mcp"; fi
 
   restore
   tamper_artifact
@@ -395,6 +401,7 @@ if [ "$WANT_PS1" = "1" ]; then
     say "  · 跳过验签断言：本机没有 ssh-keygen（Windows 可选功能）"
   fi
   if [ -f "$WORK/bin-ps-normal/pk.exe" ]; then ok "正常安装：产物落到 -Dir"; else bad "正常安装：-Dir 里没有 pk.exe"; fi
+  if [ -f "$WORK/bin-ps-normal/pk-mcp.exe" ]; then ok "正常安装：pk-mcp.exe 一并落地"; else bad "正常安装：-Dir 里没有 pk-mcp.exe"; fi
   if [ "$ON_WINDOWS" = "1" ]; then expect_exit "正常安装" 0 "$c"; fi
 
   restore

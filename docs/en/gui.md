@@ -10,7 +10,7 @@
 ## 1. Download and install
 
 Artifacts live under a **separate tag** `gui-v<version>` (the GUI version is independent of the CLI version: the CLI may
-be `v1.9.3` while the GUI is `1.0.1`). Both hosts publish the same five platform artifacts (plus checksums.txt and its sshsig):
+be `v1.10.0` while the GUI is `1.0.1`). Both hosts publish the same five platform artifacts (plus checksums.txt and its sshsig):
 
 ```
 https://gitee.com/null_593_5354/packnest/releases/tag/gui-v<version>
@@ -35,8 +35,9 @@ The one-time Gatekeeper approval **has been verified** (2026-11-15, GUI 0.11.2 +
 > channel manifests first and backfills the manual item later (decided 2026-12-15), while everything
 > automated (build / signing / dual-host upload / live verification) is green. The same item is still
 > open for the 1.0.0 artifacts.
-> Linux stays "**builds, tests, but nobody has looked at it**": the five artifacts come from `make gui-cross`
-> and CI cross-compilation; **the structural assertions only run in `make gui-test`** (against freshly built
+> Linux stays "**builds, tests, but nobody has looked at it**": the five artifacts are **4 cross-compiled
+> binaries (Windows/Linux, `make gui-cross` / CI) plus 1 macOS `.app.zip` built natively by `build-macos.sh`**;
+> **the structural assertions only run in `make gui-test`** (against freshly built
 > artifacts of the same configuration, `cmd/pk-desktop/acceptance_test.go`) — CI only cross-compiles and uploads
 > the artifact, it runs no assertions, so the asserted bytes are not the CI-produced ones.
 > The native UI also runs the whole acceptance suite

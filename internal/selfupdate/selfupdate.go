@@ -212,6 +212,10 @@ func apply(ctx context.Context, opt Option, force bool) (Info, error) {
 	if err != nil {
 		return info, coded.Wrap(err, CodeExtractLayout, binName)
 	}
+	// v1.10.0 起归档同时带 pk-mcp（MCP server）：同目录存在/应安装时一并换新。
+	if err := replaceCompanion(extractDir, filepath.Dir(opt.Exe), opt.GOOS, "pk-mcp"); err != nil {
+		return info, err
+	}
 	if err := replaceSelf(opt.Exe, newBin, opt.GOOS); err != nil {
 		return info, err
 	}
@@ -407,6 +411,44 @@ func verifyReleaseSums(sumsPath, sigPath string, override []verify.SSHPublicKey)
 	}
 	if err := verify.VerifySSHSIG(msg, sig, keys); err != nil {
 		return coded.Wrap(err, CodeSignature)
+	}
+	return nil
+}
+
+// replaceCompanion 把归档里的伴生二进制（pk-mcp）安装/替换到 exe 同目录；
+// 老版本归档没有这个文件时直接跳过（保持向后兼容）。
+func replaceCompanion(extractDir, dir, goos, base string) error {
+	name := base
+	if goos == "windows" {
+		name += ".exe"
+	}
+	src, err := findBin(extractDir, name)
+	if err != nil {
+		return nil
+	}
+	dst := filepath.Join(dir, name)
+	tmp := dst + ".new." + randomSuffix()
+	if err := copyFile(src, tmp, 0o755); err != nil {
+		_ = os.Remove(tmp)
+		return coded.Wrap(err, CodeWriteNew, tmp)
+	}
+	if _, err := os.Stat(dst); err == nil {
+		old := dst + ".old." + randomSuffix()
+		if err := os.Rename(dst, old); err != nil {
+			_ = os.Remove(tmp)
+			return coded.Wrap(err, CodeReplace, dst)
+		}
+		if err := os.Rename(tmp, dst); err != nil {
+			_ = os.Rename(old, dst) // 还原旧版，不留半成品
+			_ = os.Remove(tmp)
+			return coded.Wrap(err, CodeReplace, dst)
+		}
+		_ = os.Remove(old)
+		return nil
+	}
+	if err := os.Rename(tmp, dst); err != nil {
+		_ = os.Remove(tmp)
+		return coded.Wrap(err, CodeReplace, dst)
 	}
 	return nil
 }

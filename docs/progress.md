@@ -2790,3 +2790,11 @@ H4 的 #1（起窗口读到 CLI 版本）与 #4（单实例）**没在 1.0.1 产
 - 新增 `docs/agents.md` / `docs/en/agents.md`（10 命令的 agent 视角口径、退出码 0/1/2/3/4/5 语义、`--json` 字段表、install NDJSON 按 `tool` 分组还原、四个常见任务），README 加「Agent 接入」一节；Agent Skills 标准位置 `.agents/skills/pk/SKILL.md`（本机 `~/.agents/skills/pk/` 同步一份）。验收 `TestAcceptance_AgentsDocCommands`（cmd/pk）断言两份文档覆盖全部 10 命令且不出现命令面之外的 pk 子命令。
 - 新增 `cmd/pk-mcp`：零第三方依赖的 stdio JSON-RPC 2.0 最小面（initialize / tools/list / tools/call），把 10 命令直映射成 10 个 tool，子进程调 `pk --json`（`PK_BIN` > PATH 定位，启动先 `pk --version --json` 握手）；NDJSON 事件逐条转 progress notification，末尾聚合 result，退出码 3/4/5 透传为 tool 错误。`tools/loc-budgets.txt` 登记 `cmd/pk-mcp` 上限 800（实测 800）；`make cross` 同时交叉编译 6 平台 pk-mcp；`make accept` 纳入 `./cmd/pk` 验收。
 - 新增 `scripts/mcp-smoke.sh`：printf 管道喂 initialize → tools/list → tools/call(pk_list)，jq 断言 shape / serverInfo 版本 / 10 tools / 结果。本机已 `pi mcp add pk -- bin/pk-mcp`，`pi mcp list` 显示 connected（10 tools）；`--json` 契约与 `docs/json-schema.md` 未改。
+
+## v1.10.0 发版准备（2026-12-18，候选）
+
+- **Agent 接入**：新增 `docs/agents.md` / `docs/en/agents.md`（10 命令口径、退出码 0-5、`--json` 字段表、NDJSON 按 `tool` 分组）与 `.agents/skills/pk/SKILL.md`，README/README.en 加「Agent 接入 / Agent integration」。
+- **pk-mcp 纳入 CLI 发布**：从 v1.10.0 起每个平台归档同时含 `packnest`（`pk` 别名）与 `pk-mcp`；`install.sh` / `install.ps1` 同目录安装，brew formula 与 scoop 清单同样安装；`pk upgrade --self` 把同目录 `pk-mcp` 一并换新，`pk uninstall --all --self` 一并清理。`pk-mcp` 零第三方依赖（手写 JSON-RPC），10 命令直映射 10 tool。
+- **版本指针**：`scripts/latest` 1.9.3 → 1.10.0；`docs/gui.md` / `docs/en/gui.md` 的 CLI 版本示例同步（GUI 保持 1.0.1，无源码变化不重发）。
+- **发版前置修复**：`release-gui.sh` 五份产物门禁改非空校验并拒绝同版多余残件；`docs/en/gui.md` 产物来源口径与 `cmd/pk-desktop/README.md` 对齐。
+- 实际 tag / push / 六渠道上传仍按 `docs/publishing.md` 由人工执行；本机验证：`make check`、`make accept`、`make sync`、`scripts/test-installers.sh`、`wf-release-check.py`。

@@ -207,12 +207,14 @@ release:
 		out="$(CURDIR)/$(DIST)/v$(VERSION)"; \
 		if [ "$$os" = "windows" ]; then \
 			CGO_ENABLED=0 GOOS=$$os GOARCH=$$arch go build -trimpath -buildvcs=false -ldflags "$(LDFLAGS)" -o $$stage/packnest.exe ./cmd/pk || exit 1; \
-			touch -t $(SOURCE_DATE) $$stage/packnest.exe; \
-			(cd $$stage && rm -f "$$out/packnest_$(VERSION)_$${os}_$${arch}.zip" && zip -q -X -o "$$out/packnest_$(VERSION)_$${os}_$${arch}.zip" packnest.exe); \
+			CGO_ENABLED=0 GOOS=$$os GOARCH=$$arch go build -trimpath -buildvcs=false -ldflags "$(LDFLAGS)" -o $$stage/pk-mcp.exe ./cmd/pk-mcp || exit 1; \
+			touch -t $(SOURCE_DATE) $$stage/packnest.exe $$stage/pk-mcp.exe; \
+			(cd $$stage && rm -f "$$out/packnest_$(VERSION)_$${os}_$${arch}.zip" && zip -q -X -o "$$out/packnest_$(VERSION)_$${os}_$${arch}.zip" packnest.exe pk-mcp.exe); \
 		else \
 			CGO_ENABLED=0 GOOS=$$os GOARCH=$$arch go build -trimpath -buildvcs=false -ldflags "$(LDFLAGS)" -o $$stage/packnest ./cmd/pk || exit 1; \
-			touch -t $(SOURCE_DATE) $$stage/packnest; \
-			(tar -cf - -C $$stage packnest | gzip -n > "$$out/packnest_$(VERSION)_$${os}_$${arch}.tar.gz"); \
+			CGO_ENABLED=0 GOOS=$$os GOARCH=$$arch go build -trimpath -buildvcs=false -ldflags "$(LDFLAGS)" -o $$stage/pk-mcp ./cmd/pk-mcp || exit 1; \
+			touch -t $(SOURCE_DATE) $$stage/packnest $$stage/pk-mcp; \
+			(tar -cf - -C $$stage packnest pk-mcp | gzip -n > "$$out/packnest_$(VERSION)_$${os}_$${arch}.tar.gz"); \
 		fi; \
 	done
 	@$(MAKE) --no-print-directory provenance sbom

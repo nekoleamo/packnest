@@ -14,6 +14,12 @@
     "sev": "low",
     "status": "skipped"
   },
+  ".agents/skills/pk/SKILL.md|技能文档硬编码本机绝对路径，其他机器上不可用且误导 agent": {
+    "file": ".agents/skills/pk/SKILL.md",
+    "first_seen": "2026-12-18 19:31",
+    "rule": "技能文档硬编码本机绝对路径，其他机器上不可用且误导 agent",
+    "sev": "low"
+  },
   ".pi/wf/todo-meta.json|机器派生台账文件被误入库（违背其设计口径）": {
     "closed_at": "2026-12-15 14:11",
     "evidence": "commit:1bded627 —— .gitignore:55 加规则 + git rm --cached（工作树文件保留，harness 照旧读写）",
@@ -80,6 +86,12 @@
     "weak_streak": 1,
     "weak_streak_at": "2026-12-06 15:56"
   },
+  "cmd/pk-desktop/README.md|en_unsynced": {
+    "file": "cmd/pk-desktop/README.md",
+    "first_seen": "2026-12-18 19:51",
+    "rule": "en_unsynced",
+    "sev": "low"
+  },
   "cmd/pk-desktop/README.md|发版提交未同步版本号到同组件的用户文档": {
     "closed_at": "2026-12-15 04:33",
     "evidence": "human:cmd/pk-desktop/README.md 首行标题已写 1.0.0 = scripts/latest-gui，make sync 绿",
@@ -110,7 +122,9 @@
     "file": "cmd/pk-desktop/README.md",
     "first_seen": "2026-12-18 17:22",
     "rule": "文档内部数字矛盾",
-    "sev": "low"
+    "sev": "low",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-18 17:22"
   },
   "cmd/pk-desktop/README.md|文档版本号过期": {
     "closed_at": "2026-12-15 04:33",
@@ -716,6 +730,30 @@
     "weak_streak": 1,
     "weak_streak_at": "2026-12-05 15:06"
   },
+  "cmd/pk-mcp/main.go|MCP initialize 协议协商违反 spec（MUST 回退到自己支持的": {
+    "file": "cmd/pk-mcp/main.go",
+    "first_seen": "2026-12-18 19:31",
+    "rule": "MCP initialize 协议协商违反 spec（MUST 回退到自己支持的版本）",
+    "sev": "medium"
+  },
+  "cmd/pk-mcp/main.go|serve 串行 + notifications/cancelled 被忽略：长": {
+    "file": "cmd/pk-mcp/main.go",
+    "first_seen": "2026-12-18 19:31",
+    "rule": "serve 串行 + notifications/cancelled 被忽略：长 install 期间 ping 无响应、取消完全失效",
+    "sev": "medium"
+  },
+  "cmd/pk-mcp/pk.go|客户端未提供 progressToken 时伪造 token 发送 unsoli": {
+    "file": "cmd/pk-mcp/pk.go",
+    "first_seen": "2026-12-18 19:31",
+    "rule": "客户端未提供 progressToken 时伪造 token 发送 unsolicited notifications/progress",
+    "sev": "medium"
+  },
+  "cmd/pk-mcp/tools.go|pk_mirror 未按 action 约束 profile，多余位置参数被 C": {
+    "file": "cmd/pk-mcp/tools.go",
+    "first_seen": "2026-12-18 19:31",
+    "rule": "pk_mirror 未按 action 约束 profile，多余位置参数被 CLI 静默吞掉",
+    "sev": "low"
+  },
   "cmd/pk/cmd_doctor.go|Windows 下 POSIX 权限检查产生永久误报": {
     "closed_at": "2026-12-15 04:33",
     "evidence": "human:备份权限检查有 goos() != \"windows\" 守卫（:145）",
@@ -855,6 +893,12 @@
     "status": "fixed",
     "verified_by": "human"
   },
+  "docs/agents.md|文档与冻结契约不一致（字段漏报）": {
+    "file": "docs/agents.md",
+    "first_seen": "2026-12-18 19:31",
+    "rule": "文档与冻结契约不一致（字段漏报）",
+    "sev": "low"
+  },
   "docs/cli.md|inconsistent Go version across two outpu": {
     "closed_at": "2026-12-15 04:36",
     "evidence": "human:cli.md 两处 go 版本统一 go1.27.4",
@@ -920,6 +964,14 @@
     "file": "docs/en/gui.md",
     "first_seen": "2026-12-18 17:22",
     "rule": "文档与实现不符：产物数量陈述过期",
+    "sev": "low",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-18 17:22"
+  },
+  "docs/en/gui.md|文档与实现不符：产物来源归属错误": {
+    "file": "docs/en/gui.md",
+    "first_seen": "2026-12-18 19:51",
+    "rule": "文档与实现不符：产物来源归属错误",
     "sev": "low"
   },
   "docs/en/gui.md|文档声称 1.0.0 做过五项人工验证，与自己引用的记录矛盾": {
@@ -1403,7 +1455,9 @@
     "file": "docs/verify-manual.md",
     "first_seen": "2026-12-18 17:22",
     "rule": "文档前置与待办目标版本不一致",
-    "sev": "low"
+    "sev": "low",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-18 17:22"
   },
   "docs/verify-manual.md|验证记录声称的核验项与所引证据不符": {
     "closed_at": "2026-12-15 04:36",
@@ -1543,6 +1597,12 @@
     "verify_head": "f90091a",
     "verify_why": "第 78 行仍是 \\\\b，会被非引号 heredoc 折叠成 \\b，而 JSON 会把 \\b 当成退格字符，导致匹配失效"
   },
+  "scripts/mcp-smoke.sh|注释与实现不符": {
+    "file": "scripts/mcp-smoke.sh",
+    "first_seen": "2026-12-18 19:31",
+    "rule": "注释与实现不符",
+    "sev": "low"
+  },
   "scripts/release-gui.sh|GUI 版本回退到 CLI 版本文件": {
     "closed_at": "2026-12-14 08:33",
     "evidence": "human:已修并提交 11b39b9：无 --version 时从 cmd/pk-desktop/main.go 的 guiVersion 派生；写 scripts/latest-gui 前校验一致，实测 --version 0.9.9 被拦（dry-run）",
@@ -1575,10 +1635,24 @@
     "weak_streak": 1,
     "weak_streak_at": "2026-12-15 14:25"
   },
+  "scripts/release-gui.sh|守卫与注释承诺不符：残件仍被放行": {
+    "file": "scripts/release-gui.sh",
+    "first_seen": "2026-12-18 19:51",
+    "rule": "守卫与注释承诺不符：残件仍被放行",
+    "sev": "low"
+  },
   "scripts/release-gui.sh|守卫与注释承诺不符：部分产物集仍被放行": {
     "file": "scripts/release-gui.sh",
     "first_seen": "2026-12-18 17:22",
     "rule": "守卫与注释承诺不符：部分产物集仍被放行",
+    "sev": "medium",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-18 17:22"
+  },
+  "scripts/release-gui.sh|完整性门禁可被空文件绕过": {
+    "file": "scripts/release-gui.sh",
+    "first_seen": "2026-12-18 19:51",
+    "rule": "完整性门禁可被空文件绕过",
     "sev": "medium"
   },
   "scripts/release-gui.sh|边界未校验：--from-dir 无效时静默复用旧产物": {

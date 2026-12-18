@@ -215,14 +215,21 @@ if [ "${build_gui}" = "1" ]; then
   done
 fi
 
-# ── 产物齐全门禁：五份必须都在 $DIST/gui（--from-dir 缺件或旧目录残件都不许上传）──
+# ── 产物齐全门禁：五份必须都在 $DIST/gui、非空，且不许有同版多余残件（都拒绝上传）──
 for f in \
   "packnest-desktop_${VER}_darwin_arm64.app.zip" \
   "packnest-desktop_${VER}_windows_amd64.zip" \
   "packnest-desktop_${VER}_windows_arm64.zip" \
   "packnest-desktop_${VER}_linux_amd64.tar.gz" \
   "packnest-desktop_${VER}_linux_arm64.tar.gz"; do
-  [ -f "$DIST/gui/$f" ] || { echo "GUI 产物不完整：缺少 $DIST/gui/${f}（五份必须齐全，拒绝上传部分产物）" >&2; exit 2; }
+  [ -s "$DIST/gui/$f" ] || { echo "GUI 产物不完整或为空：缺少或 0 字节 $DIST/gui/${f}（五份必须齐全，拒绝上传部分产物）" >&2; exit 2; }
+done
+for f in "$DIST/gui/packnest-desktop_${VER}_"*; do
+  [ -e "$f" ] || continue
+  case "$(basename "$f")" in
+    packnest-desktop_${VER}_darwin_arm64.app.zip|packnest-desktop_${VER}_windows_amd64.zip|packnest-desktop_${VER}_windows_arm64.zip|packnest-desktop_${VER}_linux_amd64.tar.gz|packnest-desktop_${VER}_linux_arm64.tar.gz) ;;
+    *) echo "GUI 产物目录有多余同版文件：${f}（只允许五份，拒绝上传残件）" >&2; exit 2 ;;
+  esac
 done
 
 # ── 校验清单 + 发布签名 ────────────────────────────────────────────────
