@@ -131,11 +131,14 @@ cross:
 	@for p in $(PLATFORMS); do \
 		os=$${p%/*}; arch=$${p#*/}; \
 		out=$(DIST)/packnest_$(VERSION)_$${os}_$${arch}; \
-		if [ "$$os" = "windows" ]; then out=$$out.exe; fi; \
+		mcp=$(DIST)/pk-mcp_$(VERSION)_$${os}_$${arch}; \
+		if [ "$$os" = "windows" ]; then out=$$out.exe; mcp=$$mcp.exe; fi; \
 		CGO_ENABLED=0 GOOS=$$os GOARCH=$$arch go build -trimpath -buildvcs=false -ldflags "$(LDFLAGS)" -o $$out ./cmd/pk || exit 1; \
+		CGO_ENABLED=0 GOOS=$$os GOARCH=$$arch go build -trimpath -buildvcs=false -ldflags "$(LDFLAGS)" -o $$mcp ./cmd/pk-mcp || exit 1; \
 		printf '  %-46s %s\n' "$$out" "$$(du -h $$out | cut -f1)"; \
+		printf '  %-46s %s\n' "$$mcp" "$$(du -h $$mcp | cut -f1)"; \
 	done
-	@echo "6 平台交叉编译通过（CGO 未泄漏）"
+	@echo "6 平台交叉编译通过（pk + pk-mcp，CGO 未泄漏）"
 
 # fuzz 五目标并行（各在自己的包目录），总时长 ≈ 单个 $(FUZZ_TIME)。
 # 失败要把子进程的退出码抬出来：POSIX `wait` 无参数总返回 0，所以用失败标记文件。
@@ -150,7 +153,7 @@ fuzz:
 	@echo "fuzz $(words $(FUZZ_TARGETS)) 个目标并行通过（各 $(FUZZ_TIME)）"
 
 accept:
-	CGO_ENABLED=0 go test -count=1 -run 'TestAcceptance_' -v ./acceptance/...
+	CGO_ENABLED=0 go test -count=1 -run 'TestAcceptance_' -v ./acceptance/... ./cmd/pk
 
 # 安装脚本集成测试（离线：临时目录当静态源 + 临时密钥签 checksums.txt）。
 # 不进 make check（要 ssh-keygen 与 python，且仓库外的人未必装了）；CI 用 script-test.yml 跑。

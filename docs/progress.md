@@ -2784,3 +2784,9 @@ present 逐行渲染）、upgrade 的 `Skipped` 4（`UpgradeItem.Skipped` 是 `-
 **没做的事**（口径已写进 `docs/gui.md` / `docs/en/gui.md` / `docs/verify-manual.md`）：
 H4 的 #1（起窗口读到 CLI 版本）与 #4（单实例）**没在 1.0.1 产物上人工复核**，#2/#3/#5 同理未在新版本重跑
 —— 本轮拍板"一条龙先发产物与清单，事后补记录"。补跑口径与待勾项见 `docs/verify-manual.md` 文首的 2026-12-15 记录条。
+
+## Agent 接入与 pk-mcp（2026-12-18）
+
+- 新增 `docs/agents.md` / `docs/en/agents.md`（10 命令的 agent 视角口径、退出码 0/1/2/3/4/5 语义、`--json` 字段表、install NDJSON 按 `tool` 分组还原、四个常见任务），README 加「Agent 接入」一节；Agent Skills 标准位置 `.agents/skills/pk/SKILL.md`（本机 `~/.agents/skills/pk/` 同步一份）。验收 `TestAcceptance_AgentsDocCommands`（cmd/pk）断言两份文档覆盖全部 10 命令且不出现命令面之外的 pk 子命令。
+- 新增 `cmd/pk-mcp`：零第三方依赖的 stdio JSON-RPC 2.0 最小面（initialize / tools/list / tools/call），把 10 命令直映射成 10 个 tool，子进程调 `pk --json`（`PK_BIN` > PATH 定位，启动先 `pk --version --json` 握手）；NDJSON 事件逐条转 progress notification，末尾聚合 result，退出码 3/4/5 透传为 tool 错误。`tools/loc-budgets.txt` 登记 `cmd/pk-mcp` 上限 800（实测 800）；`make cross` 同时交叉编译 6 平台 pk-mcp；`make accept` 纳入 `./cmd/pk` 验收。
+- 新增 `scripts/mcp-smoke.sh`：printf 管道喂 initialize → tools/list → tools/call(pk_list)，jq 断言 shape / serverInfo 版本 / 10 tools / 结果。本机已 `pi mcp add pk -- bin/pk-mcp`，`pi mcp list` 显示 connected（10 tools）；`--json` 契约与 `docs/json-schema.md` 未改。

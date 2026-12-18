@@ -299,6 +299,24 @@ make release    # 6 平台发布包 + provenance.json + sbom.cdx.json + checksum
 make npm-dry    # 只打 npm 包并校验 manifest（不发、不需要凭据）
 ```
 
+## Agent 接入
+
+agent（pi / Claude / Cursor 等）零门槛使用 pk：先读 [docs/agents.md](docs/agents.md)
+（10 命令的 agent 视角口径、退出码 0/1/2/3/4/5 语义、`--json` 字段表、install NDJSON 按 `tool` 分组还原、
+四个常见任务样例；英文版 [docs/en/agents.md](docs/en/agents.md)）。
+仓库内置 Agent Skills 标准位置的技能 [`.agents/skills/pk/SKILL.md`](.agents/skills/pk/SKILL.md)
+（本机 `~/.agents/skills/pk/` 同步一份），pi 等宿主可从工作目录祖先递归发现。
+
+需要 MCP 时用 `cmd/pk-mcp`：零第三方依赖的 stdio JSON-RPC server，把 10 个命令直接映射成
+`pk_install` / `pk_uninstall` / `pk_use` / `pk_list` / `pk_which` / `pk_mirror` / `pk_doctor` /
+`pk_env` / `pk_gc` / `pk_upgrade` 十个 tool，内部子进程调 `pk --json`（与 GUI 同构）。
+
+```bash
+go build -o bin/pk-mcp ./cmd/pk-mcp
+pi mcp add pk -- "$PWD/bin/pk-mcp"
+sh scripts/mcp-smoke.sh   # 离线协议冒烟（initialize / tools/list / tools/call）
+```
+
 ## 文档
 
 | 文档 | 内容 |
@@ -307,6 +325,7 @@ make npm-dry    # 只打 npm 包并校验 manifest（不发、不需要凭据）
 | [README.en.md](README.en.md) · [docs/en/](docs/en/README.md) | 英文版介绍与文档（CLI 参考、故障排查） |
 | [docs/progress.md](docs/progress.md) | 里程碑进度、每轮交付与踩过的坑 |
 | [docs/troubleshooting.md](docs/troubleshooting.md) | 故障排查（含与 proto/nvm/mise 共存） |
+| [docs/agents.md](docs/agents.md) | **Agent 接入**：agent 视角的 10 命令口径、退出码、NDJSON 分组与 MCP |
 | [docs/json-schema.md](docs/json-schema.md) | `--json` v1 契约（字段与问题码） |
 | [docs/publishing.md](docs/publishing.md) | 发布渠道（gitee / brew / scoop）、凭据、唯一发布者规则 |
 | [docs/verify-1.0.md](docs/verify-1.0.md) | 1.0 前实装验证记录（6 平台矩阵、发现的问题与修复） |
