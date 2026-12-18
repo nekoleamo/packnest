@@ -295,8 +295,10 @@ func TestApplyForceSameVersionCompanionRetry(t *testing.T) {
 			e := newEnv(t, tc.current)
 			var arch []byte
 			var exePath, mcpPath string
+			exeMarker, mcpMarker := "echo packnest "+tc.ver, "echo pk-mcp "+tc.ver
 			if tc.goos == "windows" {
-				arch = zipOfTwo(t, "packnest.exe", []byte("MZ fake exe "+tc.ver), "pk-mcp.exe", []byte("MZ fake pk-mcp "+tc.ver))
+				exeMarker, mcpMarker = "fake exe "+tc.ver, "fake pk-mcp "+tc.ver
+				arch = zipOfTwo(t, "packnest.exe", []byte("MZ "+exeMarker), "pk-mcp.exe", []byte("MZ "+mcpMarker))
 				binDir := filepath.Join(t.TempDir(), "packnest", "bin")
 				if err := os.MkdirAll(binDir, 0o755); err != nil {
 					t.Fatal(err)
@@ -310,8 +312,8 @@ func TestApplyForceSameVersionCompanionRetry(t *testing.T) {
 					t.Fatal(err)
 				}
 			} else {
-				body := []byte("#!/bin/sh\necho packnest " + tc.ver + "\n")
-				mcp := []byte("#!/bin/sh\necho pk-mcp " + tc.ver + "\n")
+				body := []byte("#!/bin/sh\n" + exeMarker + "\n")
+				mcp := []byte("#!/bin/sh\n" + mcpMarker + "\n")
 				arch = tarGzFiles(t, map[string][]byte{"packnest": body, "pk-mcp": mcp})
 				exePath = e.exe
 				mcpPath = filepath.Join(filepath.Dir(e.exe), "pk-mcp")
@@ -335,11 +337,11 @@ func TestApplyForceSameVersionCompanionRetry(t *testing.T) {
 				t.Fatalf("应已应用且 URL 非空: %+v", info)
 			}
 			got, err := os.ReadFile(mcpPath)
-			if err != nil || !strings.Contains(string(got), tc.ver) {
+			if err != nil || !strings.Contains(string(got), mcpMarker) {
 				t.Fatalf("pk-mcp 没被替换: %q %v", got, err)
 			}
 			self, err := os.ReadFile(exePath)
-			if err != nil || !strings.Contains(string(self), tc.ver) {
+			if err != nil || !strings.Contains(string(self), exeMarker) {
 				t.Fatalf("pk 没被替换: %q %v", self, err)
 			}
 		})
