@@ -277,6 +277,43 @@ func TestReplaceCompanionBranches(t *testing.T) {
 	}
 }
 
+// TestApplyForceSameVersionCompanionRetry：current 与 latest 同版（v 前缀 / 1.2 vs 1.2.0 两种写法）时，
+// `--force` 要能绕过提前返回并补齐/替换旧 pk-mcp。
+func TestApplyForceSameVersionCompanionRetry(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("归档夹具固定 tar.gz + pk-mcp（无 .exe）")
+	}
+	for _, tc := range []struct{ name, current, ver string }{
+		{"v-prefix", "v9.9.9", "9.9.9"},
+		{"short-semver", "1.2", "1.2.0"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			e := newEnv(t, tc.current)
+			body := []byte("#!/bin/sh\necho packnest " + tc.ver + "\n")
+			mcp := []byte("#!/bin/sh\necho pk-mcp " + tc.ver + "\n")
+			rel := &release{ver: tc.ver, arch: tarGzFiles(t, map[string][]byte{"packnest": body, "pk-mcp": mcp})}
+			rel.sign(t, e.priv)
+			srv := rel.serve(t)
+			defer srv.Close()
+			oldMcp := filepath.Join(filepath.Dir(e.exe), "pk-mcp")
+			if err := os.WriteFile(oldMcp, []byte("old pk-mcp"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			info, err := ApplyForce(context.Background(), e.with(t, srv))
+			if err != nil {
+				t.Fatalf("ApplyForce: %v", err)
+			}
+			if !info.Applied || info.DirURL == "" || info.ArchiveURL == "" {
+				t.Fatalf("应已应用且 URL 非空: %+v", info)
+			}
+			got, err := os.ReadFile(oldMcp)
+			if err != nil || !strings.Contains(string(got), "pk-mcp "+tc.ver) {
+				t.Fatalf("pk-mcp 没被替换: %q %v", got, err)
+			}
+		})
+	}
+}
+
 // TestApplyKeepsNewerLocal：本地比远端新（本地自编译）→ 不降级。
 func TestApplyKeepsNewerLocal(t *testing.T) {
 	e := newEnv(t, "10.0.0")
