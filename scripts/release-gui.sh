@@ -4,9 +4,9 @@
 #   sh scripts/release-gui.sh [--dry-run] [--version 0.11.1]   # --version 必须**完全等于** main.go 的 guiVersion
 #   sh scripts/release-gui.sh --prune-only --prune 3 [--dry-run]   # 只回收旧 gui-v*，不构建不上传
 #
-# 0.12 起界面是纯 Go 原生 UI（无 cgo、无 webview），**四份产物都在本机交叉编译**：
-# macOS 打 .app.zip，Windows/Linux 打裸二进制再 zip/tar.gz。CI 的 gui-build 只是冗余校验，
-# 不再是非跑不可的一环（旧版要 Windows/Linux 各自的 WebView 工具链，才必须借 CI）。
+# 0.12 起界面是纯 Go 原生 UI（无 cgo、无 webview），**五份产物都在本机构建**：
+# 4 份交叉编译（Windows/Linux 打裸二进制再 zip/tar.gz）+ 1 份 macOS 原生（.app.zip）。
+# CI 的 gui-build 只是冗余校验，不再是非跑不可的一环（旧版要 Windows/Linux 各自的 WebView 工具链，才必须借 CI）。
 #
 # 产物：dist/gui/packnest-desktop_<ver>_<os>_<arch>.{app.zip,zip,tar.gz}
 #
@@ -158,7 +158,7 @@ if [ -n "$FROM" ]; then
     echo "产物已在 $DIST/gui，跳过拷贝与构建"
     build_gui=0
   else
-    # CI（gui-build.yml）已经构建好三平台产物：拷进来直接上传，字节与 CI 一致
+    # CI（gui-build.yml）已经构建好五份产物：拷进来直接上传，字节与 CI 一致
     echo "使用预构建产物：${FROM}"
     copied=0
     for f in "$FROM"/*; do
@@ -214,6 +214,16 @@ if [ "${build_gui}" = "1" ]; then
     printf '  %-52s %s\n' "$(basename "$out")" "$(du -h "$out" | cut -f1)"
   done
 fi
+
+# ── 产物齐全门禁：五份必须都在 $DIST/gui（--from-dir 缺件或旧目录残件都不许上传）──
+for f in \
+  "packnest-desktop_${VER}_darwin_arm64.app.zip" \
+  "packnest-desktop_${VER}_windows_amd64.zip" \
+  "packnest-desktop_${VER}_windows_arm64.zip" \
+  "packnest-desktop_${VER}_linux_amd64.tar.gz" \
+  "packnest-desktop_${VER}_linux_arm64.tar.gz"; do
+  [ -f "$DIST/gui/$f" ] || { echo "GUI 产物不完整：缺少 $DIST/gui/${f}（五份必须齐全，拒绝上传部分产物）" >&2; exit 2; }
+done
 
 # ── 校验清单 + 发布签名 ────────────────────────────────────────────────
 # GUI 产物也要能被独立核对：下载 .app.zip 的人拿 checksums.txt 对 sha256，

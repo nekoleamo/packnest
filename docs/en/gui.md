@@ -10,7 +10,7 @@
 ## 1. Download and install
 
 Artifacts live under a **separate tag** `gui-v<version>` (the GUI version is independent of the CLI version: the CLI may
-be `v1.9.3` while the GUI is `1.0.1`). Both hosts publish the same three files:
+be `v1.9.3` while the GUI is `1.0.1`). Both hosts publish the same five platform artifacts (plus checksums.txt and its sshsig):
 
 ```
 https://gitee.com/null_593_5354/packnest/releases/tag/gui-v<version>

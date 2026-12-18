@@ -126,7 +126,7 @@ agent 只能静态核对 PE 头 `subsystem=2`。
 **前置**（每平台都从**发布产物**开始，不是本地 `make gui`）：
 
 ```bash
-sh scripts/verify-release.sh --gui --version 1.0.0   # 可自动：产物齐全 + 签名清单一致（本地 mac 即可跑）
+sh scripts/verify-release.sh --gui --version "$(cat scripts/latest-gui)"   # 可自动：产物齐全 + 签名清单一致（本地 mac 即可跑）
                                                      # 版本号必须用 --version 传，脚本不认位置参数（会报「未知参数」退 2）
 ```
 

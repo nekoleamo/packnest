@@ -31,13 +31,17 @@
     "file": ".pi/wf/todo-state.json",
     "first_seen": "2026-12-15 14:40",
     "rule": "duplicate counting",
-    "sev": "low"
+    "sev": "low",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-15 14:40"
   },
   ".pi/wf/todo-state.json|stale open entry": {
     "file": ".pi/wf/todo-state.json",
     "first_seen": "2026-12-15 14:40",
     "rule": "stale open entry",
-    "sev": "medium"
+    "sev": "medium",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-15 14:40"
   },
   "README.md|en_unsynced": {
     "closed_at": "2026-12-15 04:36",
@@ -101,6 +105,12 @@
     "verified_by": "human",
     "weak_streak": 1,
     "weak_streak_at": "2026-12-05 20:21"
+  },
+  "cmd/pk-desktop/README.md|文档内部数字矛盾": {
+    "file": "cmd/pk-desktop/README.md",
+    "first_seen": "2026-12-18 17:22",
+    "rule": "文档内部数字矛盾",
+    "sev": "low"
   },
   "cmd/pk-desktop/README.md|文档版本号过期": {
     "closed_at": "2026-12-15 04:33",
@@ -906,6 +916,12 @@
     "status": "fixed",
     "verified_by": "human"
   },
+  "docs/en/gui.md|文档与实现不符：产物数量陈述过期": {
+    "file": "docs/en/gui.md",
+    "first_seen": "2026-12-18 17:22",
+    "rule": "文档与实现不符：产物数量陈述过期",
+    "sev": "low"
+  },
   "docs/en/gui.md|文档声称 1.0.0 做过五项人工验证，与自己引用的记录矛盾": {
     "closed_at": "2026-12-15 04:33",
     "evidence": "human:中英两处已改写为「只有用户口述一轮、版本没记、不等于 1.0.0 产物验证」",
@@ -1383,6 +1399,12 @@
     "weak_streak": 1,
     "weak_streak_at": "2026-12-07 13:05"
   },
+  "docs/verify-manual.md|文档前置与待办目标版本不一致": {
+    "file": "docs/verify-manual.md",
+    "first_seen": "2026-12-18 17:22",
+    "rule": "文档前置与待办目标版本不一致",
+    "sev": "low"
+  },
   "docs/verify-manual.md|验证记录声称的核验项与所引证据不符": {
     "closed_at": "2026-12-15 04:36",
     "evidence": "human:本轮修：③ 明确 CI 只交叉编译、不跑断言，与 gui.md 口径一致",
@@ -1541,7 +1563,9 @@
     "file": "scripts/release-gui.sh",
     "first_seen": "2026-12-15 14:28",
     "rule": "cp_failure_silent_in_partial_copy",
-    "sev": "medium"
+    "sev": "medium",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-15 14:28"
   },
   "scripts/release-gui.sh|守卫不足以拒绝静默不完整发布": {
     "file": "scripts/release-gui.sh",
@@ -1550,6 +1574,12 @@
     "sev": "medium",
     "weak_streak": 1,
     "weak_streak_at": "2026-12-15 14:25"
+  },
+  "scripts/release-gui.sh|守卫与注释承诺不符：部分产物集仍被放行": {
+    "file": "scripts/release-gui.sh",
+    "first_seen": "2026-12-18 17:22",
+    "rule": "守卫与注释承诺不符：部分产物集仍被放行",
+    "sev": "medium"
   },
   "scripts/release-gui.sh|边界未校验：--from-dir 无效时静默复用旧产物": {
     "file": "scripts/release-gui.sh",

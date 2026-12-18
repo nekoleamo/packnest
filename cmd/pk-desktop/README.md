@@ -96,7 +96,7 @@ https://github.com/nekoleamo/packnest/releases/download/gui-v1.0.1/<文件名>
 | Windows（amd64 / arm64） | `packnest-desktop_<ver>_windows_{amd64,arm64}.zip` | 解压得到 `pk-desktop.exe`，双击即可（**不需要 WebView2**） |
 | Linux（amd64 / arm64） | `packnest-desktop_<ver>_linux_<arch>.tar.gz` | 解压得到 `pk-desktop`，运行即可（只要 GTK3；托盘见上） |
 
-四份产物由 CI 的 `gui-build.yml` 在**一个 macOS job 上交叉编译**（纯 Go、无 cgo），
+五份产物（4 份交叉编译 + 1 份 macOS 原生）由 CI 的 `gui-build.yml` 在一个 macOS job 上构建（纯 Go、无 cgo），
 发布时用 `release-gui.sh --from-dir` 上传，字节与 CI 完全一致。
 
 ## 退出与首帧（0.12.1/0.12.2 修过的两个坑，别再犯）
