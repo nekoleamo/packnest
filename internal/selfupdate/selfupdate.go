@@ -143,7 +143,10 @@ func apply(ctx context.Context, opt Option, force bool) (Info, error) {
 	if err != nil {
 		return Info{}, err
 	}
-	if !info.UpdateAvailable {
+	// 已是最新时不重复下载；但 --force 在“同版本半成功”（pk 已换新而伴生 pk-mcp
+	// 上次没换成功）时要绕过提前返回，否则重试无法补齐伴生二进制。
+	sameVer := strings.TrimPrefix(info.Current, "v") == strings.TrimPrefix(info.Latest, "v")
+	if !info.UpdateAvailable && !(force && sameVer) {
 		return info, nil
 	}
 	if !force && !selfInstallable(info.Channel) {
