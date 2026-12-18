@@ -123,10 +123,8 @@ func Check(ctx context.Context, opt Option) (Info, error) {
 
 	ch := install.DetectInstallChannel(opt.Exe, opt.GOOS)
 	info.Channel, info.ChannelHint = ch.Name, ch.Hint
-	if info.UpdateAvailable {
-		info.DirURL = releaseURL(src, latest)
-		info.ArchiveURL = info.DirURL + "/" + artifactName(latest, opt.GOOS, opt.GOARCH)
-	}
+	info.DirURL = releaseURL(src, latest)
+	info.ArchiveURL = info.DirURL + "/" + artifactName(latest, opt.GOOS, opt.GOARCH)
 	return info, nil
 }
 
@@ -145,7 +143,7 @@ func apply(ctx context.Context, opt Option, force bool) (Info, error) {
 	}
 	// 已是最新时不重复下载；但 --force 在“同版本半成功”（pk 已换新而伴生 pk-mcp
 	// 上次没换成功）时要绕过提前返回，否则重试无法补齐伴生二进制。
-	sameVer := strings.TrimPrefix(info.Current, "v") == strings.TrimPrefix(info.Latest, "v")
+	sameVer := sameVersion(info.Current, info.Latest)
 	if !info.UpdateAvailable && !(force && sameVer) {
 		return info, nil
 	}
@@ -590,6 +588,13 @@ func randomSuffix() string { return fmt.Sprintf("%d", time.Now().UnixNano()) }
 func validVersion(v string) bool {
 	_, err := spec.ParseVersion(strings.TrimPrefix(strings.TrimSpace(v), "v"))
 	return err == nil
+}
+
+// sameVersion 按 semver 语义判同版本（容忍 v 前缀/写法差异）；解析不了就不算同版。
+func sameVersion(a, b string) bool {
+	av, ae := spec.ParseVersion(a)
+	bv, be := spec.ParseVersion(b)
+	return ae == nil && be == nil && av.Equal(bv)
 }
 
 // newer 判断 latest 是否比 current 新（解析不了就不动，宁可少提示）。
