@@ -53,6 +53,20 @@ $arch = switch ($env:PROCESSOR_ARCHITECTURE) {
 # Two usual causes: Windows PowerShell 5.1 defaults to old TLS, and IWR goes through the
 # system proxy (which may reset long transfers to domestic hosts). So each attempt tries
 # WebClient-without-proxy first, then IWR, with a short backoff between rounds.
+# 系统 OpenSSH 的 ssh-keygen：不走任意 PATH（工作区同名 exe 可被劫持）——
+# Windows 优先 %SystemRoot%\System32\OpenSSH\ssh-keygen.exe，类 Unix 优先 /usr/bin/ssh-keygen，
+# PATH 仅作受控回退；找不到返回 $null。
+function Find-SshKeygen {
+  if ($env:SystemRoot) {
+    $p = Join-Path $env:SystemRoot 'System32\OpenSSH\ssh-keygen.exe'
+    if (Test-Path -LiteralPath $p) { return $p }
+  }
+  if (Test-Path -LiteralPath '/usr/bin/ssh-keygen') { return '/usr/bin/ssh-keygen' }
+  $c = Get-Command ssh-keygen -ErrorAction SilentlyContinue
+  if ($c) { return $c.Source }
+  return $null
+}
+
 function Download-File {
   param([string]$url, [string]$out, [int]$rounds = 3)
   try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 -bor [Net.SecurityProtocolType]::Tls11 } catch { }
@@ -191,37 +205,38 @@ try {
     } catch { $null }
     if ($null -eq $sums) { $sums = '' }
 
-    # (1) 签名：远端有 .sig、脚本内置公钥、且本机有 ssh-keygen（Win10 1809+ 可选功能）才验
+    # (1) 签名：默认 fail-closed —— 缺 .sig 或前提（ssh-keygen / 内置公钥）不满足就拒绝安装，
+    # 只有显式 -SkipVerify 才允许“只比 sha256”。
     $sigUrl = "$sumsUrl.sig"
     $sigTmp = Join-Path $tmp.FullName 'checksums.txt.sig'
     $haveSig = $false
     try { Download-File -url $sigUrl -out $sigTmp -rounds 1; $haveSig = $true } catch { $haveSig = $false }
-    if ($haveSig) {
-      $ssh = Get-Command ssh-keygen -ErrorAction SilentlyContinue
-      if ($ssh -and $AllowedSigners) {
-        $signersTmp = Join-Path $tmp.FullName 'allowed_signers'
-        $sumsFile = Join-Path $tmp.FullName 'checksums.txt'
-        Set-Content -Path $signersTmp -Value $AllowedSigners -NoNewline
-        Set-Content -Path $sumsFile -Value (($sums.TrimEnd()) + "`n") -NoNewline
-        # 待验数据必须走**文件重定向**，不能用 PowerShell 管道：管道会给最后一行再补一个换行，
-        # ssh-keygen 看到的字节就跟签名时不一致了 → 永远验不过（Windows CI 首跑就是这么全红的）。
-        $sigOut = Join-Path $tmp.FullName 'sig.out'
-        $sigErr = Join-Path $tmp.FullName 'sig.err'
-        $proc = Start-Process -FilePath $ssh.Source -NoNewWindow -Wait -PassThru `
-          -ArgumentList @('-Y', 'verify', '-f', $signersTmp, '-I', 'release@packnest.dev',
-            '-n', 'pk-release', '-s', $sigTmp) `
-          -RedirectStandardInput $sumsFile -RedirectStandardOutput $sigOut -RedirectStandardError $sigErr
-        if ($proc.ExitCode -ne 0) {
-          $detail = ((Get-Content $sigErr -Raw -ErrorAction SilentlyContinue) +
-            (Get-Content $sigOut -Raw -ErrorAction SilentlyContinue))
-          if ($detail) { $detail = $detail.Trim() }
-          throw "Signature verification failed for $sigUrl (artifact or checksums may be tampered with). $detail"
-        }
-        Write-Host '  verify: sshsig OK (release signature)'
-      } else {
-        Write-Host '  note: signature present but not verified (no ssh-keygen or no built-in key); sha256 only' -ForegroundColor Yellow
-      }
+    if (-not $haveSig) {
+      throw "Missing release signature $sigUrl (fail-closed; re-run with -SkipVerify only if you trust the source)."
     }
+    $ssh = Find-SshKeygen
+    if (-not $ssh -or -not $AllowedSigners) {
+      throw "Release signature $sigUrl present but cannot be verified (no ssh-keygen or no built-in key); fail-closed -- install the OpenSSH Client, or re-run with -SkipVerify only if you trust the source."
+    }
+    $signersTmp = Join-Path $tmp.FullName 'allowed_signers'
+    $sumsFile = Join-Path $tmp.FullName 'checksums.txt'
+    Set-Content -Path $signersTmp -Value $AllowedSigners -NoNewline
+    Set-Content -Path $sumsFile -Value (($sums.TrimEnd()) + "`n") -NoNewline
+    # 待验数据必须走**文件重定向**，不能用 PowerShell 管道：管道会给最后一行再补一个换行，
+    # ssh-keygen 看到的字节就跟签名时不一致了 → 永远验不过（Windows CI 首跑就是这么全红的）。
+    $sigOut = Join-Path $tmp.FullName 'sig.out'
+    $sigErr = Join-Path $tmp.FullName 'sig.err'
+    $proc = Start-Process -FilePath $ssh -NoNewWindow -Wait -PassThru `
+      -ArgumentList @('-Y', 'verify', '-f', $signersTmp, '-I', 'release@packnest.dev',
+        '-n', 'pk-release', '-s', $sigTmp) `
+      -RedirectStandardInput $sumsFile -RedirectStandardOutput $sigOut -RedirectStandardError $sigErr
+    if ($proc.ExitCode -ne 0) {
+      $detail = ((Get-Content $sigErr -Raw -ErrorAction SilentlyContinue) +
+        (Get-Content $sigOut -Raw -ErrorAction SilentlyContinue))
+      if ($detail) { $detail = $detail.Trim() }
+      throw "Signature verification failed for $sigUrl (artifact or checksums may be tampered with). $detail"
+    }
+    Write-Host '  verify: sshsig OK (release signature)'
 
     $want = $null
     foreach ($line in ($sums -split "`n")) {

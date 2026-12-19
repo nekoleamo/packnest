@@ -155,7 +155,7 @@ mkdir -p "$DIST/gui"
 build_gui=1
 if [ -n "$FROM" ]; then
   [ -d "$FROM" ] || { echo "--from-dir 不是目录: $FROM" >&2; exit 2; }
-  if [ "$(cd "$FROM" && pwd)" = "$(cd "$DIST/gui" && pwd)" ]; then
+  if [ "$(cd "$FROM" && pwd -P)" = "$(cd "$DIST/gui" && pwd -P)" ]; then
     # --from-dir 就是 $DIST/gui：产物已在位，直接用，既不拷贝也不许重建
     # （2026-12-15 干跑实锤：之前这里清空 FROM 后又落到下面的 else，
     # build_gui 被重置成 1，对着空目录重建还撞到 `zip error: Nothing to do`）
@@ -192,9 +192,10 @@ if [ "${build_gui}" = "1" ]; then
   ( cd cmd/pk-desktop && sh packaging/build-macos.sh "$VER" arm64 >/dev/null )
   # build-macos.sh 固定把 .app 写到仓库根的 dist/gui；DIST 指到别处（临时输出目录复现验证）
   # 时把它搬过去，否则下面的 "$DIST/gui/packnest.app" 根本不存在。
-  # 比较必须先规范化路径：DIST=./dist 或 dist/ 与 dist 是同一个目录，用原始字符串比会把
-  # 刚写出的 .app 当成“要去搬的” rm -rf 掉 然后 cp 已删源 → set -e 中止。
-  if [ -d dist/gui ] && [ "$(cd "$DIST/gui" && pwd)" != "$(cd dist/gui && pwd)" ]; then
+  # 比较必须先规范化**物理**路径（pwd -P）：DIST=./dist / dist/ / 符号链接别名都归一到同一目录；
+  # 用原始字符串比会把刚写出的 .app 当成“要去搬的” rm -rf 掉；cd 失败也不能当“不同目录”信号。
+  [ -d "$DIST/gui" ] || { echo "${DIST}/gui 不存在（build-macos.sh 没写出产物？）" >&2; exit 2; }
+  if [ -d dist/gui ] && [ "$(cd "$DIST/gui" && pwd -P)" != "$(cd dist/gui && pwd -P)" ]; then
     rm -rf "$app"
     cp -R dist/gui/packnest.app "$app" && rm -rf dist/gui/packnest.app
   fi

@@ -32,16 +32,15 @@ FAIL=0
 # 前置检查：缺什么就直接说清楚，别跑出"看起来通过"的假结果。
 # python 在 Windows 的 Git Bash 里通常只有 python.exe（没有 python3）：两条路径都认
 PY=$(command -v python3 || command -v python || true)
+MISSING=""
 for bin in curl tar ssh-keygen; do
-  command -v "$bin" >/dev/null 2>&1 || {
-    say "跳过：缺 ${bin}（签名一半测不了，不算通过）"
-    exit 0
-  }
+  command -v "$bin" >/dev/null 2>&1 || MISSING="$MISSING $bin"
 done
-[ -n "$PY" ] || {
-  say "跳过：缺 python（要它起本地 http.server 并造 zip）"
-  exit 0
-}
+[ -n "$PY" ] || MISSING="$MISSING python"
+if [ -n "$MISSING" ]; then
+  say "✘ 缺必需依赖:${MISSING}（验签与本地源都要它们；不再静默 exit 0 假绿）"
+  exit 1
+fi
 
 OS=$(uname -s | tr '[:upper:]' '[:lower:]')
 ARCH=$(uname -m)
@@ -288,12 +287,14 @@ if [ "$WANT_SH" = "1" ]; then
   expect_exit "产物被改" 4 "$c"
   # 清单签名仍然有效（改的是产物），所以这一条的日志里**会有** sshsig OK，只断言哈希失败
   expect_in "产物被改：报 sha256 且给建议" "$WORK/sh.tampered.log" "sha256 校验失败"
+  if [ ! -e "$WORK/bin-sh-tampered/pk" ]; then ok "产物被改：不留产物"; else bad "产物被改：失败却留下了产物"; fi
 
   restore
   tamper_manifest
   c=$(run_sh manifest)
   expect_exit "清单被改" 4 "$c"
   expect_in "清单被改：报签名失败" "$WORK/sh.manifest.log" "签名校验失败"
+  if [ ! -e "$WORK/bin-sh-manifest/pk" ]; then ok "清单被改：不留产物"; else bad "清单被改：失败却留下了产物"; fi
 
   restore
   tamper_sig
@@ -304,9 +305,12 @@ if [ "$WANT_SH" = "1" ]; then
   restore
   drop_sig
   c=$(run_sh nosig)
-  expect_exit "缺 .sig" 0 "$c"
-  expect_in "缺 .sig：提示后继续" "$WORK/sh.nosig.log" "没有发布签名"
-  expect_in "缺 .sig：退回 sha256" "$WORK/sh.nosig.log" "sha256 OK"
+  expect_exit "缺 .sig：fail-closed 拒绝" 4 "$c"
+  expect_in "缺 .sig：报缺发布签名" "$WORK/sh.nosig.log" "缺少发布签名"
+  if [ ! -e "$WORK/bin-sh-nosig/pk" ]; then ok "缺 .sig：不留产物"; else bad "缺 .sig：失败却留下了产物"; fi
+  c=$(run_sh nosigskip --skip-verify)
+  expect_exit "缺 .sig + --skip-verify 放行" 0 "$c"
+  expect_in "缺 .sig + --skip-verify：照装" "$WORK/sh.nosigskip.log" "装好了"
 
   restore
   swap_artifact
@@ -364,8 +368,11 @@ if [ "$(uname -s)" = "Darwin" ] && [ "$ARCH" = "arm64" ]; then
   restore
   drop_sig
   c=$(run_gui nosig)
-  expect_exit "GUI 缺 .sig" 0 "$c"
-  expect_in "GUI 缺 .sig：提示后继续" "$WORK/gui.nosig.log" "没有发布签名"
+  expect_exit "GUI 缺 .sig：fail-closed 拒绝" 4 "$c"
+  expect_in "GUI 缺 .sig：报缺发布签名" "$WORK/gui.nosig.log" "缺少发布签名"
+  c=$(run_gui nosigskip --skip-verify)
+  expect_exit "GUI 缺 .sig + --skip-verify 放行" 0 "$c"
+  expect_in "GUI 缺 .sig + --skip-verify：照装" "$WORK/gui.nosigskip.log" "装好了"
 
   restore
   swap_gui
@@ -389,6 +396,32 @@ else
   bad "gui_release_list 排序不对：${sorted}"
 fi
 
+# ── release-gui.sh 路径规范化（符号链接别名 / 归一分支，纯离线）──
+say ""
+say "== release-gui.sh 路径规范化"
+RG_VER=$(sed -n 's/^[[:space:]]*const[[:space:]]*guiVersion[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "$ROOT/cmd/pk-desktop/main.go" | head -1)
+if [ -z "$RG_VER" ]; then
+  bad "release-gui 路径用例：拿不到 cmd/pk-desktop/main.go 的 guiVersion"
+else
+  RG_DIST="$WORK/rg-dist"
+  mkdir -p "$RG_DIST/gui"
+  for f in "darwin_arm64.app.zip" "windows_amd64.zip" "windows_arm64.zip" "linux_amd64.tar.gz" "linux_arm64.tar.gz"; do
+    printf 'fake-gui-%s\n' "$f" > "$RG_DIST/gui/packnest-desktop_${RG_VER}_${f}"
+  done
+  ln -sfn "$RG_DIST/gui" "$WORK/rg-alias"
+  set +e
+  ( cd "$ROOT" && PK_SIGNING_KEY= DIST="$RG_DIST" sh scripts/release-gui.sh --version "$RG_VER" --from-dir "$WORK/rg-alias" --dry-run ) \
+    > "$WORK/rg.alias.log" 2>&1
+  c=$?
+  set -e
+  if [ "$c" = "0" ] && grep -qF "跳过拷贝与构建" "$WORK/rg.alias.log" \
+     && [ -s "$RG_DIST/gui/packnest-desktop_${RG_VER}_darwin_arm64.app.zip" ]; then
+    ok "release-gui：符号链接别名与 DIST/gui 视为同一目录（跳过拷贝，不删产物）"
+  else
+    bad "release-gui 路径规范化不对（exit ${c}）：$(tail -2 "$WORK/rg.alias.log" | tr '\n' ' ')"
+  fi
+fi
+
 # ─────────────────────────── install.ps1（pwsh）
 W() { # Git Bash 路径 → Windows 路径（pwsh 不认 /tmp/...）
   if command -v cygpath >/dev/null 2>&1; then cygpath -w "$1"; else printf '%s' "$1"; fi
@@ -408,9 +441,8 @@ if [ "$WANT_PS1" = "1" ]; then
   say ""
   say "== install.ps1（${OS}-${ARCH}，本地源 ${BASE}，pwsh $(pwsh -NoProfile -Command '$PSVersionTable.PSVersion.ToString()'))"
 
-  # ssh-keygen 在 Windows 上是可选功能：没有时 ps1 只告诉用户没验签，此时不能断言 sshsig OK
-  HAVE_SSHKEYGEN=0
-  command -v ssh-keygen >/dev/null 2>&1 && HAVE_SSHKEYGEN=1
+  # ssh-keygen 现在是硬依赖（fail-closed）：缺了脚本顶部就 exit 1，
+  # 不再有“缺 ssh-keygen 就跳过验签断言/跳过篡改断言”的降级分支。
 
   # 退出码只在 Windows 上断言：install.ps1 成功后会写「用户 PATH」，
   # 这一步在非 Windows 的 pwsh 上不支持（PlatformNotSupported），会让 exit 变成非 0。
@@ -421,11 +453,7 @@ if [ "$WANT_PS1" = "1" ]; then
   restore
   c=$(run_ps normal)
   expect_in "正常安装：哈希通过" "$WORK/ps.normal.log" "verify: sha256 OK"
-  if [ "$HAVE_SSHKEYGEN" = "1" ]; then
-    expect_in "正常安装：验签通过" "$WORK/ps.normal.log" "sshsig OK"
-  else
-    say "  · 跳过验签断言：本机没有 ssh-keygen（Windows 可选功能）"
-  fi
+  expect_in "正常安装：验签通过" "$WORK/ps.normal.log" "sshsig OK"
   if [ -f "$WORK/bin-ps-normal/pk.exe" ]; then ok "正常安装：产物落到 -Dir"; else bad "正常安装：-Dir 里没有 pk.exe"; fi
   # 夹具的 pk-mcp.exe 是内容带版本标记的假二进制（非 Windows 不能执行）：
   # 至少断言非空且内容是本版的那个，空文件/错文件/拿错归档都要红。
@@ -445,19 +473,16 @@ if [ "$WANT_PS1" = "1" ]; then
   restore
   tamper_sig
   c=$(run_ps sig)
-  if [ "$HAVE_SSHKEYGEN" = "1" ]; then
-    if [ "$c" = "0" ]; then bad "签名被改一字节：应该失败，实际 exit 0"; else ok "签名被改一字节（exit ${c}）"; fi
-    expect_in "签名被改：报签名失败" "$WORK/ps.sig.log" "Signature verification failed"
-  else
-    say "  · 跳过签名篡改断言：本机没有 ssh-keygen"
-  fi
+  if [ "$c" = "0" ]; then bad "签名被改一字节：应该失败，实际 exit 0"; else ok "签名被改一字节（exit ${c}）"; fi
+  expect_in "签名被改：报签名失败" "$WORK/ps.sig.log" "Signature verification failed"
 
   restore
   drop_sig
   c=$(run_ps nosig)
-  expect_in "缺 .sig：退回 sha256 且不报错" "$WORK/ps.nosig.log" "verify: sha256 OK"
-  if grep -qF "Signature verification failed" "$WORK/ps.nosig.log"; then bad "缺 .sig：不该报签名失败"; else ok "缺 .sig：不报签名失败"; fi
-  if [ "$ON_WINDOWS" = "1" ]; then expect_exit "缺 .sig" 0 "$c"; fi
+  expect_in "缺 .sig：fail-closed 报缺签名" "$WORK/ps.nosig.log" "Missing release signature"
+  if [ "$c" = "0" ]; then bad "缺 .sig：应失败，实际 exit 0"; else ok "缺 .sig 拒绝安装（exit ${c}）"; fi
+  c=$(run_ps nosigskip -SkipVerify)
+  expect_in "缺 .sig + -SkipVerify：照装" "$WORK/ps.nosigskip.log" "Installed:"
 
   restore
   swap_artifact

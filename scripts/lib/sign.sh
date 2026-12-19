@@ -14,7 +14,7 @@
 set -eu
 
 # sign_checksums <目录>：对该目录的 checksums.txt 生成 checksums.txt.sig（覆盖）。
-# 成功时打印公钥（要同时写进三处：pk 内置 / install.sh / install.ps1）。
+# 成功时打印公钥（要同时写进六处，清单以 tools/keys-sync.sh 为准）。
 sign_checksums() {
   _dir="$1"
   _sums="$_dir/checksums.txt"
@@ -65,10 +65,13 @@ sign_checksums() {
   rm -rf "$_tmp"
 
   echo "已签名：$_sums → $_sums.sig"
-  echo "这把公钥要同时写进三处（否则 install.sh / install.ps1 / pk doctor 认不出）："
+  echo "这把公钥要同时写进六处（否则用户侧认不出，清单见 tools/keys-sync.sh）："
   echo "  internal/verify/keys/allowed_signers"
   echo "  scripts/install.sh 的 ALLOWED_SIGNERS"
   echo "  scripts/install.ps1 的 \$AllowedSigners"
+  echo "  scripts/install-gui.sh 的 ALLOWED_SIGNERS"
+  echo "  scripts/install-gui.ps1 的 \$AllowedSigners"
+  echo "  cmd/pk-desktop/internal/update/allowed_signers"
   echo "$_pub"
 }
 

@@ -5,7 +5,6 @@ package main
 // 事件流来自 `pk install --json`（NDJSON）：每行一个事件，进度条直接吃 progress 的字节数。
 
 import (
-	"context"
 	"fmt"
 
 	"github.com/egoist/mygo/ui"
@@ -163,16 +162,27 @@ type versionRow struct {
 	Installed bool
 }
 
-// enqueue 把一个 spec 加进队列（空串与重复项都忽略）。
+// maxQueueItems 是安装队列的容量上限：满了就拒绝并提示，不无限堆积待装项。
+const maxQueueItems = 32
+
+// enqueue 把一个 spec 加进队列（空串、重复项与超上限都忽略并提示）。
 func (g *gui) enqueue(spec string) {
 	spec = trimSpace(spec)
 	if spec == "" {
 		return
 	}
+	pending := 0
 	for _, q := range g.queue {
 		if q.Spec == spec && q.State == "wait" {
 			return
+		} else if q.State == "wait" || q.State == "run" {
+			pending++
 		}
+	}
+	if pending >= maxQueueItems {
+		g.flashErr = true
+		g.flash = g.t("队列已满（最多 32 项）：等当前批跑完或先清掉已完成项", "Queue is full (max 32 items): wait for the current batch or clear finished items")
+		return
 	}
 	g.queue = append(g.queue, &queueItem{Spec: spec, State: "wait"})
 	g.queueInput = ""
@@ -199,6 +209,9 @@ func (g *gui) runQueue() {
 	g.busy["queue"] = true
 	go func() {
 		for {
+			if g.appContext().Err() != nil {
+				break // 退出：根 context 已取消，剩下待装项不再起 pk
+			}
 			var item *queueItem
 			// 必须在主线程**同步**算出下一条：mygo 的 Window.Update 是异步投递，
 			// 投递完立刻读 item 会恒为 nil（队列“点开始什么都不装”就是这么来的）。
@@ -206,7 +219,7 @@ func (g *gui) runQueue() {
 			if item == nil {
 				break
 			}
-			err := g.svc.Install(context.Background(), item.Spec, func(ev installEvent) {
+			err := g.svc.Install(g.appContext(), item.Spec, func(ev installEvent) {
 				g.onMain(func() { g.applyEvent(item, ev) })
 			})
 			g.onMain(func() {
@@ -264,7 +277,7 @@ func (g *gui) applyEvent(item *queueItem, ev installEvent) {
 
 func (g *gui) reloadAvailable() {
 	g.load("available", func() (commit, error) {
-		res, err := g.svc.Available(context.Background())
+		res, err := g.svc.Available(g.appContext())
 		if err != nil {
 			return nil, err
 		}
@@ -275,7 +288,7 @@ func (g *gui) reloadAvailable() {
 func (g *gui) loadVersions(tool string, all bool) {
 	g.verTool, g.verAll = tool, all
 	g.load("versions", func() (commit, error) {
-		v, err := g.svc.Versions(context.Background(), tool, all)
+		v, err := g.svc.Versions(g.appContext(), tool, all)
 		if err != nil {
 			return nil, err
 		}

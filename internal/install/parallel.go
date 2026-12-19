@@ -321,7 +321,6 @@ func (i *Installer) InstallMany(ctx context.Context, targets []Target) []Outcome
 	if i.opt.Atomic {
 		return i.installAtomic(ctx, targets, out, levels)
 	}
-	sem := make(chan struct{}, 3)
 	for _, lvl := range levels {
 		if err := ctx.Err(); err != nil {
 			for _, k := range lvl {
@@ -331,15 +330,22 @@ func (i *Installer) InstallMany(ctx context.Context, targets []Target) []Outcome
 		}
 		preps := make([]*prepared, len(lvl))
 		errs := make([]error, len(lvl))
+		// 固定 worker 池（≤3）按槽位下标准备：goroutine 数不随层内目标数线性增长。
+		jobs := make(chan int, len(lvl))
+		for s := range lvl {
+			jobs <- s
+		}
+		close(jobs)
 		var wg sync.WaitGroup
-		for s, k := range lvl {
+		for w := 0; w < 3 && w < len(lvl); w++ {
 			wg.Add(1)
-			go func(s, k int) {
+			go func() {
 				defer wg.Done()
-				sem <- struct{}{}
-				defer func() { <-sem }()
-				preps[s], errs[s] = i.prepare(ctx, targets[k].Tool, targets[k].Spec, false)
-			}(s, k)
+				for s := range jobs {
+					k := lvl[s]
+					preps[s], errs[s] = i.prepare(ctx, targets[k].Tool, targets[k].Spec, false)
+				}
+			}()
 		}
 		wg.Wait()
 		for s, k := range lvl {
@@ -459,7 +465,6 @@ func (i *Installer) installAtomic(ctx context.Context, targets []Target, out []O
 
 	preps := make([]*prepared, len(targets))
 	errs := make([]error, len(targets))
-	sem := make(chan struct{}, 3)
 	for _, lvl := range levels {
 		if err := ctx.Err(); err != nil {
 			for _, k := range lvl {
@@ -467,15 +472,21 @@ func (i *Installer) installAtomic(ctx context.Context, targets []Target, out []O
 			}
 			break
 		}
-		var wg sync.WaitGroup
+		// 与 installMany 同构：固定 worker 池（≤3）消费层内索引，不按目标数开 goroutine。
+		jobs := make(chan int, len(lvl))
 		for _, k := range lvl {
+			jobs <- k
+		}
+		close(jobs)
+		var wg sync.WaitGroup
+		for w := 0; w < 3 && w < len(lvl); w++ {
 			wg.Add(1)
-			go func(k int) {
+			go func() {
 				defer wg.Done()
-				sem <- struct{}{}
-				defer func() { <-sem }()
-				preps[k], errs[k] = i.prepare(ctx, targets[k].Tool, targets[k].Spec, false)
-			}(k)
+				for k := range jobs {
+					preps[k], errs[k] = i.prepare(ctx, targets[k].Tool, targets[k].Spec, false)
+				}
+			}()
 		}
 		wg.Wait()
 		if firstErr(errs) != nil {

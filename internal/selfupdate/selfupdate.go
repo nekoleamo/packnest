@@ -493,9 +493,12 @@ func replaceSelf(exe, newBin, goos string) error {
 	}
 
 	if goos == "windows" && oldSum != "" {
+		// 判“是不是同一个文件”用 os.SameFile（解析符号链接/大小写/8.3 别名），
+		// 不能拿 filepath.Clean 后的字符串比：别名路径会被当成另一个文件再复制一遍。
+		selfInfo, _ := os.Stat(exe)
 		for _, name := range []string{"pk.exe", "packnest.exe"} {
 			p := filepath.Join(dir, name)
-			if filepath.Clean(p) == filepath.Clean(exe) {
+			if info, err := os.Stat(p); err == nil && selfInfo != nil && os.SameFile(selfInfo, info) {
 				continue
 			}
 			if sum, err := sha256File(p); err == nil && sum == oldSum {

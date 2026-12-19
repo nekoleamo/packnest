@@ -17,12 +17,18 @@ on:
     paths:
       - 'scripts/install.sh'
       - 'scripts/install.ps1'
+      - 'scripts/install-gui.sh'
+      - 'scripts/install-gui.ps1'
+      - 'scripts/mcp-smoke.sh'
       - 'scripts/test-installers.sh'
       - '.github/workflows/script-test.yml'
   pull_request:
     paths:
       - 'scripts/install.sh'
       - 'scripts/install.ps1'
+      - 'scripts/install-gui.sh'
+      - 'scripts/install-gui.ps1'
+      - 'scripts/mcp-smoke.sh'
       - 'scripts/test-installers.sh'
       - '.github/workflows/script-test.yml'
   workflow_dispatch:
@@ -58,13 +64,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       # ssh-keygen 是 Windows 的「可选功能」：runner 通常带，缺了脚本会 skip 掉验签断言
-      - name: 探测 ssh-keygen
+      # ssh-keygen 现在是 fail-closed 验签的硬依赖：缺了 test-installers.sh 直接 exit 1，
+      # 所以这里先把它放进 PATH，仍缺就让 job 红（不再容忍跳过验签断言的降级通过）。
+      - name: 确认 ssh-keygen 可用
         run: |
-          if command -v ssh-keygen >/dev/null 2>&1; then
-            echo "ssh-keygen: $(ssh-keygen -V 2>&1 | head -1)"
-          else
-            echo "ssh-keygen 缺失：本轮会跳过验签断言（不硬断言，见路线文档 §三 E8b）"
+          if ! command -v ssh-keygen >/dev/null 2>&1 && [ -d "/c/Windows/System32/OpenSSH" ]; then
+            export PATH="$PATH:/c/Windows/System32/OpenSSH"
+            echo 'C:\Windows\System32\OpenSSH' >> "$GITHUB_PATH"
           fi
+          command -v ssh-keygen >/dev/null 2>&1 || { echo "ssh-keygen 缺失：验签断言不能跳过，直接判失败"; exit 1; }
+          ssh-keygen -V 2>&1 | head -1 || true
       - name: install.ps1 集成测试（五条路径，本地离线源）
         env:
           PK_FORCE_PS1: '1'

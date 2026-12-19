@@ -86,6 +86,9 @@ make github-release      # 用 gh 把 dist/v<ver>/ 的 6 产物 + checksums.txt 
 ## 三点七、发布签名（1.7 起）
 
 产物清单可以签 sshsig，客户端（`install.sh` / `install.ps1`）在比 sha256 之前先验签。
+**默认 fail-closed**：缺 `.sig`、或本机缺 `ssh-keygen` / 脚本未内置公钥导致无法验签时，安装脚本
+直接 `exit 4` 并提示——只有显式 `--skip-verify`（ps1 是 `-SkipVerify`）才允许“只比 sha256”。
+`verify-release.sh` 同样把缺 `.sig` 与无法验签算核对失败（旧版的“兼容期正常/跳过”已删除）。
 
 ```bash
 make release                                            # 6 归档 + provenance.json + sbom.cdx.json + checksums.txt
@@ -106,13 +109,15 @@ make verify-release                                     # 远端有 .sig 就一�
 - `sbom.cdx.json` 是 CycloneDX 1.5（`go list -m all` 的全部模块 + purl），`trivy sbom` 等工具可直接解析。
 - GUI 产物走同一个签名函数（`scripts/lib/sign.sh`），自己一份 `checksums.txt` + `.sig`；
   签名统一在**本机**做，CI 只产二进制、不碰私钥。
-- 公钥要同时写进三处，否则用户侧认不出：`internal/verify/keys/allowed_signers`、
-  `scripts/install.sh` 的 `ALLOWED_SIGNERS`、`scripts/install.ps1` 的 `$AllowedSigners`。
+- 公钥要同时写进**六处**（`make keys-sync` 门禁逐处核对，清单以 `tools/keys-sync.sh` 为准）：
+  `internal/verify/keys/allowed_signers`、`scripts/install.sh` 的 `ALLOWED_SIGNERS`、
+  `scripts/install.ps1` 的 `$AllowedSigners`、`scripts/install-gui.sh` 的 `ALLOWED_SIGNERS`、
+  `scripts/install-gui.ps1` 的 `$AllowedSigners`、`cmd/pk-desktop/internal/update/allowed_signers`（GUI 自更新器）。
 - 轮换时 allowed_signers 最多留两把（当前 + 下一把），先发带新公钥的版本，下一版才用新钥签。
 - **备份**：可以用 Time Machine 等自动备份防丢失，但备份盘常连且未加密时，本机被接管就多了一条读私钥的路径；
   至少勾选「加密备份」，或把私钥排除出自动备份、只留一份离线冷备。半年做一次恢复演练（恢复 → 签一份清单 → 验签通过）。
 - **撤销要清历史**：TM / 快照 / 云盘版本历史会留旧私钥副本。轮换或泄露处置后要一并删掉含旧钥的快照，
-  否则三处公钥都删了，旧私钥仍能签出看起来合法的清单。
+  否则六处公钥都删了，旧私钥仍能签出看起来合法的清单。
 - **brew / scoop 不验签名**（只认清单里的 sha256），这是渠道能力边界，别在文档里承诺覆盖。
 - **发版时顺手记下 `scripts/install.sh` 的 sha256**（`shasum -a 256 scripts/install.sh`）：CI 侧用它做版本 pin
   （`packaging/setup-pk` 的 `installer-sha256` 输入），这样"执行的安装脚本"和"发布的产物"都能被独立核对。

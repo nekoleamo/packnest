@@ -72,6 +72,9 @@ type gui struct {
 
 	// quitting 是"正在退出"：关窗口时要放行（有托盘时平时是收进托盘）
 	quitting bool
+	// appCtx/appCancel 是后台任务（安装队列/load）的根 context：退出时取消，pk 子进程跟着退。
+	appCtx    context.Context
+	appCancel context.CancelFunc
 	// prefsFrozen 是"gui.json 是更新版本写的"：本会话不回写，避免降级后覆盖新格式的偏好
 	prefsFrozen bool
 	// relayout 记"首屏数据已经到了、还要再要一帧"（首帧视口没生效时会少画几行）
@@ -161,8 +164,17 @@ func newGUI(svc *state.Service) *gui {
 		lang:   "zh",
 		gcKeep: 0,
 	}
+	g.appCtx, g.appCancel = context.WithCancel(context.Background())
 	g.prefsLoad()
 	return g
+}
+
+// appContext 是后台任务的根 context：退出时由 view() 在主线程取消（pk 子进程跟着退）。
+func (g *gui) appContext() context.Context {
+	if g.appCtx != nil {
+		return g.appCtx
+	}
+	return context.Background()
 }
 
 // table 返回某个列表的持久状态（每页/每个表一个 key）。
@@ -175,6 +187,9 @@ func (g *gui) table(key string) *ui.ListState {
 
 // view 是窗口的内容函数，每帧被调用一次。
 func (g *gui) view(c *ui.Context) {
+	if g.quitting && g.appCancel != nil {
+		g.appCancel() // 退出：取消后台安装/取数（pk 子进程随 ctx 退出）
+	}
 	g.applyTheme(c)
 	if !g.loaded {
 		g.loaded = true
@@ -484,12 +499,12 @@ func (g *gui) ask(title, msg string, action func()) {
 func (g *gui) refreshAll() {
 	g.refreshPage()
 	g.load("refresh", func() (commit, error) {
-		st := g.svc.Status(context.Background())
+		st := g.svc.Status(g.appContext())
 		auto := g.svc.Autostart()
 		if !st.OK {
 			return func() { g.status, g.auto = st, auto; g.relayout = true }, nil
 		}
-		tools, err := g.svc.Tools(context.Background())
+		tools, err := g.svc.Tools(g.appContext())
 		if err != nil {
 			return func() { g.status, g.auto = st, auto; g.relayout = true }, err
 		}
@@ -506,8 +521,8 @@ type commit func()
 // work 在 goroutine 里跑、可以阻塞，但**不许碰 gui 的字段**：它只返回一个 commit，
 // 由主线程执行——视图永远只在主线程读状态，这是 mygo 的线程模型（也是 -race 能过的前提）。
 func (g *gui) load(key string, work func() (commit, error)) {
-	if g.busy[key] {
-		return
+	if g.busy[key] || g.appContext().Err() != nil {
+		return // 已在跑或已退出：不再起新的后台取数
 	}
 	if g.win == nil {
 		// 测试环境（没有窗口）：同步执行，别起 goroutine —— 否则 commit 会与视图并发改状态，

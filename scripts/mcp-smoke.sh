@@ -48,16 +48,19 @@ elif [ -f "dist/v${VER}/packnest_${VER}_${os}_${arch}.tar.gz" ] || [ -f "dist/v$
 	want=$(awk -v f="$(basename "$arch")" '{ n=$2; sub(/^\*/, "", n); if (n==f) { print $1; exit } }' "$sums")
 	got=$(sha256_of "$arch")
 	{ [ -n "$want" ] && [ "$want" = "$got" ]; } || { echo "mcp-smoke: 归档 sha256 不符（want=${want:-无} got=${got}）" >&2; exit 4; }
-	if [ -f "${sums}.sig" ] && command -v ssh-keygen >/dev/null 2>&1; then
-		signers=$(sed -n 's/^ALLOWED_SIGNERS="\(.*\)"$/\1/p' scripts/install.sh | head -1)
-		signer=$(sed -n 's/^SIGNER="\(.*\)"$/\1/p' scripts/install.sh | head -1)
-		ns=$(sed -n 's/^SSHSIG_NAMESPACE="\(.*\)"$/\1/p' scripts/install.sh | head -1)
-		if [ -n "$signers" ] && [ -n "$signer" ] && [ -n "$ns" ]; then
-			printf '%s\n' "$signers" > "$tmp/allowed_signers"
-			ssh-keygen -Y verify -f "$tmp/allowed_signers" -I "$signer" -n "$ns" -s "${sums}.sig" < "$sums" >/dev/null 2>&1 \
-				|| { echo "mcp-smoke: ${sums} 发布签名不符" >&2; exit 4; }
-		fi
-	fi
+	# 签名 fail-closed：.sig 必须在、ssh-keygen 必须有、公钥/signer/命名空间必须能解析，
+	# 任一不满足直接 exit 4（不再静默跳过验签）。
+	[ -f "${sums}.sig" ] || { echo "mcp-smoke: 缺 ${sums}.sig（拒绝解包未签名清单对应的归档）" >&2; exit 4; }
+	command -v ssh-keygen >/dev/null 2>&1 || { echo "mcp-smoke: 有 ${sums}.sig 但本机没有 ssh-keygen，无法验签" >&2; exit 4; }
+	signers=$(sed -n 's/^ALLOWED_SIGNERS="\(.*\)"$/\1/p' scripts/install.sh | head -1)
+	signer=$(sed -n 's/^SIGNER="\(.*\)"$/\1/p' scripts/install.sh | head -1)
+	ns=$(sed -n 's/^SSHSIG_NAMESPACE="\(.*\)"$/\1/p' scripts/install.sh | head -1)
+	[ -n "$signers" ] || { echo "mcp-smoke: 从 scripts/install.sh 解析不到 ALLOWED_SIGNERS" >&2; exit 4; }
+	[ -n "$signer" ] || { echo "mcp-smoke: 从 scripts/install.sh 解析不到 SIGNER" >&2; exit 4; }
+	[ -n "$ns" ] || { echo "mcp-smoke: 从 scripts/install.sh 解析不到 SSHSIG_NAMESPACE" >&2; exit 4; }
+	printf '%s\n' "$signers" > "$tmp/allowed_signers"
+	ssh-keygen -Y verify -f "$tmp/allowed_signers" -I "$signer" -n "$ns" -s "${sums}.sig" < "$sums" >/dev/null 2>&1 \
+		|| { echo "mcp-smoke: ${sums} 发布签名不符" >&2; exit 4; }
 	mkdir -p "$tmp/bin"
 	if [ "$ext" = tar.gz ]; then tar -xzf "$arch" -C "$tmp/bin"; else unzip -q "$arch" -d "$tmp/bin"; fi
 	mcp="$tmp/bin/pk-mcp"; pk="$tmp/bin/packnest"

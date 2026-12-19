@@ -13,6 +13,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/packnest/packnest/internal/fetch"
@@ -299,19 +300,33 @@ func needsProxyAdvice(err error) bool {
 	return strings.Contains(msg, ": network is unreachable") || strings.Contains(msg, "no such host")
 }
 
-// Probe 全量并行探测（仅 `pk mirror probe` 用）。
+// probeWorkers 是 Probe 的并发上限：候选来自 provider/外部清单时数量可能很大，
+// 固定 worker 池（而不是按 URL 数起 goroutine）把并发与 goroutine 都关住。
+const probeWorkers = 8
+
+// Probe 并行探测（仅 `pk mirror probe` 用），并发受 probeWorkers 限制。
 func (p *Prober) Probe(ctx context.Context, urls []string) []Result {
 	results := make([]Result, len(urls))
-	done := make(chan int, len(urls))
-	for i, u := range urls {
-		go func(i int, u string) {
-			results[i] = p.ProbeOne(ctx, u)
-			done <- i
-		}(i, u)
+	jobs := make(chan int, len(urls))
+	for i := range urls {
+		jobs <- i
 	}
-	for range urls {
-		<-done
+	close(jobs)
+	var wg sync.WaitGroup
+	workers := probeWorkers
+	if len(urls) < workers {
+		workers = len(urls)
 	}
+	for w := 0; w < workers; w++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for i := range jobs {
+				results[i] = p.ProbeOne(ctx, urls[i])
+			}
+		}()
+	}
+	wg.Wait()
 	cache := p.Load()
 	for _, r := range results {
 		cache.Results[r.URL] = r

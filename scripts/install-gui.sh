@@ -46,6 +46,14 @@ while [ $# -gt 0 ]; do
   esac
 done
 
+# --dir 守卫：后面会 rm -rf "$DIR/packnest.app" —— 空串/根（含相对写法）一律拒绝，
+# 避免参数写错时把删除目标指到意外位置。
+case "$DIR" in
+  ""|"/"|"."|"./"|".."|"../")
+    echo "--dir 不能为空/根/当前目录：'${DIR}'" >&2
+    exit 2 ;;
+esac
+
 os=$(uname -s | tr '[:upper:]' '[:lower:]')
 case "$os" in
   darwin) ;;
@@ -113,23 +121,29 @@ if [ "$SKIP_VERIFY" -eq 0 ]; then
     echo "拿不到校验清单 ${sums_url}（该版本没有清单？）；确认来源可信后可加 --skip-verify" >&2
     exit 4
   fi
-  # ① 先验清单的 sshsig：镜像站换不了清单，也就换不掉产物
+  # ① 先验清单的 sshsig：镜像站换不了清单，也就换不掉产物。
+  # 默认 fail-closed：缺 .sig 或前提（ssh-keygen / 内置公钥）不满足就拒绝安装。
   sig=$(curl -fsSL --retry 2 --retry-connrefused --max-time 60 "${sums_url}.sig" 2>/dev/null || true)
-  if [ -n "$sig" ] && [ -n "$ALLOWED_SIGNERS" ] && command -v ssh-keygen >/dev/null 2>&1; then
-    printf '%s\n' "$sig" > "$tmp/checksums.txt.sig"
-    printf '%s\n' "$ALLOWED_SIGNERS" > "$tmp/allowed_signers"
-    printf '%s\n' "$sums" > "$tmp/checksums.txt"
-    if ! ssh-keygen -Y verify -f "$tmp/allowed_signers" -I "$SIGNER" \
-         -n "$SSHSIG_NAMESPACE" -s "$tmp/checksums.txt.sig" < "$tmp/checksums.txt" >/dev/null 2>&1; then
-      echo "签名校验失败：${sums_url}.sig 与内置公钥不匹配（清单或产物可能被篡改）" >&2
-      exit 4
-    fi
-    echo "  校验：sshsig OK（发布签名）"
-  elif [ -n "$sig" ]; then
-    echo "  提示：未验签（本机没有 ssh-keygen，或脚本未内置公钥），本次只比对 sha256" >&2
-  else
-    echo "  提示：该版本没有发布签名（${sums_url}.sig），本次只比对 sha256" >&2
+  if [ -z "$sig" ]; then
+    echo "缺少发布签名 ${sums_url}.sig：默认 fail-closed 拒绝安装（该版本未签名，或 .sig 下载失败）" >&2
+    echo "  确认来源可信后可显式加 --skip-verify（只比 sha256，不验签）" >&2
+    exit 4
   fi
+  if [ -z "$ALLOWED_SIGNERS" ] || ! command -v ssh-keygen >/dev/null 2>&1; then
+    [ -n "$ALLOWED_SIGNERS" ] || echo "  原因：脚本未内置发布公钥（ALLOWED_SIGNERS 为空）" >&2
+    command -v ssh-keygen >/dev/null 2>&1 || echo "  原因：本机没有 ssh-keygen（装 OpenSSH 客户端）" >&2
+    echo "有发布签名 ${sums_url}.sig 但无法验签：默认 fail-closed 拒绝安装；确认来源可信后可显式加 --skip-verify" >&2
+    exit 4
+  fi
+  printf '%s\n' "$sig" > "$tmp/checksums.txt.sig"
+  printf '%s\n' "$ALLOWED_SIGNERS" > "$tmp/allowed_signers"
+  printf '%s\n' "$sums" > "$tmp/checksums.txt"
+  if ! ssh-keygen -Y verify -f "$tmp/allowed_signers" -I "$SIGNER" \
+       -n "$SSHSIG_NAMESPACE" -s "$tmp/checksums.txt.sig" < "$tmp/checksums.txt" >/dev/null 2>&1; then
+    echo "签名校验失败：${sums_url}.sig 与内置公钥不匹配（清单或产物可能被篡改）" >&2
+    exit 4
+  fi
+  echo "  校验：sshsig OK（发布签名）"
   # ② 再比产物 sha256
   want=$(printf '%s\n' "$sums" | awk -v f="$file" '$2==f {print $1; exit}')
   got=$(sha256_of "$tmp/gui.zip")

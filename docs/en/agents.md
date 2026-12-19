@@ -126,4 +126,7 @@ This repo ships `cmd/pk-mcp`, a dependency-free stdio JSON-RPC MCP server that m
 directly to 10 tools (`pk_install` / `pk_uninstall` / `pk_use` / `pk_list` / `pk_which` / `pk_mirror` /
 `pk_doctor` / `pk_env` / `pk_gc` / `pk_upgrade`). Internally it still spawns `pk --json`, so behavior is
 identical to the CLI and GUI. Since v1.10.0 release archives and install scripts ship `pk-mcp` next to `pk`,
-and `pk upgrade --self` replaces both together. Pick whichever fits the host environment.
+and `pk upgrade --self` replaces both together. The MCP layer validates argument types and enums against each
+tool's `inputSchema` (e.g. `profile` must be a string, `action` must be a valid enum member); invalid input
+returns JSON-RPC `invalid params` (-32602) instead of silently coercing values into CLI flags.
+Pick whichever fits the host environment.

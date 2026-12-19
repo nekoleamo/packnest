@@ -12,7 +12,9 @@ branding:
 # 2. 缓存挂在 PK_ROOT/cache/archives（归档目录）：台账/shim/锁每次重算，缓存只装可复用的归档；
 # 3. 脚本与版本号都从 action 自己的仓库取（$GITHUB_ACTION_PATH/../../..），消费方工作区不需要有本仓代码。
 # 4. base-url 可以换来源，但信任链不挂在它上面：scripts/install.sh 对任意 base 都强制比 checksums.txt
-#    的 sha256 + sshsig 签名，失败非 0 退出且不留产物（ci.yml 的 setup-pk-cold 里有一条坏 base-url 反向用例守着）。
+#    的 sha256 + sshsig 签名，校验/下载失败非 0 退出且不留产物。覆盖范围：
+#    下载失败路径 = ci.yml setup-pk-cold 的坏 base-url 反向用例；
+#    校验失败分支（清单被改/产物被改） = scripts/test-installers.sh 的离线夹具（本仓 CI script-test 跑）。
 # 5. version 只接受 X.Y.Z（白名单），不让奇怪字符串拼进下载 URL / 缓存 key。
 inputs:
   version:
@@ -80,6 +82,8 @@ runs:
         echo "PK_ROOT=$root" >> "$GITHUB_ENV"
 
     # 缓存先于安装：命中时归档已在盘上，pk install 不必重新下载。
+    # 但**不信任缓存内容**：命中后 pk install 仍会重算每个归档的 sha256 对着校验源/TOFU 复核，
+    # 篡改过的归档会报校验失败（exit 4）并清掉脏缓存；ci.yml 的 setup-pk-warm 有投毒回归用例。
     # 两步二选一（restore-keys 输入）：默认带前缀回退；自测冷路径传 false → 只认精确 key，
     # 否则前缀会命中上一轮 run 存下的旧缓存，cache-hit=false 却已预热（“冷”不冷）。
     # restore-keys 前缀带到 hashFiles 段：清单变了不会拿到不同内容的归档缓存。

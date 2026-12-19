@@ -68,6 +68,20 @@ function Get-GuiVersion {
   throw 'Cannot detect the GUI version; pass -Version explicitly.'
 }
 
+# 系统 OpenSSH 的 ssh-keygen：不走任意 PATH（工作区同名 exe 可被劫持）——
+# Windows 优先 %SystemRoot%\System32\OpenSSH\ssh-keygen.exe，类 Unix 优先 /usr/bin/ssh-keygen，
+# PATH 仅作受控回退；找不到返回 $null。
+function Find-SshKeygen {
+  if ($env:SystemRoot) {
+    $p = Join-Path $env:SystemRoot 'System32\OpenSSH\ssh-keygen.exe'
+    if (Test-Path -LiteralPath $p) { return $p }
+  }
+  if (Test-Path -LiteralPath '/usr/bin/ssh-keygen') { return '/usr/bin/ssh-keygen' }
+  $c = Get-Command ssh-keygen -ErrorAction SilentlyContinue
+  if ($c) { return $c.Source }
+  return $null
+}
+
 function Download-File {
   param([string]$url, [string]$out, [int]$rounds = 3)
   $last = $null
@@ -127,23 +141,23 @@ try {
     $sigTmp = Join-Path $tmp.FullName 'checksums.txt.sig'
     $haveSig = $false
     try { Download-File -url "$sumsUrl.sig" -out $sigTmp -rounds 1; $haveSig = $true } catch { $haveSig = $false }
-    if ($haveSig) {
-      $ssh = Get-Command ssh-keygen -ErrorAction SilentlyContinue
-      if ($ssh -and $AllowedSigners) {
-        $signersTmp = Join-Path $tmp.FullName 'allowed_signers'
-        $sumsFile = Join-Path $tmp.FullName 'checksums.txt'
-        Set-Content -Path $signersTmp -Value $AllowedSigners -NoNewline
-        Set-Content -Path $sumsFile -Value $sums -NoNewline
-        $verifyOut = (Get-Content $sumsFile -Raw | & ssh-keygen -Y verify -f $signersTmp `
-          -I 'release@packnest.dev' -n pk-release -s $sigTmp 2>&1) -join "`n"
-        if ($verifyOut -notmatch 'Good "pk-release" signature') {
-          throw "Signature verification failed for $sumsUrl.sig (manifest or artifact may be tampered with)."
-        }
-        Write-Host '  verify: sshsig OK (release signature)'
-      } else {
-        Write-Host '  note: signature present but not verified (no ssh-keygen or no built-in key); sha256 only' -ForegroundColor Yellow
-      }
+    if (-not $haveSig) {
+      throw "Missing release signature $sumsUrl.sig (fail-closed; re-run with -SkipVerify only if you trust the source)."
     }
+    $ssh = Find-SshKeygen
+    if (-not $ssh -or -not $AllowedSigners) {
+      throw "Release signature $sumsUrl.sig present but cannot be verified (no ssh-keygen or no built-in key); fail-closed -- install the OpenSSH Client, or re-run with -SkipVerify only if you trust the source."
+    }
+    $signersTmp = Join-Path $tmp.FullName 'allowed_signers'
+    $sumsFile = Join-Path $tmp.FullName 'checksums.txt'
+    Set-Content -Path $signersTmp -Value $AllowedSigners -NoNewline
+    Set-Content -Path $sumsFile -Value $sums -NoNewline
+    $verifyOut = (Get-Content $sumsFile -Raw | & $ssh -Y verify -f $signersTmp `
+      -I 'release@packnest.dev' -n pk-release -s $sigTmp 2>&1) -join "`n"
+    if ($verifyOut -notmatch 'Good "pk-release" signature') {
+      throw "Signature verification failed for $sumsUrl.sig (manifest or artifact may be tampered with)."
+    }
+    Write-Host '  verify: sshsig OK (release signature)'
 
     $want = $null
     foreach ($line in ($sums -split "`n")) {

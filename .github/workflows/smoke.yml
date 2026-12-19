@@ -69,6 +69,18 @@ jobs:
           name="packnest_${V}_${OS}_${ARCH}.${ext}"
           curl -fsSL --retry 3 --max-time 300 -o "$RUNNER_TEMP/$name" "$base/$name"
           curl -fsSL --retry 3 --max-time 60 -o "$RUNNER_TEMP/checksums.txt" "$base/checksums.txt"
+          curl -fsSL --retry 3 --max-time 60 -o "$RUNNER_TEMP/checksums.txt.sig" "$base/checksums.txt.sig"
+          # 发布签名 fail-closed：先验 checksums.txt 的 sshsig（公钥从本仓 scripts/install.sh 取，与 pk 内置同源），
+          # 再比 sha256 —— 缺 ssh-keygen / 缺 .sig / 验签不过都直接 exit 4。
+          command -v ssh-keygen >/dev/null 2>&1 || { echo "no ssh-keygen: cannot verify release signature"; exit 4; }
+          signers=$(sed -n 's/^ALLOWED_SIGNERS="\(.*\)"$/\1/p' scripts/install.sh | head -1)
+          signer=$(sed -n 's/^SIGNER="\(.*\)"$/\1/p' scripts/install.sh | head -1)
+          ns=$(sed -n 's/^SSHSIG_NAMESPACE="\(.*\)"$/\1/p' scripts/install.sh | head -1)
+          [ -n "$signers" ] && [ -n "$signer" ] && [ -n "$ns" ] || { echo "cannot parse signing key/identity from scripts/install.sh"; exit 4; }
+          printf '%s\n' "$signers" > "$RUNNER_TEMP/allowed_signers"
+          ssh-keygen -Y verify -f "$RUNNER_TEMP/allowed_signers" -I "$signer" -n "$ns" -s "$RUNNER_TEMP/checksums.txt.sig" < "$RUNNER_TEMP/checksums.txt" >/dev/null 2>&1 \
+            || { echo "release signature verification failed"; exit 4; }
+          echo "sshsig OK"
           want=$(awk -v f="$name" '$2==f {print $1; exit}' "$RUNNER_TEMP/checksums.txt")
           if command -v sha256sum >/dev/null 2>&1; then
             # git-bash 的 sha256sum 会在哈希前加 `\`（binary 标记），先去掉再比

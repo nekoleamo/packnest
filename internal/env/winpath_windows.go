@@ -4,7 +4,9 @@ package env
 
 import (
 	"github.com/packnest/packnest/internal/coded"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"unsafe"
@@ -206,9 +208,21 @@ func PowerShellScriptsBlocked() bool {
 
 // runPowerShell 以 -NoProfile 调用系统自带的 Windows PowerShell（不加载任何 profile）。
 func runPowerShell(script string) (string, error) {
-	ps, err := exec.LookPath("powershell.exe")
-	if err != nil {
-		return "", err
+	// 系统自带的 Windows PowerShell 固定在 %SystemRoot%\System32\WindowsPowerShell\v1.0；
+	// 优先用它（不用任意 PATH 查，防工作区同名 exe 劫持），找不到才退回 PATH。
+	ps := ""
+	if root := os.Getenv("SystemRoot"); root != "" {
+		p := filepath.Join(root, "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
+		if st, err := os.Stat(p); err == nil && !st.IsDir() {
+			ps = p
+		}
+	}
+	if ps == "" {
+		var err error
+		ps, err = exec.LookPath("powershell.exe")
+		if err != nil {
+			return "", err
+		}
 	}
 	cmd := exec.Command(ps, "-NoProfile", "-NonInteractive", "-Command", script)
 	out, err := cmd.Output()

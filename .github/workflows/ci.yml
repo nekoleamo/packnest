@@ -3,12 +3,14 @@
 # 为什么要有它：2026-11-12 盘点发现 4 个 workflow 里没有一个跑门禁，
 # loc/覆盖率/fuzz/交叉编译/golden 全靠"本机记得跑"，换个机器或忘了跑就漏。
 #
-# 四个 job：
+# 五个 job：
 #   check         —— `make check`（gofmt+vet / 行数 / 英文覆盖 / 公钥同步 / 问题码契约 / race+覆盖率 / 6 平台交叉 / fuzz 5×30s / bench / golden）
 #   gui-contract  —— GUI 侧的 `internal/pkcli` 测试（含用真 pk 校验 `--json` 契约），
 #                    只测那个包，所以不需要 GTK4/WebKitGTK（那是 gui-build 的事）
 #   setup-pk-cold —— E7 自测：`.github/actions/setup-pk` 冷路径（缓存未命中）装出可执行的 pk
-#   setup-pk-warm —— E7 自测：同 key 复跑命中缓存（cache-hit=true）仍能装出可执行的 pk
+#   setup-pk-warm —— E7 自测：同 key 复跑命中缓存（cache-hit=true）仍能装出可执行的 pk，
+#                    并验证“缓存里的归档被篡改时 pk 必须拒装”（缓存投毒回归网）
+#   mcp-smoke     —— pk-mcp 协议冒烟（make check 没含它：要 jq）；缺 jq 显式红，不静默跳过
 name: ci
 
 on:
@@ -126,3 +128,46 @@ jobs:
           out=$(pk --version); echo "$out"
           case "$out" in "packnest v${SETUP_VERSION}"*) ;; *) echo "版本不符：$out"; exit 1 ;; esac
           [ -n "$(ls -A "$PK_ROOT/cache/archives" 2>/dev/null || true)" ] || { echo "命中缓存但 archives 是空的"; exit 1; }
+      - name: 缓存投毒回归：篡改缓存归档 → 离线必拒、在线重验换回真归档
+        run: |
+          set -eu
+          # 从 actions/cache 恢复来的归档不可信：pk 复用缓存前会重算 sha256 并对照校验源/TOFU，
+          # 不符就删脏缓存并重下（离线时宁可失败也不拿脏归档装）。这里把缓存归档全投毒验证两条路径。
+          count=0
+          for f in "$PK_ROOT/cache/archives"/*; do
+            [ -f "$f" ] || continue
+            chmod u+w "$f"
+            printf 'poisoned' >> "$f"
+            count=$((count + 1))
+          done
+          [ "$count" -gt 0 ] || { echo "缓存里没有归档可供投毒测试"; exit 1; }
+          # ① 离线：被篡改的缓存必须被拒绝（非 0，不落 tools/node）
+          set +e
+          pk install node@22 --offline > poison-offline.log 2>&1
+          rc=$?
+          set -e
+          cat poison-offline.log
+          [ "$rc" -ne 0 ] || { echo "离线时篡改的缓存归档居然安装成功（rc=0）"; exit 1; }
+          if [ -d "$PK_ROOT/tools/node" ] && [ -n "$(ls -A "$PK_ROOT/tools/node" 2>/dev/null)" ]; then
+            echo "投毒归档落进了 tools/node"; exit 1
+          fi
+          # ② 在线：pk 重验发现摘要不符 → 删脏缓存并重下真归档（缓存里不再有被投毒的文件）
+          pk install node@22
+          if grep -rl poisoned "$PK_ROOT/cache/archives" >/dev/null 2>&1; then
+            echo "投毒缓存没被重验/替换"; exit 1
+          fi
+          echo "投毒缓存被重验并替换（共投毒 $count 份）"
+
+
+  mcp-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26'
+          cache: true
+      # Makefile 的 check 14 项不含它（依赖 jq）；缺 jq 会直接 exit 1，不静默跳过。
+      - name: pk-mcp 协议冒烟（版本精确比对 + 10 tool 名称集合）
+        run: sh scripts/mcp-smoke.sh

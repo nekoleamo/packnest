@@ -295,6 +295,11 @@ func TestValidationAndParseErrors(t *testing.T) {
 		callToolReq(7, "pk_mirror", `{"action":"list","profile":["cn"]}`, ""),
 		callToolReq(8, "pk_mirror", `{"action":"use","profile":["cn"]}`, ""),
 		callToolReq(9, "pk_uninstall", `{"spec":["node@20"],"all":true}`, ""),
+		// 类型/枚举校验（schema 声明 string 的单值位置参数拒数组、array 参数拒字符串、pk_env enums）
+		callToolReq(10, "pk_use", `{"spec":["node@20"]}`, ""),
+		callToolReq(11, "pk_install", `{"tools":"node@22"}`, ""),
+		callToolReq(12, "pk_env", `{"shell":"fish"}`, ""),
+		callToolReq(13, "pk_env", `{"completion":"fish"}`, ""),
 		`{not json`,
 		`{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":99}}`,
 		`{"jsonrpc":"2.0","method":"notifications/cancelled"}`,
@@ -304,8 +309,8 @@ func TestValidationAndParseErrors(t *testing.T) {
 		t.Fatalf("serve exit=%d", rc)
 	}
 	lines := decodeLines(t, buf)
-	if len(lines) != 10 {
-		t.Fatalf("want 10 responses, got %d", len(lines))
+	if len(lines) != 14 {
+		t.Fatalf("want 14 responses, got %d", len(lines))
 	}
 	// tools/call 并发执行，响应顺序不固定：按 id 认领（parse 错误 id=null）。
 	byID := map[string]map[string]any{}
@@ -324,7 +329,7 @@ func TestValidationAndParseErrors(t *testing.T) {
 	if parseErrs != 1 {
 		t.Errorf("parse error 条数 = %d, want 1", parseErrs)
 	}
-	for _, id := range []string{"1", "2", "3", "4", "6", "7", "8", "9"} {
+	for _, id := range []string{"1", "2", "3", "4", "6", "7", "8", "9", "10", "11", "12", "13"} {
 		m, ok := byID[id]
 		if !ok {
 			t.Errorf("id=%s 没有响应", id)
@@ -806,4 +811,89 @@ func TestCancelResultRaceDecision(t *testing.T) {
 	if toolIsError(nil) || toolIsError("not a map") {
 		t.Fatal("非 map 结果不应判为 tool 错误")
 	}
+}
+
+// 负向表驱动：每个含 positional / enum 的 tool 传错类型/非法枚举都必须回 invalid params。
+func TestToolArgMappingNegative(t *testing.T) {
+	cases := []struct{ tool, args string }{
+		{"pk_install", `{"tools":"node@22"}`},              // array 声明收了裸字符串
+		{"pk_install", `{"tools":[1,2]}`},                  // 数组元素不是字符串
+		{"pk_uninstall", `{"spec":["node@20"]}`},           // string 声明收了数组
+		{"pk_uninstall", `{}`},                             // 缺必填
+		{"pk_use", `{"spec":["node@20"]}`},                 // string 声明收了数组
+		{"pk_which", `{"command":["node"]}`},               // string 声明收了数组
+		{"pk_mirror", `{"action":"probe","profile":"cn"}`}, // 非 use 带 profile
+		{"pk_mirror", `{"action":"probe","profile":["cn"]}`},
+		{"pk_mirror", `{"action":"nope"}`},  // 枚举外
+		{"pk_env", `{"shell":"fish"}`},      // shell 枚举外
+		{"pk_env", `{"completion":"fish"}`}, // completion 枚举外
+		{"pk_env", `{"shell":["bash"]}`},    // 类型错
+		{"pk_gc", `{"keep":"3"}`},           // 整数参数传字符串
+		{"pk_doctor", `{"bogus":true}`},     // 未知参数
+	}
+	for _, c := range cases {
+		s, buf := newStubServer(t, writeStub(t))
+		if rc := serveInput(t, s, buf, callToolReq(1, c.tool, c.args, "")+"\n", 1); rc != 0 {
+			t.Fatalf("%s %s: serve exit=%d", c.tool, c.args, rc)
+		}
+		lines := decodeLines(t, buf)
+		var errObj map[string]any
+		if len(lines) == 1 {
+			errObj, _ = lines[0]["error"].(map[string]any)
+		}
+		if errObj == nil || errObj["code"].(float64) != codeInvalidParams {
+			t.Errorf("%s %s: 应回 invalid params(-32602)，得到 %v", c.tool, c.args, lines)
+		}
+	}
+}
+
+// 无 id 的 notification 形态 tools/call 也要随 stdin EOF 被取消（不能漏登记）。
+func TestEOFStdinCancelsNotificationCall(t *testing.T) {
+	pidFile := filepath.Join(t.TempDir(), "pk.pid")
+	x := startSession(t, writeSlowStub(t, "5"), "PK_TEST_PIDFILE="+pidFile)
+	x.send(t, `{"jsonrpc":"2.0","method":"tools/call","params":{"name":"pk_install","arguments":{"tools":["slow"]}}}`)
+	pid := waitPidFile(t, pidFile, 2*time.Second)
+	start := time.Now()
+	x.finish(t)
+	if d := time.Since(start); d > 1500*time.Millisecond {
+		t.Fatalf("EOF 后 serve 耗时 %v（无 id 调用没被取消？）", d)
+	}
+	if runtime.GOOS != "windows" {
+		deadline := time.Now().Add(time.Second)
+		for syscall.Kill(pid, 0) == nil {
+			if time.Now().After(deadline) {
+				t.Fatalf("EOF 后 pk 子进程 %d 仍活着", pid)
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	}
+}
+
+// pending 上限：未超时排队执行；超过时立刻回 server busy（不无限涨 goroutine/登记表）。
+func TestPendingQueueBounded(t *testing.T) {
+	oldC, oldP := callSlots, pendingSlots
+	callSlots = make(chan struct{}, 1)
+	pendingSlots = make(chan struct{}, 2)
+	t.Cleanup(func() { callSlots, pendingSlots = oldC, oldP })
+
+	x := startSession(t, writeSlowStub(t, "0.3"))
+	x.send(t, callToolReq(1, "pk_install", `{"tools":["slow"]}`, ""))
+	x.send(t, callToolReq(2, "pk_install", `{"tools":["slow"]}`, ""))
+	x.send(t, callToolReq(3, "pk_install", `{"tools":["slow"]}`, "")) // 第 3 个超上限
+	busy := x.buf.waitID(t, 3, 2*time.Second)
+	if !strings.Contains(busy, `"code":-32603`) || !strings.Contains(busy, "server busy") {
+		t.Fatalf("超 pending 上限应立刻回 server busy(-32603)，得到 %s", busy)
+	}
+	for _, id := range []int{1, 2} {
+		line := x.buf.waitID(t, id, 3*time.Second)
+		if !strings.Contains(line, `"result"`) {
+			t.Fatalf("id=%d 应正常完成，得到 %s", id, line)
+		}
+	}
+	// 名额释放后新调用恢复正常（上限不是永久封禁）
+	x.send(t, callToolReq(4, "pk_install", `{"tools":["slow"]}`, ""))
+	if line := x.buf.waitID(t, 4, 3*time.Second); !strings.Contains(line, `"result"`) {
+		t.Fatalf("名额释放后 id=4 应成功，得到 %s", line)
+	}
+	x.finish(t)
 }

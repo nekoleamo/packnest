@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -69,8 +70,7 @@ func decodeArgs(raw json.RawMessage) (map[string]any, error) {
 	var m map[string]any
 	if err := dec.Decode(&m); err != nil {
 		return nil, fmt.Errorf("arguments must be a JSON object: %v", err)
-	}
-	if m == nil {
+	} else if m == nil {
 		m = map[string]any{}
 	}
 	return m, nil
@@ -114,19 +114,24 @@ func optInt(m map[string]any, key string) (int, bool, error) {
 	return int(i), true, nil
 }
 
-func positionalValues(m map[string]any, key string) ([]string, error) {
+// positionalValues 按 schema 声明的 wantType（string/array）收位置参数：单值字段拒收数组、
+// array 字段拒收裸字符串（否则能绕过 inputSchema 的类型声明，如 spec 传 ["node@20"]）。
+func positionalValues(m map[string]any, key, wantType string) ([]string, error) {
 	v, ok := m[key]
 	if !ok || v == nil {
 		return nil, nil
 	}
+	var out []string
 	switch x := v.(type) {
 	case string:
-		if x == "" {
-			return nil, nil
+		if wantType == "array" {
+			return nil, fmt.Errorf("%s must be an array of strings", key)
 		}
-		return []string{x}, nil
+		out = []string{x}
 	case []any:
-		out := make([]string, 0, len(x))
+		if wantType == "string" {
+			return nil, fmt.Errorf("%s must be a string (not an array)", key)
+		}
 		for _, e := range x {
 			s, ok := e.(string)
 			if !ok {
@@ -134,9 +139,13 @@ func positionalValues(m map[string]any, key string) ([]string, error) {
 			}
 			out = append(out, s)
 		}
-		return out, nil
+	default:
+		return nil, fmt.Errorf("%s must be a string or array of strings", key)
 	}
-	return nil, fmt.Errorf("%s must be a string or array of strings", key)
+	if len(out) == 1 && out[0] == "" {
+		return nil, nil
+	}
+	return out, nil
 }
 
 // buildTool 按 toolSpec 把校验过的参数翻成 CLI argv（--json 由 callTool 统一追加）。
@@ -158,24 +167,11 @@ func buildTool(t *toolSpec, m map[string]any) ([]string, error) {
 			}
 		}
 	}
-	// enum 校验（pk_mirror 的 action 之类）。
+	// enum 校验（pk_mirror 的 action / pk_env 的 shell、completion 之类）。
 	for k, v := range m {
-		prop, ok := props[k].(map[string]any)
-		if !ok {
-			continue
-		}
-		vals, ok := prop["enum"].([]string)
-		s, isStr := v.(string)
-		if !ok || !isStr {
-			continue
-		}
-		hit := false
-		for _, e := range vals {
-			if e == s {
-				hit = true
-			}
-		}
-		if !hit {
+		prop, _ := props[k].(map[string]any)
+		vals, _ := prop["enum"].([]string)
+		if s, ok := v.(string); ok && len(vals) > 0 && !slices.Contains(vals, s) {
 			return nil, fmt.Errorf("%s must be one of %s", k, strings.Join(vals, ", "))
 		}
 	}
@@ -186,7 +182,11 @@ func buildTool(t *toolSpec, m map[string]any) ([]string, error) {
 	}
 	args := []string{t.cmd}
 	for _, k := range t.positional {
-		vals, err := positionalValues(m, k)
+		wantType := ""
+		if prop, ok := props[k].(map[string]any); ok {
+			wantType, _ = prop["type"].(string)
+		}
+		vals, err := positionalValues(m, k, wantType)
 		if err != nil {
 			return nil, err
 		}
@@ -194,29 +194,23 @@ func buildTool(t *toolSpec, m map[string]any) ([]string, error) {
 	}
 	var err error
 	for i := 0; i+1 < len(t.boolFlags); i += 2 {
-		b, err := optBool(m, t.boolFlags[i])
-		if err != nil {
+		if b, err := optBool(m, t.boolFlags[i]); err != nil {
 			return nil, err
-		}
-		if b {
+		} else if b {
 			args = append(args, t.boolFlags[i+1])
 		}
 	}
 	for i := 0; i+1 < len(t.strFlags); i += 2 {
-		s, err := optStr(m, t.strFlags[i])
-		if err != nil {
+		if s, err := optStr(m, t.strFlags[i]); err != nil {
 			return nil, err
-		}
-		if s != "" {
+		} else if s != "" {
 			args = append(args, t.strFlags[i+1], s)
 		}
 	}
 	for i := 0; i+1 < len(t.intFlags); i += 2 {
-		n, present, err := optInt(m, t.intFlags[i])
-		if err != nil {
+		if n, present, err := optInt(m, t.intFlags[i]); err != nil {
 			return nil, err
-		}
-		if present {
+		} else if present {
 			args = append(args, t.intFlags[i+1], fmt.Sprintf("%d", n))
 		}
 	}
@@ -267,14 +261,13 @@ var tools = []toolSpec{
 		}),
 		boolFlags: []string{"force", "--force", "all", "--all", "purge", "--purge", "keep_cache", "--keep-cache", "self", "--self"},
 		validate: func(m map[string]any) error {
-			// 类型错误必须当场报：忽略 opt* 的错误会让数组等错类型的值被当成“没传”而绕过约束。
-			all, err := optBool(m, "all")
-			if err != nil {
-				return err
-			}
-			spec, err := optStr(m, "spec")
-			if err != nil {
-				return err
+			// 类型错误必须当场报：忽略 opt* 的错误会让数组等错类型被当成“没传”而绕过约束。
+			all, e1 := optBool(m, "all")
+			spec, e2 := optStr(m, "spec")
+			if e1 != nil {
+				return e1
+			} else if e2 != nil {
+				return e2
 			}
 			if all && spec != "" {
 				return fmt.Errorf("all=true takes no spec")
@@ -294,13 +287,12 @@ var tools = []toolSpec{
 		}),
 		boolFlags: []string{"project", "--project", "lock", "--lock"},
 		validate: func(m map[string]any) error {
-			lock, err := optBool(m, "lock")
-			if err != nil {
-				return err
-			}
-			spec, err := optStr(m, "spec")
-			if err != nil {
-				return err
+			lock, e1 := optBool(m, "lock")
+			spec, e2 := optStr(m, "spec")
+			if e1 != nil {
+				return e1
+			} else if e2 != nil {
+				return e2
 			}
 			if !lock && spec == "" {
 				return fmt.Errorf("spec is required unless lock=true")
@@ -333,15 +325,13 @@ var tools = []toolSpec{
 		}, "action"),
 		strFlags: []string{"tool", "--tool", "file", "--file"},
 		validate: func(m map[string]any) error {
-			// 必须检查类型错误：profile 传 ["cn"] 时忽略 optStr 的错误会把数组当成空串，
-			// action!=use 的拦截放行，随后 positionalValues 又接受数组 → `mirror list cn` 静默吞参。
-			action, err := optStr(m, "action")
-			if err != nil {
-				return err
-			}
-			profile, err := optStr(m, "profile")
-			if err != nil {
-				return err
+			// 类型错误必须检查：profile 传 ["cn"] 时忽略 optStr 错误会把数组当空串放行。
+			action, e1 := optStr(m, "action")
+			profile, e2 := optStr(m, "profile")
+			if e1 != nil {
+				return e1
+			} else if e2 != nil {
+				return e2
 			}
 			if action == "use" && strings.TrimSpace(profile) == "" {
 				return fmt.Errorf("profile is required for action=use")
@@ -367,9 +357,11 @@ var tools = []toolSpec{
 		name: "pk_env", cmd: "env",
 		description: "Print shell env snippet, or write/remove the managed rc block; project=true prints direnv env.",
 		schema: objSchema(map[string]any{
-			"shell": ps("shell dialect: bash|zsh|sh|powershell (--shell)"), "write": pb("write managed block into shell rc (--write)"),
-			"unset": pb("remove managed block from rc (--unset)"), "completion": ps("print completion script: bash|zsh|powershell (--completion)"),
-			"rc": ps("which rc file to edit (--rc)"), "project": pb("print project-level env from pk.toml/pk.lock (--project)"),
+			"shell":      map[string]any{"type": "string", "enum": []string{"bash", "zsh", "sh", "powershell"}, "description": "shell dialect (--shell)"},
+			"write":      pb("write managed block into shell rc (--write)"),
+			"unset":      pb("remove managed block from rc (--unset)"),
+			"completion": map[string]any{"type": "string", "enum": []string{"bash", "zsh", "powershell"}, "description": "print completion script (--completion)"},
+			"rc":         ps("which rc file to edit (--rc)"), "project": pb("print project-level env from pk.toml/pk.lock (--project)"),
 		}),
 		boolFlags: []string{"write", "--write", "unset", "--unset", "project", "--project"},
 		strFlags:  []string{"shell", "--shell", "completion", "--completion", "rc", "--rc"},

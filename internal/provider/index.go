@@ -92,16 +92,32 @@ type LoadResult struct {
 // 最慢的 go 就占 2.0s）。并发后接近“最慢那个”，代价只是多几个 goroutine。
 // 单个工具失败只写到它自己的 Err 上，不影响其他工具（调用方继续展示能拿到的）。
 // 结果顺序与 ps 一致 —— 输出稳定才能被测试和脚本依赖。
+// loadAllWorkers 是 LoadAll 的并发上限：外部 provider 清单数量由 PK_ROOT/providers 决定，
+// 固定 worker 池保证 goroutine 数不随清单条数增长。
+const loadAllWorkers = 8
+
 func (l *IndexLoader) LoadAll(ctx context.Context, ps []*Provider, profile string) []LoadResult {
 	res := make([]LoadResult, len(ps))
+	jobs := make(chan int, len(ps))
+	for i := range ps {
+		jobs <- i
+	}
+	close(jobs)
 	var wg sync.WaitGroup
-	for i, p := range ps {
+	workers := loadAllWorkers
+	if len(ps) < workers {
+		workers = len(ps)
+	}
+	for w := 0; w < workers; w++ {
 		wg.Add(1)
-		go func(i int, p *Provider) {
+		go func() {
 			defer wg.Done()
-			idx, err := l.Load(ctx, p, profile)
-			res[i] = LoadResult{Provider: p, Index: idx, Err: err}
-		}(i, p)
+			for i := range jobs {
+				p := ps[i]
+				idx, err := l.Load(ctx, p, profile)
+				res[i] = LoadResult{Provider: p, Index: idx, Err: err}
+			}
+		}()
 	}
 	wg.Wait()
 	return res

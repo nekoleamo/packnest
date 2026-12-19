@@ -102,16 +102,31 @@ func ApplyGUI(ctx context.Context, opt ApplyOptions) (string, error) {
 	return opt.Current, nil
 }
 
-// sshKeygenVerify 用 ssh-keygen 验清单签名（与 install-gui.sh 同一套做法与公钥）。
-//
-// 为什么不在 GUI 里自己实现 sshsig：那等于把 internal/verify 的密码学逻辑抄一份，
-// 抄错了没人知道；而 ssh-keygen 在 macOS/Linux 一定有，Windows 缺就**拒绝自更新**
-// （提示用安装脚本），不做"只比 sha256"的降级。
+// findSshKeygen 只从系统固定位置取 ssh-keygen（PATH 只当“装了 OpenSSH”的门槛，不拿它解析出的路径执行）。
+func findSshKeygen() (string, error) {
+	onPath, err := exec.LookPath("ssh-keygen")
+	root := os.Getenv("SystemRoot")
+	fixed := []string{filepath.Join(root, "System32", "OpenSSH", "ssh-keygen.exe"), `C:\Windows\System32\OpenSSH\ssh-keygen.exe`, "/usr/bin/ssh-keygen", "/usr/local/bin/ssh-keygen"}
+	for _, p := range fixed {
+		if st, serr := os.Stat(p); err == nil && serr == nil && !st.IsDir() {
+			return p, nil
+		}
+	}
+	sys := strings.ToLower(filepath.Join(root, "System32") + string(os.PathSeparator))
+	inSys := strings.HasPrefix(onPath, "/usr/") || strings.HasPrefix(onPath, "/bin/") || strings.HasPrefix(onPath, "/opt/homebrew/bin/") ||
+		(root != "" && strings.HasPrefix(strings.ToLower(filepath.Clean(onPath)), sys))
+	if err == nil && inSys {
+		return onPath, nil // PATH 命中的只有在系统目录里才准回退使用
+	}
+	return "", errors.New(msg.T("没找到 ssh-keygen（Windows 需安装 OpenSSH 客户端功能）；请改用 scripts/install-gui.sh / install-gui.ps1 升级",
+		"ssh-keygen not found (on Windows install the OpenSSH Client feature); upgrade with scripts/install-gui.sh / install-gui.ps1 instead"))
+}
+
+// sshKeygenVerify 用 ssh-keygen 验清单签名（与 install-gui.sh 同源公钥）；找不到 ssh-keygen 就拒绝自更新。
 func sshKeygenVerify(sumsPath, sigPath string) error {
-	bin, err := exec.LookPath("ssh-keygen")
+	bin, err := findSshKeygen()
 	if err != nil {
-		return errors.New(msg.T("没找到 ssh-keygen（Windows 需安装 OpenSSH 客户端功能）；请改用 scripts/install-gui.sh / install-gui.ps1 升级",
-			"ssh-keygen not found (on Windows install the OpenSSH Client feature); upgrade with scripts/install-gui.sh / install-gui.ps1 instead"))
+		return err
 	}
 	signers := filepath.Join(filepath.Dir(sumsPath), "allowed_signers")
 	if err := os.WriteFile(signers, []byte(allowedSigners), 0o644); err != nil {

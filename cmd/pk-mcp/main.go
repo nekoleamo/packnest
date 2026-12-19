@@ -14,6 +14,8 @@ import (
 	"os"
 	"os/signal"
 	"slices"
+	"strconv"
+	"sync/atomic"
 	"syscall"
 )
 
@@ -46,13 +48,12 @@ type rpcRequest struct {
 
 // JSON-RPC 错误码（标准值，不自造）。
 const (
-	codeParse          = -32700
-	codeInvalidRequest = -32600
-	codeMethodNotFound = -32601
-	codeInvalidParams  = -32602
-	codeInternal       = -32603
-	// codeRequestCancelled 是 LSP/JSON-RPC 约定的 "Request cancelled"（cancelled 后的收尾码）。
-	codeRequestCancelled = -32800
+	codeParse            = -32700
+	codeInvalidRequest   = -32600
+	codeMethodNotFound   = -32601
+	codeInvalidParams    = -32602
+	codeInternal         = -32603
+	codeRequestCancelled = -32800 // "Request cancelled"（cancelled 后的收尾码）
 )
 
 // serve 逐行读 JSON-RPC：tools/call 派 goroutine（长 install 期间 ping/tools/list 秒回），所有 stdout 写走 s.writes 单通道。
@@ -61,12 +62,7 @@ func (s *Server) serve(in io.Reader) int {
 	go func() {
 		defer close(writerDone)
 		for b := range s.writes {
-			if s.out == nil {
-				continue
-			}
-			if _, err := s.out.Write(b); err != nil {
-				fmt.Fprintf(os.Stderr, "pk-mcp: write stdout: %v\n", err)
-			}
+			_, _ = s.out.Write(b)
 		}
 	}()
 	rc := s.readLoop(in)
@@ -105,35 +101,35 @@ func (s *Server) handleLine(line []byte) {
 		return
 	}
 	hasID := len(req.ID) > 0
+	// 通知/派发类请求在这里收尾（不写响应）；其余方法算好 (res, rerr) 后统一写一条响应。
+	var res any
+	var rerr *rpcErr
 	switch req.Method {
 	case "initialize":
-		res, rerr := s.initialize(req.Params)
-		if !hasID {
-			return
-		}
-		if rerr != nil {
-			s.writeError(req.ID, rerr.code, rerr.msg)
-			return
-		}
-		s.writeResult(req.ID, res)
+		res, rerr = s.initialize(req.Params)
 	case "notifications/initialized":
+		return
 	case "notifications/cancelled":
 		s.cancelCall(req.Params)
+		return
 	case "ping":
-		if hasID {
-			s.writeResult(req.ID, map[string]any{})
-		}
+		res = map[string]any{}
 	case "tools/list":
-		if hasID {
-			s.writeResult(req.ID, map[string]any{"tools": s.toolList()})
-		}
+		res = map[string]any{"tools": s.toolList()}
 	case "tools/call":
 		s.dispatchToolsCall(req.ID, hasID, req.Params)
+		return
 	default:
-		if hasID {
-			s.writeError(req.ID, codeMethodNotFound, "method not found: "+req.Method)
-		}
+		rerr = &rpcErr{codeMethodNotFound, "method not found: " + req.Method}
 	}
+	if !hasID {
+		return
+	}
+	if rerr != nil {
+		s.writeError(req.ID, rerr.code, rerr.msg)
+		return
+	}
+	s.writeResult(req.ID, res)
 }
 
 type rpcErr struct {
@@ -165,33 +161,44 @@ func (s *Server) initialize(raw json.RawMessage) (any, *rpcErr) {
 	}, nil
 }
 
-// maxConcurrentCalls 是同时在跑的 tools/call 上限（每调用一个 goroutine + 子进程）；
-// 队满排队（可被 cancelled 打断）。callSlots 是包级信号量（Server 字段定义在 pk.go）。
-const maxConcurrentCalls = 8
+// 并发上限：maxConcurrentCalls 限同时在跑；maxPendingCalls 限「在跑+排队」总数（超过回 server busy）。
+const (
+	maxConcurrentCalls = 8
+	maxPendingCalls    = 64
+)
 
-var callSlots = make(chan struct{}, maxConcurrentCalls)
+var (
+	callSlots    = make(chan struct{}, maxConcurrentCalls)
+	pendingSlots = make(chan struct{}, maxPendingCalls)
+	noIDSeq      atomic.Uint64
+)
 
-// dispatchToolsCall 派 goroutine 执行 tools/call，按 request id 登记 cancel（cancelled 用它杀子进程）。
+// dispatchToolsCall 派 goroutine 执行 tools/call 并登记 cancel；无 id 的 notification 形态用 "\x00no-id-N" 也登记（EOF 才取消得到）。
 func (s *Server) dispatchToolsCall(id json.RawMessage, hasID bool, params json.RawMessage) {
-	key := ""
+	key := "\x00no-id-" + strconv.FormatUint(noIDSeq.Add(1), 10)
 	if hasID {
 		key = canonicalID(id)
 	}
-	cctx, cancel := context.WithCancel(s.ctx)
-	if key != "" {
-		s.mu.Lock()
-		s.calls[key] = cancel
-		s.mu.Unlock()
+	select {
+	case pendingSlots <- struct{}{}:
+	default:
+		if hasID {
+			s.writeError(id, codeInternal, "server busy: too many pending calls")
+		}
+		return
 	}
+	cctx, cancel := context.WithCancel(s.ctx)
+	s.mu.Lock()
+	s.calls[key] = cancel
+	s.mu.Unlock()
 	s.wg.Add(1)
 	go func() {
 		defer s.wg.Done()
+		defer func() { <-pendingSlots }()
 		defer func() {
-			if key != "" {
-				s.mu.Lock()
-				delete(s.calls, key)
-				s.mu.Unlock()
-			}
+			s.mu.Lock()
+			delete(s.calls, key)
+			s.mu.Unlock()
 			cancel()
 		}()
 		select {
@@ -222,15 +229,12 @@ func (s *Server) dispatchToolsCall(id json.RawMessage, hasID bool, params json.R
 
 // toolIsError：toolResult 的 isError（子进程非 0 退出/被杀时为 true）。
 func toolIsError(res any) bool {
-	m, ok := res.(map[string]any)
-	if !ok {
-		return false
-	}
+	m, _ := res.(map[string]any)
 	isErr, _ := m["isError"].(bool)
 	return isErr
 }
 
-// cancelByKey 按 id 取消对应在跑调用；key 为空表示取消全部（stdin EOF 时用）。
+// cancelByKey 按 id 取消对应在跑调用；key 为空表示取消全部（stdin EOF 用）。
 func (s *Server) cancelByKey(key string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -238,9 +242,7 @@ func (s *Server) cancelByKey(key string) {
 		for _, c := range s.calls {
 			c()
 		}
-		return
-	}
-	if c := s.calls[key]; c != nil {
+	} else if c := s.calls[key]; c != nil {
 		c()
 	}
 }
@@ -256,13 +258,9 @@ func (s *Server) cancelCall(raw json.RawMessage) {
 }
 
 func canonicalID(raw json.RawMessage) string {
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	dec.UseNumber()
-	var v any
-	if err := dec.Decode(&v); err == nil {
-		if b, err := json.Marshal(v); err == nil {
-			return string(b)
-		}
+	var b bytes.Buffer
+	if err := json.Compact(&b, raw); err == nil {
+		return b.String()
 	}
 	return string(bytes.TrimSpace(raw))
 }

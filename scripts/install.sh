@@ -145,24 +145,31 @@ if [ "$SKIP_VERIFY" -eq 0 ]; then
     exit 4
   fi
   # ① 签名：先验 checksums.txt 的 sshsig，再比产物 sha256 —— 镜像站改不了这里。
+  # 默认 fail-closed：缺 .sig 或前提（ssh-keygen / 内置公钥）不满足就拒绝安装，
+  # 只有显式 --skip-verify 才允许“只比 sha256”。
   sig_url="${sums_url}.sig"
   sig=$(curl -fsSL --retry 2 --retry-connrefused --max-time 60 "$sig_url" 2>/dev/null || true)
-  if [ -n "$sig" ] && [ -n "$ALLOWED_SIGNERS" ] && command -v ssh-keygen >/dev/null 2>&1; then
-    printf '%s\n' "$sig" > "$tmp/checksums.txt.sig"
-    printf '%s\n' "$ALLOWED_SIGNERS" > "$tmp/allowed_signers"
-    printf '%s\n' "$sums" > "$tmp/checksums.txt"
-    if ! ssh-keygen -Y verify -f "$tmp/allowed_signers" -I "$SIGNER" \
-         -n "$SSHSIG_NAMESPACE" -s "$tmp/checksums.txt.sig" < "$tmp/checksums.txt" >/dev/null 2>&1; then
-      echo "签名校验失败：$sig_url 与内置公钥不匹配（产物或清单可能被篡改）。" >&2
-      echo "确认来源可信后可加 --skip-verify，但请先核对官方公布的密钥指纹。" >&2
-      exit 4
-    fi
-    echo "  校验：sshsig OK（发布签名）"
-  elif [ -n "$sig" ]; then
-    echo "  提示：未验签（本机没有 ssh-keygen，或脚本未内置公钥），本次只比对 sha256" >&2
-  else
-    echo "  提示：该版本没有发布签名（${sig_url}），本次只比对 sha256" >&2
+  if [ -z "$sig" ]; then
+    echo "缺少发布签名 ${sig_url}：默认 fail-closed 拒绝安装（该版本未签名，或 .sig 下载失败）" >&2
+    echo "  确认来源可信后可显式加 --skip-verify（只比 sha256，不验签）" >&2
+    exit 4
   fi
+  if [ -z "$ALLOWED_SIGNERS" ] || ! command -v ssh-keygen >/dev/null 2>&1; then
+    [ -n "$ALLOWED_SIGNERS" ] || echo "  原因：脚本未内置发布公钥（ALLOWED_SIGNERS 为空）" >&2
+    command -v ssh-keygen >/dev/null 2>&1 || echo "  原因：本机没有 ssh-keygen（装 OpenSSH 客户端）" >&2
+    echo "有发布签名 ${sig_url} 但无法验签：默认 fail-closed 拒绝安装；确认来源可信后可显式加 --skip-verify" >&2
+    exit 4
+  fi
+  printf '%s\n' "$sig" > "$tmp/checksums.txt.sig"
+  printf '%s\n' "$ALLOWED_SIGNERS" > "$tmp/allowed_signers"
+  printf '%s\n' "$sums" > "$tmp/checksums.txt"
+  if ! ssh-keygen -Y verify -f "$tmp/allowed_signers" -I "$SIGNER" \
+       -n "$SSHSIG_NAMESPACE" -s "$tmp/checksums.txt.sig" < "$tmp/checksums.txt" >/dev/null 2>&1; then
+    echo "签名校验失败：$sig_url 与内置公钥不匹配（产物或清单可能被篡改）。" >&2
+    echo "确认来源可信后可加 --skip-verify，但请先核对官方公布的密钥指纹。" >&2
+    exit 4
+  fi
+  echo "  校验：sshsig OK（发布签名）"
 
   # sha256sum 的二进制模式会在文件名前加 `*`：两种都认（Git Bash / 某些镜像的命令输出）
   want=$(printf '%s\n' "$sums" | awk -v f="${name}.tar.gz" '{ n=$2; sub(/^\*/, "", n); if (n==f) { print $1; exit } }')

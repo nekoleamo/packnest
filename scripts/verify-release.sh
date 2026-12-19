@@ -71,12 +71,15 @@ else
   printf '核对 v%s 的已发布产物：%s\n' "$VER" "$BASE"
 fi
 
-# 发布签名：远端有 checksums.txt.sig 就验（公钥与 pk 内置的那份同源）
+# 发布签名：fail-closed —— 缺 .sig、或前提（ssh-keygen / 内置公钥）不满足，一律算核对不通过。
+# （旧版的“跳过 / 兼容期正常”已经删掉：发布核对的意义就是发现缺签与降级。）
 if curl -fsSL --max-time 60 -o "$tmp/checksums.txt.sig" "$BASE/checksums.txt.sig" 2>/dev/null; then
   if ! command -v ssh-keygen >/dev/null 2>&1; then
-    echo "  签名：跳过（本机没有 ssh-keygen）" >&2
+    echo "  签名：无法校验（本机没有 ssh-keygen，装 OpenSSH 客户端后重跑）" >&2
+    fail=1
   elif ! grep -q 'ssh-ed25519' "$SIGNERS" 2>/dev/null; then
-    echo "  签名：跳过（$SIGNERS 里还没有公钥）" >&2
+    echo "  签名：无法校验（${SIGNERS} 里没有内置公钥）" >&2
+    fail=1
   elif ssh-keygen -Y verify -f "$SIGNERS" -I release@packnest.dev -n pk-release \
        -s "$tmp/checksums.txt.sig" < "$SUMS" >/dev/null 2>&1; then
     echo "  签名：OK（sshsig / pk-release）"
@@ -85,12 +88,8 @@ if curl -fsSL --max-time 60 -o "$tmp/checksums.txt.sig" "$BASE/checksums.txt.sig
     fail=1
   fi
 else
-  if [ "$GUI" = "1" ]; then
-    echo "  签名：缺失（GUI 产物必须带 .sig，否则下载方无法确认清单未被替换）" >&2
-    fail=1
-  else
-    echo "  签名：该版本没有 .sig（兼容期正常）" >&2
-  fi
+  echo "  签名：缺失（${BASE}/checksums.txt.sig 拉不到：每个 release 都必须带 .sig）" >&2
+  fail=1
 fi
 
 while read -r want file; do

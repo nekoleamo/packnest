@@ -411,16 +411,22 @@ func (i *Installer) PrefetchArtifacts(ctx context.Context, targets []Target) {
 	if i.opt.DryRun || i.opt.Force || i.opt.Offline || len(targets) < 2 {
 		return // 预览 / 强制重装 / 离线都不预取
 	}
-	sem := make(chan struct{}, 3) // 同时最多 3 路，别把镜像与本机带宽打爆
-	var wg sync.WaitGroup
+	// 固定 3 个 worker 消费目标队列（不按 target 数起 goroutine）：同样最多 3 路并发，
+	// 但 goroutine 数与等待队列不随 targets 线性增长。
+	jobs := make(chan Target, len(targets))
 	for _, t := range targets {
+		jobs <- t
+	}
+	close(jobs)
+	var wg sync.WaitGroup
+	for w := 0; w < 3; w++ {
 		wg.Add(1)
-		go func(t Target) {
+		go func() {
 			defer wg.Done()
-			sem <- struct{}{}
-			defer func() { <-sem }()
-			i.fetchOnly(ctx, t)
-		}(t)
+			for t := range jobs {
+				i.fetchOnly(ctx, t)
+			}
+		}()
 	}
 	wg.Wait()
 }
