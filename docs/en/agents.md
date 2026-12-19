@@ -52,7 +52,7 @@
 | `pk uninstall --all --json` | `removed[]`, `purged`, `root`, `channel`, `self_hint`, `failures[]` |
 | `pk use --json` | `tool`, `version`, `config` (project fields when `--project`) |
 | `pk list --json` | `tools[].{name,version,active,path,npm{version,replaced},requires,verified,size_bytes,source}`, `outdated[].{name,installed,latest,advice}` |
-| `pk list --available --json` | `mirror`, `available[].{name,latest,lts,recent,requires,stale,source,error}` |
+| `pk list --available --json` | `tools[]` (installed ledger entries, same shape as `pk list --json`), `mirror`, `available[].{name,latest,lts,recent,requires,stale,source,error}` |
 | `pk list <tool> --json` | `tool`, `latest`, `lts`, `total`, `installed[]`, `available[]`, `stale` |
 | `pk which --json` | `name`, `path`, `shim` |
 | `pk mirror list --json` | `current`, `mirrors[].{name,display,registry,current}` |

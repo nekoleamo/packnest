@@ -66,11 +66,17 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - name: 冷路径安装（key 带 run_id/run_attempt：每次 run 都未命中）
+      - name: 冷路径前置：归档目录必须是空的（否则不是真冷）
+        run: |
+          set -eu
+          dir="$RUNNER_TEMP/pk-root/cache/archives"
+          [ ! -d "$dir" ] || [ -z "$(ls -A "$dir")" ] || { echo "冷路径开始前 $dir 已非空"; exit 1; }
+      - name: 冷路径安装（run_id key + restore-keys=false：每条 run 都真未命中）
         id: setup
         uses: ./.github/actions/setup-pk
         with:
           cache-key-extra: e7-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: 'false'
       - name: 断言冷路径：cache-hit=false 且 pk 可执行
         env:
           CACHE_HIT: ${{ steps.setup.outputs.cache-hit }}
@@ -86,7 +92,18 @@ jobs:
           grep -q '"schema": 1' version.json
           # 装一个真实运行时：归档落到 PK_ROOT/cache/archives，job 收尾时由 actions/cache 存下
           pk install node@22
-          ls -la "$PK_ROOT/cache/archives"
+          [ -n "$(ls -A "$PK_ROOT/cache/archives")" ] || { echo "冷安装后 archives 仍为空"; exit 1; }
+      - name: 反向用例：坏 base-url 必须失败且不留产物（setup-pk 信任链靠 install.sh 的 sha256/签名）
+        run: |
+          set -eu
+          ver=${{ steps.setup.outputs.version }}
+          bad="$RUNNER_TEMP/pk-badbase"
+          rm -rf "$bad"
+          if sh scripts/install.sh --base https://example.invalid/packnest --version "$ver" --dir "$bad" > "$RUNNER_TEMP/badbase.log" 2>&1; then
+            echo "坏 base-url 居然安装成功"; exit 1
+          fi
+          [ ! -e "$bad/pk" ] || { echo "安装失败却留下了产物 $bad/pk"; exit 1; }
+          echo "坏 base-url 按预期失败：$(tail -1 "$RUNNER_TEMP/badbase.log")"
 
   setup-pk-warm:
     needs: setup-pk-cold

@@ -192,7 +192,9 @@ if [ "${build_gui}" = "1" ]; then
   ( cd cmd/pk-desktop && sh packaging/build-macos.sh "$VER" arm64 >/dev/null )
   # build-macos.sh 固定把 .app 写到仓库根的 dist/gui；DIST 指到别处（临时输出目录复现验证）
   # 时把它搬过去，否则下面的 "$DIST/gui/packnest.app" 根本不存在。
-  if [ "$app" != "dist/gui/packnest.app" ]; then
+  # 比较必须先规范化路径：DIST=./dist 或 dist/ 与 dist 是同一个目录，用原始字符串比会把
+  # 刚写出的 .app 当成“要去搬的” rm -rf 掉 然后 cp 已删源 → set -e 中止。
+  if [ -d dist/gui ] && [ "$(cd "$DIST/gui" && pwd)" != "$(cd dist/gui && pwd)" ]; then
     rm -rf "$app"
     cp -R dist/gui/packnest.app "$app" && rm -rf dist/gui/packnest.app
   fi

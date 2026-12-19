@@ -30,16 +30,36 @@ case "$(uname -m)" in
 	*) echo "mcp-smoke: 不认识的架构 $(uname -m)" >&2; exit 2 ;;
 esac
 
+sha256_of() {
+	if command -v shasum >/dev/null 2>&1; then shasum -a 256 "$1" | cut -d' ' -f1
+	else sha256sum "$1" | cut -d' ' -f1; fi
+}
+
 src=source
 if [ -n "${PK_MCP_BIN:-}" ] && [ -n "${PK_BIN:-}" ]; then
 	mcp="$PK_MCP_BIN"; pk="$PK_BIN"; src=env
 elif [ -f "dist/v${VER}/packnest_${VER}_${os}_${arch}.tar.gz" ] || [ -f "dist/v${VER}/packnest_${VER}_${os}_${arch}.zip" ]; then
-	mkdir -p "$tmp/bin"
-	if [ -f "dist/v${VER}/packnest_${VER}_${os}_${arch}.tar.gz" ]; then
-		tar -xzf "dist/v${VER}/packnest_${VER}_${os}_${arch}.tar.gz" -C "$tmp/bin"
-	else
-		unzip -q "dist/v${VER}/packnest_${VER}_${os}_${arch}.zip" -d "$tmp/bin"
+	# 解包产物会被直接执行：先按 dist/v<ver>/checksums.txt 校 sha256，有签名再验 sshsig
+	# （公钥/signer/namespace 从 scripts/install.sh 同一处取，不另存一份）。
+	ext=tar.gz; [ -f "dist/v${VER}/packnest_${VER}_${os}_${arch}.tar.gz" ] || ext=zip
+	arch="dist/v${VER}/packnest_${VER}_${os}_${arch}.${ext}"
+	sums="dist/v${VER}/checksums.txt"
+	[ -f "$sums" ] || { echo "mcp-smoke: 缺 ${sums}（拒绝解包未校验的归档）" >&2; exit 4; }
+	want=$(awk -v f="$(basename "$arch")" '{ n=$2; sub(/^\*/, "", n); if (n==f) { print $1; exit } }' "$sums")
+	got=$(sha256_of "$arch")
+	{ [ -n "$want" ] && [ "$want" = "$got" ]; } || { echo "mcp-smoke: 归档 sha256 不符（want=${want:-无} got=${got}）" >&2; exit 4; }
+	if [ -f "${sums}.sig" ] && command -v ssh-keygen >/dev/null 2>&1; then
+		signers=$(sed -n 's/^ALLOWED_SIGNERS="\(.*\)"$/\1/p' scripts/install.sh | head -1)
+		signer=$(sed -n 's/^SIGNER="\(.*\)"$/\1/p' scripts/install.sh | head -1)
+		ns=$(sed -n 's/^SSHSIG_NAMESPACE="\(.*\)"$/\1/p' scripts/install.sh | head -1)
+		if [ -n "$signers" ] && [ -n "$signer" ] && [ -n "$ns" ]; then
+			printf '%s\n' "$signers" > "$tmp/allowed_signers"
+			ssh-keygen -Y verify -f "$tmp/allowed_signers" -I "$signer" -n "$ns" -s "${sums}.sig" < "$sums" >/dev/null 2>&1 \
+				|| { echo "mcp-smoke: ${sums} 发布签名不符" >&2; exit 4; }
+		fi
 	fi
+	mkdir -p "$tmp/bin"
+	if [ "$ext" = tar.gz ]; then tar -xzf "$arch" -C "$tmp/bin"; else unzip -q "$arch" -d "$tmp/bin"; fi
 	mcp="$tmp/bin/pk-mcp"; pk="$tmp/bin/packnest"
 	[ -x "$mcp" ] || { echo "mcp-smoke: 发布归档里没有可执行的 pk-mcp（打包漏文件？）" >&2; exit 4; }
 	src=archive

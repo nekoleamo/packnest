@@ -267,8 +267,15 @@ var tools = []toolSpec{
 		}),
 		boolFlags: []string{"force", "--force", "all", "--all", "purge", "--purge", "keep_cache", "--keep-cache", "self", "--self"},
 		validate: func(m map[string]any) error {
-			all, _ := optBool(m, "all")
-			spec, _ := optStr(m, "spec")
+			// 类型错误必须当场报：忽略 opt* 的错误会让数组等错类型的值被当成“没传”而绕过约束。
+			all, err := optBool(m, "all")
+			if err != nil {
+				return err
+			}
+			spec, err := optStr(m, "spec")
+			if err != nil {
+				return err
+			}
 			if all && spec != "" {
 				return fmt.Errorf("all=true takes no spec")
 			}
@@ -287,8 +294,14 @@ var tools = []toolSpec{
 		}),
 		boolFlags: []string{"project", "--project", "lock", "--lock"},
 		validate: func(m map[string]any) error {
-			lock, _ := optBool(m, "lock")
-			spec, _ := optStr(m, "spec")
+			lock, err := optBool(m, "lock")
+			if err != nil {
+				return err
+			}
+			spec, err := optStr(m, "spec")
+			if err != nil {
+				return err
+			}
 			if !lock && spec == "" {
 				return fmt.Errorf("spec is required unless lock=true")
 			}
@@ -320,8 +333,16 @@ var tools = []toolSpec{
 		}, "action"),
 		strFlags: []string{"tool", "--tool", "file", "--file"},
 		validate: func(m map[string]any) error {
-			action, _ := optStr(m, "action")
-			profile, _ := optStr(m, "profile")
+			// 必须检查类型错误：profile 传 ["cn"] 时忽略 optStr 的错误会把数组当成空串，
+			// action!=use 的拦截放行，随后 positionalValues 又接受数组 → `mirror list cn` 静默吞参。
+			action, err := optStr(m, "action")
+			if err != nil {
+				return err
+			}
+			profile, err := optStr(m, "profile")
+			if err != nil {
+				return err
+			}
 			if action == "use" && strings.TrimSpace(profile) == "" {
 				return fmt.Errorf("profile is required for action=use")
 			}
