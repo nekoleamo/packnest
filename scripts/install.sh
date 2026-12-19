@@ -42,9 +42,16 @@ sysbin() {
   return 1
 }
 
+# 文本工具也全部经固定系统目录解析（不经 PATH；缺任一按校验失败退出，防同名命令劫持改写校验结果）。
+__bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少文本工具（/usr/bin：awk/sed/grep/sort/cut 等），拒绝继续" >&2; exit 4; }; done; }
+AWKBIN=$(sysbin awk || true); SEDBIN=$(sysbin sed || true); GREPBIN=$(sysbin grep || true); SORTBIN=$(sysbin sort || true)
+CUTBIN=$(sysbin cut || true); HEADBIN=$(sysbin head || true); TAILBIN=$(sysbin tail || true); TRBIN=$(sysbin tr || true)
+COMMBIN=$(sysbin comm || true); WCBIN=$(sysbin wc || true); BASENAMEBIN=$(sysbin basename || true); DIRNAMEBIN=$(sysbin dirname || true)
+__bins "$AWKBIN" "$SEDBIN" "$GREPBIN" "$SORTBIN" "$CUTBIN" "$HEADBIN" "$TAILBIN" "$TRBIN" "$COMMBIN" "$WCBIN" "$BASENAMEBIN" "$DIRNAMEBIN"
+
 sha256_of() {
-  if c=$(sysbin shasum); then "$c" -a 256 "$1" | cut -d' ' -f1
-  elif c=$(sysbin sha256sum); then "$c" "$1" | cut -d' ' -f1
+  if c=$(sysbin shasum); then "$c" -a 256 "$1" | "$CUTBIN" -d' ' -f1
+  elif c=$(sysbin sha256sum); then "$c" "$1" | "$CUTBIN" -d' ' -f1
   else echo "找不到系统 sha256 工具（/usr/bin/shasum 或 /usr/bin/sha256sum）" >&2; return 1
   fi
 }
@@ -60,7 +67,7 @@ while [ $# -gt 0 ]; do
     --dir) DIR="$2"; shift 2 ;;
     --skip-verify) SKIP_VERIFY=1; shift ;;
     --dry-run) DRY_RUN=1; shift ;;
-    -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
+    -h|--help) "$SEDBIN" -n '2,20p' "$0"; exit 0 ;;
     *) echo "未知参数: $1" >&2; exit 2 ;;
   esac
 done
@@ -75,7 +82,7 @@ case "$FROM" in
 esac
 [ "$MIRROR" = "cn" ] && echo "提示：--mirror cn 现在也走 gitee（npm 镜像通道已停用）" >&2
 
-os=$(uname -s | tr '[:upper:]' '[:lower:]')
+os=$(uname -s | "$TRBIN" '[:upper:]' '[:lower:]')
 case "$os" in
   darwin|linux) ;;
   *) echo "不支持的 OS: ${os}（Windows 请用 install.ps1）" >&2; exit 2 ;;
@@ -93,7 +100,7 @@ if [ -z "$FROM" ]; then
 fi
 
 if [ -z "$VERSION" ] && [ -n "$BASE" ]; then
-  VERSION=$(curl -fsSL --max-time 15 "$BASE/latest" 2>/dev/null | tr -d ' \t\r\n' || true)
+  VERSION=$(curl -fsSL --max-time 15 "$BASE/latest" 2>/dev/null | "$TRBIN" -d ' \t\r\n' || true)
   VERSION=${VERSION#v}
   # --base 是权威源：查不到就当场失败，**绝不**回退到 gitee 的最新版本号
   # （那会拼出该源上不存在的目录 → 下载 404，极难看出原因）。
@@ -106,7 +113,7 @@ fi
 if [ -z "$VERSION" ]; then
   # 版本号跟着下载渠道走：gitee release API → 仓库里的单一真源 scripts/latest。
   VERSION=$(curl -fsSL --max-time 15 "https://gitee.com/api/v5/repos/${GITEE_REPO}/releases/latest" 2>/dev/null \
-    | sed -n 's/.*"tag_name":"\([^"]*\)".*/\1/p' | head -1 || true)
+    | "$SEDBIN" -n 's/.*"tag_name":"\([^"]*\)".*/\1/p' | "$HEADBIN" -1 || true)
   # releases/latest 会指到 GUI 的独立 tag（gui-vX.Y.Z）：那不是 CLI 的产物，直接不认
   # （2026-11-13 实测踩到：发完 gui-v0.10.4 后一行安装拼出了 vgui-v0.10.4 的 URL，404）。
   case "$VERSION" in
@@ -116,7 +123,7 @@ if [ -z "$VERSION" ]; then
   if [ -z "$VERSION" ]; then
     # gitee API 匿名偶发 401 / 限流：退回仓库里的单一真源文件（发布时由 make release 更新）
     VERSION=$(curl -fsSL --max-time 15 "https://gitee.com/${GITEE_REPO}/raw/main/scripts/latest" 2>/dev/null \
-      | tr -d ' \t\r\n' || true)
+      | "$TRBIN" -d ' \t\r\n' || true)
   fi
   VERSION=${VERSION#v}
   [ -n "$VERSION" ] || { echo "拿不到最新版本；请用 --version 指定，或 --base 指向自托管源" >&2; exit 3; }
@@ -182,7 +189,7 @@ if [ "$SKIP_VERIFY" -eq 0 ]; then
   echo "  校验：sshsig OK（发布签名）"
 
   # sha256sum 的二进制模式会在文件名前加 `*`：两种都认（Git Bash / 某些镜像的命令输出）
-  want=$(printf '%s\n' "$sums" | awk -v f="${name}.tar.gz" '{ n=$2; sub(/^\*/, "", n); if (n==f) { print $1; exit } }')
+  want=$(printf '%s\n' "$sums" | "$AWKBIN" -v f="${name}.tar.gz" '{ n=$2; sub(/^\*/, "", n); if (n==f) { print $1; exit } }')
   got=$(sha256_of "$tmp/pk.tar.gz" || true)
   if [ -z "$want" ] || [ -z "$got" ]; then
     echo "拿不到 ${name}.tar.gz 的 sha256（${sums_url}）；确认来源可信后可加 --skip-verify" >&2

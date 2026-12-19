@@ -56,7 +56,7 @@ class Packnest < Formula
     init = '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}'
     out = shell_output("printf '%s\\\\n' '#{init}' | PK_BIN=#{bin}/pk #{bin}/pk-mcp")
     assert_match '"name":"pk-mcp"', out
-    assert_match '"version":"#{version}"', out
+    assert_match "\"version\":\"#{version}\"", out
   end
 end
 RB

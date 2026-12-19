@@ -45,8 +45,8 @@ done
 # 那是 Makefile 写的 **CLI** 版本（当时 1.9.2），会被原样写进 scripts/latest-gui，
 # 而已装 GUI 按 `gui-v$VER` 下载产物 → tag 根本不存在，直接 404。
 gui_version() {
-  sed -n 's/^[[:space:]]*const[[:space:]]*guiVersion[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' \
-    cmd/pk-desktop/main.go 2>/dev/null | head -1
+  "$SEDBIN" -n 's/^[[:space:]]*const[[:space:]]*guiVersion[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' \
+    cmd/pk-desktop/main.go 2>/dev/null | "$HEADBIN" -1
 }
 
 if [ -z "$VER" ]; then
@@ -65,6 +65,13 @@ sysbin() {
   done
   return 1
 }
+
+# 文本工具也全部经固定系统目录解析（不经 PATH；缺任一按校验失败退出，防同名命令劫持改写校验结果）。
+__bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少文本工具（/usr/bin：awk/sed/grep/sort/cut 等），拒绝继续" >&2; exit 4; }; done; }
+AWKBIN=$(sysbin awk || true); SEDBIN=$(sysbin sed || true); GREPBIN=$(sysbin grep || true); SORTBIN=$(sysbin sort || true)
+CUTBIN=$(sysbin cut || true); HEADBIN=$(sysbin head || true); TAILBIN=$(sysbin tail || true); TRBIN=$(sysbin tr || true)
+COMMBIN=$(sysbin comm || true); WCBIN=$(sysbin wc || true); BASENAMEBIN=$(sysbin basename || true); DIRNAMEBIN=$(sysbin dirname || true)
+__bins "$AWKBIN" "$SEDBIN" "$GREPBIN" "$SORTBIN" "$CUTBIN" "$HEADBIN" "$TAILBIN" "$TRBIN" "$COMMBIN" "$WCBIN" "$BASENAMEBIN" "$DIRNAMEBIN"
 PYBIN=$(sysbin python3 || sysbin python || true)
 [ -n "$PYBIN" ] || { echo "需要 python（列/删 release 用；固定系统位置 /usr/bin/python3 等）" >&2; exit 2; }
 
@@ -97,15 +104,17 @@ for tag, rid in sorted(rows, key=lambda r: key(r[0])):
 prune_gui() {
   keep="$1"
   echo "回收旧 GUI release（保留最近 ${keep} 个，最新那个永远保留）"
-  list=$(curl -s --max-time 30 "$api/releases?access_token=$(printf '%s' "$TOKEN" | sed 's/ /%20/g')&per_page=100&page=1" | gui_release_list)
-  case "$list" in ERR*) echo "  跳过回收（列 release 失败：${list}）" >&2; return 0 ;; esac
-  total=$(printf '%s\n' "$list" | sed '/^$/d' | wc -l | tr -d ' ')
+  list=$(curl -s --max-time 30 "$api/releases?access_token=$(printf '%s' "$TOKEN" | "$SEDBIN" 's/ /%20/g')&per_page=100&page=1" | gui_release_list)
+  case "$list" in
+    ERR*) echo "  列 release 失败（${list}）：无法回收旧 GUI 版本，按失败退出（不假装回收成功）" >&2; return 1 ;;
+  esac
+  total=$(printf '%s\n' "$list" | "$SEDBIN" '/^$/d' | "$WCBIN" -l | "$TRBIN" -d ' ')
   echo "  线上 gui-v* release：${total} 个"
   [ "$total" -gt "$keep" ] || { echo "  不需要回收"; return 0; }
-  newest=$(printf '%s\n' "$list" | sed '/^$/d' | tail -1 | cut -d' ' -f1)
+  newest=$(printf '%s\n' "$list" | "$SEDBIN" '/^$/d' | "$TAILBIN" -1 | "$CUTBIN" -d' ' -f1)
   # 只删最旧的 (total-keep) 个；当前 TAG 与最新那个都不碰
   i=0
-  printf '%s\n' "$list" | sed '/^$/d' | while read -r tag rid; do
+  printf '%s\n' "$list" | "$SEDBIN" '/^$/d' | while read -r tag rid; do
     i=$((i + 1))
     [ "$i" -le $((total - keep)) ] || break
     [ "$tag" = "$TAG" ] && continue
@@ -185,7 +194,7 @@ if [ -n "$FROM" ]; then
     done
     # 0 个拷贝不能静默继续：会把 $DIST/gui 里的旧产物（或空目录）当成预构建产物上传
     [ "$copied" -gt 0 ] || { echo "--from-dir ${FROM} 里没有 zip/tar.gz/exe 产物：拒绝继续（检查 CI 产物路径）" >&2; exit 2; }
-    ls "$DIST/gui" | sed 's|^|  |'
+    ls "$DIST/gui" | "$SEDBIN" 's|^|  |'
     build_gui=0
   fi
 else
@@ -211,8 +220,8 @@ if [ "${build_gui}" = "1" ]; then
   # -depth：先 touch 文件再 touch 目录，否则改完子项又把父目录 mtime 刷回当前时间；
   # 按排序后的成员清单打包（zip -@），不依赖文件系统 readdir 顺序。
   ( cd "$DIST/gui" && find packnest.app -depth -exec touch -t "$SRC_DATE" {} + \
-      && find packnest.app | LC_ALL=C sort | zip -q -X "$(basename "$out")" -@ )
-  printf '  %-52s %s\n' "$(basename "$out")" "$(du -h "$out" | cut -f1)"
+      && find packnest.app | LC_ALL=C "$SORTBIN" | zip -q -X "$("$BASENAMEBIN" "$out")" -@ )
+  printf '  %-52s %s\n' "$("$BASENAMEBIN" "$out")" "$(du -h "$out" | "$CUTBIN" -f1)"
 
   # Windows / Linux：纯 Go，任何一台机器都能交叉编（CGO_ENABLED=0 是项目硬约束）
   for t in windows/amd64 windows/arm64 linux/amd64 linux/arm64; do
@@ -228,7 +237,7 @@ if [ "${build_gui}" = "1" ]; then
     if [ "$os" = windows ]; then
       out="$DIST/gui/packnest-desktop_${VER}_${os}_${arch}.zip"
       rm -f "$out"
-      ( cd "$DIST/gui" && zip -q -X "$(basename "$out")" "pk-desktop.exe" )
+      ( cd "$DIST/gui" && zip -q -X "$("$BASENAMEBIN" "$out")" "pk-desktop.exe" )
     else
       out="$DIST/gui/packnest-desktop_${VER}_${os}_${arch}.tar.gz"
       rm -f "$out"
@@ -236,7 +245,7 @@ if [ "${build_gui}" = "1" ]; then
       tar -cf - -C "$DIST/gui" pk-desktop | gzip -n > "$out"
     fi
     rm -f "$tmp$ext"
-    printf '  %-52s %s\n' "$(basename "$out")" "$(du -h "$out" | cut -f1)"
+    printf '  %-52s %s\n' "$("$BASENAMEBIN" "$out")" "$(du -h "$out" | "$CUTBIN" -f1)"
   done
 fi
 
@@ -251,7 +260,7 @@ for f in \
 done
 for f in "$DIST/gui/packnest-desktop_${VER}_"*; do
   [ -e "$f" ] || continue
-  case "$(basename "$f")" in
+  case "$("$BASENAMEBIN" "$f")" in
     packnest-desktop_${VER}_darwin_arm64.app.zip|packnest-desktop_${VER}_windows_amd64.zip|packnest-desktop_${VER}_windows_arm64.zip|packnest-desktop_${VER}_linux_amd64.tar.gz|packnest-desktop_${VER}_linux_arm64.tar.gz) ;;
     *) echo "GUI 产物目录有多余同版文件：${f}（只允许五份，拒绝上传残件）" >&2; exit 2 ;;
   esac
@@ -266,7 +275,7 @@ gui_artifacts() {
   # 用户拿清单核对当前产物时对不上（也把旧版本重新"发布"了一次）。
   # sort -u：mac 的 .app.zip 同时匹配 *.app.zip 与 *.zip，不去重会算两遍
   ls "$DIST/gui"/packnest-desktop_"${VER}"_*.app.zip "$DIST/gui"/packnest-desktop_"${VER}"_*.zip \
-     "$DIST/gui"/packnest-desktop_"${VER}"_*.tar.gz 2>/dev/null | sort -u || true
+     "$DIST/gui"/packnest-desktop_"${VER}"_*.tar.gz 2>/dev/null | "$SORTBIN" -u || true
 }
 # 先列清单再算：--from-dir 进来的 CI 产物与本地构建的产物一视同仁
 _gui_list=$(gui_artifacts)
@@ -277,15 +286,15 @@ _gui_list=$(gui_artifacts)
 #      —— 于是 checksums.txt 看起来"有内容"、签名也有效，但**没有任何产物的哈希**，
 #      用户侧 install-gui.sh 一定报"拿不到 sha256"。2026-11-15 实测就是这么发出去的
 #      （gui-v0.11.0 及更早干脆一个 checksums.txt 都没有）。
-_gui_names=$(printf '%s\n' "$_gui_list" | xargs -n1 basename | sort -u)
+_gui_names=$(printf '%s\n' "$_gui_list" | xargs -n1 "$BASENAMEBIN" | "$SORTBIN" -u)
 [ -n "$_gui_names" ] || { echo "没有 GUI 产物可算校验和（glob 没匹配到）" >&2; exit 4; }
 # shellcheck disable=SC2086
-if c=$(sysbin shasum); then ( cd "$DIST/gui" && "$c" -a 256 $_gui_names ) | sort -k2 > "$DIST/gui/checksums.txt"
-elif c=$(sysbin sha256sum); then ( cd "$DIST/gui" && "$c" $_gui_names ) | sort -k2 > "$DIST/gui/checksums.txt"
+if c=$(sysbin shasum); then ( cd "$DIST/gui" && "$c" -a 256 $_gui_names ) | "$SORTBIN" -k2 > "$DIST/gui/checksums.txt"
+elif c=$(sysbin sha256sum); then ( cd "$DIST/gui" && "$c" $_gui_names ) | "$SORTBIN" -k2 > "$DIST/gui/checksums.txt"
 else echo "找不到系统 sha256 工具（/usr/bin/shasum 或 /usr/bin/sha256sum）" >&2; exit 4
 fi
-_lines=$(grep -c . "$DIST/gui/checksums.txt" || true)
-_expected=$(printf '%s\n' "$_gui_names" | grep -c . || true)
+_lines=$("$GREPBIN" -c . "$DIST/gui/checksums.txt" || true)
+_expected=$(printf '%s\n' "$_gui_names" | "$GREPBIN" -c . || true)
 [ "$_lines" = "$_expected" ] || {
   echo "校验和行数不对：应有 ${_expected} 行，实际 ${_lines} 行（先看 $DIST/gui/checksums.txt）" >&2
   exit 4
@@ -359,13 +368,13 @@ print("\n".join(a.get("name","") for a in d.get("assets", [])))')
 for f in "$DIST/gui/packnest-desktop_${VER}"_*.zip "$DIST/gui/packnest-desktop_${VER}"_*.tar.gz \
          "$DIST/gui/checksums.txt" "$DIST/gui/checksums.txt.sig"; do
   [ -f "$f" ] || continue
-  if printf '%s\n' "$existing" | grep -qx "$(basename "$f")"; then
-    printf '  gitee  %-46s 已存在，跳过\n' "$(basename "$f")"
+  if printf '%s\n' "$existing" | "$GREPBIN" -qx "$("$BASENAMEBIN" "$f")"; then
+    printf '  gitee  %-46s 已存在，跳过\n' "$("$BASENAMEBIN" "$f")"
     continue
   fi
   code=$(curl -s -o /tmp/gitee-gui.json -w '%{http_code}' -X POST "$api/releases/$rel_id/attach_files" \
     -F "access_token=$TOKEN" -F "file=@$f")
-  printf '  gitee  %-46s %s\n' "$(basename "$f")" "$code"
+  printf '  gitee  %-46s %s\n' "$("$BASENAMEBIN" "$f")" "$code"
 done
 rm -f /tmp/gitee-gui.json
 if command -v gh >/dev/null 2>&1; then
@@ -390,7 +399,7 @@ if command -v gh >/dev/null 2>&1; then
     sleep 8
   done
   [ "$ok" = 1 ] || { echo "GitHub 上传失败（重试 $n 次）：$files" >&2; exit 5; }
-  printf '%s\n' "$files" | sed 's|^|  github  |'
+  printf '%s\n' "$files" | "$SEDBIN" 's|^|  github  |'
   echo "已上传 GitHub Releases（${TAG}）"
 fi
 

@@ -21,6 +21,13 @@ sysbin() {
   done
   return 1
 }
+
+# 文本工具也全部经固定系统目录解析（不经 PATH；缺任一按校验失败退出，防同名命令劫持改写校验结果）。
+__bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少文本工具（/usr/bin：awk/sed/grep/sort/cut 等），拒绝继续" >&2; exit 1; }; done; }
+AWKBIN=$(sysbin awk || true); SEDBIN=$(sysbin sed || true); GREPBIN=$(sysbin grep || true); SORTBIN=$(sysbin sort || true)
+CUTBIN=$(sysbin cut || true); HEADBIN=$(sysbin head || true); TAILBIN=$(sysbin tail || true); TRBIN=$(sysbin tr || true)
+COMMBIN=$(sysbin comm || true); WCBIN=$(sysbin wc || true); BASENAMEBIN=$(sysbin basename || true); DIRNAMEBIN=$(sysbin dirname || true)
+__bins "$AWKBIN" "$SEDBIN" "$GREPBIN" "$SORTBIN" "$CUTBIN" "$HEADBIN" "$TAILBIN" "$TRBIN" "$COMMBIN" "$WCBIN" "$BASENAMEBIN" "$DIRNAMEBIN"
 GITEE_REPO="${PK_GITEE_REPO:-null_593_5354/packnest}"
 SIGNERS="${PK_SIGNERS_FILE:-internal/verify/keys/allowed_signers}"
 GUI=0
@@ -39,12 +46,12 @@ done
 
 if [ "$GUI" = "1" ]; then
   # GUI 与 CLI 版本解耦（CLI 1.7.0 时 GUI 可能是 0.10.x），产物挂在独立的 gui-v<版本> tag
-  [ -n "$VER" ] || VER=$(cat "$DIST/gui/latest" 2>/dev/null | tr -d ' \t\r\n' || true)
+  [ -n "$VER" ] || VER=$(cat "$DIST/gui/latest" 2>/dev/null | "$TRBIN" -d ' \t\r\n' || true)
   VER=${VER#v}
   [ -n "$TAG" ] || TAG="gui-v$VER"
   SUMS="$DIST/gui/checksums.txt"
 else
-  VER="${VER:-$(cat "$DIST/latest" 2>/dev/null | tr -d ' \t\r\n' || true)}"
+  VER="${VER:-$(cat "$DIST/latest" 2>/dev/null | "$TRBIN" -d ' \t\r\n' || true)}"
   [ -n "$TAG" ] || TAG="v$VER"
   SUMS="$DIST/v$VER/checksums.txt"
 fi
@@ -71,16 +78,50 @@ fi
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
-# check_members：CLI 发布归档必须同时含 packnest 与 pk-mcp（Windows 是 .exe）；
-# 返回 0=齐全（或非发布归档跳过），否则把缺失成员名打在 stdout 供调用方报错。
-check_members() { # $1=归档文件名 $2=本地路径
+# 纯 shell 逐行精确匹配/包含（不经 PATH grep，防同名命令劫持改写门禁判定）。
+members_have() { # $1=期望成员 $2=成员清单
+  printf '%s\n' "$2" | {
+    while IFS= read -r _m; do
+      [ "$_m" = "$1" ] && exit 0
+    done
+    exit 1
+  }
+}
+file_contains() { # $1=文件 $2=子串
+  [ -f "$1" ] || return 1
+  while IFS= read -r _l || [ -n "$_l" ]; do
+    case "$_l" in *"$2"*) return 0 ;; esac
+  done < "$1"
+  return 1
+}
+
+# check_members：清单里的发布归档必须核成员；改名/未知归档一律判不通过（不再静默跳过）；
+# 只放行已知非归档条目（provenance.json / sbom.cdx.json / checksums.txt(.sig) / latest）。
+# 返回 0=齐全/非归档放行，否则把原因打在 stdout 供调用方报错。
+check_members() { # $1=文件名 $2=本地路径
   case "$1" in
-    packnest_[0-9]*_*.tar.gz) b=$(sysbin tar) && list=$("$b" -tzf "$2" 2>/dev/null) || { echo "tar 不可用或读不了"; return 1; }; want="packnest pk-mcp" ;;
-    packnest_[0-9]*_*.zip) b=$(sysbin unzip) && list=$("$b" -Z1 "$2" 2>/dev/null) || { echo "unzip 不可用或读不了"; return 1; }; want="packnest.exe pk-mcp.exe" ;;
-    *) return 0 ;;
+    packnest_[0-9]*_*.tar.gz)
+      b=$(sysbin tar) && list=$("$b" -tzf "$2" 2>/dev/null) || { echo "tar 不可用或读不了"; return 1; }
+      want="packnest pk-mcp" ;;
+    packnest_[0-9]*_*.zip)
+      b=$(sysbin unzip) && list=$("$b" -Z1 "$2" 2>/dev/null) || { echo "unzip 不可用或读不了"; return 1; }
+      want="packnest.exe pk-mcp.exe" ;;
+    packnest-desktop_*.app.zip)
+      b=$(sysbin unzip) && list=$("$b" -Z1 "$2" 2>/dev/null) || { echo "unzip 不可用或读不了"; return 1; }
+      members_have "packnest.app/Contents/Info.plist" "$list" || { echo "缺成员 packnest.app/Contents/Info.plist"; return 1; }
+      return 0 ;;
+    packnest-desktop_*.tar.gz)
+      b=$(sysbin tar) && list=$("$b" -tzf "$2" 2>/dev/null) || { echo "tar 不可用或读不了"; return 1; }
+      want="pk-desktop" ;;
+    packnest-desktop_*.zip)
+      b=$(sysbin unzip) && list=$("$b" -Z1 "$2" 2>/dev/null) || { echo "unzip 不可用或读不了"; return 1; }
+      want="pk-desktop.exe" ;;
+    *.tar.gz|*.tgz|*.zip) echo "未知归档名，拒绝跳过成员核对"; return 1 ;;
+    provenance.json|sbom.cdx.json|checksums.txt|checksums.txt.sig|latest) return 0 ;;
+    *) echo "未知产物名，拒绝跳过成员核对"; return 1 ;;
   esac
   for f in $want; do
-    printf '%s\n' "$list" | grep -qx "$f" || { echo "缺成员 $f"; return 1; }
+    members_have "$f" "$list" || { echo "缺成员 $f"; return 1; }
   done
 }
 
@@ -97,7 +138,7 @@ if curl -fsSL --max-time 60 -o "$tmp/checksums.txt.sig" "$BASE/checksums.txt.sig
   if ! SSHKEY=$(sysbin ssh-keygen); then
     echo "  签名：无法校验（固定系统位置找不到 ssh-keygen，装 OpenSSH 客户端后重跑）" >&2
     fail=1
-  elif ! grep -q 'ssh-ed25519' "$SIGNERS" 2>/dev/null; then
+  elif ! file_contains "$SIGNERS" ssh-ed25519; then
     echo "  签名：无法校验（${SIGNERS} 里没有内置公钥）" >&2
     fail=1
   elif "$SSHKEY" -Y verify -f "$SIGNERS" -I release@packnest.dev -n pk-release \
@@ -118,9 +159,10 @@ while read -r want file; do
   if ! curl -fsSL --max-time 300 -o "$tmp/$file" "$BASE/$file"; then
     echo "下载失败"; fail=1; continue
   fi
-  if c=$(sysbin shasum); then got=$("$c" -a 256 "$tmp/$file" 2>/dev/null | cut -d' ' -f1)
-  elif c=$(sysbin sha256sum); then got=$("$c" "$tmp/$file" | cut -d' ' -f1)
+  if c=$(sysbin shasum); then got=$("$c" -a 256 "$tmp/$file" 2>/dev/null) || got=""
+  elif c=$(sysbin sha256sum); then got=$("$c" "$tmp/$file") || got=""
   else echo "找不到系统 sha256 工具（/usr/bin/shasum 或 /usr/bin/sha256sum）"; fail=1; continue; fi
+  got=${got%% *}
   if [ "$got" = "$want" ]; then
     if miss=$(check_members "$file" "$tmp/$file"); then
       echo "OK"
@@ -141,7 +183,7 @@ done < "$SUMS"
 # 指针过期时用户会拿到"指向不存在的 tag"或旧版本 —— 0.14.0 的指针就这样在库里存了两周。
 if [ "$GUI" = "0" ]; then
   if [ -f scripts/latest ]; then
-    pinned=$(tr -d ' \t\r\n' < scripts/latest)
+    pinned=$("$TRBIN" -d ' \t\r\n' < scripts/latest)
     if [ "$pinned" != "$VER" ]; then
       echo "scripts/latest = ${pinned}，但发布版本是 ${VER}（安装脚本的兜底版本源过期）" >&2
       fail=1
@@ -152,7 +194,7 @@ if [ "$GUI" = "0" ]; then
   fi
 else
   if [ -f scripts/latest-gui ]; then
-    pinned=$(tr -d ' \t\r\n' < scripts/latest-gui)
+    pinned=$("$TRBIN" -d ' \t\r\n' < scripts/latest-gui)
     if [ "$pinned" != "$VER" ]; then
       echo "scripts/latest-gui = ${pinned}，但核对的是 ${VER}（GUI 自更新只读它，指针过期等于装到旧版）" >&2
       fail=1
@@ -174,4 +216,4 @@ if [ "$fail" -ne 0 ]; then
 EOS
   exit 1
 fi
-echo "全部一致（$(grep -c . "$SUMS") 个产物）"
+echo "全部一致（$("$GREPBIN" -c . "$SUMS") 个产物）"

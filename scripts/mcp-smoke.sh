@@ -20,16 +20,6 @@ fi
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/pk-mcp-smoke.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT HUP INT TERM
 
-VER="${PK_VERSION:-$(tr -d ' \t\r\n' < scripts/latest)}"
-[ -n "$VER" ] || { echo "mcp-smoke: 拿不到期望版本（scripts/latest 为空）" >&2; exit 2; }
-
-os=$(uname -s | tr 'A-Z' 'a-z')
-case "$(uname -m)" in
-	x86_64|amd64) arch=amd64 ;;
-	arm64|aarch64) arch=arm64 ;;
-	*) echo "mcp-smoke: 不认识的架构 $(uname -m)" >&2; exit 2 ;;
-esac
-
 # 系统工具只从固定目录取（不经 PATH 查，防同名命令劫持；白名单不含 /usr/local/bin、/opt/homebrew/bin 这类同用户可写前缀）；找不到返回 1。
 sysbin() {
 	for d in /usr/bin /bin /sbin /usr/sbin /c/Windows/System32/OpenSSH; do
@@ -37,9 +27,27 @@ sysbin() {
 	done
 	return 1
 }
+
+# 文本工具也全部经固定系统目录解析（不经 PATH；缺任一按校验失败退出，防同名命令劫持改写校验结果）。
+__bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少文本工具（/usr/bin：awk/sed/grep/sort/cut 等），拒绝继续" >&2; exit 4; }; done; }
+AWKBIN=$(sysbin awk || true); SEDBIN=$(sysbin sed || true); GREPBIN=$(sysbin grep || true); SORTBIN=$(sysbin sort || true)
+CUTBIN=$(sysbin cut || true); HEADBIN=$(sysbin head || true); TAILBIN=$(sysbin tail || true); TRBIN=$(sysbin tr || true)
+COMMBIN=$(sysbin comm || true); WCBIN=$(sysbin wc || true); BASENAMEBIN=$(sysbin basename || true); DIRNAMEBIN=$(sysbin dirname || true)
+__bins "$AWKBIN" "$SEDBIN" "$GREPBIN" "$SORTBIN" "$CUTBIN" "$HEADBIN" "$TAILBIN" "$TRBIN" "$COMMBIN" "$WCBIN" "$BASENAMEBIN" "$DIRNAMEBIN"
+
+VER="${PK_VERSION:-$(tr -d ' \t\r\n' < scripts/latest)}"
+[ -n "$VER" ] || { echo "mcp-smoke: 拿不到期望版本（scripts/latest 为空）" >&2; exit 2; }
+
+os=$(uname -s | "$TRBIN" 'A-Z' 'a-z')
+case "$(uname -m)" in
+	x86_64|amd64) arch=amd64 ;;
+	arm64|aarch64) arch=arm64 ;;
+	*) echo "mcp-smoke: 不认识的架构 $(uname -m)" >&2; exit 2 ;;
+esac
+
 sha256_of() {
-	if c=$(sysbin shasum); then "$c" -a 256 "$1" | cut -d' ' -f1
-	elif c=$(sysbin sha256sum); then "$c" "$1" | cut -d' ' -f1
+	if c=$(sysbin shasum); then "$c" -a 256 "$1" | "$CUTBIN" -d' ' -f1
+	elif c=$(sysbin sha256sum); then "$c" "$1" | "$CUTBIN" -d' ' -f1
 	else echo "mcp-smoke: 找不到系统 sha256 工具（/usr/bin/shasum 或 /usr/bin/sha256sum）" >&2; return 1; fi
 }
 SSHBIN=$(sysbin ssh-keygen || true)
@@ -56,16 +64,16 @@ elif [ -f "dist/v${VER}/packnest_${VER}_${os}_${arch}.tar.gz" ] || [ -f "dist/v$
 	arch="dist/v${VER}/packnest_${VER}_${os}_${arch}.${ext}"
 	sums="dist/v${VER}/checksums.txt"
 	[ -f "$sums" ] || { echo "mcp-smoke: 缺 ${sums}（拒绝解包未校验的归档）" >&2; exit 4; }
-	want=$(awk -v f="$(basename "$arch")" '{ n=$2; sub(/^\*/, "", n); if (n==f) { print $1; exit } }' "$sums")
+	want=$("$AWKBIN" -v f="$("$BASENAMEBIN" "$arch")" '{ n=$2; sub(/^\*/, "", n); if (n==f) { print $1; exit } }' "$sums")
 	got=$(sha256_of "$arch" || true)
 	{ [ -n "$want" ] && [ "$want" = "$got" ]; } || { echo "mcp-smoke: 归档 sha256 不符（want=${want:-无} got=${got}）" >&2; exit 4; }
 	# 签名 fail-closed：.sig 必须在、ssh-keygen 必须有、公钥/signer/命名空间必须能解析，
 	# 任一不满足直接 exit 4（不再静默跳过验签）。
 	[ -f "${sums}.sig" ] || { echo "mcp-smoke: 缺 ${sums}.sig（拒绝解包未签名清单对应的归档）" >&2; exit 4; }
 	[ -n "$SSHBIN" ] || { echo "mcp-smoke: 有 ${sums}.sig 但固定系统位置找不到 ssh-keygen，无法验签" >&2; exit 4; }
-	signers=$(sed -n 's/^ALLOWED_SIGNERS="\(.*\)"$/\1/p' scripts/install.sh | head -1)
-	signer=$(sed -n 's/^SIGNER="\(.*\)"$/\1/p' scripts/install.sh | head -1)
-	ns=$(sed -n 's/^SSHSIG_NAMESPACE="\(.*\)"$/\1/p' scripts/install.sh | head -1)
+	signers=$("$SEDBIN" -n 's/^ALLOWED_SIGNERS="\(.*\)"$/\1/p' scripts/install.sh | "$HEADBIN" -1)
+	signer=$("$SEDBIN" -n 's/^SIGNER="\(.*\)"$/\1/p' scripts/install.sh | "$HEADBIN" -1)
+	ns=$("$SEDBIN" -n 's/^SSHSIG_NAMESPACE="\(.*\)"$/\1/p' scripts/install.sh | "$HEADBIN" -1)
 	[ -n "$signers" ] || { echo "mcp-smoke: 从 scripts/install.sh 解析不到 ALLOWED_SIGNERS" >&2; exit 4; }
 	[ -n "$signer" ] || { echo "mcp-smoke: 从 scripts/install.sh 解析不到 SIGNER" >&2; exit 4; }
 	[ -n "$ns" ] || { echo "mcp-smoke: 从 scripts/install.sh 解析不到 SSHSIG_NAMESPACE" >&2; exit 4; }
@@ -84,6 +92,12 @@ elif [ -f "dist/v${VER}/packnest_${VER}_${os}_${arch}.tar.gz" ] || [ -f "dist/v$
 	[ -x "$mcp" ] || { echo "mcp-smoke: 发布归档里没有可执行的 pk-mcp（打包漏文件？）" >&2; exit 4; }
 	src=archive
 else
+	# 严格模式：CI/发布核对要测真归档时可开 PK_MCP_REQUIRE_ARCHIVE=1 —— 缺归档直接失败，不静默退化。
+	if [ "${PK_MCP_REQUIRE_ARCHIVE:-0}" = "1" ]; then
+		echo "mcp-smoke: PK_MCP_REQUIRE_ARCHIVE=1 但缺 dist/v${VER}/packnest_${VER}_${os}_${arch}.{tar.gz,zip} 官方归档（拒绝退化到源码现编）" >&2
+		exit 4
+	fi
+	echo "mcp-smoke: 未找到 dist/v${VER} 官方归档，退回源码现编（只测协议行为，不覆盖归档打包）" >&2
 	go build -trimpath -buildvcs=false -ldflags "-s -w -X main.Version=$VER" -o "$tmp/pk-mcp" ./cmd/pk-mcp
 	go build -trimpath -buildvcs=false -ldflags "-s -w -X main.Version=$VER" -o "$tmp/pk" ./cmd/pk
 	mcp="$tmp/pk-mcp"; pk="$tmp/pk"

@@ -148,13 +148,21 @@ make verify-release                                     # 远端有 .sig 就一�
 测试与核对口径（v1.10.0 后补齐，防"hash 对但漏打包"）：
 - `packaging/brew/packnest.rb` 的 `test do` 断言 `pk --version` 且 `pk-mcp` initialize 回
   `serverInfo.name=pk-mcp`、`serverInfo.version=<formula version>`（模板在 `scripts/gen-manifests.sh`，
-  重生成不会回退）；scoop 清单只有 `bin` 声明，不写 test，靠下面两条兜住；
-- `scripts/release-taps.sh` 推送前预检除 hash 双向外，还核每个归档成员含 `packnest` + `pk-mcp`
-  （Windows 为 `packnest.exe` + `pk-mcp.exe`），缺件拒绝推清单；
-- `scripts/verify-release.sh` 对每个线上 CLI 归档也核同样成员，缺件算核对不通过；
+  重生成不会回退；version 断言必须双引号插值，Ruby 单引号不插值会恒失败。ci.yml 有回归步：用假 dist
+  重跑 gen-manifests，生成 formula 的 test 块必须与仓库已提交的一致）；scoop 清单只有 `bin` 声明，
+  不写 test，靠下面三条兜住；
+- `scripts/release-taps.sh` 推送前预检除 hash 双向外，还**按 `checksums.txt` 列出的归档清单**逐个要求
+  本地文件存在并核成员含 `packnest` + `pk-mcp`（Windows 为 `packnest.exe` + `pk-mcp.exe`）；缺文件、
+  改名或未知归档名直接拒绝推清单（不静默 continue）；
+- `scripts/verify-release.sh` 对清单里的每个归档都核成员（CLI 归档要 `packnest`+`pk-mcp`，GUI 归档要
+  `packnest.app/...` 或 `pk-desktop(.exe)`）；改名/未知归档名直接判核对不通过，非归档只放行
+  `provenance.json`/`sbom.cdx.json`/`checksums.txt(.sig)`/`latest`；
 - `.github/workflows/smoke.yml` 在 6 平台解包真发布产物后断言同目录 `pk-mcp` 可执行，且 initialize
-  的 `serverInfo.version` 精确匹配该 release 版本；`scripts/mcp-smoke.sh`（`make mcp-smoke` / ci.yml
-  的 `mcp-smoke` job）对官方归档跑完整协议断言（版本、10 名称集合、inputSchema、`pk_list`）。
+  的 `serverInfo.version` 精确匹配该 release 版本（验签/哈希/解包/成员解析工具全部走固定系统目录）；
+  `scripts/mcp-smoke.sh`（`make mcp-smoke`）优先解包 `dist/v<ver>/` 官方归档并跑完整协议断言（版本、
+  10 名称集合、inputSchema、`pk_list`），缺归档时默认退回源码现编（只测协议行为、不覆盖打包）并打印
+  提示；`PK_MCP_REQUIRE_ARCHIVE=1` 时缺归档直接 exit 4；ci.yml 的 `mcp-smoke` job 没有 dist，用源码
+  现编跑协议断言，官方归档断言由 `smoke.yml` 6 平台与本地有 dist 的 `make mcp-smoke` 覆盖。
 
 ## 五、Homebrew tap / Scoop bucket
 

@@ -47,6 +47,27 @@ jobs:
         run: CGO_ENABLED=0 GOOS=windows go vet ./...
       - name: GOOS=windows vet（GUI 模块）
         run: cd cmd/pk-desktop && CGO_ENABLED=0 GOOS=windows go vet ./...
+      # 渠道清单生成器回归：引号/heredoc 转义改动极易带病上线（brew test 里 Ruby 单引号不插值
+      # 曾让 version 断言恒失败）。用假 dist 重跑 gen-manifests：生成 formula 的 test 块必须与
+      # 仓库已提交的一致，且 version 断言必须是双引号插值。
+      - name: 渠道清单 test 块回归（gen-manifests）
+        run: |
+          set -eu
+          tmp=$(mktemp -d)
+          mkdir -p "$tmp/dist/v9.9.9" "$tmp/packaging/brew" "$tmp/packaging/scoop"
+          printf '9.9.9\n' > "$tmp/dist/latest"
+          h=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+          for p in darwin_arm64 darwin_amd64 linux_arm64 linux_amd64; do
+            printf '%s  packnest_9.9.9_%s.tar.gz\n' "$h" "$p" >> "$tmp/dist/v9.9.9/checksums.txt"
+          done
+          for p in windows_amd64 windows_arm64; do
+            printf '%s  packnest_9.9.9_%s.zip\n' "$h" "$p" >> "$tmp/dist/v9.9.9/checksums.txt"
+          done
+          ( cd "$tmp" && sh "$GITHUB_WORKSPACE/scripts/gen-manifests.sh" >/dev/null )
+          awk '/^  test do/,/^  end/' "$tmp/packaging/brew/packnest.rb" > "$tmp/gen.block"
+          awk '/^  test do/,/^  end/' packaging/brew/packnest.rb > "$tmp/repo.block"
+          diff -u "$tmp/repo.block" "$tmp/gen.block"
+          grep -qF 'assert_match "\"version\":\"#{version}\"", out' packaging/brew/packnest.rb
 
   gui-contract:
     runs-on: ubuntu-latest
@@ -102,12 +123,18 @@ jobs:
           pk install node@22
           [ -n "$(ls -A "$PK_ROOT/cache/archives")" ] || { echo "冷安装后 archives 仍为空"; exit 1; }
       - name: 反向用例：坏 base-url 必须失败且不留产物（setup-pk 信任链靠 install.sh 的 sha256/签名）
+        env:
+          VER: ${{ steps.setup.outputs.version }}
         run: |
           set -eu
-          ver=${{ steps.setup.outputs.version }}
+          # 步骤输出是数据不是代码：先过格式闸再用，且不直接内插 ${{ }} 进 shell
+          case "$VER" in
+            [0-9]*.[0-9]*.[0-9]*) ;;
+            *) echo "setup-pk 输出的版本号格式非法：$VER"; exit 1 ;;
+          esac
           bad="$RUNNER_TEMP/pk-badbase"
           rm -rf "$bad"
-          if sh scripts/install.sh --base https://example.invalid/packnest --version "$ver" --dir "$bad" > "$RUNNER_TEMP/badbase.log" 2>&1; then
+          if sh scripts/install.sh --base https://example.invalid/packnest --version "$VER" --dir "$bad" > "$RUNNER_TEMP/badbase.log" 2>&1; then
             echo "坏 base-url 居然安装成功"; exit 1
           fi
           [ ! -e "$bad/pk" ] || { echo "安装失败却留下了产物 $bad/pk"; exit 1; }
@@ -175,5 +202,8 @@ jobs:
           go-version: '1.26'
           cache: true
       # Makefile 的 check 14 项不含它（依赖 jq）；缺 jq 会直接 exit 1，不静默跳过。
-      - name: pk-mcp 协议冒烟（版本精确比对 + 10 tool 名称集合）
+      # 本 job 没有 dist/v<ver> 归档，scripts/mcp-smoke.sh 会用源码现编跑协议断言（测协议行为、
+      # 不测打包）：官方归档的完整断言（验签/解包/pk-mcp/版本）由 smoke.yml 6 平台与本地
+      # `make mcp-smoke`（有 dist 时）覆盖。
+      - name: pk-mcp 协议冒烟（版本精确比对 + 10 tool 名称集合；源码现编）
         run: sh scripts/mcp-smoke.sh

@@ -35,9 +35,16 @@ sysbin() {
   return 1
 }
 
+# 文本工具也全部经固定系统目录解析（不经 PATH；缺任一按校验失败退出，防同名命令劫持改写校验结果）。
+__bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少文本工具（/usr/bin：awk/sed/grep/sort/cut 等），拒绝继续" >&2; exit 4; }; done; }
+AWKBIN=$(sysbin awk || true); SEDBIN=$(sysbin sed || true); GREPBIN=$(sysbin grep || true); SORTBIN=$(sysbin sort || true)
+CUTBIN=$(sysbin cut || true); HEADBIN=$(sysbin head || true); TAILBIN=$(sysbin tail || true); TRBIN=$(sysbin tr || true)
+COMMBIN=$(sysbin comm || true); WCBIN=$(sysbin wc || true); BASENAMEBIN=$(sysbin basename || true); DIRNAMEBIN=$(sysbin dirname || true)
+__bins "$AWKBIN" "$SEDBIN" "$GREPBIN" "$SORTBIN" "$CUTBIN" "$HEADBIN" "$TAILBIN" "$TRBIN" "$COMMBIN" "$WCBIN" "$BASENAMEBIN" "$DIRNAMEBIN"
+
 sha256_of() {
-  if c=$(sysbin shasum); then "$c" -a 256 "$1" | cut -d' ' -f1
-  elif c=$(sysbin sha256sum); then "$c" "$1" | cut -d' ' -f1
+  if c=$(sysbin shasum); then "$c" -a 256 "$1" | "$CUTBIN" -d' ' -f1
+  elif c=$(sysbin sha256sum); then "$c" "$1" | "$CUTBIN" -d' ' -f1
   else echo "找不到系统 sha256 工具（/usr/bin/shasum 或 /usr/bin/sha256sum）" >&2; return 1
   fi
 }
@@ -51,7 +58,7 @@ while [ $# -gt 0 ]; do
     --repo) GITEE_REPO="$2"; shift 2 ;;
     --skip-verify) SKIP_VERIFY=1; shift ;;
     --dry-run) DRY_RUN=1; shift ;;
-    -h|--help) sed -n '2,17p' "$0"; exit 0 ;;
+    -h|--help) "$SEDBIN" -n '2,17p' "$0"; exit 0 ;;
     *) echo "未知参数: $1" >&2; exit 2 ;;
   esac
 done
@@ -68,7 +75,7 @@ case "/$DIR/" in
   */../*) echo "--dir 不许含 '..' 路径段：'${DIR}'" >&2; exit 2 ;;
 esac
 
-os=$(uname -s | tr '[:upper:]' '[:lower:]')
+os=$(uname -s | "$TRBIN" '[:upper:]' '[:lower:]')
 case "$os" in
   darwin) ;;
   *) echo "GUI 安装脚本只做 macOS；Windows 用 install-gui.ps1，Linux 用 make gui 或解压 tar.gz" >&2; exit 2 ;;
@@ -94,11 +101,11 @@ if [ -z "$VER" ]; then
   # 给了 --base 就先问它（自托管源与离线镜像只认自己的 latest），否则问 gitee 的 gui-v* 列表
   # （CLI 的 releases/latest 会指向 v*，不能混用）
   if [ -n "$BASE" ]; then
-    VER=$(curl -fsSL --max-time 15 "${BASE%/}/latest" 2>/dev/null | tr -d ' \t\r\nv' || true)
+    VER=$(curl -fsSL --max-time 15 "${BASE%/}/latest" 2>/dev/null | "$TRBIN" -d ' \t\r\nv' || true)
   fi
   if [ -z "$VER" ]; then
     VER=$(curl -fsSL --max-time 20 "https://gitee.com/api/v5/repos/${GITEE_REPO}/releases?per_page=50&page=1" 2>/dev/null \
-      | tr ',' '\n' | sed -n 's/.*"tag_name":"gui-v\([0-9][0-9.]*\)".*/\1/p' | sort -t. -k1,1n -k2,2n -k3,3n | tail -1 || true)
+      | "$TRBIN" ',' '\n' | "$SEDBIN" -n 's/.*"tag_name":"gui-v\([0-9][0-9.]*\)".*/\1/p' | "$SORTBIN" -t. -k1,1n -k2,2n -k3,3n | "$TAILBIN" -1 || true)
   fi
 fi
 [ -n "$VER" ] || { echo "拿不到 GUI 版本；用 --version 指定，或 --base 指向一个含 latest 的目录" >&2; exit 3; }
@@ -159,7 +166,7 @@ if [ "$SKIP_VERIFY" -eq 0 ]; then
   fi
   echo "  校验：sshsig OK（发布签名）"
   # ② 再比产物 sha256
-  want=$(printf '%s\n' "$sums" | awk -v f="$file" '$2==f {print $1; exit}')
+  want=$(printf '%s\n' "$sums" | "$AWKBIN" -v f="$file" '$2==f {print $1; exit}')
   got=$(sha256_of "$tmp/gui.zip" || true)
   if [ -z "$want" ] || [ -z "$got" ]; then
     echo "拿不到 ${file} 的 sha256（${sums_url}）；确认来源可信后可加 --skip-verify" >&2

@@ -72,6 +72,10 @@ esac
 [ "${PK_FORCE_SH:-0}" = "1" ] && WANT_SH=1
 [ "${PK_FORCE_PS1:-0}" = "1" ] && WANT_PS1=1
 if [ "$WANT_PS1" = "1" ] && ! command -v pwsh >/dev/null 2>&1; then
+  # Windows 平台本来就该跑 ps1：缺 pwsh 直接红（否则整轮集成测试假绿、退出 0）。
+  case "$OS" in
+    mingw*|msys*|cygwin*) say "✘ Windows 平台缺 pwsh：ps1 用例不能跳过，直接失败"; exit 1 ;;
+  esac
   # 强制指定却没装 pwsh：直接红（否则 CI 会"看起来跑了"，其实一条 ps1 用例都没测）
   [ "${PK_FORCE_PS1:-0}" = "1" ] && { say "✘ PK_FORCE_PS1=1 但本机没有 pwsh"; exit 1; }
   WANT_PS1=0
@@ -627,7 +631,7 @@ if [ "$WANT_PS1" = "1" ]; then
   if [ -f "$WORK/bin-ps-normal/pk.exe" ]; then ok "正常安装：产物落到 -Dir"; else bad "正常安装：-Dir 里没有 pk.exe"; fi
   # 夹具的 pk-mcp.exe 是内容带版本标记的假二进制（非 Windows 不能执行）：
   # 至少断言非空且内容是本版的那个，空文件/错文件/拿错归档都要红。
-  if [ -s "$WORK/bin-ps-normal/pk-mcp.exe" ] && grep -q "pk-mcp.exe $VERSION" "$WORK/bin-ps-normal/pk-mcp.exe"; then
+  if [ -s "$WORK/bin-ps-normal/pk-mcp.exe" ] && grep -qF -- "pk-mcp.exe $VERSION" "$WORK/bin-ps-normal/pk-mcp.exe"; then
     ok "正常安装：pk-mcp.exe 一并落地且内容为本版"
   else
     bad "正常安装：-Dir 里没有 pk-mcp.exe 或内容不是本版"

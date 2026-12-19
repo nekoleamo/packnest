@@ -15,6 +15,13 @@ sysbin() {
   return 1
 }
 
+# 文本工具也全部经固定系统目录解析（不经 PATH；缺任一按校验失败退出，防同名命令劫持改写校验结果）。
+__bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少文本工具（/usr/bin：awk/sed/grep/sort/cut 等），拒绝继续" >&2; exit 1; }; done; }
+AWKBIN=$(sysbin awk || true); SEDBIN=$(sysbin sed || true); GREPBIN=$(sysbin grep || true); SORTBIN=$(sysbin sort || true)
+CUTBIN=$(sysbin cut || true); HEADBIN=$(sysbin head || true); TAILBIN=$(sysbin tail || true); TRBIN=$(sysbin tr || true)
+COMMBIN=$(sysbin comm || true); WCBIN=$(sysbin wc || true); BASENAMEBIN=$(sysbin basename || true); DIRNAMEBIN=$(sysbin dirname || true)
+__bins "$AWKBIN" "$SEDBIN" "$GREPBIN" "$SORTBIN" "$CUTBIN" "$HEADBIN" "$TAILBIN" "$TRBIN" "$COMMBIN" "$WCBIN" "$BASENAMEBIN" "$DIRNAMEBIN"
+
 OWNER="${PK_GH_OWNER:-}"
 DRY=0
 while [ $# -gt 0 ]; do
@@ -43,45 +50,59 @@ echo "owner=${OWNER} version=${VER}"
 # 会放过"清单里混进上一次构建的 hash"（0.8.0 就这么把 tap 覆盖成了旧 hash）。
 SUMS="dist/v${VER}/checksums.txt"
 [ -f "$SUMS" ] || { echo "缺 ${SUMS}：先跑 make release && sh scripts/gen-manifests.sh" >&2; exit 1; }
-WANT=$(awk '{print tolower($1)}' "$SUMS" | sort)
-ARCHIVES=$(awk '/packnest_[0-9]/ {print tolower($1)}' "$SUMS" | sort)
-GOT=$(grep -hoE '[0-9a-f]{64}' packaging/brew/packnest.rb packaging/scoop/packnest.json | sort || true)
+WANT=$("$AWKBIN" '{print tolower($1)}' "$SUMS" | "$SORTBIN")
+# ARCHIVE_FILES 是 checksums.txt 里列出的归档文件名：成员预检按这份清单逐个核对，缺失/改名直接红。
+ARCHIVE_FILES=$("$AWKBIN" '/packnest_[0-9]/ { n=$2; sub(/^\*/, "", n); print n }' "$SUMS" | "$SORTBIN")
+ARCHIVES=$("$AWKBIN" '/packnest_[0-9]/ {print tolower($1)}' "$SUMS" | "$SORTBIN")
+GOT=$("$GREPBIN" -hoE '[0-9a-f]{64}' packaging/brew/packnest.rb packaging/scoop/packnest.json | "$SORTBIN" || true)
 if [ "$GOT" != "$ARCHIVES" ]; then
   echo "清单与 ${SUMS} 不一致（推上去用户必踩校验失败）：" >&2
   w=$(mktemp); g=$(mktemp); a=$(mktemp); b=$(mktemp)
   printf '%s\n' "$ARCHIVES" > "$a"; printf '%s\n' "$GOT" > "$b"
   printf '%s\n' "$WANT" > "$w"; printf '%s\n' "$GOT" > "$g"
-  comm -13 "$w" "$g" | sed 's/^/  只在清单里（checksums 里没有这个 hash）: /' >&2
-  comm -23 "$a" "$b" | sed 's/^/  归档没进清单: /' >&2
-  comm -13 "$a" "$b" | sed 's/^/  清单里有 checksums 不认识的 hash: /' >&2
+  "$COMMBIN" -13 "$w" "$g" | "$SEDBIN" 's/^/  只在清单里（checksums 里没有这个 hash）: /' >&2
+  "$COMMBIN" -23 "$a" "$b" | "$SEDBIN" 's/^/  归档没进清单: /' >&2
+  "$COMMBIN" -13 "$a" "$b" | "$SEDBIN" 's/^/  清单里有 checksums 不认识的 hash: /' >&2
   rm -f "$w" "$g" "$a" "$b"
   echo "先跑 sh scripts/gen-manifests.sh 重新生成" >&2
   exit 1
 fi
-echo "预检 OK：清单覆盖 checksums.txt 里的全部归档（$(printf '%s\n' "$ARCHIVES" | wc -l | tr -d ' ') 个），且没有多余 hash"
+echo "预检 OK：清单覆盖 checksums.txt 里的全部归档（$(printf '%s\n' "$ARCHIVES" | "$WCBIN" -l | "$TRBIN" -d ' ') 个），且没有多余 hash"
 
-# 归档成员预检：每个归档必须同时带 packnest 与 pk-mcp（Windows 是 .exe）。
-# 只核 hash 不够 —— 打包漏件时 hash 与清单仍然一致，用户装完才发现少了 pk-mcp。
+# 纯 shell 逐行精确匹配（不经 PATH grep，防同名命令劫持伪造成员检查结果）。
+members_have() { # $1=期望成员 $2=成员清单
+  printf '%s\n' "$2" | {
+    while IFS= read -r _m; do
+      [ "$_m" = "$1" ] && exit 0
+    done
+    exit 1
+  }
+}
+
+# 归档成员预检：按 checksums.txt 列出的 ARCHIVE_FILES 逐个要求本地文件存在并核成员
+# （缺 packnest/pk-mcp 或文件缺失/改名都直接红；不再用本地 glob + continue 静默跳过）。
 n_arch=0
-for a in "$(dirname "$SUMS")"/packnest_"$VER"_*.tar.gz "$(dirname "$SUMS")"/packnest_"$VER"_*.zip; do
-  [ -f "$a" ] || continue
+[ -n "$ARCHIVE_FILES" ] || { echo "${SUMS} 里没有 packnest_* 归档行（清单坏了）" >&2; exit 1; }
+for af in $ARCHIVE_FILES; do
+  a="$("$DIRNAMEBIN" "$SUMS")/$af"
+  [ -f "$a" ] || { echo "checksums.txt 列出的归档缺失：${a}（改名或漏构建，拒绝推清单）" >&2; exit 1; }
   n_arch=$((n_arch + 1))
-  case "$a" in
+  case "$af" in
     *.zip)
       b=$(sysbin unzip) || { echo "固定系统位置找不到 unzip（/usr/bin/unzip 等），无法核归档成员" >&2; exit 1; }
       members=$("$b" -Z1 "$a") || { echo "读不了归档成员：$a" >&2; exit 1; }
       want="packnest.exe pk-mcp.exe" ;;
-    *)
+    *.tar.gz)
       b=$(sysbin tar) || { echo "固定系统位置找不到 tar（/usr/bin/tar 等），无法核归档成员" >&2; exit 1; }
       members=$("$b" -tzf "$a") || { echo "读不了归档成员：$a" >&2; exit 1; }
       want="packnest pk-mcp" ;;
+    *) echo "checksums.txt 里有未知归档名：${af}（不跳过成员核对）" >&2; exit 1 ;;
   esac
   for f in $want; do
-    printf '%s\n' "$members" | grep -qx "$f" || { echo "归档 $a 缺成员 ${f}（打包漏件，拒绝推清单）" >&2; exit 1; }
+    members_have "$f" "$members" || { echo "归档 $a 缺成员 ${f}（打包漏件，拒绝推清单）" >&2; exit 1; }
   done
 done
-[ "$n_arch" -gt 0 ] || { echo "找不到 $(dirname "$SUMS")/packnest_${VER}_*.{tar.gz,zip}（先跑 make release）" >&2; exit 1; }
-echo "预检 OK：${n_arch} 个归档成员都含 packnest + pk-mcp"
+echo "预检 OK：${n_arch} 个归档（按 checksums.txt 清单）成员都含 packnest + pk-mcp"
 
 # GUI 清单（如果这次也发了桌面端）：单独对自己的 checksums.txt 核对
 GUI_JSON="packaging/scoop/packnest-desktop.json"
@@ -89,16 +110,16 @@ GUI_SUMS="dist/gui/checksums.txt"
 if [ -f "$GUI_JSON" ]; then
   [ -f "$GUI_SUMS" ] || { echo "有 GUI 清单但缺 ${GUI_SUMS}（先跑 release-gui.sh）" >&2; exit 1; }
   # scoop 清单只覆盖 windows 产物 → 判据是"子集"：清单里的每个 hash 都必须出现在 checksums.txt 里
-  want_gui=$(awk '{print tolower($1)}' "$GUI_SUMS" | sort)
-  got_gui=$(grep -oE '[0-9a-f]{64}' "$GUI_JSON" | sort || true)
+  want_gui=$("$AWKBIN" '{print tolower($1)}' "$GUI_SUMS" | "$SORTBIN")
+  got_gui=$("$GREPBIN" -oE '[0-9a-f]{64}' "$GUI_JSON" | "$SORTBIN" || true)
   _w=$(mktemp); _g=$(mktemp)
   printf '%s\n' "$want_gui" > "$_w"
   printf '%s\n' "$got_gui" > "$_g"
-  bogus=$(comm -13 "$_w" "$_g" || true)
+  bogus=$("$COMMBIN" -13 "$_w" "$_g" || true)
   rm -f "$_w" "$_g"
   if [ -n "$bogus" ]; then
     echo "GUI 清单里有 ${GUI_SUMS} 不认识的 hash（用户 scoop install packnest-desktop 会校验失败）：" >&2
-    printf '%s\n' "$bogus" | sed 's/^/  /' >&2
+    printf '%s\n' "$bogus" | "$SEDBIN" 's/^/  /' >&2
     exit 1
   fi
   if [ -z "$got_gui" ]; then
@@ -127,21 +148,21 @@ remote_hashes() { # 读远端两处清单里的 sha256（tap 的 .rb + bucket �
     git clone -q --depth 1 "https://github.com/${OWNER}/$r.git" "$tmp/$r" 2>/dev/null \
       || { rm -rf "$tmp"; return 1; }
   done
-  grep -hoE '[0-9a-f]{64}' "$tmp/homebrew-packnest/Formula/packnest.rb" \
-    "$tmp/scoop-bucket/bucket/packnest.json" | sort
+  "$GREPBIN" -hoE '[0-9a-f]{64}' "$tmp/homebrew-packnest/Formula/packnest.rb" \
+    "$tmp/scoop-bucket/bucket/packnest.json" | "$SORTBIN"
   rm -rf "$tmp"
 }
 
 verify_pushed_gui() { # GUI 清单单独回读（不与 CLI 的 hash 集合混在一起比较）
   [ -f "$GUI_JSON" ] || return 0
-  want=$(grep -oE '[0-9a-f]{64}' "$GUI_JSON" | sort)
+  want=$("$GREPBIN" -oE '[0-9a-f]{64}' "$GUI_JSON" | "$SORTBIN")
   work=$(mktemp -d)
   i=0
   while [ $i -lt 4 ]; do
     rm -rf "$work/b"
     got=""
     if git clone -q --depth 1 "https://github.com/${OWNER}/scoop-bucket.git" "$work/b" 2>/dev/null; then
-      got=$(grep -oE '[0-9a-f]{64}' "$work/b/bucket/packnest-desktop.json" 2>/dev/null | sort || true)
+      got=$("$GREPBIN" -oE '[0-9a-f]{64}' "$work/b/bucket/packnest-desktop.json" 2>/dev/null | "$SORTBIN" || true)
     fi
     if [ "$got" = "$want" ]; then
       rm -rf "$work"
@@ -160,14 +181,14 @@ verify_pushed() { # 推完回读：远端 hash 必须与本地**归档**清单�
   # 注意比的是 $ARCHIVES 而不是 $WANT：checksums.txt 里还有 provenance/sbom，它们不进渠道清单。
   i=0
   while [ $i -lt 4 ]; do
-    if [ "$(remote_hashes 2>/dev/null | sort)" = "$ARCHIVES" ]; then
+    if [ "$(remote_hashes 2>/dev/null | "$SORTBIN")" = "$ARCHIVES" ]; then
       echo "远端核对 OK：tap + bucket 的 hash 与本地清单一致"
       return 0
     fi
     i=$((i + 1)); sleep 5
   done
   echo "⚠ 远端清单与本地不一致（推送没生效，或推的是旧清单）" >&2
-  printf '%s\n' "$ARCHIVES" | sed 's|^|  本地 |' >&2
+  printf '%s\n' "$ARCHIVES" | "$SEDBIN" 's|^|  本地 |' >&2
   return 1
 }
 
@@ -235,7 +256,7 @@ ensure_repo homebrew-packnest "Homebrew tap"
 ensure_repo scoop-bucket "Scoop bucket"
 if [ "$DRY" -eq 1 ]; then
   echo "dry-run：将要推送的文件"
-  find "$tap_dir" "$bucket_dir" -type f | sed 's|^|  |'
+  find "$tap_dir" "$bucket_dir" -type f | "$SEDBIN" 's|^|  |'
 else
   push_dir homebrew-packnest "$tap_dir"
   push_dir scoop-bucket "$bucket_dir"

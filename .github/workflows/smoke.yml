@@ -62,6 +62,17 @@ jobs:
           ARCH: ${{ matrix.arch }}
         run: |
           set -eu
+          # 步骤输出是数据不是代码：先过格式闸再用（防未校验内插注入 shell）
+          case "$V" in
+            [0-9]*.[0-9]*.[0-9]*) ;;
+            *) echo "steps.ver 输出不是合法版本号：$V"; exit 1 ;;
+          esac
+          # 固定系统目录解析（不经 PATH 查，防同名命令劫持改写验签/哈希结果）
+          sysbin() { for d in /usr/bin /bin /sbin /usr/sbin /c/Windows/System32 /c/Windows/System32/OpenSSH; do for x in "$d/$1" "$d/$1.exe"; do [ -x "$x" ] && { echo "$x"; return 0; }; done; done; return 1; }
+          SSHKEY=$(sysbin ssh-keygen) || { echo "no fixed-path ssh-keygen: cannot verify release signature"; exit 4; }
+          SED=$(sysbin sed) || { echo "no fixed-path sed"; exit 4; }
+          HEAD=$(sysbin head) || { echo "no fixed-path head"; exit 4; }
+          AWK=$(sysbin awk) || { echo "no fixed-path awk"; exit 4; }
           # 用 GitHub Releases：gitee 对海外数据中心 IP 常返回 404（本 runner 实测），
           # 两个源的产物是本机同一批构建，sha256 一致（make verify-release 会逐条核对 gitee 那份）。
           base="https://github.com/nekoleamo/packnest/releases/download/v${V}"
@@ -72,28 +83,29 @@ jobs:
           curl -fsSL --retry 3 --max-time 60 -o "$RUNNER_TEMP/checksums.txt.sig" "$base/checksums.txt.sig"
           # 发布签名 fail-closed：先验 checksums.txt 的 sshsig（公钥从本仓 scripts/install.sh 取，与 pk 内置同源），
           # 再比 sha256 —— 缺 ssh-keygen / 缺 .sig / 验签不过都直接 exit 4。
-          command -v ssh-keygen >/dev/null 2>&1 || { echo "no ssh-keygen: cannot verify release signature"; exit 4; }
-          signers=$(sed -n 's/^ALLOWED_SIGNERS="\(.*\)"$/\1/p' scripts/install.sh | head -1)
-          signer=$(sed -n 's/^SIGNER="\(.*\)"$/\1/p' scripts/install.sh | head -1)
-          ns=$(sed -n 's/^SSHSIG_NAMESPACE="\(.*\)"$/\1/p' scripts/install.sh | head -1)
+          signers=$("$SED" -n 's/^ALLOWED_SIGNERS="\(.*\)"$/\1/p' scripts/install.sh | "$HEAD" -1)
+          signer=$("$SED" -n 's/^SIGNER="\(.*\)"$/\1/p' scripts/install.sh | "$HEAD" -1)
+          ns=$("$SED" -n 's/^SSHSIG_NAMESPACE="\(.*\)"$/\1/p' scripts/install.sh | "$HEAD" -1)
           [ -n "$signers" ] && [ -n "$signer" ] && [ -n "$ns" ] || { echo "cannot parse signing key/identity from scripts/install.sh"; exit 4; }
           printf '%s\n' "$signers" > "$RUNNER_TEMP/allowed_signers"
-          ssh-keygen -Y verify -f "$RUNNER_TEMP/allowed_signers" -I "$signer" -n "$ns" -s "$RUNNER_TEMP/checksums.txt.sig" < "$RUNNER_TEMP/checksums.txt" >/dev/null 2>&1 \
+          "$SSHKEY" -Y verify -f "$RUNNER_TEMP/allowed_signers" -I "$signer" -n "$ns" -s "$RUNNER_TEMP/checksums.txt.sig" < "$RUNNER_TEMP/checksums.txt" >/dev/null 2>&1 \
             || { echo "release signature verification failed"; exit 4; }
           echo "sshsig OK"
-          want=$(awk -v f="$name" '$2==f {print $1; exit}' "$RUNNER_TEMP/checksums.txt")
-          if command -v sha256sum >/dev/null 2>&1; then
-            # git-bash 的 sha256sum 会在哈希前加 `\`（binary 标记），先去掉再比
-            got=$(sha256sum "$RUNNER_TEMP/$name" | awk '{print $1}' | tr -d '\\')
-          elif command -v shasum >/dev/null 2>&1; then
-            got=$(shasum -a 256 "$RUNNER_TEMP/$name" | cut -d' ' -f1)
+          want=$("$AWK" -v f="$name" '$2==f {print $1; exit}' "$RUNNER_TEMP/checksums.txt")
+          SHA256SUM=$(sysbin sha256sum || true)
+          SHASUM=$(sysbin shasum || true)
+          if [ -n "$SHA256SUM" ]; then
+            # git-bash 的 sha256sum 会在哈希前加 `\`（binary 标记），用 shell 去反斜杠再比
+            got=$("$SHA256SUM" "$RUNNER_TEMP/$name" | "$AWK" '{print $1}')
+            got=${got//\\/}
+          elif [ -n "$SHASUM" ]; then
+            got=$("$SHASUM" -a 256 "$RUNNER_TEMP/$name")
+            got=${got%% *}
           else
-            echo "no sha256 tool (sha256sum / shasum): cannot verify release artifact"; exit 4
+            echo "no fixed-path sha256 tool (sha256sum / shasum): cannot verify release artifact"; exit 4
           fi
           [ -n "$want" ] && [ "$want" = "$got" ] || { echo "sha256 不符（want=$want got=$got）"; exit 4; }
           mkdir -p "$RUNNER_TEMP/bin"
-          # 解包只用固定系统目录的工具（与安装脚本 sysbin 同口径，防 PATH 同名命令劫持）
-          sysbin() { for d in /usr/bin /bin /sbin /usr/sbin /c/Windows/System32 /c/Windows/System32/OpenSSH; do for x in "$d/$1" "$d/$1.exe"; do [ -x "$x" ] && { echo "$x"; return 0; }; done; done; return 1; }
           if [ "$OS" = windows ]; then
             if u=$(sysbin unzip); then "$u" -q "$RUNNER_TEMP/$name" -d "$RUNNER_TEMP/bin"
             elif t=$(sysbin tar); then "$t" -xf "$RUNNER_TEMP/$name" -C "$RUNNER_TEMP/bin"
@@ -112,16 +124,22 @@ jobs:
           V: ${{ steps.ver.outputs.v }}
         run: |
           set -eu
+          # 步骤输出先过格式闸再用（与上一步同口径）
+          case "$V" in
+            [0-9]*.[0-9]*.[0-9]*) ;;
+            *) echo "steps.ver 输出不是合法版本号：$V"; exit 1 ;;
+          esac
           ext=""; [ "${{ matrix.os }}" = windows ] && ext=".exe"
           pk="$RUNNER_TEMP/bin/packnest$ext"
-          ver=$("$pk" --version); echo "$ver"; echo "$ver" | grep -q "packnest v"   # git-bash 没有 /dev/stderr
+          ver=$("$pk" --version); echo "$ver"
+          case "$ver" in "packnest v"*) ;; *) echo "版本输出异常：$ver"; exit 1 ;; esac
           # pk-mcp 随归档发布：必须同目录可执行，initialize 回 serverInfo.name=pk-mcp 且 version 匹配该 release
           mcp="$RUNNER_TEMP/bin/pk-mcp$ext"
           [ -x "$mcp" ] || { echo "归档里缺可执行的 pk-mcp$ext"; exit 1; }
           init='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05"}}'
           mcpout=$(printf '%s\n' "$init" | PK_BIN="$pk" "$mcp")
-          printf '%s\n' "$mcpout" | grep -q '"name":"pk-mcp"' || { echo "pk-mcp initialize 没回 serverInfo: $mcpout"; exit 1; }
-          printf '%s\n' "$mcpout" | grep -q "\"version\":\"${V}\"" || { echo "pk-mcp serverInfo.version 不匹配 release ${V}: $mcpout"; exit 1; }
+          case "$mcpout" in *'"name":"pk-mcp"'*) ;; *) echo "pk-mcp initialize 没回 serverInfo: $mcpout"; exit 1 ;; esac
+          case "$mcpout" in *"\"version\":\"${V}\""*) ;; *) echo "pk-mcp serverInfo.version 不匹配 release ${V}: $mcpout"; exit 1 ;; esac
           echo "pk-mcp OK: $mcpout"
           "$pk" doctor --json > doctor.json || true   # 有 error 级问题会退出 1，这里只断言内容
           grep -q '"schema": 1' doctor.json
