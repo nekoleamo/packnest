@@ -1,6 +1,8 @@
 #!/bin/sh
-# 安装脚本集成测试（完善路线 §E8b；R-GUI-1 加 GUI）：install.sh / install.ps1 / install-gui.sh / install-gui.ps1
-# 的「正常 / 产物被改 / 缺 .sig / --skip-verify / 清单被改 / 签名被改」路径，外加 gui-v* release 回收排序。
+# 安装脚本集成测试（完善路线 §E8b；R-GUI-1 加 GUI）：install.sh / install-gui.sh（macOS/Linux）与
+# install.ps1 / install-gui.ps1（Windows/pwsh）的离线回归 —— 正常安装、产物/清单/签名被改、缺 .sig、
+# --skip-verify、PATH 劫持（判别性：假工具放行必须被拒）、--dir 守卫、架构拒绝、旧归档兼容，
+# 外加 gui-v* release 回收排序。
 #
 # 做法：**完全离线** —— 临时目录造 v<VERSION> 静态源（假产物 + checksums.txt + sshsig），
 # 用 python 起本地 http.server 当 CDN，脚本副本里把内置公钥换成临时生成的公钥
@@ -19,6 +21,7 @@ set -eu
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 VERSION="1.2.3"
+GUI_ARCH="arm64"   # install-gui.sh 的 uname 垫片固定 Darwin/arm64 → 夹具永远出 darwin_arm64.app.zip
 SIGNER="release@packnest.dev"
 NS="pk-release"
 
@@ -30,12 +33,23 @@ PASS=0
 FAIL=0
 
 # 前置检查：缺什么就直接说清楚，别跑出"看起来通过"的假结果。
+# 验签工具按安装脚本同款固定目录解析（不经 PATH 找；白名单不含用户可写前缀）；
 # python 在 Windows 的 Git Bash 里通常只有 python.exe（没有 python3）：两条路径都认
+SYS_DIRS="/usr/bin /bin /sbin /usr/sbin /c/Windows/System32/OpenSSH"
+find_sysbin() { # $1=工具名；输出绝对路径，找不到返回 1（Windows 固定目录里的 .exe 也认）
+  for d in $SYS_DIRS; do
+    [ -x "$d/$1" ] && { printf '%s\n' "$d/$1"; return 0; }
+    [ -x "$d/$1.exe" ] && { printf '%s\n' "$d/$1.exe"; return 0; }
+  done
+  return 1
+}
+SSHKEYGEN=$(find_sysbin ssh-keygen || true)
 PY=$(command -v python3 || command -v python || true)
 MISSING=""
-for bin in curl tar ssh-keygen; do
+for bin in curl tar; do
   command -v "$bin" >/dev/null 2>&1 || MISSING="$MISSING $bin"
 done
+[ -n "$SSHKEYGEN" ] || MISSING="$MISSING ssh-keygen(固定目录 /usr/bin 等)"
 [ -n "$PY" ] || MISSING="$MISSING python"
 if [ -n "$MISSING" ]; then
   say "✘ 缺必需依赖:${MISSING}（验签与本地源都要它们；不再静默 exit 0 假绿）"
@@ -125,7 +139,7 @@ make_artifacts
 
 # GUI 产物（R-GUI-1）：mac 是 .app.zip，里面必须有 packnest.app
 make_gui_artifacts() { # [$1=extra]：带参数时多塞一个文件（产物不同但仍然合法）
-  "$PY" - "$VDIR" "$VERSION" "$ARCH" "${1:-}" <<'PY'
+  "$PY" - "$VDIR" "$VERSION" "$GUI_ARCH" "${1:-}" <<'PY'
 import sys, os, zipfile
 vdir, ver, arch, extra = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
 name = os.path.join(vdir, f"packnest-desktop_{ver}_darwin_{arch}.app.zip")
@@ -162,8 +176,26 @@ esac
 SH
 chmod +x "$WORK/fakebin/uname"
 
+# 假 PATH 工具（判别性劫持用例用）：ssh-keygen 恒成功（Windows 侧另给 .bat 让 Get-Command 找得到）；
+# shasum/sha256sum 返回清单里该文件的期望哈希。只有当被测脚本退化回「按 PATH 找工具」时它们才会被采信，
+# 从而把清单被改（只有 sshsig 能抓）的安装放行成 exit 0 —— 加固生效时真 ssh-keygen 会拒绝（exit 4）。
+make_fake_hijack_bin() { # $1=目录
+  mkdir -p "$1"
+  printf '#!/bin/sh\nexit 0\n' > "$1/ssh-keygen"
+  printf '@exit /b 0\n' > "$1/ssh-keygen.bat"
+  printf '@exit /b 0\r\n' > "$1/ssh-keygen.cmd"
+  for t in shasum sha256sum; do
+    cat > "$1/$t" <<SH
+#!/bin/sh
+for a in "\$@"; do f="\$a"; done
+awk -v n="\$(basename "\$f")" '{ n2=\$2; sub(/^\\*/,"",n2); if (n2==n) { print \$1; exit } }' "$VDIR/checksums.txt"
+SH
+  done
+  chmod +x "$1/ssh-keygen" "$1/shasum" "$1/sha256sum"
+}
+
 # 临时发布密钥 + 对 checksums.txt 的 sshsig（namespace 与发布签名一致）
-ssh-keygen -q -t ed25519 -N '' -C "pk-it-$(date +%s)" -f "$WORK/key"
+"$SSHKEYGEN" -q -t ed25519 -N '' -C "pk-it-$(date +%s)" -f "$WORK/key"
 make_checksums() {
   # 一份清单覆盖 CLI 归档与 GUI 产物（真实发布里两者分属不同 tag，测试里合并更省事）
   ( cd "$VDIR" &&
@@ -173,7 +205,7 @@ make_checksums() {
     fi ) | sort -k2 > "$VDIR/checksums.txt"
   # -Y sign 把签名写到 checksums.txt.sig（就地覆盖）
   rm -f "$VDIR/checksums.txt.sig"
-  ssh-keygen -Y sign -f "$WORK/key" -n "$NS" "$VDIR/checksums.txt" >/dev/null 2>&1
+  "$SSHKEYGEN" -Y sign -f "$WORK/key" -n "$NS" "$VDIR/checksums.txt" >/dev/null 2>&1
 }
 make_checksums
 ALLOWED="$SIGNER $(cut -d' ' -f1,2 "$WORK/key.pub") pk-release-it pk-release-it"
@@ -239,8 +271,10 @@ for arch in ("amd64", "arm64"):
 PY
 }
 swap_gui() { make_gui_artifacts extra; }
-tamper_gui() { # GUI 产物被改：清单与签名都是真的，只有 sha256 对不上
-  printf 'x' >> "$VDIR/packnest-desktop_${VERSION}_darwin_${ARCH}.app.zip"
+tamper_gui() { # GUI 产物被改：清单与签名都是真的，只有 sha256 对不上（sh 取 darwin/arm64，ps1 取 windows/<arch>）
+  printf 'x' >> "$VDIR/packnest-desktop_${VERSION}_darwin_${GUI_ARCH}.app.zip"
+  printf 'x' >> "$VDIR/packnest-desktop_${VERSION}_windows_amd64.zip"
+  printf 'x' >> "$VDIR/packnest-desktop_${VERSION}_windows_arm64.zip"
 }
 tamper_manifest() { # 清单被改（签名不再匹配）→ 只能被 sshsig 抓到
   printf 'deadbeef  packnest_0.0.0_linux_amd64.tar.gz\n' >> "$VDIR/checksums.txt"
@@ -270,11 +304,11 @@ expect_in() { # $1=描述 $2=日志 $3=子串 [$4=不该出现的子串]
 }
 
 # ─────────────────────────── install.sh（sh）
-run_sh() { # $1=名字 [$2...=额外参数]；输出写 $WORK/sh.$1.log，退出码回显
+run_sh() { # $1=名字 [$2...=额外参数]；输出写 $WORK/sh.$1.log，退出码回显；SH_PATH_PREFIX 可前置 PATH
   name=$1
   shift
   set +e
-  PK_ROOT="$WORK/root-sh-$name" sh "$WORK/install-it.sh" --base "$BASE" --dir "$WORK/bin-sh-$name" "$@" \
+  PATH="${SH_PATH_PREFIX:-}$PATH" PK_ROOT="$WORK/root-sh-$name" sh "$WORK/install-it.sh" --base "$BASE" --dir "$WORK/bin-sh-$name" "$@" \
     > "$WORK/sh.$name.log" 2>&1
   code=$?
   set -e
@@ -318,6 +352,17 @@ if [ "$WANT_SH" = "1" ]; then
   c=$(run_sh sig)
   expect_exit "签名被改一字节" 4 "$c"
   expect_in "签名被改：报签名失败" "$WORK/sh.sig.log" "签名校验失败"
+
+  # PATH 劫持（判别性）：清单被改（只有 sshsig 能抓）+ 假 PATH 工具返回期望哈希/恒成功；
+  # 脚本若退化回按 PATH 找工具，验签与哈希都会「通过」并 exit 0；加固生效时真 ssh-keygen 拒绝 exit 4。
+  restore
+  tamper_manifest
+  make_fake_hijack_bin "$WORK/fakebin-sh"
+  SH_PATH_PREFIX="$WORK/fakebin-sh:"
+  c=$(run_sh hijack)
+  SH_PATH_PREFIX=
+  expect_exit "install.sh PATH 劫持：假 ssh-keygen/shasum 不被采信（清单被改仍 exit 4）" 4 "$c"
+  expect_in "install.sh PATH 劫持：仍报签名失败" "$WORK/sh.hijack.log" "签名校验失败"
 
   restore
   drop_sig
@@ -387,6 +432,18 @@ if [ "$WANT_SH" = "1" ]; then
   expect_in "GUI 产物被改：报 sha256" "$WORK/gui.tampered.log" "sha256 校验失败"
 
   restore
+  tamper_manifest
+  c=$(run_gui manifest)
+  expect_exit "GUI 清单被改" 4 "$c"
+  expect_in "GUI 清单被改：报签名失败" "$WORK/gui.manifest.log" "签名校验失败"
+
+  restore
+  tamper_sig
+  c=$(run_gui sig)
+  expect_exit "GUI 签名被改一字节" 4 "$c"
+  expect_in "GUI 签名被改：报签名失败" "$WORK/gui.sig.log" "签名校验失败"
+
+  restore
   drop_sig
   c=$(run_gui nosig)
   expect_exit "GUI 缺 .sig：fail-closed 拒绝" 4 "$c"
@@ -403,32 +460,63 @@ if [ "$WANT_SH" = "1" ]; then
   expect_exit "GUI --skip-verify 放行" 0 "$c"
   expect_in "GUI --skip-verify：照装" "$WORK/gui.skip.log" "装好了" "sha256 校验失败"
 
-  # --dir 守卫（负向表驱动）：空/根/当前目录/含 '..' 段的写法一律 exit 2，且不会对目标执行 rm -rf
+  # --dir 守卫（负向表驱动）：空/根/当前目录/含 '..' 段的写法一律 exit 2，且**不得执行 rm -rf**。
+  # 每个 bad_dir 都从各自临时 cwd 跑，在 cwd 与父目录的 packnest.app 放 canary，跑完必须还在。
+  BD="$WORK/baddir"
+  mkdir -p "$BD/packnest.app" "$BD/cwd/packnest.app" "$BD/cwd/a" "$BD/cwd/x"
+  printf 'canary-cwd\n' > "$BD/cwd/packnest.app/canary.txt"
+  printf 'canary-parent\n' > "$BD/packnest.app/canary.txt"
   for bad_dir in '' '/' '.' './' '..' '../' 'a/..' '/x/..' 'x/../y'; do
     set +e
-    PATH="$WORK/fakebin:$PATH" PK_ROOT="$WORK/root-gui-baddir" \
-      sh "$WORK/install-gui-it.sh" --base "$BASE/v$VERSION" --version "$VERSION" --dir "$bad_dir" \
+    ( cd "$BD/cwd" && PATH="$WORK/fakebin:$PATH" PK_ROOT="$WORK/root-gui-baddir" \
+      sh "$WORK/install-gui-it.sh" --base "$BASE/v$VERSION" --version "$VERSION" --dir "$bad_dir" ) \
       > "$WORK/gui.baddir.log" 2>&1
     c=$?
     set -e
-    if [ "$c" = "2" ] && grep -qF -- "--dir" "$WORK/gui.baddir.log"; then
-      ok "--dir 守卫拒绝 '${bad_dir}'（exit 2）"
+    if [ "$c" = "2" ] && grep -qF -- "--dir" "$WORK/gui.baddir.log" \
+       && [ -f "$BD/cwd/packnest.app/canary.txt" ] && [ -f "$BD/packnest.app/canary.txt" ]; then
+      ok "--dir 守卫拒绝 '${bad_dir}'（exit 2，且未删除 canary）"
     else
-      bad "--dir '${bad_dir}' 应 exit 2，实际 ${c}"
+      bad "--dir '${bad_dir}' 应 exit 2 且不删目标，实际 ${c} / canary=$(ls "$BD/cwd/packnest.app" 2>/dev/null)"
     fi
   done
 
-  # PATH 劫持：PATH 最前面的假 ssh-keygen（永远 exit 0）与假 shasum（固定返回 0）都不能被采信
-  printf '#!/bin/sh\nexit 0\n' > "$WORK/fakebin/ssh-keygen"
-  printf '#!/bin/sh\necho "0000000000000000000000000000000000000000000000000000000000000000  -"\n' > "$WORK/fakebin/shasum"
-  printf '#!/bin/sh\nprintf "0000000000000000000000000000000000000000000000000000000000000000  %%s\\n" "$1"\n' > "$WORK/fakebin/sha256sum"
-  chmod +x "$WORK/fakebin/ssh-keygen" "$WORK/fakebin/shasum" "$WORK/fakebin/sha256sum"
+  # PATH 劫持（判别性）：清单被改 + 假 ssh-keygen（恒成功）与假 shasum/sha256sum（返回清单期望哈希）。
+  # 脚本若退化回按 PATH 找工具，验签与哈希都会通过并 exit 0；加固生效时真 ssh-keygen 拒绝 exit 4。
   restore
-  tamper_gui
-  c=$(run_gui hijack)
-  expect_exit "GUI：PATH 上的假 ssh-keygen/shasum 不被采信（篡改产物仍被拒 exit 4）" 4 "$c"
-  expect_in "GUI PATH 劫持：仍报 sha256 校验失败" "$WORK/gui.hijack.log" "sha256 校验失败"
-  rm -f "$WORK/fakebin/ssh-keygen" "$WORK/fakebin/shasum" "$WORK/fakebin/sha256sum"
+  tamper_manifest
+  make_fake_hijack_bin "$WORK/fakebin-gui"
+  set +e
+  PATH="$WORK/fakebin-gui:$WORK/fakebin:$PATH" PK_ROOT="$WORK/root-gui-hijack" \
+    sh "$WORK/install-gui-it.sh" --base "$BASE/v$VERSION" --version "$VERSION" --dir "$WORK/gui-hijack" \
+    > "$WORK/gui.hijack.log" 2>&1
+  c=$?
+  set -e
+  expect_exit "GUI PATH 劫持：假 ssh-keygen/shasum 不被采信（清单被改仍 exit 4）" 4 "$c"
+  expect_in "GUI PATH 劫持：仍报签名失败" "$WORK/gui.hijack.log" "签名校验失败"
+
+  # 架构拒绝分支：uname -m 非 arm64（Intel / 未知）
+  for a in x86_64 riscv64; do
+    mkdir -p "$WORK/fakebin-$a"
+    cat > "$WORK/fakebin-$a/uname" <<SH
+#!/bin/sh
+case "\$1" in
+  -s) echo Darwin ;;
+  -m) echo $a ;;
+  *) echo Darwin ;;
+esac
+SH
+    chmod +x "$WORK/fakebin-$a/uname"
+    set +e
+    PATH="$WORK/fakebin-$a:$WORK/fakebin:$PATH" PK_ROOT="$WORK/root-gui-arch-$a" \
+      sh "$WORK/install-gui-it.sh" --base "$BASE/v$VERSION" --version "$VERSION" --dir "$WORK/gui-arch-$a" \
+      > "$WORK/gui.arch-$a.log" 2>&1
+    c=$?
+    set -e
+    expect_exit "GUI 架构 ${a} 拒绝" 2 "$c"
+  done
+  expect_in "GUI x86_64：提示只有 Apple Silicon" "$WORK/gui.arch-x86_64.log" "只有 Apple Silicon"
+  expect_in "GUI 未知架构：报不支持" "$WORK/gui.arch-riscv64.log" "不支持的架构"
 fi
 
 # ── gui-v* release 回收排序（release-gui.sh 的 --prune 依据，纯离线）──
@@ -493,11 +581,11 @@ fi
 W() { # Git Bash 路径 → Windows 路径（pwsh 不认 /tmp/...）
   if command -v cygpath >/dev/null 2>&1; then cygpath -w "$1"; else printf '%s' "$1"; fi
 }
-run_ps() { # $1=名字 [$2...=额外参数]；PS_PATH_PREFIX 非空时前置到 PATH（假 bin 注入用例）
+run_ps() { # $1=名字 [$2...=额外参数]；PS_PATH_PREFIX 前置 PATH，PS_ARCH 覆盖 PROCESSOR_ARCHITECTURE
   name=$1
   shift
   set +e
-  PATH="${PS_PATH_PREFIX:-}$PATH" PK_ROOT="$(W "$WORK/root-ps-$name")" pwsh -NoProfile -NonInteractive \
+  PROCESSOR_ARCHITECTURE="${PS_ARCH:-AMD64}" SystemRoot="${PS_SYSROOT:-${SystemRoot:-}}" PATH="${PS_PATH_PREFIX:-}$PATH" PK_ROOT="$(W "$WORK/root-ps-$name")" pwsh -NoProfile -NonInteractive \
     -File "$(W "$WORK/install-it.ps1")" -Base "$BASE" -Dir "$(W "$WORK/bin-ps-$name")" "$@" \
     > "$WORK/ps.$name.log" 2>&1
   code=$?
@@ -505,12 +593,12 @@ run_ps() { # $1=名字 [$2...=额外参数]；PS_PATH_PREFIX 非空时前置到 
   printf '%s' "$code"
 }
 
-# run_ps_gui：跑 install-gui.ps1 的注入密钥副本（同样支持 PS_PATH_PREFIX）
+# run_ps_gui：跑 install-gui.ps1 的注入密钥副本（同样支持 PS_PATH_PREFIX / PS_ARCH）
 run_ps_gui() { # $1=名字 [$2...=额外参数]
   name=$1
   shift
   set +e
-  PROCESSOR_ARCHITECTURE=AMD64 PATH="${PS_PATH_PREFIX:-}$PATH" PK_ROOT="$(W "$WORK/root-psgui-$name")" \
+  PROCESSOR_ARCHITECTURE="${PS_ARCH:-AMD64}" SystemRoot="${PS_SYSROOT:-${SystemRoot:-}}" PATH="${PS_PATH_PREFIX:-}$PATH" PK_ROOT="$(W "$WORK/root-psgui-$name")" \
     pwsh -NoProfile -NonInteractive -File "$(W "$WORK/install-gui-it.ps1")" \
     -Base "$BASE/v$VERSION" -Version "$VERSION" -Dir "$(W "$WORK/gui-ps-$name")" "$@" \
     > "$WORK/psgui.$name.log" 2>&1
@@ -568,17 +656,44 @@ if [ "$WANT_PS1" = "1" ]; then
   if [ -f "$WORK/bin-ps-nosigskip/pk.exe" ]; then ok "缺 .sig + -SkipVerify：pk.exe 落地"; else bad "缺 .sig + -SkipVerify：-Dir 里没有 pk.exe"; fi
   if [ "$ON_WINDOWS" = "1" ]; then expect_exit "缺 .sig + -SkipVerify 放行" 0 "$c"; fi
 
-  # PATH 劫持：PATH 最前面的假 ssh-keygen（永远 exit 0）不能被 Find-SshKeygen 采信
-  mkdir -p "$WORK/psfakebin"
-  printf '#!/bin/sh\nexit 0\n' > "$WORK/psfakebin/ssh-keygen"
-  chmod +x "$WORK/psfakebin/ssh-keygen"
+  # PATH 劫持（判别性）：清单被改（只有 sshsig 能抓）+ PATH 最前假 ssh-keygen（恒成功；
+  # 同时给 .bat/.cmd 让 Windows 的 Get-Command/PATHEXT 真能命中）。若 Find-SshKeygen 退化回查 PATH，
+  # 验签会「通过」且哈希匹配（清单里产物哈希未变）→ 安装成功 exit 0；加固生效时退出非 0 且报签名失败。
+  make_fake_hijack_bin "$WORK/psfakebin"
   restore
-  tamper_sig
+  tamper_manifest
   PS_PATH_PREFIX="$WORK/psfakebin:"
   c=$(run_ps sig-hijack)
   PS_PATH_PREFIX=
-  if [ "$c" = "0" ]; then bad "PATH 上的假 ssh-keygen 被采信（签名被改却 exit 0）"; else ok "PATH 劫持：假 ssh-keygen 不被采信（exit ${c}）"; fi
+  if [ "$c" = "0" ]; then bad "PATH 上的假 ssh-keygen 被采信（清单被改却 exit 0）"; else ok "PATH 劫持：假 ssh-keygen 不被采信（exit ${c}）"; fi
   expect_in "PATH 劫持：仍报签名失败" "$WORK/ps.sig-hijack.log" "Signature verification failed"
+
+  # 架构分支：PROCESSOR_ARCHITECTURE 表驱动（ARM64 用 windows_arm64.zip 夹具；未知值抛错）
+  restore
+  PS_ARCH=ARM64 c=$(run_ps arm64)
+  PS_ARCH=
+  expect_in "ARM64：验签与哈希通过" "$WORK/ps.arm64.log" "verify: sha256 OK"
+  if [ -f "$WORK/bin-ps-arm64/pk.exe" ]; then ok "ARM64：pk.exe 落地（取 windows_arm64.zip）"; else bad "ARM64：-Dir 里没有 pk.exe"; fi
+  restore
+  PS_ARCH=riscv64 c=$(run_ps badarch)
+  PS_ARCH=
+  if [ "$c" = "0" ]; then bad "未知架构应失败，实际 exit 0"; else ok "未知架构拒绝（exit ${c}）"; fi
+  expect_in "未知架构：报 Unsupported architecture" "$WORK/ps.badarch.log" "Unsupported architecture"
+
+  # SystemRoot 门禁：盘符相对路径（C:evil）与缺 System32\\OpenSSH 的绝对路径都必须 fail-closed
+  mkdir -p "$WORK/nosysroot"
+  restore
+  PS_SYSROOT='C:evil'
+  c=$(run_ps sysroot-rel)
+  PS_SYSROOT=
+  if [ "$c" = "0" ]; then bad "SystemRoot=C:evil 应被拒，实际 exit 0"; else ok "SystemRoot=C:evil 被拒（exit ${c}）"; fi
+  expect_in "SystemRoot=C:evil：报无法验签" "$WORK/ps.sysroot-rel.log" "cannot be verified"
+  restore
+  PS_SYSROOT="$(W "$WORK/nosysroot")"
+  c=$(run_ps sysroot-none)
+  PS_SYSROOT=
+  if [ "$c" = "0" ]; then bad "SystemRoot 缺 OpenSSH 应被拒，实际 exit 0"; else ok "SystemRoot 缺 OpenSSH 被拒（exit ${c}）"; fi
+  expect_in "SystemRoot 缺 OpenSSH：报无法验签" "$WORK/ps.sysroot-none.log" "cannot be verified"
 
   # 清单拉不到：应报 Cannot fetch（而不是继续走验签误报 Missing release signature / Signature failed）
   restore
@@ -631,10 +746,51 @@ if [ "$WANT_PS1" = "1" ]; then
   if [ "$c" = "0" ]; then bad "GUI ps1 缺 .sig：应该失败"; else ok "GUI ps1 缺 .sig 拒绝安装（exit ${c}）"; fi
 
   restore
+  tamper_manifest
+  c=$(run_ps_gui manifest)
+  if [ "$c" = "0" ]; then bad "GUI ps1 清单被改：应该失败，实际 exit 0"; else ok "GUI ps1 清单被改（exit ${c}）"; fi
+  expect_in "GUI ps1 清单被改：报签名失败" "$WORK/psgui.manifest.log" "Signature verification failed"
+
+  restore
+  tamper_sig
+  c=$(run_ps_gui sig)
+  if [ "$c" = "0" ]; then bad "GUI ps1 签名被改：应该失败，实际 exit 0"; else ok "GUI ps1 签名被改（exit ${c}）"; fi
+  expect_in "GUI ps1 签名被改：报签名失败" "$WORK/psgui.sig.log" "Signature verification failed"
+
+  # PATH 劫持（判别性）：清单被改 + PATH 假 ssh-keygen（含 .bat/.cmd）→ 若 Find-SshKeygen 退化回 PATH 则成功
+  restore
+  tamper_manifest
+  PS_PATH_PREFIX="$WORK/psfakebin:"
+  c=$(run_ps_gui sig-hijack)
+  PS_PATH_PREFIX=
+  if [ "$c" = "0" ]; then bad "GUI ps1：PATH 上的假 ssh-keygen 被采信（清单被改却 exit 0）"; else ok "GUI ps1 PATH 劫持：假 ssh-keygen 不被采信（exit ${c}）"; fi
+  expect_in "GUI ps1 PATH 劫持：仍报签名失败" "$WORK/psgui.sig-hijack.log" "Signature verification failed"
+
+  restore
   swap_gui
   c=$(run_ps_gui skip -SkipVerify)
   expect_in "GUI ps1 -SkipVerify：照装" "$WORK/psgui.skip.log" "Installed:" "SHA256 mismatch"
   if [ -f "$WORK/gui-ps-skip/pk-desktop.exe" ]; then ok "GUI ps1 -SkipVerify：pk-desktop.exe 落地"; else bad "GUI ps1 -SkipVerify：-Dir 里没有 pk-desktop.exe"; fi
+
+  # 架构分支：ARM64 取 windows_arm64.zip；未知值抛错
+  restore
+  PS_ARCH=ARM64 c=$(run_ps_gui arm64)
+  PS_ARCH=
+  expect_in "GUI ps1 ARM64：哈希通过" "$WORK/psgui.arm64.log" "verify: sha256 OK"
+  if [ -f "$WORK/gui-ps-arm64/pk-desktop.exe" ]; then ok "GUI ps1 ARM64：pk-desktop.exe 落地"; else bad "GUI ps1 ARM64：-Dir 里没有 pk-desktop.exe"; fi
+  restore
+  PS_ARCH=riscv64 c=$(run_ps_gui badarch)
+  PS_ARCH=
+  if [ "$c" = "0" ]; then bad "GUI ps1 未知架构应失败，实际 exit 0"; else ok "GUI ps1 未知架构拒绝（exit ${c}）"; fi
+  expect_in "GUI ps1 未知架构：报 Unsupported architecture" "$WORK/psgui.badarch.log" "Unsupported architecture"
+
+  # SystemRoot 门禁（GUI ps1）：相对盘符路径必须 fail-closed
+  restore
+  PS_SYSROOT='C:evil'
+  c=$(run_ps_gui sysroot-rel)
+  PS_SYSROOT=
+  if [ "$c" = "0" ]; then bad "GUI ps1 SystemRoot=C:evil 应被拒，实际 exit 0"; else ok "GUI ps1 SystemRoot=C:evil 被拒（exit ${c}）"; fi
+  expect_in "GUI ps1 SystemRoot=C:evil：报无法验签" "$WORK/psgui.sysroot-rel.log" "cannot be verified"
 fi
 
 say ""

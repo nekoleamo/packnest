@@ -84,7 +84,9 @@ var completionCommands = []string{
 }
 
 // WriteCompletion 输出某 shell 的补全脚本（模板在 completion/<shell>.txt）。
+// shell 大小写不敏感（与 env.ParseShell / MCP enum 口径一致）。
 func WriteCompletion(w io.Writer, shell string) error {
+	shell = strings.ToLower(strings.TrimSpace(shell))
 	data, err := completionFS.ReadFile("completion/" + shell + ".txt")
 	if err != nil {
 		return coded.New("env.shell_unsupported", shell)

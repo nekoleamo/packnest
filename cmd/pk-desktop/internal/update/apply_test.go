@@ -11,7 +11,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 )
@@ -451,11 +450,21 @@ func TestFindSshKeygen_FixedPathNotGatedByPATH(t *testing.T) {
 	}
 }
 
+// TestSSHKeygenPaths_DefaultTable：默认候选表只含固定系统路径（无用户可写前缀，且不读 SystemRoot）。
+func TestSSHKeygenPaths_DefaultTable(t *testing.T) {
+	want := []string{`C:\Windows\System32\OpenSSH\ssh-keygen.exe`, "/usr/bin/ssh-keygen"}
+	got := sshKeygenPaths()
+	if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {
+		t.Fatalf("默认候选表 = %v，want %v", got, want)
+	}
+	t.Setenv("SystemRoot", `\\evil\share`)
+	if again := sshKeygenPaths(); len(again) != len(want) || again[0] != want[0] {
+		t.Fatalf("SystemRoot 不该影响候选表: %v", again)
+	}
+}
+
 // TestFindSshKeygen_RejectsUntrustedPATH：固定表空 + PATH 上的 ssh-keygen 在系统目录外 → 必须拒绝。
 func TestFindSshKeygen_RejectsUntrustedPATH(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("Windows 默认候选 C:\\Windows\\System32\\OpenSSH\\ssh-keygen.exe 在真实系统上存在")
-	}
 	dir := t.TempDir()
 	fake := filepath.Join(dir, "ssh-keygen")
 	if err := os.WriteFile(fake, []byte("#!/bin/sh\n"), 0o755); err != nil {
@@ -668,12 +677,13 @@ func TestReplaceGUIMissingFiles(t *testing.T) {
 // TestSSHKeygenVerify_ForgedSignature 用真 ssh-keygen 造一把**不认识的**钥匙去签清单：
 // 必须被拒（重点不是"能验过"，而是"伪造的签不会过"）。
 func TestSSHKeygenVerify_ForgedSignature(t *testing.T) {
-	if _, err := exec.LookPath("ssh-keygen"); err != nil {
-		t.Skip("没有 ssh-keygen，跳过")
+	kg, err := findSshKeygen()
+	if err != nil {
+		t.Skipf("固定系统路径没有 ssh-keygen，跳过: %v", err)
 	}
 	dir := t.TempDir()
 	key := filepath.Join(dir, "k")
-	if out, err := exec.Command("ssh-keygen", "-t", "ed25519", "-N", "", "-f", key, "-q").CombinedOutput(); err != nil {
+	if out, err := exec.Command(kg, "-t", "ed25519", "-N", "", "-f", key, "-q").CombinedOutput(); err != nil {
 		t.Skipf("造钥匙失败（%v）：%s", err, out)
 	}
 	sums := filepath.Join(dir, "checksums.txt")
@@ -681,7 +691,7 @@ func TestSSHKeygenVerify_ForgedSignature(t *testing.T) {
 		t.Fatal(err)
 	}
 	sig := filepath.Join(dir, "checksums.txt.sig")
-	cmd := exec.Command("ssh-keygen", "-Y", "sign", "-f", key, "-n", "pk-release", sums)
+	cmd := exec.Command(kg, "-Y", "sign", "-f", key, "-n", "pk-release", sums)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Skipf("签名失败（%v）：%s", err, out)
 	}
@@ -689,7 +699,7 @@ func TestSSHKeygenVerify_ForgedSignature(t *testing.T) {
 		t.Skipf("没生成签名文件: %v", err)
 	}
 	// 清单写成 sshsig 要求的格式：签名文件本身是独立的，这里直接验
-	err := sshKeygenVerify(sums, sig)
+	err = sshKeygenVerify(sums, sig)
 	if err == nil {
 		t.Fatal("用别人的钥匙签的清单居然验过了：自更新可以被伪造")
 	}

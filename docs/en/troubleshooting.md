@@ -281,9 +281,10 @@ Since 1.6 the install scripts verify `checksums.txt.sig` (sshsig) before compari
 
 | Symptom | Meaning | Fix |
 |---|---|---|
-| `signature verification failed ... built-in public key` | manifest was rewritten, or the key rotated and your installer is old | fetch the install script again from the official URL; compare the published key fingerprint |
-| `release signature present ... cannot verify` (exit 4) | OpenSSH missing/older than 8.0: fail-closed by default, install refused | install OpenSSH (8.0+), or pass `--skip-verify` if you trust the source |
-| `missing release signature` (exit 4) | the release has no `.sig`: fail-closed by default (no transition grace) | fetch from the official URL, serve the `.sig` on a self-hosted source, or pass `--skip-verify` |
+| `signature verification failed ... built-in public key` (install.ps1; install.sh prints Chinese `签名校验失败…`) | manifest was rewritten, or the key rotated and your installer is old; ssh-keygen older than 8.2 (no `-Y verify`) also lands here | fetch the install script again from the official URL; compare the published key fingerprint; install OpenSSH 8.2+ |
+| `release signature present ... cannot verify` (install.ps1) / `有发布签名 … 但无法验签` (install.sh, exits 4; install.ps1 throws so `$?` is non-zero, no exit code 4) | no `ssh-keygen` in the fixed system dirs (or no built-in key): fail-closed by default, install refused | install the OpenSSH Client (8.2+) and rerun, or pass `--skip-verify` if you trust the source |
+| `missing release signature` (install.ps1) / `缺少发布签名` (install.sh, exits 4) | the release has no `.sig`: fail-closed by default (no transition grace) | fetch from the official URL, serve the `.sig` on a self-hosted source, or pass `--skip-verify` |
+| self-hosted `--base` source | same as above: missing `.sig` or missing ssh-keygen refuses install (no sha256-only fallback) | serve the `.sig` alongside the archive, or pass `--skip-verify` |
 | `Cannot read <base>/latest` (exit 3) | `--base` is an **authoritative source**: it will not fall back to gitee's newest version | serve a `latest` file (one line, e.g. `1.9.3`) on that host, or pass `--version v1.9.3` |
 
 `--skip-verify` skips both the signature and the sha256 comparison — only when you trust the source.

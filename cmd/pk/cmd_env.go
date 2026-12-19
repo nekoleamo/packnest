@@ -237,7 +237,7 @@ func (a *app) cmdMirror(args []string) int {
 	if len(args) == 0 {
 		return a.failUsage(errors.New(tr("用法: pk mirror list|probe|use <档位>", "usage: pk mirror list|probe|use <profile>")))
 	}
-	sub, rest := args[0], args[1:]
+	sub, rest := strings.ToLower(args[0]), args[1:] // 与文档/MCP 一致：子命令大小写不敏感
 	switch sub {
 	case "list":
 		return a.mirrorList()

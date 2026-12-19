@@ -85,15 +85,22 @@ jobs:
           if command -v sha256sum >/dev/null 2>&1; then
             # git-bash 的 sha256sum 会在哈希前加 `\`（binary 标记），先去掉再比
             got=$(sha256sum "$RUNNER_TEMP/$name" | awk '{print $1}' | tr -d '\\')
-          else
+          elif command -v shasum >/dev/null 2>&1; then
             got=$(shasum -a 256 "$RUNNER_TEMP/$name" | cut -d' ' -f1)
+          else
+            echo "no sha256 tool (sha256sum / shasum): cannot verify release artifact"; exit 4
           fi
           [ -n "$want" ] && [ "$want" = "$got" ] || { echo "sha256 不符（want=$want got=$got）"; exit 4; }
           mkdir -p "$RUNNER_TEMP/bin"
+          # 解包只用固定系统目录的工具（与安装脚本 sysbin 同口径，防 PATH 同名命令劫持）
+          sysbin() { for d in /usr/bin /bin /sbin /usr/sbin /c/Windows/System32 /c/Windows/System32/OpenSSH; do for x in "$d/$1" "$d/$1.exe"; do [ -x "$x" ] && { echo "$x"; return 0; }; done; done; return 1; }
           if [ "$OS" = windows ]; then
-            unzip -q "$RUNNER_TEMP/$name" -d "$RUNNER_TEMP/bin"
+            if u=$(sysbin unzip); then "$u" -q "$RUNNER_TEMP/$name" -d "$RUNNER_TEMP/bin"
+            elif t=$(sysbin tar); then "$t" -xf "$RUNNER_TEMP/$name" -C "$RUNNER_TEMP/bin"
+            else echo "no fixed-path unzip/tar: cannot extract release archive"; exit 4; fi
           else
-            tar -xzf "$RUNNER_TEMP/$name" -C "$RUNNER_TEMP/bin"
+            t=$(sysbin tar) || { echo "no fixed-path tar: cannot extract release archive"; exit 4; }
+            "$t" -xzf "$RUNNER_TEMP/$name" -C "$RUNNER_TEMP/bin"
             chmod +x "$RUNNER_TEMP/bin/packnest"
           fi
           echo "已校验并解出 $name"

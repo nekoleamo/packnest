@@ -34,9 +34,9 @@ ALLOWED_SIGNERS="release@packnest.dev ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJEVfr
 SIGNER="release@packnest.dev"
 SSHSIG_NAMESPACE="pk-release"
 
-# 系统工具只从固定目录取（不经 PATH 查，防同名命令劫持）；找不到返回 1。
+# 系统工具只从固定目录取（不经 PATH 查，防同名命令劫持；白名单不含 /usr/local/bin、/opt/homebrew/bin 这类同用户可写前缀）；找不到返回 1。
 sysbin() {
-  for d in /usr/bin /bin /usr/local/bin /opt/homebrew/bin /sbin /c/Windows/System32/OpenSSH; do
+  for d in /usr/bin /bin /sbin /usr/sbin /c/Windows/System32/OpenSSH; do
     [ -x "$d/$1" ] && { printf '%s\n' "$d/$1"; return 0; }
   done
   return 1
@@ -183,7 +183,7 @@ if [ "$SKIP_VERIFY" -eq 0 ]; then
 
   # sha256sum 的二进制模式会在文件名前加 `*`：两种都认（Git Bash / 某些镜像的命令输出）
   want=$(printf '%s\n' "$sums" | awk -v f="${name}.tar.gz" '{ n=$2; sub(/^\*/, "", n); if (n==f) { print $1; exit } }')
-  got=$(sha256_of "$tmp/pk.tar.gz")
+  got=$(sha256_of "$tmp/pk.tar.gz" || true)
   if [ -z "$want" ] || [ -z "$got" ]; then
     echo "拿不到 ${name}.tar.gz 的 sha256（${sums_url}）；确认来源可信后可加 --skip-verify" >&2
     exit 4
@@ -192,7 +192,9 @@ if [ "$SKIP_VERIFY" -eq 0 ]; then
     echo "sha256 校验失败：期望 ${want}，实际 ${got}（产物可能被篡改或损坏）" >&2; exit 4; }
   echo "  校验：sha256 OK（checksums.txt）"
 fi
-tar -xzf "$tmp/pk.tar.gz" -C "$tmp"
+TARBIN=$(sysbin tar || true)
+[ -n "$TARBIN" ] || { echo "固定系统位置找不到 tar（/usr/bin/tar 等），无法解包" >&2; exit 4; }
+"$TARBIN" -xzf "$tmp/pk.tar.gz" -C "$tmp"
 mkdir -p "$DIR"
 install -m 0755 "$tmp/packnest" "$DIR/packnest"
 ln -sf "$DIR/packnest" "$DIR/pk"

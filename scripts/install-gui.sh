@@ -27,9 +27,9 @@ ALLOWED_SIGNERS="release@packnest.dev ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJEVfr
 SIGNER="release@packnest.dev"
 SSHSIG_NAMESPACE="pk-release"
 
-# 系统工具只从固定目录取（不经 PATH 查，防同名命令劫持）；找不到返回 1。
+# 系统工具只从固定目录取（不经 PATH 查，防同名命令劫持；白名单不含 /usr/local/bin、/opt/homebrew/bin 这类同用户可写前缀）；找不到返回 1。
 sysbin() {
-  for d in /usr/bin /bin /usr/local/bin /opt/homebrew/bin /sbin /c/Windows/System32/OpenSSH; do
+  for d in /usr/bin /bin /sbin /usr/sbin /c/Windows/System32/OpenSSH; do
     [ -x "$d/$1" ] && { printf '%s\n' "$d/$1"; return 0; }
   done
   return 1
@@ -160,7 +160,7 @@ if [ "$SKIP_VERIFY" -eq 0 ]; then
   echo "  校验：sshsig OK（发布签名）"
   # ② 再比产物 sha256
   want=$(printf '%s\n' "$sums" | awk -v f="$file" '$2==f {print $1; exit}')
-  got=$(sha256_of "$tmp/gui.zip")
+  got=$(sha256_of "$tmp/gui.zip" || true)
   if [ -z "$want" ] || [ -z "$got" ]; then
     echo "拿不到 ${file} 的 sha256（${sums_url}）；确认来源可信后可加 --skip-verify" >&2
     exit 4
@@ -173,7 +173,9 @@ if [ "$SKIP_VERIFY" -eq 0 ]; then
 fi
 
 # 解压到临时目录再整体搬过去：避免覆盖到一半留下半个 .app
-( cd "$tmp" && mkdir -p unz && unzip -q -o gui.zip -d unz )
+UNZIP=$(sysbin unzip || true)
+[ -n "$UNZIP" ] || { echo "固定系统位置找不到 unzip（/usr/bin/unzip 等），无法解包" >&2; exit 4; }
+( cd "$tmp" && mkdir -p unz && "$UNZIP" -q -o gui.zip -d unz )
 app="$tmp/unz/packnest.app"
 [ -d "$app" ] || { echo "压缩包里没有 packnest.app（产物格式不对？）" >&2; exit 4; }
 mkdir -p "$DIR"

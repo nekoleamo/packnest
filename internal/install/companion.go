@@ -266,7 +266,7 @@ func newIndexCache() *indexCache {
 	return &indexCache{futures: map[string]*indexFuture{}, sem: make(chan struct{}, prefetchWorkers)}
 }
 
-// prefetchWorkers 是索引后台预取的并发上限（升级/多工具预取不按工具数无界起 goroutine）。
+// prefetchWorkers 是索引后台预取的**同时拉取数**上限（每个工具仍各起一个 goroutine，在信号量上排队；受限的是并发拉取数，不是 goroutine 数）。
 const prefetchWorkers = 3
 
 // indexFuture 是一次后台索引加载的结果槽。

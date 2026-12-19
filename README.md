@@ -201,7 +201,7 @@ pk install node@22 --dry-run   # 只打印版本/产物 URL/校验方式：不�
 - **TOFU + 多源交叉验证**：首次装要求 ≥2 个源给出相同摘要（否则标 `weak`），写进 `state/known.json`；此后同版本**完全离线可验证**
 - 源之间矛盾 → 硬失败并说明"产物与哪个源一致"，`--insecure` 可放行（标 unverified，且不写入 TOFU 表）
 - **发布签名**（1.6 起）：`checksums.txt` 带 `checksums.txt.sig`（`ssh-keygen -Y` 的 sshsig，namespace `pk-release`）。
-  `install.sh` / `install.ps1` 在比对 sha256 之前先验签，镜像站与自托管源都改不了清单；缺签名/缺 `ssh-keygen` 时打印提示后只比 sha256（不静默）。
+  `install.sh` / `install.ps1` 在比对 sha256 之前先验签，镜像站与自托管源都改不了清单；**默认 fail-closed**：缺 `.sig`、缺 `ssh-keygen`、缺内置公钥一律拒绝安装（`install.sh` exit 4；`install.ps1` throw），只有显式 `--skip-verify` 才只比 sha256。
   `brew` / `scoop` 只认 sha256，这是渠道能力边界
 - **发布物 10 件**（1.8 起）：6 归档 + `provenance.json`（commit / Go 版本 / ldflags / 可重复构建基准，无时间戳所以可复现）
   + `sbom.cdx.json`（CycloneDX 1.5，`trivy sbom` 可解析）+ `checksums.txt` + `checksums.txt.sig`；GUI 是独立 tag，自己一份清单 + 签名
@@ -303,7 +303,7 @@ CI 里 `pk install --frozen` 严格按锁安装，清单与锁不一致即非 0 
 make build      # CGO_ENABLED=0 本地构建 ./bin/pk
 make test       # 零外网单测
 make accept     # 只跑验收用例 TestAcceptance_*
-make test-installers  # 安装脚本集成测试（离线，install.sh / install.ps1 五条路径）
+make test-installers  # 安装脚本集成测试（离线，四个安装脚本全套关键路径）
 make check      # 14 项门禁（提交前必跑，含行数预算、英文覆盖与问题码契约）
 make release    # 6 平台发布包 + provenance.json + sbom.cdx.json + checksums.txt → dist/
 make npm-dry    # 只打 npm 包并校验 manifest（不发、不需要凭据）

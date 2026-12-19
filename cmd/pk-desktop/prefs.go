@@ -9,9 +9,7 @@ import (
 	"path/filepath"
 )
 
-// prefsSchema 是 gui.json 的格式版本，属于 GUI 1.0 的发布契约（docs/gui.md「GUI 1.0 契约」）：
-// 字段只增不改；读到比本程序新的版本时整份按「读不懂」处理 —— 不套用、不回写（降级后也不能
-// 把新格式的偏好覆盖掉），也绝不删文件。
+// prefsSchema 是 gui.json 的格式版本（GUI 1.0 契约，见 docs/gui.md）：字段只增不改；读到更新的版本整份放弃、不回写、不删文件。
 const prefsSchema = 1
 
 // prefs 是落盘的三项偏好 + 格式版本。
@@ -59,10 +57,12 @@ func (g *gui) prefsSave() {
 		return
 	}
 	if err := os.MkdirAll(appDir(), 0o755); err != nil {
+		log.Printf("pk-desktop: save prefs: %v", err)
 		return
 	}
 	b, err := json.Marshal(prefs{Schema: prefsSchema, Theme: g.themeMode, Lang: g.lang, Page: g.page})
 	if err != nil {
+		log.Printf("pk-desktop: save prefs: %v", err)
 		return
 	}
 	if err := os.WriteFile(prefsPath(), b, 0o644); err != nil {

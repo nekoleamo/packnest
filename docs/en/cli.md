@@ -6,8 +6,8 @@
 > commands, everything else is sample output. The Chinese version ([docs/cli.md](../cli.md)) carries
 > the same material with more narrative detail — this page is the practical reference.
 >
-> The command surface is fixed at 9: `install` `uninstall` `use` `list` `which` `mirror` `doctor`
-> `env` `gc`, plus `version` and `help`.
+> The command surface is fixed at 10: `install` `uninstall` `use` `list` `which` `mirror` `doctor`
+> `env` `gc` `upgrade`, plus `version` and `help`.
 
 ## Contents
 
@@ -225,7 +225,7 @@ your comments, ordering and grouping survive.
 
 ```
 pk uninstall <tool>@<version> [--force]
-pk uninstall --all [--purge] [--keep-cache] [--yes]
+pk uninstall --all [--self] [--purge] [--keep-cache] [--yes]
 ```
 
 `--self` also removes the `pk` binary itself (the installer scripts record their target directory in

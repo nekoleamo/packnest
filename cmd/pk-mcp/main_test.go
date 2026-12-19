@@ -117,6 +117,15 @@ func itoa(n int) string {
 	return string(b)
 }
 
+// processAlive 判断进程是否还在（仅非 Windows 的取消断言用；跨平台可编译，Windows 分支不调用）。
+func processAlive(pid int) bool {
+	p, err := os.FindProcess(pid)
+	if err != nil {
+		return false
+	}
+	return p.Signal(syscall.Signal(0)) == nil
+}
+
 func decodeRaw(t *testing.T, raw string) []map[string]any {
 	t.Helper()
 	var out []map[string]any
@@ -403,6 +412,7 @@ func TestToolArgvMapping(t *testing.T) {
 		{"pk_mirror", `{"action":"probe","tool":"node"}`, "mirror probe --tool node --json"},
 		{"pk_mirror", `{"action":"list"}`, "mirror list --json"},
 		{"pk_mirror", `{"action":"use","profile":"cn"}`, "mirror use cn --json"},
+		{"pk_mirror", `{"action":"USE","profile":"cn"}`, "mirror USE cn --json"}, // 枚举大小写不敏感（CLI 入口归一化）
 		{"pk_doctor", `{"globals":true,"fix":true}`, "doctor --globals --fix --json"},
 		{"pk_env", `{"shell":"bash","write":true}`, "env --write --shell bash --json"},
 		// enum 收 CLI 全部合法别名，空串按缺省（--shell 不下发），大小写不敏感（同 env.ParseShell）
@@ -413,6 +423,7 @@ func TestToolArgvMapping(t *testing.T) {
 		{"pk_env", `{"shell":"BASH"}`, "env --shell BASH --json"},
 		{"pk_env", `{"shell":""}`, "env --json"},
 		{"pk_env", `{"completion":"zsh"}`, "env --completion zsh --json"},
+		{"pk_env", `{"completion":"ZSH"}`, "env --completion ZSH --json"}, // completion 同口径
 		{"pk_gc", `{"dry_run":true,"cache_max":"20G","keep":2}`, "gc --dry-run --cache-max 20G --keep 2 --json"},
 		{"pk_upgrade", `{"tools":["node"],"dry_run":true,"offline":true}`, "upgrade node --dry-run --offline --json"},
 	}
@@ -659,7 +670,7 @@ func TestCancelledKillsSubprocessAndStopsProgress(t *testing.T) {
 	}
 	if runtime.GOOS != "windows" {
 		deadline := time.Now().Add(time.Second)
-		for syscall.Kill(pid, 0) == nil {
+		for processAlive(pid) {
 			if time.Now().After(deadline) {
 				t.Fatalf("取消后 pk 子进程 %d 仍活着", pid)
 			}
@@ -793,7 +804,7 @@ func TestEOFStdinCancelsInflightCall(t *testing.T) {
 	}
 	if runtime.GOOS != "windows" {
 		deadline := time.Now().Add(time.Second)
-		for syscall.Kill(pid, 0) == nil {
+		for processAlive(pid) {
 			if time.Now().After(deadline) {
 				t.Fatalf("EOF 后 pk 子进程 %d 仍活着", pid)
 			}
@@ -925,7 +936,7 @@ func TestEOFStdinCancelsNotificationCall(t *testing.T) {
 	}
 	if runtime.GOOS != "windows" {
 		deadline := time.Now().Add(time.Second)
-		for syscall.Kill(pid, 0) == nil {
+		for processAlive(pid) {
 			if time.Now().After(deadline) {
 				t.Fatalf("EOF 后 pk 子进程 %d 仍活着", pid)
 			}

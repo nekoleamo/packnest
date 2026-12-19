@@ -21,7 +21,7 @@ sign_checksums() {
   _key="${PK_SIGNING_KEY:-}"
   # 只从固定系统目录取 ssh-keygen（不经 PATH 查，防签名机被同名命令劫持）
   _kg=""
-  for d in /usr/bin /bin /usr/local/bin /opt/homebrew/bin /sbin /c/Windows/System32/OpenSSH; do
+  for d in /usr/bin /bin /sbin /usr/sbin /c/Windows/System32/OpenSSH; do
     [ -x "$d/ssh-keygen" ] && { _kg="$d/ssh-keygen"; break; }
   done
   [ -n "$_kg" ] || { echo "固定系统位置找不到 ssh-keygen（/usr/bin/ssh-keygen 等）" >&2; return 2; }

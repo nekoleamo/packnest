@@ -7,6 +7,14 @@
 # 依赖：gh、git；清单由 scripts/gen-manifests.sh 生成（make release 后跑）。
 set -eu
 
+# 系统工具只从固定目录取（不经 PATH 查，防同名命令劫持；白名单不含用户可写前缀）；找不到返回 1。
+sysbin() {
+  for d in /usr/bin /bin /sbin /usr/sbin /c/Windows/System32/OpenSSH; do
+    [ -x "$d/$1" ] && { printf '%s\n' "$d/$1"; return 0; }
+  done
+  return 1
+}
+
 OWNER="${PK_GH_OWNER:-}"
 DRY=0
 while [ $# -gt 0 ]; do
@@ -59,8 +67,14 @@ for a in "$(dirname "$SUMS")"/packnest_"$VER"_*.tar.gz "$(dirname "$SUMS")"/pack
   [ -f "$a" ] || continue
   n_arch=$((n_arch + 1))
   case "$a" in
-    *.zip) members=$(unzip -Z1 "$a") || { echo "读不了归档成员：$a" >&2; exit 1; }; want="packnest.exe pk-mcp.exe" ;;
-    *) members=$(tar -tzf "$a") || { echo "读不了归档成员：$a" >&2; exit 1; }; want="packnest pk-mcp" ;;
+    *.zip)
+      b=$(sysbin unzip) || { echo "固定系统位置找不到 unzip（/usr/bin/unzip 等），无法核归档成员" >&2; exit 1; }
+      members=$("$b" -Z1 "$a") || { echo "读不了归档成员：$a" >&2; exit 1; }
+      want="packnest.exe pk-mcp.exe" ;;
+    *)
+      b=$(sysbin tar) || { echo "固定系统位置找不到 tar（/usr/bin/tar 等），无法核归档成员" >&2; exit 1; }
+      members=$("$b" -tzf "$a") || { echo "读不了归档成员：$a" >&2; exit 1; }
+      want="packnest pk-mcp" ;;
   esac
   for f in $want; do
     printf '%s\n' "$members" | grep -qx "$f" || { echo "归档 $a 缺成员 ${f}（打包漏件，拒绝推清单）" >&2; exit 1; }

@@ -14,9 +14,9 @@ set -eu
 cd "$(dirname "$0")/.."
 
 DIST="${DIST:-dist}"
-# 系统工具只从固定目录取（不经 PATH 查，防同名命令劫持）；找不到返回 1。
+# 系统工具只从固定目录取（不经 PATH 查，防同名命令劫持；白名单不含 /usr/local/bin、/opt/homebrew/bin 这类同用户可写前缀）；找不到返回 1。
 sysbin() {
-  for d in /usr/bin /bin /usr/local/bin /opt/homebrew/bin /sbin /c/Windows/System32/OpenSSH; do
+  for d in /usr/bin /bin /sbin /usr/sbin /c/Windows/System32/OpenSSH; do
     [ -x "$d/$1" ] && { printf '%s\n' "$d/$1"; return 0; }
   done
   return 1
@@ -119,7 +119,8 @@ while read -r want file; do
     echo "下载失败"; fail=1; continue
   fi
   if c=$(sysbin shasum); then got=$("$c" -a 256 "$tmp/$file" 2>/dev/null | cut -d' ' -f1)
-  else got=$("$(sysbin sha256sum)" "$tmp/$file" | cut -d' ' -f1); fi
+  elif c=$(sysbin sha256sum); then got=$("$c" "$tmp/$file" | cut -d' ' -f1)
+  else echo "找不到系统 sha256 工具（/usr/bin/shasum 或 /usr/bin/sha256sum）"; fail=1; continue; fi
   if [ "$got" = "$want" ]; then
     if miss=$(check_members "$file" "$tmp/$file"); then
       echo "OK"

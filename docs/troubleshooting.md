@@ -281,9 +281,9 @@ rm -rf ~/.packnest      # 回到"没装过"，这是"无损"的最强定义（�
 
 | 现象 | 含义 | 怎么办 |
 |---|---|---|
-| `签名校验失败：… 与内置公钥不匹配` | 清单被改过，或密钥已轮换而你的安装脚本是旧的 | 重新从官方地址拉一次安装脚本再跑；核对官方公布的密钥指纹 |
-| `有发布签名 … 但无法验签`（退出码 4） | 本机缺 OpenSSH（或版本 <8.0）：默认 fail-closed 拒绝安装 | 装 OpenSSH（8.0+）后重跑；确认来源可信时可显式加 `--skip-verify` |
-| `缺少发布签名`（退出码 4） | 发布物缺 `.sig`：默认 fail-closed 拒绝安装（没有"兼容期照装"） | 从官方地址重拉；自托管源要把 `.sig` 一起放上去，或显式加 `--skip-verify` |
+| `签名校验失败：… 与内置公钥不匹配`（install.ps1：`Signature verification failed`） | 清单被改过，或密钥已轮换而你的安装脚本是旧的；旧版 ssh-keygen（<8.2）不支持 `-Y verify` 也会落到这一行 | 重新从官方地址拉一次安装脚本再跑；核对官方公布的密钥指纹；装 OpenSSH 8.2+ |
+| `有发布签名 … 但无法验签`（install.ps1：`cannot be verified`；退出码 4 只对 install.sh 成立，install.ps1 是未捕获 throw → `$?` 非 0） | 固定系统目录里没有 `ssh-keygen`（或没有内置公钥）：默认 fail-closed 拒绝安装 | 装 OpenSSH 客户端（8.2+）后重跑；确认来源可信时可显式加 `--skip-verify` |
+| `缺少发布签名`（install.ps1：`Missing release signature`；install.sh 退出码 4） | 发布物缺 `.sig`：默认 fail-closed 拒绝安装（没有"兼容期照装"） | 从官方地址重拉；自托管源要把 `.sig` 一起放上去，或显式加 `--skip-verify` |
 | 自己 `--base` 指向的源 | 同上：缺 `.sig` 或缺 ssh-keygen 都拒绝安装（不再只比 sha256） | 放好 `.sig`，或显式加 `--skip-verify` |
 | `读不到 <base>/latest`（退出码 3）/ `Cannot read …/latest` | `--base` 是**权威源**：上面没有 `latest` 文件就不会替你回退到 gitee 的版本号 | 在源上放一个 `latest`（一行版本号，如 `1.9.3`），或者显式 `--version v1.9.3` |
 

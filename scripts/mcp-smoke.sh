@@ -30,9 +30,9 @@ case "$(uname -m)" in
 	*) echo "mcp-smoke: 不认识的架构 $(uname -m)" >&2; exit 2 ;;
 esac
 
-# 系统工具只从固定目录取（不经 PATH 查，防同名命令劫持）；找不到返回 1。
+# 系统工具只从固定目录取（不经 PATH 查，防同名命令劫持；白名单不含 /usr/local/bin、/opt/homebrew/bin 这类同用户可写前缀）；找不到返回 1。
 sysbin() {
-	for d in /usr/bin /bin /usr/local/bin /opt/homebrew/bin /sbin /c/Windows/System32/OpenSSH; do
+	for d in /usr/bin /bin /sbin /usr/sbin /c/Windows/System32/OpenSSH; do
 		[ -x "$d/$1" ] && { printf '%s\n' "$d/$1"; return 0; }
 	done
 	return 1
@@ -43,6 +43,8 @@ sha256_of() {
 	else echo "mcp-smoke: 找不到系统 sha256 工具（/usr/bin/shasum 或 /usr/bin/sha256sum）" >&2; return 1; fi
 }
 SSHBIN=$(sysbin ssh-keygen || true)
+TARBIN=$(sysbin tar || true)
+UNZIPBIN=$(sysbin unzip || true)
 
 src=source
 if [ -n "${PK_MCP_BIN:-}" ] && [ -n "${PK_BIN:-}" ]; then
@@ -55,7 +57,7 @@ elif [ -f "dist/v${VER}/packnest_${VER}_${os}_${arch}.tar.gz" ] || [ -f "dist/v$
 	sums="dist/v${VER}/checksums.txt"
 	[ -f "$sums" ] || { echo "mcp-smoke: 缺 ${sums}（拒绝解包未校验的归档）" >&2; exit 4; }
 	want=$(awk -v f="$(basename "$arch")" '{ n=$2; sub(/^\*/, "", n); if (n==f) { print $1; exit } }' "$sums")
-	got=$(sha256_of "$arch")
+	got=$(sha256_of "$arch" || true)
 	{ [ -n "$want" ] && [ "$want" = "$got" ]; } || { echo "mcp-smoke: 归档 sha256 不符（want=${want:-无} got=${got}）" >&2; exit 4; }
 	# 签名 fail-closed：.sig 必须在、ssh-keygen 必须有、公钥/signer/命名空间必须能解析，
 	# 任一不满足直接 exit 4（不再静默跳过验签）。
@@ -71,7 +73,13 @@ elif [ -f "dist/v${VER}/packnest_${VER}_${os}_${arch}.tar.gz" ] || [ -f "dist/v$
 	"$SSHBIN" -Y verify -f "$tmp/allowed_signers" -I "$signer" -n "$ns" -s "${sums}.sig" < "$sums" >/dev/null 2>&1 \
 		|| { echo "mcp-smoke: ${sums} 发布签名不符" >&2; exit 4; }
 	mkdir -p "$tmp/bin"
-	if [ "$ext" = tar.gz ]; then tar -xzf "$arch" -C "$tmp/bin"; else unzip -q "$arch" -d "$tmp/bin"; fi
+	if [ "$ext" = tar.gz ]; then
+		[ -n "$TARBIN" ] || { echo "mcp-smoke: 固定系统位置找不到 tar，无法解包" >&2; exit 4; }
+		"$TARBIN" -xzf "$arch" -C "$tmp/bin"
+	else
+		[ -n "$UNZIPBIN" ] || { echo "mcp-smoke: 固定系统位置找不到 unzip，无法解包" >&2; exit 4; }
+		"$UNZIPBIN" -q "$arch" -d "$tmp/bin"
+	fi
 	mcp="$tmp/bin/pk-mcp"; pk="$tmp/bin/packnest"
 	[ -x "$mcp" ] || { echo "mcp-smoke: 发布归档里没有可执行的 pk-mcp（打包漏文件？）" >&2; exit 4; }
 	src=archive

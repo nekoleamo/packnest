@@ -91,7 +91,7 @@ picks the download source from current network conditions (gitee / GitHub) and a
 
 | Platform | Way | Command / file | Verification |
 |---|---|---|---|
-| **macOS** (arm64) | one-liner (recommended) | `curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.sh \| sh`<br>options: `--version` / `--dir` (default `~/Applications`) / `--dry-run` | `checksums.txt.sig` (sshsig) first, then sha256 |
+| **macOS** (arm64) | one-liner (recommended) | `curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.sh \| sh`<br>options: `--version` / `--dir` (default `~/Applications`) / `--skip-verify` / `--dry-run` | `checksums.txt.sig` (sshsig) first, then sha256 |
 | | manual | `packnest-desktop_<version>_darwin_arm64.app.zip` → unzip → `open packnest.app` | check the manifest yourself |
 | **Windows** (amd64 / **arm64**) | PowerShell one-liner (recommended) | `iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.ps1 -UseB \| iex` | same as macOS (sshsig + sha256) |
 | | Scoop | `scoop bucket add nekoleamo https://github.com/nekoleamo/scoop-bucket`<br>`scoop install packnest-desktop` (`depends: packnest`, installs the CLI first) | sha256 from the manifest |

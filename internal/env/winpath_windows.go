@@ -207,12 +207,24 @@ func PowerShellScriptsBlocked() bool {
 	return false
 }
 
+// trustedWindowsRoot：SystemRoot 只采信盘符根路径（C:\...），拒相对、盘符相对、UNC（\\...）与 '..' 段。
+func trustedWindowsRoot(root string) bool {
+	if root == "" || strings.HasPrefix(root, `\\`) || strings.Contains(root, "..") {
+		return false
+	}
+	return filepath.IsAbs(root)
+}
+
 // runPowerShell 以 -NoProfile 调用系统自带的 Windows PowerShell（不加载任何 profile）。
 func runPowerShell(script string) (string, error) {
 	// 系统自带的 Windows PowerShell 固定在 %SystemRoot%\System32\WindowsPowerShell\v1.0；
-	// SystemRoot 须是绝对路径。PATH 命中也只有落在 %SystemRoot%\System32 下才准回退（防同名 exe 劫持）。
+	// SystemRoot 为空回退 C:\Windows（与 uninstall_self_windows.go 同口径），不可信值一律拒绝；
+	// PATH 命中也只有落在 %SystemRoot%\System32 下才准回退（防同名 exe 劫持）。
 	root := os.Getenv("SystemRoot")
-	abs := root != "" && filepath.IsAbs(root)
+	if root == "" {
+		root = `C:\Windows`
+	}
+	abs := trustedWindowsRoot(root)
 	ps := ""
 	if abs {
 		p := filepath.Join(root, "System32", "WindowsPowerShell", "v1.0", "powershell.exe")

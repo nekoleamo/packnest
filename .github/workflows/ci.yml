@@ -41,6 +41,12 @@ jobs:
           cache: true
       - name: make check（14 项门禁）
         run: make check
+      # Windows 专用文件（winpath_windows.go / uninstall_self_windows.go 等）在这里做 GOOS=windows 类型检查
+      # （含测试编译）：Linux 上从不执行 windows 平台测试，至少保证 Windows 门禁分支能编译通过。
+      - name: GOOS=windows vet（覆盖 Windows 门禁分支编译）
+        run: CGO_ENABLED=0 GOOS=windows go vet ./...
+      - name: GOOS=windows vet（GUI 模块）
+        run: cd cmd/pk-desktop && CGO_ENABLED=0 GOOS=windows go vet ./...
 
   gui-contract:
     runs-on: ubuntu-latest

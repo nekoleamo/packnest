@@ -2,9 +2,11 @@
 #
 # 为什么单独一个 workflow：这两条脚本是**用户第一行命令**，却一直在门禁之外
 # （make check 只测 Go）。改了 install.sh 的校验顺序、或发布物少了个 .sig，
-# 门禁全绿也照样让所有人装不上。这里把「正常 / 产物被改 / 缺 .sig / --skip-verify
-# / 签名被改一字节」全部离线跑一遍：临时目录当静态源 + 临时密钥签 checksums.txt，
-# 仓库里的脚本一个字节不改（公钥注入到副本里）。
+# 门禁全绿也照样让所有人装不上。这里把四个脚本各自的全套关键路径离线跑一遍：
+#  CLI（install.sh / install.ps1）：正常 / 产物被改 / 清单被改 / 签名被改 / 缺 .sig / --skip-verify /
+#    PATH 劫持（判别性）/ 旧归档兼容（ps1 另测架构与 SystemRoot 门禁）；
+#  GUI（install-gui.sh / install-gui.ps1）：同上 + --dir 守卫（canary 不被删）/ 架构拒绝。
+# 临时目录当静态源 + 临时密钥签 checksums.txt，仓库里的脚本一个字节不改（公钥注入到副本里）。
 #
 # 两个 job：
 #   installers-sh   —— ubuntu 上跑 scripts/test-installers.sh（install.sh + install-gui.sh 全套用例）
@@ -46,7 +48,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - name: install.sh 集成测试（五条路径，本地离线源）
+      - name: install.sh + install-gui.sh 集成测试（全套关键路径，本地离线源）
         env:
           PK_FORCE_SH: '1'
         run: sh scripts/test-installers.sh
@@ -63,17 +65,24 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v4
-      # ssh-keygen 现在是 fail-closed 验签的硬依赖：缺了 test-installers.sh 直接 exit 1，
-      # 所以这里先把它放进 PATH，仍缺就让 job 红（不再容忍跳过验签断言的降级通过）。
-      - name: 确认 ssh-keygen 可用
+      # ssh-keygen 是 fail-closed 验签硬依赖：与被测脚本同口径，按**固定系统目录表**解析（不用 command -v 猜），
+      # 固定表里都没有就直接判红（不再容忍跳过验签断言的降级通过）；命中 OpenSSH 目录时补进 PATH 供夹具生成用。
+      - name: 确认固定系统目录里有 ssh-keygen
         run: |
-          if ! command -v ssh-keygen >/dev/null 2>&1 && [ -d "/c/Windows/System32/OpenSSH" ]; then
-            export PATH="$PATH:/c/Windows/System32/OpenSSH"
-            echo 'C:\Windows\System32\OpenSSH' >> "$GITHUB_PATH"
-          fi
-          command -v ssh-keygen >/dev/null 2>&1 || { echo "ssh-keygen 缺失：验签断言不能跳过，直接判失败"; exit 1; }
-          ssh-keygen -V 2>&1 | head -1 || true
-      - name: install.ps1 集成测试（五条路径，本地离线源）
+          kg=""
+          for d in /usr/bin /bin /sbin /usr/sbin /c/Windows/System32/OpenSSH; do
+            for x in "$d/ssh-keygen" "$d/ssh-keygen.exe"; do
+              if [ -x "$x" ]; then kg="$x"; break; fi
+            done
+            [ -n "$kg" ] && break
+          done
+          [ -n "$kg" ] || { echo "固定系统目录找不到 ssh-keygen：验签断言不能跳过，直接判失败"; exit 1; }
+          case "$kg" in
+            /c/Windows/System32/OpenSSH/*) echo 'C:\Windows\System32\OpenSSH' >> "$GITHUB_PATH" ;;
+          esac
+          echo "ssh-keygen: $kg"
+          "$kg" -V 2>&1 | head -1 || true
+      - name: install.ps1 + install-gui.ps1 集成测试（全套关键路径，本地离线源）
         env:
           PK_FORCE_PS1: '1'
         run: sh scripts/test-installers.sh

@@ -339,12 +339,12 @@ var tools = []toolSpec{
 			} else if e2 != nil {
 				return e2
 			}
-			if action == "use" && strings.TrimSpace(profile) == "" {
+			if strings.EqualFold(action, "use") && strings.TrimSpace(profile) == "" {
 				return fmt.Errorf("profile is required for action=use")
 			}
 			// profile 是 mirror 的第二个位置参数：其它 action 带了会被 CLI 当多余参数静默吞掉，
 			// 用户以为改了档实际没改 —— 这里直接报错。
-			if action != "use" && strings.TrimSpace(profile) != "" {
+			if !strings.EqualFold(action, "use") && strings.TrimSpace(profile) != "" {
 				return fmt.Errorf("profile only applies to action=use (action=%s)", action)
 			}
 			return nil

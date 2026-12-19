@@ -57,15 +57,17 @@ $arch = switch ($env:PROCESSOR_ARCHITECTURE) {
 # Windows 优先 %SystemRoot%\System32\OpenSSH\ssh-keygen.exe，类 Unix 优先 /usr/bin/ssh-keygen，
 # PATH 仅作受控回退；找不到返回 $null。
 function Find-SshKeygen {
-  # SystemRoot 只采信绝对路径（相对路径会相对当前目录解析）
-  if ($env:SystemRoot -and [IO.Path]::IsPathRooted($env:SystemRoot)) {
-    $p = Join-Path $env:SystemRoot 'System32\OpenSSH\ssh-keygen.exe'
+  # SystemRoot 只采信盘符根（C:\...）：拒相对路径、盘符相对（C:evil）、UNC（\\server\share）与 '..' 段；
+  # 为空时回退系统默认根 C:\Windows（与 cmd/pk/uninstall_self_windows.go 同口径）。
+  $root = $env:SystemRoot
+  if (-not $root -and ($IsWindows -or $PSVersionTable.PSEdition -eq 'Desktop' -or $env:OS -eq 'Windows_NT')) { $root = 'C:\Windows' }
+  if ($root) {
+    if ($root -notmatch '^[A-Za-z]:\\' -or $root -match '(^|\\)\.\.(\\|$)' -or $root -match '^\\\\') { return $null }
+    $p = Join-Path $root 'System32\OpenSSH\ssh-keygen.exe'
     if (Test-Path -LiteralPath $p) { return $p }
     return $null   # Windows 只认系统 OpenSSH；PATH 命中一律不采信（fail-closed）
   }
   if (Test-Path -LiteralPath '/usr/bin/ssh-keygen') { return '/usr/bin/ssh-keygen' }
-  $c = Get-Command ssh-keygen -ErrorAction SilentlyContinue
-  if ($c -and ($c.Source -like '/usr/*' -or $c.Source -like '/bin/*' -or $c.Source -like '/opt/homebrew/*')) { return $c.Source }
   return $null
 }
 
@@ -105,15 +107,6 @@ function Download-File {
     }
   }
   throw "Download failed after $rounds attempts ($url). Last error: $last"
-}
-
-# tar 命令：只用系统自带 tar.exe（%SystemRoot%\System32\tar.exe，不走 PATH 搜索，防同名 exe 劫持）。
-function Get-TarCommand {
-  if ($env:SystemRoot -and [IO.Path]::IsPathRooted($env:SystemRoot)) {
-    $p = Join-Path $env:SystemRoot 'System32\tar.exe'
-    if (Test-Path -LiteralPath $p) { return $p }
-  }
-  throw 'tar not found: this Windows build cannot extract .tgz; use the gitee zip channel instead.'
 }
 
 # Get-Text 把任意响应体转成去空白的字符串。
@@ -230,9 +223,10 @@ try {
     # ssh-keygen 看到的字节就跟签名时不一致了 → 永远验不过（Windows CI 首跑就是这么全红的）。
     $sigOut = Join-Path $tmp.FullName 'sig.out'
     $sigErr = Join-Path $tmp.FullName 'sig.err'
+    # Start-Process 把 ArgumentList 按空格拼接且不自动加引号：含空格路径必须手工内嵌引号（同 install-gui.ps1）。
     $proc = Start-Process -FilePath $ssh -NoNewWindow -Wait -PassThru `
-      -ArgumentList @('-Y', 'verify', '-f', $signersTmp, '-I', 'release@packnest.dev',
-        '-n', 'pk-release', '-s', $sigTmp) `
+      -ArgumentList @('-Y', 'verify', '-f', "`"$signersTmp`"", '-I', 'release@packnest.dev',
+        '-n', 'pk-release', '-s', "`"$sigTmp`"") `
       -RedirectStandardInput $sumsFile -RedirectStandardOutput $sigOut -RedirectStandardError $sigErr
     if ($proc.ExitCode -ne 0) {
       $detail = ((Get-Content $sigErr -Raw -ErrorAction SilentlyContinue) +

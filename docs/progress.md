@@ -1399,9 +1399,9 @@ warn 消失。
 |---|---|
 | 实现 | `scripts/test-installers.sh`（本地可跑，`make test-installers`）+ `.github/workflows/script-test.yml`（ubuntu 跑 sh / windows 跑 ps1）；仓库里的两个安装脚本**一个字节都不改**，公钥注入到临时副本 |
 | 完全离线 | 临时目录当静态源（`v1.2.3/` 假产物 + `checksums.txt` + 真 sshsig），`python -m http.server` 当 CDN，发布密钥现场生成 |
-| 五条路径 × 2 | 正常（`sshsig OK` + `sha256 OK` + 产物落盘）· 产物被改（sha256 失败、清单签名仍有效）· 清单被改 · **签名被改一字节** · 缺 `.sig`（提示后继续）· `--skip-verify` 放行（共 16 条断言 sh，ps1 同构） |
+| 全套关键路径（4 脚本） | CLI：正常（`sshsig OK` + `sha256 OK` + 产物/pk-mcp 落盘）· 产物被改 · 清单被改 · 签名被改一字节 · 缺 `.sig`（fail-closed）· `--skip-verify` 放行 · **PATH 劫持（判别性）** · 旧归档兼容；GUI 另加 `--dir` 守卫（canary 不被删）· 架构拒绝 · 清单/签名被改 · PATH 劫持；ps1 侧另测架构分支与 SystemRoot 门禁（2026-12-20 扩到 sh 侧 66 条断言） |
 | 断言口径 | ps1 的正向用例按「日志证据 + 产物落盘」判定、退出码只在 Windows 上断言 —— `install.ps1` 成功后要写**用户 PATH**，这步在非 Windows 的 pwsh 上不支持 |
-| 缺依赖就跳过 | 缺 `ssh-keygen` 时整轮 skip 并说明；`PK_FORCE_PS1=1` 却无 pwsh 直接红（避免 CI「看起来跑了」） |
+| 缺依赖直接失败 | 缺 `ssh-keygen`（按固定系统目录表解析）/python/curl/tar 直接 exit 1；`PK_FORCE_PS1=1` 却无 pwsh 也直接红（不再跳过整轮假绿） |
 
 ### E8b 抓到的真 bug（`make lang` 那条老规矩救的）
 
