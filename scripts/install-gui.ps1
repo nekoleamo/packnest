@@ -7,7 +7,7 @@
 #   -Version vX.Y.Z    GUI version (default: newest gui-v* release)
 #   -Dir DIR           install dir (default: $env:LOCALAPPDATA\packnest\gui)
 #   -Repo owner/name   gitee repo (default null_593_5354/packnest)
-#   -SkipVerify        skip sha256 + signature check (not recommended)
+#   -SkipVerify        skip signature + sha256 check (not recommended); piped via iwr|iex use $env:PK_SKIP_VERIFY=1
 #   -DryRun            print the plan only
 #
 # Verification equals the CLI installer: verify the sshsig of checksums.txt first, then the
@@ -72,12 +72,13 @@ function Get-GuiVersion {
 # Windows 只认 %SystemRoot%\System32\OpenSSH\ssh-keygen.exe，类 Unix 只认 /usr/bin/ssh-keygen；
 # PATH 一律不查，找不到返回 $null（fail-closed）。
 function Find-SshKeygen {
-  # SystemRoot 只采信盘符根（C:\...）：拒相对路径、盘符相对（C:evil）、UNC（\\server\share）与 '..' 段；
-  # 为空时回退系统默认根 C:\Windows（与 cmd/pk/uninstall_self_windows.go 同口径）。
+  # SystemRoot 只采信盘符锚定的绝对路径（C:\... 或 C:/...，可含子目录）：拒相对路径、盘符相对（C:evil）、
+  # UNC（\\server\share 与 //server/share）与 '..' 段；为空时回退系统默认根 C:\Windows。
+  # 与 install.ps1 的 Find-SshKeygen 及 internal/env.TrustedWindowsRoot 保持同口径（独立下载的脚本无法共享代码）。
   $root = $env:SystemRoot
   if (-not $root -and ($IsWindows -or $PSVersionTable.PSEdition -eq 'Desktop' -or $env:OS -eq 'Windows_NT')) { $root = 'C:\Windows' }
   if ($root) {
-    if ($root -notmatch '^[A-Za-z]:\\' -or $root -match '(^|[\\/])\.\.([\\/]|$)' -or $root -match '^(\\\\|//)') { return $null }
+    if ($root -notmatch '^[A-Za-z]:[\\/]' -or $root -match '(^|[\\/])\.\.([\\/]|$)' -or $root -match '^(\\\\|//)') { return $null }
     $p = Join-Path $root 'System32\OpenSSH\ssh-keygen.exe'
     if (Test-Path -LiteralPath $p) { return $p }
     return $null   # Windows 只认系统 OpenSSH；PATH 命中一律不采信（fail-closed）
@@ -140,17 +141,17 @@ try {
       Download-File -url $sumsUrl -out $sumsTmp -rounds 2
       Get-Content -Raw $sumsTmp
     } catch { '' }
-    if (-not $sums) { throw "Cannot fetch $sumsUrl; re-run with -SkipVerify only if you trust the source." }
+    if (-not $sums) { throw "Cannot fetch $sumsUrl; re-run with $env:PK_SKIP_VERIFY=1 (or -SkipVerify when running the script directly) only if you trust the source." }
 
     $sigTmp = Join-Path $tmp.FullName 'checksums.txt.sig'
     $haveSig = $false
     try { Download-File -url "$sumsUrl.sig" -out $sigTmp -rounds 1; $haveSig = $true } catch { $haveSig = $false }
     if (-not $haveSig) {
-      throw "Missing release signature $sumsUrl.sig (fail-closed; re-run with -SkipVerify only if you trust the source)."
+      throw "Missing release signature $sumsUrl.sig (fail-closed; re-run with $env:PK_SKIP_VERIFY=1 or -SkipVerify only if you trust the source)."
     }
     $ssh = Find-SshKeygen
     if (-not $ssh -or -not $AllowedSigners) {
-      throw "Release signature $sumsUrl.sig present but cannot be verified (no ssh-keygen or no built-in key); fail-closed -- install the OpenSSH Client, or re-run with -SkipVerify only if you trust the source."
+      throw "Release signature $sumsUrl.sig present but cannot be verified (no ssh-keygen or no built-in key); fail-closed -- install the OpenSSH Client, or re-run with $env:PK_SKIP_VERIFY=1 or -SkipVerify only if you trust the source."
     }
     $signersTmp = Join-Path $tmp.FullName 'allowed_signers'
     $sumsFile = Join-Path $tmp.FullName 'checksums.txt'
@@ -177,7 +178,7 @@ try {
       $f = $line.Trim() -split '\s+'
       if ($f.Count -ge 2 -and $f[1] -eq $file) { $want = $f[0]; break }
     }
-    if (-not $want) { throw "No sha256 for $file in $sumsUrl. Re-run with -SkipVerify only if you trust the source." }
+    if (-not $want) { throw "No sha256 for $file in $sumsUrl. Re-run with $env:PK_SKIP_VERIFY=1 or -SkipVerify only if you trust the source." }
     $got = (Get-FileHash -Path $zip -Algorithm SHA256).Hash
     if ($got -ne $want.ToUpper()) {
       throw "SHA256 mismatch (expected $want, got $got). The artifact may be tampered with or truncated."

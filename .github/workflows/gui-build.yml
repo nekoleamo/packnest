@@ -19,6 +19,8 @@ permissions:
 jobs:
   build:
     runs-on: macos-15
+    env:
+      GOTOOLCHAIN: local   # 工具链只认 setup-go 装的版本（与 go.mod 不一致立刻失败，不隐式下载）
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5

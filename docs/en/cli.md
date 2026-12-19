@@ -430,3 +430,19 @@ Chinese is the default. `--lang=en` (or `export PK_LANG=en`) switches the CLI ou
 `code`/`ev`/exit code. Since 1.8 `internal/*` emits no human text at all: only stable codes + args,
 with all wording in `cmd/pk/present` tables (zh/en), so `--lang en` also gets English errors from
 internal packages.
+
+
+## 14. Troubleshooting
+
+Full list in [troubleshooting.md](troubleshooting.md); the most common ones:
+
+| Symptom | Fix |
+|---|---|
+| `node` command missing after install | `pk env --write && source ~/.zshrc`; confirm with `pk which node` |
+| `network failed: no index source available` (Chinese: 网络失败: 索引全部不可用) | `pk mirror probe`; `pk mirror use cn`; check `HTTPS_PROXY` |
+| `checksum failed: cannot get ... checksum` | use `PK_MIRROR_<TOOL>_CHECKSUM` on an intranet; `--insecure` if you trust the source |
+| `checksum failed: sources disagree` | the error names which source agrees with the artifact; `--insecure` after confirmation (also happens if upstream re-released) |
+| `--frozen` reports a mismatch | run `pk use --lock` or `pk install` locally to refresh the lock and commit it |
+| `another pk is running` | wait for it to finish; if nothing is running, remove `~/.packnest/state/lock` |
+| total rollback | `rm -rf ~/.packnest` — back to "never installed" |
+| command conflicts with another manager | `pk doctor --foreign`; put `~/.packnest/bin` first on PATH |

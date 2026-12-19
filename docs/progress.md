@@ -1303,7 +1303,7 @@ warn 消失。
 | 项 | 结果 |
 |---|---|
 | 机制 | 只签 `checksums.txt` 的 `ssh-keygen -Y` sshsig（namespace `pk-release`）；产物变 8 件（+`checksums.txt.sig`） |
-| 客户端 | `install.sh` / `install.ps1` / `install-gui.sh` / `install-gui.ps1` 先验签再比 sha256；缺 `.sig`/缺 ssh-keygen/未配公钥 → 默认拒绝安装（fail-closed，仅 `--skip-verify` 放行）；失败退出码 4（ps1 未捕获 throw） |
+| 客户端 | `install.sh` / `install.ps1` / `install-gui.sh` / `install-gui.ps1` 先验签再比 sha256；缺 `.sig`/缺 ssh-keygen/未配公钥 → 默认拒绝安装（fail-closed；放行方式：sh 侧 `--skip-verify` 或 `PK_SKIP_VERIFY=1`，ps1 侧 `-SkipVerify`（`iwr | iex` 一行式只能用 `$env:PK_SKIP_VERIFY=1`））；失败退出码 4（ps1 未捕获 throw） |
 | pk 侧 | 内置公钥（`internal/verify/keys/allowed_signers`，`//go:embed`）+ `pk doctor` 的 `TRUST_KEYS` / `TRUST_KEYS_UNCONFIGURED` |
 | 发布 | 新增 `scripts/sign-release.sh`（私钥离线、人工触发、自验）；`release-*.sh` 带上 `.sig`；`verify-release.sh` 缺 `.sig` 或无法验签即核对失败（fail-closed） |
 | 边界 | brew/scoop 不验签名（只认清单 sha256），已在方案与文档写明；私钥若常驻发布机则本条零增益 |

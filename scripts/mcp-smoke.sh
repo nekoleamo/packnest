@@ -11,25 +11,19 @@
 # 用法：sh scripts/mcp-smoke.sh（或 make 里单独跑）
 set -eu
 cd "$(dirname "$0")/.."
+# 固定目录工具解析复用 scripts/lib/sign.sh 的共享 sysbin（白名单见该文件）
+. scripts/lib/sign.sh
 
-tmp=$(mktemp -d "${TMPDIR:-/tmp}/pk-mcp-smoke.XXXXXX")
-trap 'rm -rf "$tmp"' EXIT HUP INT TERM
-
-# 系统工具只从固定目录取（不经 PATH 查，防同名命令劫持；白名单不含 /usr/local/bin、/opt/homebrew/bin 这类同用户可写前缀）；找不到返回 1。
-sysbin() {
-	for d in /usr/bin /bin /sbin /usr/sbin /c/Windows/System32/OpenSSH; do
-		[ -x "$d/$1" ] && { printf '%s\n' "$d/$1"; return 0; }
-	done
-	return 1
-}
-
-# 只解析本脚本实际调用的文本工具/python（固定目录，不经 PATH）；缺任一按校验失败 exit 4。
+# 只解析本脚本实际调用的文本工具/python/落盘工具（共享 sysbin：固定 5 目录，不经 PATH）；缺任一按校验失败 exit 4。
 # JSON 断言用固定目录 python3，不再依赖 PATH 上的 jq（被劫持的 jq 可让冒烟全绿）。
-__bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：awk/sed/cut/head/tr/python3），拒绝继续" >&2; exit 4; }; done; }
+__bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：awk/sed/cut/head/tr/python3/mkdir/rm），拒绝继续" >&2; exit 4; }; done; }
 AWKBIN=$(sysbin awk || true); SEDBIN=$(sysbin sed || true); CUTBIN=$(sysbin cut || true)
 HEADBIN=$(sysbin head || true); TRBIN=$(sysbin tr || true); BASENAMEBIN=$(sysbin basename || true)
-PYBIN=$(sysbin python3 || true)
-__bins "$AWKBIN" "$SEDBIN" "$CUTBIN" "$HEADBIN" "$TRBIN" "$BASENAMEBIN" "$PYBIN"
+PYBIN=$(sysbin python3 || true); MKDIRBIN=$(sysbin mkdir || true); RMBIN=$(sysbin rm || true)
+__bins "$AWKBIN" "$SEDBIN" "$CUTBIN" "$HEADBIN" "$TRBIN" "$BASENAMEBIN" "$PYBIN" "$MKDIRBIN" "$RMBIN"
+
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/pk-mcp-smoke.XXXXXX")
+trap '"$RMBIN" -rf "$tmp"' EXIT HUP INT TERM
 
 VER="${PK_VERSION:-$("$TRBIN" -d ' \t\r\n' < scripts/latest)}"
 [ -n "$VER" ] || { echo "mcp-smoke: 拿不到期望版本（scripts/latest 为空）" >&2; exit 2; }
@@ -41,10 +35,16 @@ case "$(uname -m)" in
 	*) echo "mcp-smoke: 不认识的架构 $(uname -m)" >&2; exit 2 ;;
 esac
 
-sha256_of() {
-	if c=$(sysbin shasum); then "$c" -a 256 "$1" | "$CUTBIN" -d' ' -f1
-	elif c=$(sysbin sha256sum); then "$c" "$1" | "$CUTBIN" -d' ' -f1
+sha256_of() { # 输出 64 位 sha256；工具缺失/执行失败/空输出都返回 1 并说明原因（不把工具失败误报成哈希不符）
+	_out=""
+	if c=$(sysbin shasum); then
+		_out=$("$c" -a 256 "$1") || { echo "mcp-smoke: 系统 shasum 执行失败：$1（哈希工具返回非 0）" >&2; return 1; }
+	elif c=$(sysbin sha256sum); then
+		_out=$("$c" "$1") || { echo "mcp-smoke: 系统 sha256sum 执行失败：$1（哈希工具返回非 0）" >&2; return 1; }
 	else echo "mcp-smoke: 找不到系统 sha256 工具（/usr/bin/shasum 或 /usr/bin/sha256sum）" >&2; return 1; fi
+	_h=$(printf '%s\n' "$_out" | "$CUTBIN" -d' ' -f1)
+	[ -n "$_h" ] || { echo "mcp-smoke: 系统 sha256 工具输出为空：$1" >&2; return 1; }
+	printf '%s\n' "$_h"
 }
 SSHBIN=$(sysbin ssh-keygen || true)
 TARBIN=$(sysbin tar || true)
@@ -78,7 +78,7 @@ elif [ -f "dist/v${VER}/packnest_${VER}_${os}_${arch}.tar.gz" ] || [ -f "dist/v$
 	printf '%s\n' "$signers" > "$tmp/allowed_signers"
 	"$SSHBIN" -Y verify -f "$tmp/allowed_signers" -I "$signer" -n "$ns" -s "${sums}.sig" < "$sums" >/dev/null 2>&1 \
 		|| { echo "mcp-smoke: ${sums} 发布签名不符" >&2; exit 4; }
-	mkdir -p "$tmp/bin"
+	"$MKDIRBIN" -p "$tmp/bin"
 	if [ "$ext" = tar.gz ]; then
 		[ -n "$TARBIN" ] || { echo "mcp-smoke: 固定系统位置找不到 tar，无法解包" >&2; exit 4; }
 		"$TARBIN" -xzf "$arch" -C "$tmp/bin"

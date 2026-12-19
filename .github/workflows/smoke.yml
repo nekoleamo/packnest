@@ -63,8 +63,15 @@ jobs:
         run: |
           set -eu
           # 步骤输出是数据不是代码：先过严格锚定格式闸再用（只允许纯数字三段，拒后缀/元字符）
-          printf '%s\n' "$V" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || {
-            echo "steps.ver 输出不是合法版本号：$V"; exit 1; }
+          # 严格版本号：只允许数字与点，恰好两个点，各段非空（拒后缀/元字符/换行）
+          v_ok=0
+          case "$V" in
+            ''|*[!0-9.]*|.*|*.|*..*) v_ok=1 ;;
+            *) v1=${V#*.}; v2=${v1#*.}
+               case "$V" in *.*.*) ;; *) v_ok=1 ;; esac
+               case "$v2" in ''|*.*) v_ok=1 ;; esac ;;
+          esac
+          [ "$v_ok" = 0 ] || { echo "steps.ver 输出不是合法版本号：$V"; exit 1; }
           # 固定系统目录解析（不经 PATH 查，防同名命令劫持改写验签/哈希结果）
           # System32 排最前：Windows 上 tar 先命中 bsdtar（System32/tar.exe，能解 zip），
           # 不让 Git 自带 GNU tar（/usr/bin/tar，读不了 zip）抢先；其余工具在 System32 找不到再落到 /usr/bin。
@@ -128,8 +135,15 @@ jobs:
         run: |
           set -eu
           # 步骤输出先过严格锚定格式闸再用（与上一步同口径：只允许纯数字三段）
-          printf '%s\n' "$V" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || {
-            echo "steps.ver 输出不是合法版本号：$V"; exit 1; }
+          # 严格版本号：只允许数字与点，恰好两个点，各段非空（拒后缀/元字符/换行）
+          v_ok=0
+          case "$V" in
+            ''|*[!0-9.]*|.*|*.|*..*) v_ok=1 ;;
+            *) v1=${V#*.}; v2=${v1#*.}
+               case "$V" in *.*.*) ;; *) v_ok=1 ;; esac
+               case "$v2" in ''|*.*) v_ok=1 ;; esac ;;
+          esac
+          [ "$v_ok" = 0 ] || { echo "steps.ver 输出不是合法版本号：$V"; exit 1; }
           ext=""; [ "${{ matrix.os }}" = windows ] && ext=".exe"
           pk="$RUNNER_TEMP/bin/packnest$ext"
           ver=$("$pk" --version); echo "$ver"
@@ -206,6 +220,8 @@ jobs:
   # 用真实 bin/pk 跑一遍 version/list/doctor/mirror list/gc，保证 GUI 结构体不漂移。
   gui-contract:
     runs-on: ubuntu-latest
+    env:
+      GOTOOLCHAIN: local   # 工具链只认 setup-go 装的版本（与 go.mod 不一致立刻失败，不隐式下载）
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5

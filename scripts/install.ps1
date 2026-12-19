@@ -8,7 +8,8 @@ packnest installer for Windows (never touches GitHub)
   -Base URL            any static host base URL (self-hosted OSS/CDN/intranet), highest priority
   -Version vX.Y.Z      exact version
   -Dir DIR             install dir (default: $env:LOCALAPPDATA\packnest\bin)
-  -SkipVerify          skip signature + sha256 verification (not recommended; fail-closed refuses install when .sig/ssh-keygen is missing; only when you trust the source)
+  -SkipVerify          skip signature + sha256 verification (not recommended; fail-closed refuses install when .sig/ssh-keygen is missing; only when you trust the source).
+                       iwr|iex cannot pass switches: set $env:PK_SKIP_VERIFY=1 instead.
   -DryRun              print the plan only
 
 NOTE: every user-facing message is ASCII on purpose. This script is executed via
@@ -57,12 +58,13 @@ $arch = switch ($env:PROCESSOR_ARCHITECTURE) {
 # Windows 只认 %SystemRoot%\System32\OpenSSH\ssh-keygen.exe，类 Unix 只认 /usr/bin/ssh-keygen；
 # PATH 一律不查，找不到返回 $null（fail-closed）。
 function Find-SshKeygen {
-  # SystemRoot 只采信盘符根（C:\...）：拒相对路径、盘符相对（C:evil）、UNC（\\server\share）与 '..' 段；
-  # 为空时回退系统默认根 C:\Windows（与 cmd/pk/uninstall_self_windows.go 同口径）。
+  # SystemRoot 只采信盘符锚定的绝对路径（C:\... 或 C:/...，可含子目录）：拒相对路径、盘符相对（C:evil）、
+  # UNC（\\server\share 与 //server/share）与 '..' 段；为空时回退系统默认根 C:\Windows。
+  # 与 install-gui.ps1 的 Find-SshKeygen 及 internal/env.TrustedWindowsRoot 保持同口径（独立下载的脚本无法共享代码）。
   $root = $env:SystemRoot
   if (-not $root -and ($IsWindows -or $PSVersionTable.PSEdition -eq 'Desktop' -or $env:OS -eq 'Windows_NT')) { $root = 'C:\Windows' }
   if ($root) {
-    if ($root -notmatch '^[A-Za-z]:\\' -or $root -match '(^|[\\/])\.\.([\\/]|$)' -or $root -match '^(\\\\|//)') { return $null }
+    if ($root -notmatch '^[A-Za-z]:[\\/]' -or $root -match '(^|[\\/])\.\.([\\/]|$)' -or $root -match '^(\\\\|//)') { return $null }
     $p = Join-Path $root 'System32\OpenSSH\ssh-keygen.exe'
     if (Test-Path -LiteralPath $p) { return $p }
     return $null   # Windows 只认系统 OpenSSH；PATH 命中一律不采信（fail-closed）
@@ -199,21 +201,21 @@ try {
       Get-Content -Raw $sumsTmp
     } catch { $null }
     if (-not $sums) {
-      throw "Cannot fetch $sumsUrl (network down or this version has no checksums.txt); re-run with -SkipVerify only if you trust the source."
+      throw "Cannot fetch $sumsUrl (network down or this version has no checksums.txt); re-run with $env:PK_SKIP_VERIFY=1 (or -SkipVerify when running the script directly) only if you trust the source."
     }
 
     # (1) 签名：默认 fail-closed —— 缺 .sig 或前提（ssh-keygen / 内置公钥）不满足就拒绝安装，
-    # 只有显式 -SkipVerify 才允许“只比 sha256”。
+    # 只有显式 -SkipVerify 或 PK_SKIP_VERIFY=1 才跳过签名与 sha256 校验（不再校验任何完整性）。
     $sigUrl = "$sumsUrl.sig"
     $sigTmp = Join-Path $tmp.FullName 'checksums.txt.sig'
     $haveSig = $false
     try { Download-File -url $sigUrl -out $sigTmp -rounds 1; $haveSig = $true } catch { $haveSig = $false }
     if (-not $haveSig) {
-      throw "Missing release signature $sigUrl (fail-closed; re-run with -SkipVerify only if you trust the source)."
+      throw "Missing release signature $sigUrl (fail-closed; re-run with $env:PK_SKIP_VERIFY=1 or -SkipVerify only if you trust the source)."
     }
     $ssh = Find-SshKeygen
     if (-not $ssh -or -not $AllowedSigners) {
-      throw "Release signature $sigUrl present but cannot be verified (no ssh-keygen or no built-in key); fail-closed -- install the OpenSSH Client, or re-run with -SkipVerify only if you trust the source."
+      throw "Release signature $sigUrl present but cannot be verified (no ssh-keygen or no built-in key); fail-closed -- install the OpenSSH Client, or re-run with $env:PK_SKIP_VERIFY=1 or -SkipVerify only if you trust the source."
     }
     $signersTmp = Join-Path $tmp.FullName 'allowed_signers'
     $sumsFile = Join-Path $tmp.FullName 'checksums.txt'
@@ -247,7 +249,7 @@ try {
       if ($fn -eq "${name}.zip") { $want = $f[0]; break }
     }
     if (-not $want) {
-      throw "No sha256 for ${name}.zip in $sumsUrl. Re-run with -SkipVerify only if you trust the source."
+      throw "No sha256 for ${name}.zip in $sumsUrl. Re-run with $env:PK_SKIP_VERIFY=1 or -SkipVerify only if you trust the source."
     }
     $got = (Get-FileHash -Path $zip -Algorithm SHA256).Hash
     if ($got -ne $want.ToUpper()) {

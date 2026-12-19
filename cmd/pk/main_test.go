@@ -303,8 +303,20 @@ func TestEnv(t *testing.T) {
 	if code != 0 || !strings.Contains(out, `"script_hint"`) {
 		t.Fatalf("env --json = %d %q", code, out)
 	}
-	if code, _, _ := execCLI(t, "--root", root, "env", "--shell", "fish"); code != 2 {
-		t.Fatalf("未知 shell 应退出 2，得到 %d", code)
+	if code, _, errOut := execCLI(t, "--root", root, "env", "--shell", "fish"); code != 2 || !strings.Contains(errOut, "不支持的 shell") {
+		t.Fatalf("未知 shell 应退出 2 并给人类文案，得到 %d err=%q", code, errOut)
+	}
+	if code, out, _ := execCLI(t, "--root", root, "--json", "env", "--shell", "fish"); code != 2 {
+		t.Fatalf("未知 shell --json 应退出 2，得到 %d %q", code, out)
+	} else {
+		var doc struct {
+			Error struct {
+				Code string `json:"code"`
+			} `json:"error"`
+		}
+		if err := json.Unmarshal([]byte(out), &doc); err != nil || doc.Error.Code != "env.shell_unsupported" {
+			t.Fatalf("未知 shell --json 应回 error.code=env.shell_unsupported，得到 %q（%v）", out, err)
+		}
 	}
 	// env --write：写 rc 的托管块（幂等），--unset 删掉
 	rcPath := filepath.Join(t.TempDir(), "rc-file")

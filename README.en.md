@@ -94,7 +94,7 @@ picks the download source from current network conditions (gitee / GitHub) and a
 
 | Platform | Way | Command / file | Verification |
 |---|---|---|---|
-| **macOS** (arm64) | one-liner (recommended) | `curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.sh \| sh`<br>options: `--version` / `--dir` (default `~/Applications`) / `--skip-verify` / `--dry-run` | `checksums.txt.sig` (sshsig) first, then sha256; **fail-closed** (missing `.sig` / `ssh-keygen` refuses install), `--skip-verify` opts out |
+| **macOS** (arm64) | one-liner (recommended) | `curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.sh \| sh`<br>options: `--version` / `--dir` (default `~/Applications`) / `--skip-verify` / `--dry-run` | `checksums.txt.sig` (sshsig) first, then sha256; **fail-closed** (missing `.sig` / `ssh-keygen` refuses install), `--skip-verify` or `PK_SKIP_VERIFY=1` opts out (for the `iwr | iex` one-liner set `$env:PK_SKIP_VERIFY=1` — the only switch alternative; it also applies to `sh` piping) |
 | | manual | `packnest-desktop_<version>_darwin_arm64.app.zip` → unzip → `open packnest.app` | check the manifest yourself |
 | **Windows** (amd64 / **arm64**) | PowerShell one-liner (recommended) | `iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.ps1 -UseB \| iex` | same as macOS (sshsig + sha256; fail-closed) |
 | | Scoop | `scoop bucket add nekoleamo https://github.com/nekoleamo/scoop-bucket`<br>`scoop install packnest-desktop` (`depends: packnest`, installs the CLI first) | sha256 from the manifest |
@@ -281,7 +281,9 @@ Releases are signed since 1.6: `checksums.txt.sig` (sshsig, namespace `pk-releas
 `install.sh` / `install.ps1` / `install-gui.sh` / `install-gui.ps1` before the sha256 comparison.
 They are **fail-closed by default**: missing `.sig`, missing `ssh-keygen`, or no built-in public key
 refuses installation (`install.sh` exits 4, `.ps1` throws), and only explicit `--skip-verify`
-(`-SkipVerify`) degrades to sha256-only. `brew`/`scoop` only check sha256.
+(`-SkipVerify`) or `PK_SKIP_VERIFY=1` (`$env:PK_SKIP_VERIFY=1` in the `iwr | iex` one-liner, the only
+form a piped script can use) skips both signature and sha256 verification (no integrity check at all).
+`brew`/`scoop` only check sha256.
 
 ## Development
 

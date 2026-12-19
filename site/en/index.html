@@ -265,7 +265,7 @@ then fully offline</span>
     <p class="after">On failure <code>--json</code> also emits <code>{"schema":1,"error":{"code","args","msg","exit"}}</code> (since 1.8, additive only; the human stderr line and exit code are unchanged)</p>
     <p class="after">Global flags: <code>--json</code> (the only contract for GUIs and scripts) · <code>--offline</code> · <code>--yes</code> · <code>--root</code> · <code>--lang en</code> (English output; <code>PK_LANG=en</code> also works). Fixed exit codes: 0 ok / 1 generic / 2 usage / 3 network / 4 checksum / 5 locked.</p>
     <p class="after"><code>--dry-run</code> is a <b>read-only preview</b>: no download, no extraction, no <code>pk.lock</code>, no stale sweep, no <code>config.toml</code> change (since 1.5.1).</p>
-    <p class="after">Releases are signed: <code>checksums.txt</code> ships with an <code>sshsig</code> signature (<code>checksums.txt.sig</code>) and the install script verifies it before comparing sha256 — mirrors and self-hosted sources cannot rewrite the manifest; <b>fail-closed by default</b>: missing <code>.sig</code> / <code>ssh-keygen</code> / built-in key refuses install, and only explicit <code>--skip-verify</code> opts out (<code>brew</code>/<code>scoop</code> only check sha256; that is their limit).</p>
+    <p class="after">Releases are signed: <code>checksums.txt</code> ships with an <code>sshsig</code> signature (<code>checksums.txt.sig</code>) and the install script verifies it before comparing sha256 — mirrors and self-hosted sources cannot rewrite the manifest; <b>fail-closed by default</b>: missing <code>.sig</code> / <code>ssh-keygen</code> / built-in key refuses install, and only explicit <code>--skip-verify</code> or <code>PK_SKIP_VERIFY=1</code> opts out (the one-liner form can only use the env var; <code>brew</code>/<code>scoop</code> only check sha256; that is their limit).</p>
     <p class="after">Long-tail tools need no release: drop <code>~/.packnest/providers/&lt;id&gt;.toml</code> in (pure data, no code executed; checksums, mirror fallback and companion packages are declared in the manifest, and <code>pk doctor</code> points at the offending line).</p>
   </section>
 
@@ -299,9 +299,9 @@ then fully offline</span>
           <td>macOS<br><span class="hint">arm64</span></td>
           <td><b>One-liner (recommended)</b><br>
             <code>curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.sh | sh</code><br>
-            options: <code>--version</code> · <code>--dir</code> (default <code>~/Applications</code>) · <code>--dry-run</code><br>
+            options: <code>--version</code> · <code>--dir</code> (default <code>~/Applications</code>) · <code>--skip-verify</code> · <code>--dry-run</code><br>
             or download <code>packnest-desktop___GUI_VERSION___darwin_arm64.app.zip</code> by hand</td>
-          <td><code>checksums.txt.sig</code> (sshsig) first, then sha256; fail-closed by default (missing .sig / ssh-keygen refuses install), <code>--skip-verify</code> opts out</td>
+          <td><code>checksums.txt.sig</code> (sshsig) first, then sha256; fail-closed by default (missing .sig / ssh-keygen refuses install), <code>--skip-verify</code> or <code>PK_SKIP_VERIFY=1</code> opts out</td>
         </tr>
         <tr>
           <td>Windows<br><span class="hint">amd64 / arm64</span></td>
@@ -311,7 +311,7 @@ then fully offline</span>
             <code>scoop bucket add nekoleamo https://github.com/nekoleamo/scoop-bucket</code><br>
             <code>scoop install packnest-desktop</code><span class="hint"> (installs the CLI too)</span><br>
             or download <code>packnest-desktop___GUI_VERSION___windows_amd64.zip</code> (ARM: <code>…_windows_arm64.zip</code>) by hand</td>
-          <td>script: sshsig + sha256 (fail-closed) · Scoop: sha256 from the manifest</td>
+          <td>script: sshsig + sha256 (fail-closed); sh <code>--skip-verify</code>, ps1 <code>-SkipVerify</code>, one-liner <code>PK_SKIP_VERIFY=1</code> · Scoop: sha256 from the manifest</td>
         </tr>
         <tr>
           <td>Linux<br><span class="hint">amd64 / arm64</span></td>

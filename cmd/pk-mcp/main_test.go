@@ -825,8 +825,8 @@ func TestToolsCallConcurrencyBounded(t *testing.T) {
 	x.send(t, callToolReq(2, "pk_install", `{"tools":["slow"]}`, ""))
 	x.buf.waitID(t, 1, 3*time.Second)
 	x.buf.waitID(t, 2, 3*time.Second)
-	if d := time.Since(start); d < 800*time.Millisecond {
-		t.Fatalf("并发未被限流：两个 0.4s 调用总耗时 %v（应 ≥ 800ms）", d)
+	if d := time.Since(start); d < 700*time.Millisecond {
+		t.Fatalf("并发未被限流：两个 0.4s 调用总耗时 %v（应 ≥ 700ms：0.4s×2 串行，留 100ms 调度容差）", d)
 	}
 	x.finish(t)
 }

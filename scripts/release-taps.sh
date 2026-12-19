@@ -6,16 +6,10 @@
 #
 # 依赖：gh、git；清单由 scripts/gen-manifests.sh 生成（make release 后跑）。
 set -eu
+# 固定目录工具解析复用 scripts/lib/sign.sh 的共享 sysbin（固定 5 目录，白名单见该文件）
+. scripts/lib/sign.sh
 
-# 系统工具只从固定目录取（不经 PATH 查，防同名命令劫持；白名单不含用户可写前缀）；找不到返回 1。
-sysbin() {
-  for d in /usr/bin /bin /sbin /usr/sbin /c/Windows/System32/OpenSSH; do
-    [ -x "$d/$1" ] && { printf '%s\n' "$d/$1"; return 0; }
-  done
-  return 1
-}
-
-# 只解析本脚本实际调用的文本工具（固定目录，不经 PATH）；缺任一按校验失败 exit 4（防同名命令劫持改写校验结果）。
+# 只解析本脚本实际调用的文本工具（共享 sysbin：固定目录，不经 PATH）；缺任一按校验失败 exit 4（防同名命令劫持改写校验结果）。
 __bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少本脚本需要的文本工具（/usr/bin：awk/sed/grep/sort 等），拒绝继续" >&2; exit 4; }; done; }
 AWKBIN=$(sysbin awk || true); SEDBIN=$(sysbin sed || true); GREPBIN=$(sysbin grep || true); SORTBIN=$(sysbin sort || true)
 TRBIN=$(sysbin tr || true); COMMBIN=$(sysbin comm || true); WCBIN=$(sysbin wc || true); DIRNAMEBIN=$(sysbin dirname || true)

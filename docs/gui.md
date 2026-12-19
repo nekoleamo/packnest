@@ -62,7 +62,7 @@ iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.ps1 -U
 
 | 渠道 | 状态 | 说明 |
 |---|---|---|
-| 安装脚本（curl / iwr） | ✅ 已提供 | 与 CLI 同一把发布密钥、同一套清单校验；缺清单/缺 `.sig`/缺 `ssh-keygen` 时默认拒绝安装，确认来源可信才可加 `--skip-verify` |
+| 安装脚本（curl / iwr） | ✅ 已提供 | 与 CLI 同一把发布密钥、同一套清单校验；缺清单/缺 `.sig`/缺 `ssh-keygen` 时默认拒绝安装，确认来源可信才可放行：sh 侧加 `--skip-verify`（或设 `PK_SKIP_VERIFY=1`），ps1 侧用 `-SkipVerify`（`iwr | iex` 一行式传不了开关，只能用 `$env:PK_SKIP_VERIFY=1`） |
 | 手动下载 zip | ✅ | 见上面表格；先 `shasum -a 256` 对清单 |
 | Scoop | ✅ 已发布（1.0.1，amd64 + arm64） | `scoop install packnest-desktop`（`depends: packnest`，会先装 CLI）；manifest 带 `shortcuts`（开始菜单），GUI 不进 PATH；未签名 exe 首次启动有 SmartScreen 提示。**清单按 `checksums.txt` 里实有的架构声明**，不写空 hash 的架构 |
 | **Homebrew cask** | ❌ **不做** | 产物是 ad-hoc 签名（未公证），过不了 Gatekeeper；而 Homebrew 已移除 `--no-quarantine` 并会禁用过不了检查的 cask。要做 cask 的前提是先买 **Developer ID + 公证（$99/年）**，2026-11-14 拍板**不排期** |

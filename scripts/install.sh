@@ -11,7 +11,7 @@
 #   --repo owner/name     gitee 仓库（默认 null_593_5354/packnest）
 #   --version vX.Y.Z      指定版本（默认最新）
 #   --dir DIR             安装目录（默认 ~/.local/bin，无需 sudo）
-#   --skip-verify         跳过签名与 sha256 校验（不推荐；缺 .sig/缺 ssh-keygen 默认拒绝，确认来源可信才用）
+#   --skip-verify         跳过签名与 sha256 校验（不推荐；缺 .sig/缺 ssh-keygen 默认拒绝，确认来源可信才用；也可设 PK_SKIP_VERIFY=1）
 #   --dry-run             只打印将要做什么
 #
 # 只要能 GET 到 <base>/v<版本>/packnest_<版本>_<os>_<arch>.tar.gz + checksums.txt，就能装。
@@ -34,9 +34,11 @@ ALLOWED_SIGNERS="release@packnest.dev ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJEVfr
 SIGNER="release@packnest.dev"
 SSHSIG_NAMESPACE="pk-release"
 
-# 系统工具只从固定目录取（不经 PATH 查，防同名命令劫持）：白名单仅 /usr/bin /bin /sbin /usr/sbin（
-# 系统所有、普通用户写不了；/sbin 与 /usr/sbin 覆盖 Debian 合并 /usr 与旧布局的 root 工具），
-# 明确不含 /usr/local/bin、/opt/homebrew/bin 这类同用户可写前缀；找不到返回 1。
+# 系统工具只从固定目录取（不经 PATH 查，防同名命令劫持）：白名单是 5 个系统目录
+# /usr/bin /bin /sbin /usr/sbin /c/Windows/System32/OpenSSH（全部系统所有、普通用户写不了；
+# /sbin 与 /usr/sbin 覆盖 Debian 合并 /usr 与旧布局的 root 工具；Git Bash 下 Windows 系统目录映射为
+# /c/Windows/System32/OpenSSH，提供系统自带 ssh-keygen），明确不含 /usr/local/bin、/opt/homebrew/bin
+# 这类同用户可写前缀；找不到返回 1。
 sysbin() {
   for d in /usr/bin /bin /sbin /usr/sbin /c/Windows/System32/OpenSSH; do
     [ -x "$d/$1" ] && { printf '%s\n' "$d/$1"; return 0; }
@@ -50,11 +52,17 @@ AWKBIN=$(sysbin awk || true); SEDBIN=$(sysbin sed || true); CUTBIN=$(sysbin cut 
 HEADBIN=$(sysbin head || true); TRBIN=$(sysbin tr || true)
 __bins "$AWKBIN" "$SEDBIN" "$CUTBIN" "$HEADBIN" "$TRBIN"
 
-sha256_of() {
-  if c=$(sysbin shasum); then "$c" -a 256 "$1" | "$CUTBIN" -d' ' -f1
-  elif c=$(sysbin sha256sum); then "$c" "$1" | "$CUTBIN" -d' ' -f1
+sha256_of() { # 输出 64 位 sha256；工具缺失/执行失败/空输出都返回 1 并说明原因（不再被管道末端 cut 掩盖）
+  _out=""
+  if c=$(sysbin shasum); then
+    _out=$("$c" -a 256 "$1") || { echo "系统 shasum 执行失败：$1（哈希工具返回非 0）" >&2; return 1; }
+  elif c=$(sysbin sha256sum); then
+    _out=$("$c" "$1") || { echo "系统 sha256sum 执行失败：$1（哈希工具返回非 0）" >&2; return 1; }
   else echo "找不到系统 sha256 工具（/usr/bin/shasum 或 /usr/bin/sha256sum）" >&2; return 1
   fi
+  _h=$(printf '%s\n' "$_out" | "$CUTBIN" -d' ' -f1)
+  [ -n "$_h" ] || { echo "系统 sha256 工具输出为空：$1" >&2; return 1; }
+  printf '%s\n' "$_h"
 }
 SSHBIN=$(sysbin ssh-keygen || true)
 
@@ -144,8 +152,14 @@ echo "  来源: $url"
 echo "  目录: $DIR"
 [ "$DRY_RUN" -eq 1 ] && exit 0
 
+# 验签后的解包/落盘工具也走固定系统目录（不经 PATH，缺任一 exit 4）
+TARBIN=$(sysbin tar || true); MKDIRBIN=$(sysbin mkdir || true)
+INSTALLBIN=$(sysbin install || true); LNBIN=$(sysbin ln || true); RMBIN=$(sysbin rm || true)
+for _p in "$TARBIN" "$MKDIRBIN" "$INSTALLBIN" "$LNBIN" "$RMBIN"; do
+  [ -n "$_p" ] || { echo "固定系统位置缺少落盘/解包工具（tar/mkdir/install/ln/rm），无法安装（/usr/bin）" >&2; exit 4; }
+done
 tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
+trap '"$RMBIN" -rf "$tmp"' EXIT
 if ! curl -fsSL --retry 3 --retry-delay 1 --retry-connrefused --max-time 300 -o "$tmp/pk.tar.gz" "$url"; then
   cat >&2 <<MSG
 下载失败：${url}
@@ -164,12 +178,12 @@ if [ "$SKIP_VERIFY" -eq 0 ]; then
   fi
   # ① 签名：先验 checksums.txt 的 sshsig，再比产物 sha256 —— 镜像站改不了这里。
   # 默认 fail-closed：缺 .sig 或前提（ssh-keygen / 内置公钥）不满足就拒绝安装，
-  # 只有显式 --skip-verify 才允许“只比 sha256”。
+  # 只有显式 --skip-verify 或 PK_SKIP_VERIFY=1 才跳过签名与 sha256 校验（不再校验任何完整性）。
   sig_url="${sums_url}.sig"
   sig=$(curl -fsSL --retry 2 --retry-connrefused --max-time 60 "$sig_url" 2>/dev/null || true)
   if [ -z "$sig" ]; then
     echo "缺少发布签名 ${sig_url}：默认 fail-closed 拒绝安装（该版本未签名，或 .sig 下载失败）" >&2
-    echo "  确认来源可信后可显式加 --skip-verify（只比 sha256，不验签）" >&2
+    echo "  确认来源可信后可显式加 --skip-verify 或设 PK_SKIP_VERIFY=1（跳过签名与 sha256 校验，不再校验任何完整性）" >&2
     exit 4
   fi
   if [ -z "$ALLOWED_SIGNERS" ] || [ -z "$SSHBIN" ]; then
@@ -193,6 +207,7 @@ if [ "$SKIP_VERIFY" -eq 0 ]; then
   want=$(printf '%s\n' "$sums" | "$AWKBIN" -v f="${name}.tar.gz" '{ n=$2; sub(/^\*/, "", n); if (n==f) { print $1; exit } }')
   # sha256_of 缺工具时已向 stderr 说明原因：直接退出 4，不把「工具缺失」误报成「清单缺条目」
   got=$(sha256_of "$tmp/pk.tar.gz") || exit 4
+  [ -n "$got" ] || { echo "拿不到 ${name}.tar.gz 的 sha256（哈希工具执行失败）" >&2; exit 4; }
   if [ -z "$want" ]; then
     echo "清单 ${sums_url} 里找不到 ${name}.tar.gz 的 sha256；确认来源可信后可加 --skip-verify" >&2
     exit 4
@@ -201,18 +216,16 @@ if [ "$SKIP_VERIFY" -eq 0 ]; then
     echo "sha256 校验失败：期望 ${want}，实际 ${got}（产物可能被篡改或损坏）" >&2; exit 4; }
   echo "  校验：sha256 OK（checksums.txt）"
 fi
-TARBIN=$(sysbin tar || true)
-[ -n "$TARBIN" ] || { echo "固定系统位置找不到 tar（/usr/bin/tar 等），无法解包" >&2; exit 4; }
 "$TARBIN" -xzf "$tmp/pk.tar.gz" -C "$tmp"
-mkdir -p "$DIR"
-install -m 0755 "$tmp/packnest" "$DIR/packnest"
-ln -sf "$DIR/packnest" "$DIR/pk"
+"$MKDIRBIN" -p "$DIR"
+"$INSTALLBIN" -m 0755 "$tmp/packnest" "$DIR/packnest"
+"$LNBIN" -sf "$DIR/packnest" "$DIR/pk"
 # v1.10.0 起归档同时带 pk-mcp（MCP server）；老版本归档没有它，保持向后兼容
-[ ! -f "$tmp/pk-mcp" ] || install -m 0755 "$tmp/pk-mcp" "$DIR/pk-mcp"
+[ ! -f "$tmp/pk-mcp" ] || "$INSTALLBIN" -m 0755 "$tmp/pk-mcp" "$DIR/pk-mcp"
 
 # 记一笔"自己是怎么装的"，`pk uninstall --all` 才能精确告诉你/替你删掉哪个文件
 ROOT="${PK_ROOT:-$HOME/.packnest}"
-mkdir -p "$ROOT/state" 2>/dev/null || true
+"$MKDIRBIN" -p "$ROOT/state" 2>/dev/null || true
 cat > "$ROOT/state/install.json" <<JSON 2>/dev/null || true
 {"schema":1,"channel":"script","platform":"${os}","version":"${VERSION}","dir":"${DIR}"}
 JSON

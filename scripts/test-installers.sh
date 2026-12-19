@@ -197,14 +197,15 @@ SH
   done
   # 解包器 / 文本工具假工具（恒失败）：只有脚本退回「按 PATH 找工具」时才会命中并让安装/校验失败；
   # 走 sysbin 固定目录时它们不被采信 —— 判别 tar/unzip 与 awk/sed/tr 解析是否回归。
-  for t in tar unzip awk sed tr; do
+  for t in tar unzip awk sed tr install ln mv mkdir rm; do
     cat > "$1/$t" <<SH
 #!/bin/sh
 echo "fake $t from PATH (hijack)" >&2
 exit 1
 SH
   done
-  chmod +x "$1/ssh-keygen" "$1/shasum" "$1/sha256sum" "$1/tar" "$1/unzip" "$1/awk" "$1/sed" "$1/tr"
+  chmod +x "$1/ssh-keygen" "$1/shasum" "$1/sha256sum" "$1/tar" "$1/unzip" "$1/awk" "$1/sed" "$1/tr" \
+    "$1/install" "$1/ln" "$1/mv" "$1/mkdir" "$1/rm"
 }
 
 # 临时发布密钥 + 对 checksums.txt 的 sshsig（namespace 与发布签名一致）
@@ -315,6 +316,9 @@ expect_in() { # $1=描述 $2=日志 $3=子串 [$4=不该出现的子串]
     if grep -qF -- "$4" "$2"; then bad "$1：不该出现「$4」"; else ok "$1：没有「$4」"; fi
   fi
 }
+expect_not_in() { # $1=描述 $2=日志 $3=不该出现的子串
+  if grep -qF -- "$3" "$2"; then bad "$1：日志不该出现「$3」"; else ok "$1"; fi
+}
 
 # ─────────────────────────── install.sh（sh）
 run_sh() { # $1=名字 [$2...=额外参数]；输出写 $WORK/sh.$1.log，退出码回显；SH_PATH_PREFIX 可前置 PATH
@@ -386,6 +390,7 @@ if [ "$WANT_SH" = "1" ]; then
   SH_PATH_PREFIX=
   expect_exit "install.sh PATH 劫持：假 tar 不被采信（走固定目录 tar）" 0 "$c"
   expect_in "install.sh PATH 劫持：解包成功装好" "$WORK/sh.tarbin.log" "装好了"
+  expect_not_in "install.sh PATH 劫持：假 tar 未被调用" "$WORK/sh.tarbin.log" "fake tar from PATH"
   if [ -x "$WORK/bin-sh-tarbin/pk" ]; then ok "install.sh PATH 劫持：pk 落地"; else bad "install.sh PATH 劫持：pk 未落地（可能用了假 tar）"; fi
 
   # 文本工具劫持（判别性）：同一 fakebin 还有恒失败的假 awk/sed/tr；走完整验签+哈希的正常安装
@@ -397,6 +402,7 @@ if [ "$WANT_SH" = "1" ]; then
   expect_exit "install.sh PATH 劫持：假 awk/sed/tr 不被采信（走固定目录）" 0 "$c"
   expect_in "install.sh PATH 劫持：文本工具仍完成验签" "$WORK/sh.toolbin.log" "sshsig OK"
   expect_in "install.sh PATH 劫持：文本工具仍完成哈希" "$WORK/sh.toolbin.log" "sha256 OK"
+  expect_not_in "install.sh PATH 劫持：未执行任何假 PATH 工具" "$WORK/sh.toolbin.log" "from PATH (hijack)"
 
   restore
   drop_sig
@@ -414,6 +420,12 @@ if [ "$WANT_SH" = "1" ]; then
   c=$(run_sh skip --skip-verify)
   expect_exit "--skip-verify 放行被改产物" 0 "$c"
   expect_in "--skip-verify：不做校验" "$WORK/sh.skip.log" "装好了" "sha256 校验失败"
+
+  export PK_SKIP_VERIFY=1
+  c=$(run_sh skipenv)
+  unset PK_SKIP_VERIFY
+  expect_exit "PK_SKIP_VERIFY=1 放行被改产物" 0 "$c"
+  expect_in "PK_SKIP_VERIFY=1：照装不校验" "$WORK/sh.skipenv.log" "装好了" "sha256 校验失败"
 
   make_artifacts_old
   make_checksums
@@ -494,6 +506,13 @@ if [ "$WANT_SH" = "1" ]; then
   expect_exit "GUI --skip-verify 放行" 0 "$c"
   expect_in "GUI --skip-verify：照装" "$WORK/gui.skip.log" "装好了" "sha256 校验失败"
 
+  export PK_SKIP_VERIFY=1
+  c=$(run_gui skipenv)
+  unset PK_SKIP_VERIFY
+  expect_exit "GUI PK_SKIP_VERIFY=1 放行被改产物" 0 "$c"
+  expect_in "GUI PK_SKIP_VERIFY=1：照装" "$WORK/gui.skipenv.log" "装好了" "sha256 校验失败"
+  if [ -d "$WORK/gui-skipenv/packnest.app" ]; then ok "GUI PK_SKIP_VERIFY=1：packnest.app 落地"; else bad "GUI PK_SKIP_VERIFY=1：--dir 里没有 packnest.app"; fi
+
   # --dir 守卫（负向表驱动）：空/根/当前目录/含 '..' 段的写法一律 exit 2，且**不得执行 rm -rf**。
   # 每个 bad_dir 都从各自临时 cwd 跑，在 cwd 与父目录的 packnest.app 放 canary，跑完必须还在。
   BD="$WORK/baddir"
@@ -543,6 +562,7 @@ if [ "$WANT_SH" = "1" ]; then
   GUI_PATH_PREFIX=
   expect_exit "GUI PATH 劫持：假 unzip 不被采信（走固定目录 unzip）" 0 "$c"
   expect_in "GUI PATH 劫持：解包成功装好" "$WORK/gui.unzipbin.log" "装好了"
+  expect_not_in "GUI PATH 劫持：假 unzip 未被调用" "$WORK/gui.unzipbin.log" "fake unzip from PATH"
   if [ -d "$WORK/gui-unzipbin/packnest.app" ]; then ok "GUI PATH 劫持：packnest.app 落地"; else bad "GUI PATH 劫持：packnest.app 未落地（可能用了假 unzip）"; fi
 
   # 文本工具劫持（判别性）：fakebin 的假 awk/sed/sort/tail/tr 恒失败；完整验签+哈希的正常安装必须仍成功。
@@ -553,6 +573,7 @@ if [ "$WANT_SH" = "1" ]; then
   expect_exit "GUI PATH 劫持：假 awk/sed/sort/tail/tr 不被采信" 0 "$c"
   expect_in "GUI PATH 劫持：文本工具仍完成验签" "$WORK/gui.toolbin.log" "sshsig OK"
   expect_in "GUI PATH 劫持：文本工具仍完成哈希" "$WORK/gui.toolbin.log" "sha256 OK"
+  expect_not_in "GUI PATH 劫持：未执行任何假 PATH 工具" "$WORK/gui.toolbin.log" "from PATH (hijack)"
 
   # 架构拒绝分支：uname -m 非 arm64（Intel / 未知）
   for a in x86_64 riscv64; do
@@ -616,6 +637,47 @@ for s in install.sh install-gui.sh release-taps.sh verify-release.sh; do
   set -e
   expect_exit "${s} __bins 缺工具 exit 4" 4 "$c"
 done
+
+# 哈希工具执行失败/空输出必须显式报「执行失败/输出为空」而非被管道末端 cut 掩盖成「哈希不符」
+say ""
+say "== 哈希工具失败判别（sha256_of）"
+mkdir -p "$WORK/shabin"
+printf '#!/bin/sh\nexit 1\n' > "$WORK/shabin/shasum-fail"
+printf '#!/bin/sh\n:\n' > "$WORK/shabin/shasum-empty"
+chmod +x "$WORK/shabin/shasum-fail" "$WORK/shabin/shasum-empty"
+: > "$WORK/sha-target"
+for sf in install.sh install-gui.sh mcp-smoke.sh; do
+  awk '/^sha256_of\(\)/,/^}/' "$ROOT/scripts/$sf" > "$WORK/sha_fn.sh"
+  for mode in fail empty; do
+    set +e
+    out=$(FAKE_SHASUM="$WORK/shabin/shasum-$mode" CUTBIN=/usr/bin/cut sh -c '
+      sysbin() { if [ "$1" = shasum ]; then printf "%s\n" "$FAKE_SHASUM"; else return 1; fi; }
+      . "$1"
+      sha256_of "$2"
+    ' _ "$WORK/sha_fn.sh" "$WORK/sha-target" 2>"$WORK/sha.$sf.$mode.err")
+    c=$?
+    set -e
+    if [ "$c" != "0" ] && [ -z "$out" ] && [ -s "$WORK/sha.$sf.$mode.err" ] \
+       && ! grep -qF "校验失败" "$WORK/sha.$sf.$mode.err"; then
+      ok "${sf} sha256_of 工具${mode}：非零退出 + 明确报错（不误报哈希不符）"
+    else
+      bad "${sf} sha256_of 工具${mode} 报错不对：exit=${c} out=${out} err=$(cat "$WORK/sha.$sf.$mode.err")"
+    fi
+  done
+done
+
+# install-gui.sh 的 --base 是权威源：缺 latest 直接 exit 3，绝不回退 gitee 的版本号
+say ""
+say "== install-gui.sh --base 权威源（缺 latest 拒绝）"
+mkdir -p "$WORK/nolatest"
+set +e
+PATH="$WORK/fakebin:$PATH" PK_ROOT="$WORK/root-nolatest" \
+  sh "$WORK/install-gui-it.sh" --base "file://$WORK/nolatest" --dir "$WORK/gui-nolatest" \
+  > "$WORK/gui.nolatest.log" 2>&1
+c=$?
+set -e
+expect_exit "GUI --base 缺 latest 拒绝" 3 "$c"
+expect_in "GUI --base 缺 latest：报读不到 latest" "$WORK/gui.nolatest.log" "读不到"
 
 # ── release-gui.sh 路径规范化（符号链接别名 / 归一分支，纯离线）──
 say ""
@@ -801,6 +863,13 @@ if [ "$WANT_PS1" = "1" ]; then
   expect_in "-SkipVerify：照装不校验" "$WORK/ps.skip.log" "Installed:" "SHA256 mismatch"
   if [ "$ON_WINDOWS" = "1" ]; then expect_exit "-SkipVerify 放行被改产物" 0 "$c"; fi
 
+  export PK_SKIP_VERIFY=1
+  c=$(run_ps skipenv)
+  unset PK_SKIP_VERIFY
+  expect_in "PK_SKIP_VERIFY=1：照装不校验" "$WORK/ps.skipenv.log" "Installed:" "SHA256 mismatch"
+  if [ -f "$WORK/bin-ps-skipenv/pk.exe" ]; then ok "PK_SKIP_VERIFY=1：pk.exe 落地"; else bad "PK_SKIP_VERIFY=1：-Dir 里没有 pk.exe"; fi
+  if [ "$ON_WINDOWS" = "1" ]; then expect_exit "PK_SKIP_VERIFY=1 放行被改产物" 0 "$c"; fi
+
   make_artifacts_old
   make_checksums
   c=$(run_ps legacy)
@@ -862,6 +931,12 @@ if [ "$WANT_PS1" = "1" ]; then
   c=$(run_ps_gui skip -SkipVerify)
   expect_in "GUI ps1 -SkipVerify：照装" "$WORK/psgui.skip.log" "Installed:" "SHA256 mismatch"
   if [ -f "$WORK/gui-ps-skip/pk-desktop.exe" ]; then ok "GUI ps1 -SkipVerify：pk-desktop.exe 落地"; else bad "GUI ps1 -SkipVerify：-Dir 里没有 pk-desktop.exe"; fi
+
+  export PK_SKIP_VERIFY=1
+  c=$(run_ps_gui skipenv)
+  unset PK_SKIP_VERIFY
+  expect_in "GUI ps1 PK_SKIP_VERIFY=1：照装" "$WORK/psgui.skipenv.log" "Installed:" "SHA256 mismatch"
+  if [ -f "$WORK/gui-ps-skipenv/pk-desktop.exe" ]; then ok "GUI ps1 PK_SKIP_VERIFY=1：pk-desktop.exe 落地"; else bad "GUI ps1 PK_SKIP_VERIFY=1：-Dir 里没有 pk-desktop.exe"; fi
 
   # 架构分支：ARM64 取 windows_arm64.zip；未知值抛错
   restore

@@ -30,6 +30,8 @@ jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    env:
+      GOTOOLCHAIN: local   # 工具链只认 setup-go 装的版本，与 go.mod 不匹配就立刻失败（不隐式下载）
     steps:
       - uses: actions/checkout@v4
         with:
@@ -37,8 +39,16 @@ jobs:
       # ubuntu-latest 自带 gcc，race 检测要 cgo 才跑得起来（交叉编译那几步仍是 CGO_ENABLED=0）
       - uses: actions/setup-go@v5
         with:
-          go-version: '1.26'
+          # 与 cmd/pk-desktop/go.mod 对齐：make check 含 gui-test（在 GUI 模块跑 go test）
+          go-version: '1.27.3'
           cache: true
+      - name: Go 工具链版本门禁（GUI go.mod 与各 workflow go-version 对齐）
+        run: |
+          set -eu
+          want=$(awk '$1=="go"{print $2; exit}' cmd/pk-desktop/go.mod)
+          for f in .github/workflows/ci.yml .github/workflows/gui-build.yml .github/workflows/smoke.yml; do
+            grep -qF "go-version: '$want'" "$f" || { echo "$f 未对齐 GUI go.mod go $want"; exit 1; }
+          done
       - name: make check（14 项门禁）
         run: make check
       # Windows 专用文件（winpath_windows.go / uninstall_self_windows.go 等）在这里做 GOOS=windows 类型检查
@@ -83,6 +93,8 @@ jobs:
   gui-contract:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      GOTOOLCHAIN: local   # 工具链只认 setup-go 装的版本，go.mod 漂移立即可见
     steps:
       - uses: actions/checkout@v4
         with:
@@ -93,8 +105,8 @@ jobs:
           go-version: '1.27.3'
           cache: true
           cache-dependency-path: cmd/pk-desktop/go.sum
-      # Windows 专用文件（winpath_windows.go / uninstall_self_windows.go 等）在这一 job 用 GUI 模块工具链做类型检查
-      # （含测试编译）：Linux 上从不执行 windows 平台测试，至少保证 Windows 门禁分支能编译通过。
+      # GUI 模块自身的 Windows 专用文件用 GUI 工具链做类型检查（含测试编译）；
+      # 根模块的 Windows 文件（winpath_windows.go / uninstall_self_windows.go 等）已在 check job 的 GOOS=windows vet 覆盖。
       - name: GOOS=windows vet（GUI 模块）
         run: cd cmd/pk-desktop && CGO_ENABLED=0 GOOS=windows go vet ./...
       # contract_test 用仓库根的 bin/pk 跑真 CLI（没构建就 skip，等于白测 —— 这里先构建）
@@ -145,8 +157,15 @@ jobs:
           set -eu
           # 步骤输出是数据不是代码：先过严格锚定格式闸再用（只允许纯数字三段，拒后缀/元字符），
           # 且不直接内插 ${{ }} 进 shell
-          printf '%s\n' "$VER" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || {
-            echo "setup-pk 输出的版本号格式非法：$VER"; exit 1; }
+          # 严格版本号：只允许数字与点，恰好两个点，各段非空（拒后缀/元字符/换行）
+          v_ok=0
+          case "$VER" in
+            ''|*[!0-9.]*|.*|*.|*..*) v_ok=1 ;;
+            *) v1=${VER#*.}; v2=${v1#*.}
+               case "$VER" in *.*.*) ;; *) v_ok=1 ;; esac
+               case "$v2" in ''|*.*) v_ok=1 ;; esac ;;
+          esac
+          [ "$v_ok" = 0 ] || { echo "setup-pk 输出的版本号格式非法：$VER"; exit 1; }
           bad="$RUNNER_TEMP/pk-badbase"
           rm -rf "$bad"
           if sh scripts/install.sh --base https://example.invalid/packnest --version "$VER" --dir "$bad" > "$RUNNER_TEMP/badbase.log" 2>&1; then
@@ -210,6 +229,8 @@ jobs:
   mcp-smoke:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      GOTOOLCHAIN: local   # 根模块 go.mod 要求高于 setup-go 时立刻失败，不隐式下载
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5

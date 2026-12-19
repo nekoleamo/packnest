@@ -8,7 +8,7 @@
 #   --version vX.Y.Z   GUI 版本（默认取最新 gui-v* release）
 #   --dir DIR          装到哪（默认 ~/Applications，**只写用户目录**，永不 sudo）
 #   --repo owner/name  gitee 仓库（默认 null_593_5354/packnest）
-#   --skip-verify      跳过 sha256 与签名校验（不推荐）
+#   --skip-verify      跳过签名与 sha256 校验（不推荐；也可设 PK_SKIP_VERIFY=1）
 #   --dry-run          只打印将要做什么
 #
 # 校验强度与 CLI 一致：先验 checksums.txt 的 sshsig（发布密钥），再比 .app.zip 的 sha256。
@@ -27,7 +27,11 @@ ALLOWED_SIGNERS="release@packnest.dev ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJEVfr
 SIGNER="release@packnest.dev"
 SSHSIG_NAMESPACE="pk-release"
 
-# 系统工具只从固定目录取（不经 PATH 查，防同名命令劫持；白名单不含 /usr/local/bin、/opt/homebrew/bin 这类同用户可写前缀）；找不到返回 1。
+# 系统工具只从固定目录取（不经 PATH 查，防同名命令劫持）：白名单是 5 个系统目录
+# /usr/bin /bin /sbin /usr/sbin /c/Windows/System32/OpenSSH（全部系统所有、普通用户写不了；
+# /sbin 与 /usr/sbin 覆盖 Debian 合并 /usr 与旧布局的 root 工具；Git Bash 下 Windows 系统目录映射为
+# /c/Windows/System32/OpenSSH，提供系统自带 ssh-keygen），明确不含 /usr/local/bin、/opt/homebrew/bin
+# 这类同用户可写前缀；找不到返回 1。
 sysbin() {
   for d in /usr/bin /bin /sbin /usr/sbin /c/Windows/System32/OpenSSH; do
     [ -x "$d/$1" ] && { printf '%s\n' "$d/$1"; return 0; }
@@ -41,11 +45,17 @@ AWKBIN=$(sysbin awk || true); SEDBIN=$(sysbin sed || true); CUTBIN=$(sysbin cut 
 SORTBIN=$(sysbin sort || true); TAILBIN=$(sysbin tail || true); TRBIN=$(sysbin tr || true)
 __bins "$AWKBIN" "$SEDBIN" "$CUTBIN" "$SORTBIN" "$TAILBIN" "$TRBIN"
 
-sha256_of() {
-  if c=$(sysbin shasum); then "$c" -a 256 "$1" | "$CUTBIN" -d' ' -f1
-  elif c=$(sysbin sha256sum); then "$c" "$1" | "$CUTBIN" -d' ' -f1
+sha256_of() { # 输出 64 位 sha256；工具缺失/执行失败/空输出都返回 1 并说明原因（不再被管道末端 cut 掩盖）
+  _out=""
+  if c=$(sysbin shasum); then
+    _out=$("$c" -a 256 "$1") || { echo "系统 shasum 执行失败：$1（哈希工具返回非 0）" >&2; return 1; }
+  elif c=$(sysbin sha256sum); then
+    _out=$("$c" "$1") || { echo "系统 sha256sum 执行失败：$1（哈希工具返回非 0）" >&2; return 1; }
   else echo "找不到系统 sha256 工具（/usr/bin/shasum 或 /usr/bin/sha256sum）" >&2; return 1
   fi
+  _h=$(printf '%s\n' "$_out" | "$CUTBIN" -d' ' -f1)
+  [ -n "$_h" ] || { echo "系统 sha256 工具输出为空：$1" >&2; return 1; }
+  printf '%s\n' "$_h"
 }
 SSHBIN=$(sysbin ssh-keygen || true)
 
@@ -97,17 +107,17 @@ fi
 
 VER="${VERSION#v}"
 if [ -z "$VER" ]; then
-  # 给了 --base 就先问它（自托管源与离线镜像只认自己的 latest），否则问 gitee 的 gui-v* 列表
-  # （CLI 的 releases/latest 会指向 v*，不能混用）
   if [ -n "$BASE" ]; then
+    # --base 是权威源（与 install.sh 同口径）：先问它要 latest；查不到当场 exit 3，**绝不**回退 gitee 的版本号
+    #（否则拼出该源上不存在的目录 → 下载 404）。gitee 的 gui-v* 列表只在没给 --base 时才问。
     VER=$(curl -fsSL --max-time 15 "${BASE%/}/latest" 2>/dev/null | "$TRBIN" -d ' \t\r\nv' || true)
-  fi
-  if [ -z "$VER" ]; then
+    [ -n "$VER" ] || { echo "读不到 ${BASE%/}/latest（退出码 3）；请用 --version 指定版本（--base 是权威源，不会回退到 gitee）" >&2; exit 3; }
+  else
     VER=$(curl -fsSL --max-time 20 "https://gitee.com/api/v5/repos/${GITEE_REPO}/releases?per_page=50&page=1" 2>/dev/null \
       | "$TRBIN" ',' '\n' | "$SEDBIN" -n 's/.*"tag_name":"gui-v\([0-9][0-9.]*\)".*/\1/p' | "$SORTBIN" -t. -k1,1n -k2,2n -k3,3n | "$TAILBIN" -1 || true)
+    [ -n "$VER" ] || { echo "拿不到 GUI 版本；用 --version 指定，或 --base 指向一个含 latest 的目录" >&2; exit 3; }
   fi
 fi
-[ -n "$VER" ] || { echo "拿不到 GUI 版本；用 --version 指定，或 --base 指向一个含 latest 的目录" >&2; exit 3; }
 
 name="packnest-desktop_${VER}_${os}_${arch}"
 file="${name}.app.zip"
@@ -124,8 +134,14 @@ echo "  来源: $url"
 echo "  目录: $DIR"
 [ "$DRY_RUN" -eq 1 ] && exit 0
 
+# 验签后的解包/落盘工具也走固定系统目录（不经 PATH，缺任一 exit 4）
+UNZIP=$(sysbin unzip || true); MKDIRBIN=$(sysbin mkdir || true)
+RMBIN=$(sysbin rm || true); MVBIN=$(sysbin mv || true)
+for _p in "$UNZIP" "$MKDIRBIN" "$RMBIN" "$MVBIN"; do
+  [ -n "$_p" ] || { echo "固定系统位置缺少解包/落盘工具（unzip/mkdir/rm/mv），无法安装（/usr/bin）" >&2; exit 4; }
+done
 tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
+trap '"$RMBIN" -rf "$tmp"' EXIT
 if ! curl -fsSL --retry 3 --retry-delay 1 --retry-connrefused --max-time 600 -o "$tmp/gui.zip" "$url"; then
   cat >&2 <<MSG
 下载失败：${url}
@@ -146,7 +162,7 @@ if [ "$SKIP_VERIFY" -eq 0 ]; then
   sig=$(curl -fsSL --retry 2 --retry-connrefused --max-time 60 "${sums_url}.sig" 2>/dev/null || true)
   if [ -z "$sig" ]; then
     echo "缺少发布签名 ${sums_url}.sig：默认 fail-closed 拒绝安装（该版本未签名，或 .sig 下载失败）" >&2
-    echo "  确认来源可信后可显式加 --skip-verify（只比 sha256，不验签）" >&2
+    echo "  确认来源可信后可显式加 --skip-verify 或设 PK_SKIP_VERIFY=1（跳过签名与 sha256 校验，不再校验任何完整性）" >&2
     exit 4
   fi
   if [ -z "$ALLOWED_SIGNERS" ] || [ -z "$SSHBIN" ]; then
@@ -168,6 +184,7 @@ if [ "$SKIP_VERIFY" -eq 0 ]; then
   want=$(printf '%s\n' "$sums" | "$AWKBIN" -v f="$file" '$2==f {print $1; exit}')
   # sha256_of 缺工具时已向 stderr 说明原因：直接退出 4，不把「工具缺失」误报成「清单缺条目」
   got=$(sha256_of "$tmp/gui.zip") || exit 4
+  [ -n "$got" ] || { echo "拿不到 ${file} 的 sha256（哈希工具执行失败）" >&2; exit 4; }
   if [ -z "$want" ]; then
     echo "清单 ${sums_url} 里找不到 ${file} 的 sha256；确认来源可信后可加 --skip-verify" >&2
     exit 4
@@ -180,14 +197,12 @@ if [ "$SKIP_VERIFY" -eq 0 ]; then
 fi
 
 # 解压到临时目录再整体搬过去：避免覆盖到一半留下半个 .app
-UNZIP=$(sysbin unzip || true)
-[ -n "$UNZIP" ] || { echo "固定系统位置找不到 unzip（/usr/bin/unzip 等），无法解包" >&2; exit 4; }
-( cd "$tmp" && mkdir -p unz && "$UNZIP" -q -o gui.zip -d unz )
+( cd "$tmp" && "$MKDIRBIN" -p unz && "$UNZIP" -q -o gui.zip -d unz )
 app="$tmp/unz/packnest.app"
 [ -d "$app" ] || { echo "压缩包里没有 packnest.app（产物格式不对？）" >&2; exit 4; }
-mkdir -p "$DIR"
-rm -rf "$DIR/packnest.app"
-mv "$app" "$DIR/packnest.app"
+"$MKDIRBIN" -p "$DIR"
+"$RMBIN" -rf "$DIR/packnest.app"
+"$MVBIN" "$app" "$DIR/packnest.app"
 
 echo "装好了：$DIR/packnest.app"
 echo "首次打开：系统设置 → 隐私与安全性 → 找到 packnest → 点「仍要打开」（ad-hoc 签名，未公证）"

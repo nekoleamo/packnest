@@ -149,7 +149,7 @@ func TestPrefetchArtifactsBoundedConcurrency(t *testing.T) {
 		targets = append(targets, Target{Tool: "node", Spec: v})
 	}
 	fm := testkit.NewFakeNode(t, testkit.FakeNodeOptions{Versions: specs, NPM: npmMatrix()})
-	srv, peak := countingMirror(t, fm.Files, func(p string) bool { return strings.HasSuffix(p, ".tar.gz") }, 60*time.Millisecond)
+	srv, peak := countingMirror(t, fm.Files, func(p string) bool { return strings.HasSuffix(p, ".tar.gz") }, 120*time.Millisecond)
 	p, err := provider.Parse([]byte(testkit.NodeProviderTOML(srv.URL)))
 	if err != nil {
 		t.Fatal(err)
@@ -157,9 +157,16 @@ func TestPrefetchArtifactsBoundedConcurrency(t *testing.T) {
 	inst := newInstaller(t, fm, func(o *Options) {
 		o.LookupProvider = func(id string) (*provider.Provider, error) { return p, nil }
 	})
+	start := time.Now()
 	inst.PrefetchArtifacts(context.Background(), targets)
+	elapsed := time.Since(start)
 	if got := atomic.LoadInt32(peak); got < 1 || got > 3 {
 		t.Fatalf("产物预取并发应在 [1,3]，实际 %d", got)
+	}
+	// 时序判别「确实并发」：镜像每请求延迟 120ms × 8 目标；3 worker 并行 ~0.8s，串行 ~1.9s 以上
+	//（阈值 1300ms 介于两者之间，peak 断言仍保留 [1,3] 防串行/无界退化）
+	if elapsed > 1300*time.Millisecond {
+		t.Fatalf("产物预取应并行（3 路），8×120ms 实际耗时 %s（串行应 >1.9s）", elapsed)
 	}
 	if left := tmpLeftovers(t, inst); len(left) != 0 {
 		t.Fatalf("不该残留 .tmp 目录: %v", left)
@@ -182,7 +189,7 @@ func TestInstallParallelWorkerPoolBounded(t *testing.T) {
 				files["/"+id+"/v1.0.0/"+name] = ark
 				files["/"+id+"/v1.0.0/SHASUMS256.txt"] = testkit.SumsFile(map[string][]byte{name: ark})
 			}
-			srv, peak := countingMirror(t, files, func(p string) bool { return strings.HasSuffix(p, ".tar.gz") }, 60*time.Millisecond)
+			srv, peak := countingMirror(t, files, func(p string) bool { return strings.HasSuffix(p, ".tar.gz") }, 150*time.Millisecond)
 			provs := map[string]*provider.Provider{}
 			targets := make([]Target, 0, n)
 			for _, id := range ids {
@@ -199,7 +206,9 @@ func TestInstallParallelWorkerPoolBounded(t *testing.T) {
 					return p, nil
 				}
 			})
+			start := time.Now()
 			out := inst.InstallMany(context.Background(), targets)
+			elapsed := time.Since(start)
 			if err := inst.Finalize(); err != nil {
 				t.Fatal(err)
 			}
@@ -210,6 +219,11 @@ func TestInstallParallelWorkerPoolBounded(t *testing.T) {
 			}
 			if got := atomic.LoadInt32(peak); got < 1 || got > 3 {
 				t.Fatalf("并行安装并发应在 [1,3]，实际 %d", got)
+			}
+			// 时序判别「确实并发」：镜像延迟 150ms × 8 目标；3 worker 并行约 1.4s，串行波次应 >3.5s
+			//（阈值 2200ms 介于两者之间；peak 断言保留 [1,3] 上限，防串行/无界退化）
+			if elapsed > 2200*time.Millisecond {
+				t.Fatalf("并行安装应 3 路并发下载，8×150ms 实际耗时 %s（串行应 >3.5s）", elapsed)
 			}
 		})
 	}

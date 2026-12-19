@@ -11,7 +11,21 @@
 # 私钥只放在离线目录（PK_SIGNING_KEY 指过去）；签名不在 `make release` 里自动做 ——
 # 私钥一旦常驻发布机，"发布机被接管"就能签出恶意产物，签名等于零增益
 # （见 ~/Documents/Plan/17-包管理器/pn-1.7-产物签名-方案.md §二）。
+#
+# 同时作为仓库脚本的固定目录工具解析库：提供 sysbin <名>（mcp-smoke / release-gui / release-taps / verify-release 共用）。
 set -eu
+
+# sysbin <名>：系统工具只从固定目录取（不经 PATH 查，防同名命令劫持）。白名单固定为
+# /usr/bin /bin /sbin /usr/sbin /c/Windows/System32/OpenSSH 五个目录 —— 全部为系统所有、
+# 普通用户写不了的目录（明确不含 /usr/local/bin、/opt/homebrew/bin 这类同用户可写前缀；
+# /sbin 与 /usr/sbin 覆盖 Debian 合并 /usr 与旧布局的 root 工具；Git Bash 下 Windows 系统目录
+# 映射为 /c/Windows/System32/OpenSSH，提供系统自带的 ssh-keygen）；找不到返回 1。
+sysbin() {
+  for d in /usr/bin /bin /sbin /usr/sbin /c/Windows/System32/OpenSSH; do
+    [ -x "$d/$1" ] && { printf '%s\n' "$d/$1"; return 0; }
+  done
+  return 1
+}
 
 # sign_checksums <目录>：对该目录的 checksums.txt 生成 checksums.txt.sig（覆盖）。
 # 成功时打印公钥（要同时写进六处，清单以 tools/keys-sync.sh 为准）。
@@ -19,11 +33,8 @@ sign_checksums() {
   _dir="$1"
   _sums="$_dir/checksums.txt"
   _key="${PK_SIGNING_KEY:-}"
-  # 只从固定系统目录取 ssh-keygen（不经 PATH 查，防签名机被同名命令劫持）
-  _kg=""
-  for d in /usr/bin /bin /sbin /usr/sbin /c/Windows/System32/OpenSSH; do
-    [ -x "$d/ssh-keygen" ] && { _kg="$d/ssh-keygen"; break; }
-  done
+  # 只从固定系统目录取 ssh-keygen（共享 sysbin，不经 PATH 查，防签名机被同名命令劫持）
+  _kg="$(sysbin ssh-keygen || true)"
   [ -n "$_kg" ] || { echo "固定系统位置找不到 ssh-keygen（/usr/bin/ssh-keygen 等）" >&2; return 2; }
 
   [ -n "$_key" ] || {

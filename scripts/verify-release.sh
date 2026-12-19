@@ -12,17 +12,11 @@
 # "reports different checksum"。发布后立刻对一遍，能在用户踩到之前发现。
 set -eu
 cd "$(dirname "$0")/.."
+# 固定目录工具解析复用 scripts/lib/sign.sh 的共享 sysbin（固定 5 目录，白名单见该文件）
+. scripts/lib/sign.sh
 
 DIST="${DIST:-dist}"
-# 系统工具只从固定目录取（不经 PATH 查，防同名命令劫持；白名单不含 /usr/local/bin、/opt/homebrew/bin 这类同用户可写前缀）；找不到返回 1。
-sysbin() {
-  for d in /usr/bin /bin /sbin /usr/sbin /c/Windows/System32/OpenSSH; do
-    [ -x "$d/$1" ] && { printf '%s\n' "$d/$1"; return 0; }
-  done
-  return 1
-}
-
-# 只解析本脚本实际调用的文本工具（固定目录，不经 PATH）；缺任一按校验失败 exit 4（防同名命令劫持改写校验结果）。
+# 只解析本脚本实际调用的文本工具（共享 sysbin：固定目录，不经 PATH）；缺任一按校验失败 exit 4（防同名命令劫持改写校验结果）。
 __bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少本脚本需要的文本工具（/usr/bin：grep/tr），拒绝继续" >&2; exit 4; }; done; }
 GREPBIN=$(sysbin grep || true); TRBIN=$(sysbin tr || true)
 __bins "$GREPBIN" "$TRBIN"

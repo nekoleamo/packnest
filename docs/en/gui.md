@@ -3,8 +3,13 @@
 > **One line**: a visual supplement to the CLI. **The CLI must be installed first** — every action in the UI is a
 > subprocess call to `pk <command> --json`. It ships no ledger of its own and no second implementation of upgrading; uninstall and
 > upgrade still go through the CLI.
+>
+> **Since 0.12 the UI is native** (`github.com/egoist/mygo`'s `ui` package): pure Go, `CGO_ENABLED=0`,
+> **no WebView2 / WebKitGTK dependency**, no embedded JS page, opens a window on launch. The 0.11.4 Wails + Vue3 shell is retired.
 
 - Contract: `pk --json` ([../json-schema.md](../json-schema.md))
+- One-click fix on the doctor page: after fixing it shows an **"environment updated, but this window is not yet affected"** notice,
+  with the per-shell command to run (zsh/bash `source <rc>`, PowerShell `. <profile>`, Windows registry Path → reopen the window) and a copy button — text comes from the CLI `--json` `reload` field (1.8.2)
 - Build / package / release details: [../../cmd/pk-desktop/README.md](../../cmd/pk-desktop/README.md)
 
 ## 1. Download and install
@@ -64,7 +69,7 @@ nothing to open without one**.
 
 | Channel | Status | Notes |
 |---|---|---|
-| Install script (curl / iwr) | ✅ available | Same release key and same manifest verification as the CLI; missing manifest / `.sig` / `ssh-keygen` refuses install by default; pass `--skip-verify` only when you trust the source |
+| Install script (curl / iwr) | ✅ available | Same release key and same manifest verification as the CLI; missing manifest / `.sig` / `ssh-keygen` refuses install by default; opt out only when you trust the source: `--skip-verify` (or `PK_SKIP_VERIFY=1`) for sh, `-SkipVerify` for ps1 (the `iwr | iex` one-liner cannot pass switches, so set `$env:PK_SKIP_VERIFY=1`) |
 | Manual zip download | ✅ | See the table above; run `shasum -a 256` against the manifest first |
 | Scoop | ✅ published (1.0.1, amd64 + arm64) | `scoop install packnest-desktop` (`depends: packnest`, so the CLI comes first); the manifest ships `shortcuts` (Start menu) and keeps the GUI off `PATH`; the unsigned exe triggers a SmartScreen prompt on first launch. **The manifest only declares architectures that `checksums.txt` actually has** — never an empty hash |
 | **Homebrew cask** | ❌ **not planned** | The artifact is ad-hoc signed (not notarized) and cannot pass Gatekeeper, and Homebrew removed `--no-quarantine` and disables casks that fail the check. A cask needs a **Developer ID + notarization ($99/yr)** first; decided 2026-11-14 to **not schedule it** |
@@ -143,6 +148,11 @@ need `?token=` or `Authorization: Bearer <token>`.
 | "another pk is running" | CLI exit code 5 (`state/lock` held): wait for the running install/uninstall |
 | 404 / 401 | `--serve --addr` on a non-loopback address without `--token`: add one, or pass the token in the browser |
 | macOS refuses to open the app | ad-hoc signature: System Settings → Privacy & Security → "Open Anyway" once |
+| **After clicking "Quit" the process is still alive** (tray icon remains, `pk-desktop` still in Activity Monitor) | bug in 0.12.0: `OnClose` also blocked quitting in order to "hide to tray". **Upgrade to 0.12.1+**; the new version also adds a 3-second fallback forcing exit when the normal quit path hangs |
+| **First open shows only two or three rows, then fills in after a second** | bug in 0.12.0: the list was nested inside an outer scroll container, so the first frame estimated the height from only a few rows. **Upgrade to 0.12.1+** |
+| **"Check for updates" spins forever** | 0.12.1 and older set no deadline on the self-update request (it waits forever when the host is blocked). **Upgrade to 0.12.2+**: 20s total, 15s per request, timeouts show a clear message |
+| Windows shows a black console window on launch | the 0.12.0 exe used the console subsystem. **Upgrade to 0.12.1+** (`-H windowsgui`) |
+| **Clicking "Upgrade app" and confirming does nothing** | 0.12.2 and older: the upgrade shows no phase/progress and a failure only pops a 4-second toast. **Upgrade to 0.12.3+**: the page shows a "Downloading …" phase + percentage + progress bar, and leaves the result on the page when done (success says "reopen the window to take effect", failure gives a reason + copy button) |
 | **Any "Copy" button makes the app vanish** | bug in 0.13.0: `copyText` called itself in the windowed branch, overflowing the stack (the windowless test path took the other branch, so it slipped through). **Upgrade to 0.14.0+** |
 | **The install queue installs nothing after "Start"** | bug in 0.13.0: the queue posted "take the next item" with the async `Window.Update` and read the result immediately, so it always saw an empty slot and exited. **Upgrade to 0.14.0+** |
 | **"Upgrade app" downloads a second time right after succeeding** | bug in 0.13.0: `update_available` was never cleared after the replace. **Upgrade to 0.14.0+** (the success line now says "tray → Quit → reopen") |

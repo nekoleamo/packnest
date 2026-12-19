@@ -87,7 +87,7 @@ make github-release      # 用 gh 把 dist/v<ver>/ 的 6 产物 + checksums.txt 
 
 产物清单可以签 sshsig，客户端（`install.sh` / `install.ps1` / `install-gui.sh` / `install-gui.ps1`）在比 sha256 之前先验签。
 **默认 fail-closed**：缺 `.sig`、或本机缺 `ssh-keygen` / 脚本未内置公钥导致无法验签时，安装脚本
-直接 `exit 4` 并提示——只有显式 `--skip-verify`（ps1 是 `-SkipVerify`）才允许“只比 sha256”。
+直接 `exit 4` 并提示——只有显式 `--skip-verify`（ps1 是 `-SkipVerify`）或 `PK_SKIP_VERIFY=1` 才跳过签名与 sha256 校验（不再校验任何完整性）。
 `verify-release.sh` 同样把缺 `.sig` 与无法验签算核对失败（旧版的“兼容期正常/跳过”已删除）。
 
 ```bash
@@ -174,7 +174,7 @@ make verify-release                                     # 缺 .sig 或无法验�
 
 ## 五点五、GUI（pk-desktop）的产物
 
-GUI 是**独立产物**（需要 cgo + 各平台 WebView 工具链），但有两条硬规则：
+GUI 是**独立产物**（0.12 起纯 Go、`CGO_ENABLED=0`、无 webview；本机交叉编四份 + mac 打 `.app.zip`），但有两条硬规则：
 
 1. **必须先装 CLI**：GUI 只通过子进程调 `pk <cmd> --json` 干活（`docs/progress.md` 的"GUI 定位"）；
 2. **发布仍守"本机唯一发布者"**：CI 只构建、不发布；上传动作全部在本机（mac 本机构建，

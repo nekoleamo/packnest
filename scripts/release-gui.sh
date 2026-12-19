@@ -40,15 +40,10 @@ while [ $# -gt 0 ]; do
     *) echo "未知参数: $1" >&2; exit 2 ;;
   esac
 done
-# 系统工具只从固定目录取（不经 PATH 查，防同名命令劫持；白名单不含 /usr/local/bin、/opt/homebrew/bin 这类同用户可写前缀）；找不到返回 1。
-sysbin() {
-  for d in /usr/bin /bin /sbin /usr/sbin; do
-    [ -x "$d/$1" ] && { printf '%s\n' "$d/$1"; return 0; }
-  done
-  return 1
-}
+# 固定目录工具解析复用 scripts/lib/sign.sh 的共享 sysbin（固定 5 目录，含 Git Bash 的 System32/OpenSSH）
+. scripts/lib/sign.sh
 
-# 只解析本脚本实际调用的文本工具/python（固定目录，不经 PATH）；缺任一按校验失败 exit 4。
+# 只解析本脚本实际调用的文本工具/python（共享 sysbin：固定目录，不经 PATH）；缺任一按校验失败 exit 4。
 # 放在 gui_version 首次调用之前（set -u 下未赋值即失败；曾导致默认发布路径/--prune-only 全挂）。
 __bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少本脚本需要的文本工具/python（/usr/bin：sed/grep/sort 等），拒绝继续" >&2; exit 4; }; done; }
 SEDBIN=$(sysbin sed || true); GREPBIN=$(sysbin grep || true); SORTBIN=$(sysbin sort || true)
@@ -314,7 +309,6 @@ else
 fi
 echo "已生成 $DIST/gui/checksums.txt（${_lines} 个产物）"
 
-. scripts/lib/sign.sh
 if [ -n "${PK_SIGNING_KEY:-}" ]; then
   sign_checksums "$DIST/gui" >/dev/null || { echo "GUI 签名失败" >&2; exit 6; }
   echo "已签名 $DIST/gui/checksums.txt"

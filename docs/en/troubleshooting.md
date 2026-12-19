@@ -277,15 +277,16 @@ is kept, so an offline reinstall still works.
 
 ## "Signature verification failed" during install (exit code 4)
 
-Since 1.6 the install scripts verify `checksums.txt.sig` (sshsig) before comparing sha256; the GUI installers `install-gui.sh` / `install-gui.ps1` use the same fail-closed verification, so every row below applies to all four scripts (`--skip-verify` / `-SkipVerify`).
+Since 1.6 the install scripts verify `checksums.txt.sig` (sshsig) before comparing sha256; the GUI installers `install-gui.sh` / `install-gui.ps1` use the same fail-closed verification, so every row below applies to all four scripts (opt out only when you trust the source: sh `--skip-verify` or `PK_SKIP_VERIFY=1`, ps1 `-SkipVerify`; the `iwr | iex` one-liner cannot pass switches, so set `$env:PK_SKIP_VERIFY=1`).
 
 | Symptom | Meaning | Fix |
 |---|---|---|
 | `signature verification failed ... built-in public key` (install.ps1; install.sh prints Chinese `签名校验失败…`) | manifest was rewritten, or the key rotated and your installer is old; ssh-keygen older than 8.2 (no `-Y verify`) also lands here | fetch the install script again from the official URL; compare the published key fingerprint; install OpenSSH 8.2+ |
 | `release signature present ... cannot verify` (install.ps1) / `有发布签名 … 但无法验签` (install.sh, exits 4; install.ps1 throws so `$?` is non-zero, no exit code 4) | no `ssh-keygen` in the fixed system dirs (or no built-in key): fail-closed by default, install refused | install the OpenSSH Client (8.2+) and rerun, or pass `--skip-verify` if you trust the source |
 | `missing release signature` (install.ps1) / `缺少发布签名` (install.sh, exits 4) | the release has no `.sig`: fail-closed by default (no transition grace) | fetch from the official URL, serve the `.sig` on a self-hosted source, or pass `--skip-verify` |
+| `固定系统位置缺少本脚本需要的文本工具…` (exit 4; install.sh / install-gui.sh / release-taps.sh / verify-release.sh / release-gui.sh) | fixed system dirs (/usr/bin etc.) lack a text tool the script actually calls (awk/sed/grep/cut/head/tr ..., rare on minimal containers/NixOS): fail-closed, refuses to continue | install the basic tools (e.g. Debian/Ubuntu: `apt-get install coreutils gawk sed grep`) and rerun; each script only requires the tools it calls |
 | self-hosted `--base` source | same as above: missing `.sig` or missing ssh-keygen refuses install (no sha256-only fallback) | serve the `.sig` alongside the archive, or pass `--skip-verify` |
-| `Cannot read <base>/latest` (exit 3) | `--base` is an **authoritative source**: it will not fall back to gitee's newest version | serve a `latest` file (one line, e.g. `1.9.3`) on that host, or pass `--version v1.9.3` |
+| `Cannot read <base>/latest` (exit 3) | `--base` is an **authoritative source** (same for install.sh and install-gui.sh): it will not fall back to gitee's newest version | serve a `latest` file (one line, e.g. `1.9.3`) on that host, or pass `--version v1.9.3` |
 
 `--skip-verify` skips both the signature and the sha256 comparison — only when you trust the source.
 `pk doctor` reports how many keys the binary embeds (`TRUST_KEYS` / `TRUST_KEYS_UNCONFIGURED`).
