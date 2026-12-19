@@ -50,7 +50,7 @@
 | `pk uninstall --all --json` | `removed[]`、`purged`、`root`、`channel`、`self_hint`、`failures[]` |
 | `pk use --json` | `tool`、`version`、`config`（`--project` 另有项目范围字段） |
 | `pk list --json` | `tools[].{name,version,active,path,npm{version,replaced},requires,verified,size_bytes,source}`、`outdated[].{name,installed,latest,advice}` |
-| `pk list --available --json` | `mirror`、`available[].{name,latest,lts,recent,requires,stale,source,error}` |
+| `pk list --available --json` | `tools[]`（已装台账条目，与 `pk list --json` 同形）、`mirror`、`available[].{name,latest,lts,recent,requires,stale,source,error}` |
 | `pk list <工具> --json` | `tool`、`latest`、`lts`、`total`、`installed[]`、`available[]`、`stale` |
 | `pk which --json` | `name`、`path`、`shim` |
 | `pk mirror list --json` | `current`、`mirrors[].{name,display,registry,current}` |

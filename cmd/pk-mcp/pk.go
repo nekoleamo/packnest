@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -20,6 +21,14 @@ type Server struct {
 	pk           string
 	pkVersion    string
 	handshakeErr error
+
+	// writes 是 stdout 的唯一入口：所有响应/通知经 channel 交给 serve 的 writer goroutine，
+	// 并发 tools/call 不会交错写一行。
+	writes chan []byte
+	// calls 登记进行中的 tools/call（key=request id），notifications/cancelled 用它杀子进程。
+	mu    sync.Mutex
+	calls map[string]context.CancelFunc
+	wg    sync.WaitGroup
 }
 
 // newServer 启动即握手：定位 pk（PK_BIN > PATH）并跑 `pk --version --json`；失败留给 initialize 报错。
@@ -27,7 +36,7 @@ func newServer(ctx context.Context, getenv func(string) string, out io.Writer) *
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	s := &Server{ctx: ctx, out: out}
+	s := &Server{ctx: ctx, out: out, writes: make(chan []byte, 64), calls: map[string]context.CancelFunc{}}
 	pk, err := locatePk(getenv)
 	if err != nil {
 		s.handshakeErr = err
@@ -83,7 +92,7 @@ func handshake(ctx context.Context, pk string) (string, error) {
 	}
 	return v.Version, nil
 }
-func (s *Server) toolsCall(raw json.RawMessage) (any, *rpcErr) {
+func (s *Server) toolsCall(ctx context.Context, raw json.RawMessage) (any, *rpcErr) {
 	var p struct {
 		Name      string          `json:"name"`
 		Arguments json.RawMessage `json:"arguments"`
@@ -114,18 +123,22 @@ func (s *Server) toolsCall(raw json.RawMessage) (any, *rpcErr) {
 	if s.handshakeErr != nil {
 		return nil, &rpcErr{codeInternal, s.handshakeErr.Error()}
 	}
-	var token any = "pk"
+	// progressToken 只在客户端给了才发 progress 通知（MCP：未请求不该推 unsolicited notification）。
+	var token any
 	if p.Meta != nil {
 		if v, ok := p.Meta["progressToken"]; ok && v != nil {
 			token = v
 		}
 	}
-	return s.callTool(args, token), nil
+	return s.callTool(ctx, args, token), nil
 }
 
 // callTool 跑 `pk <args> --json`：NDJSON 事件转 progress，非 0 退出码标记 isError 并聚合结果。
-func (s *Server) callTool(args []string, progressToken any) map[string]any {
-	cmd := exec.CommandContext(s.ctx, s.pk, append(args, "--json")...)
+func (s *Server) callTool(ctx context.Context, args []string, progressToken any) map[string]any {
+	cmd := exec.CommandContext(ctx, s.pk, append(args, "--json")...)
+	configureKill(cmd) // 取消时杀整棵子进程树（含 node 安装起的子进程）
+	// 子进程被杀但管道还被孙子进程占着时，WaitDelay 让 Wait 不挂死。
+	cmd.WaitDelay = 2 * time.Second
 	stdout, err := cmd.StdoutPipe()
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
@@ -146,7 +159,7 @@ func (s *Server) callTool(args []string, progressToken any) map[string]any {
 				if obj, isObj := v.(map[string]any); isObj {
 					if _, hasEv := obj["ev"]; hasEv {
 						events = append(events, v)
-						s.notifyProgress(progressToken, len(events), v)
+						s.notifyProgress(ctx, progressToken, len(events), v)
 						goto next
 					}
 				}
@@ -187,7 +200,12 @@ func (s *Server) callTool(args []string, progressToken any) map[string]any {
 	}
 	return toolResult(exit, events, data, raw, stderr.String(), exit != 0)
 }
-func (s *Server) notifyProgress(token any, n int, event any) {
+
+// notifyProgress 只在客户端给了 progressToken 且调用未被取消时发；取消后不再推。
+func (s *Server) notifyProgress(ctx context.Context, token any, n int, event any) {
+	if token == nil || ctx.Err() != nil {
+		return
+	}
 	params := map[string]any{"progressToken": token, "progress": n, "event": event}
 	s.write(map[string]any{"jsonrpc": jsonrpcVersion, "method": "notifications/progress", "params": params})
 }

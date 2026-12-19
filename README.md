@@ -287,6 +287,16 @@ npm  = "auto"
 日常改版本用 `pk use node@X --project`（一条命令同时改清单和锁），只改锁用 `pk use --lock`。
 CI 里 `pk install --frozen` 严格按锁安装，清单与锁不一致即非 0 退出（别名也会被拒，必须先钉住）。
 
+### GitHub Actions
+
+```yaml
+- uses: actions/checkout@v4
+- uses: nekoleamo/packnest/.github/actions/setup-pk@v1.10.0   # 装 pk（版本默认读 scripts/latest，可传 version）
+  with:
+    version: 1.10.0
+- run: pk install --frozen    # 按 pk.lock 装（会缓存归档目录）
+```
+
 ## 开发
 
 ```bash

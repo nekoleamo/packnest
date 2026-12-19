@@ -3,10 +3,12 @@
 # 为什么要有它：2026-11-12 盘点发现 4 个 workflow 里没有一个跑门禁，
 # loc/覆盖率/fuzz/交叉编译/golden 全靠"本机记得跑"，换个机器或忘了跑就漏。
 #
-# 两个 job：
-#   check        —— `make check`（gofmt+vet / 行数 / 英文覆盖 / 公钥同步 / 问题码契约 / race+覆盖率 / 6 平台交叉 / fuzz 5×30s / bench / golden）
-#   gui-contract —— GUI 侧的 `internal/pkcli` 测试（含用真 pk 校验 `--json` 契约），
-#                   只测那个包，所以不需要 GTK4/WebKitGTK（那是 gui-build 的事）
+# 四个 job：
+#   check         —— `make check`（gofmt+vet / 行数 / 英文覆盖 / 公钥同步 / 问题码契约 / race+覆盖率 / 6 平台交叉 / fuzz 5×30s / bench / golden）
+#   gui-contract  —— GUI 侧的 `internal/pkcli` 测试（含用真 pk 校验 `--json` 契约），
+#                    只测那个包，所以不需要 GTK4/WebKitGTK（那是 gui-build 的事）
+#   setup-pk-cold —— E7 自测：`.github/actions/setup-pk` 冷路径（缓存未命中）装出可执行的 pk
+#   setup-pk-warm —— E7 自测：同 key 复跑命中缓存（cache-hit=true）仍能装出可执行的 pk
 name: ci
 
 on:
@@ -55,3 +57,55 @@ jobs:
         run: make build
       - name: GUI 契约测试
         run: cd cmd/pk-desktop && PK_BIN="$(pwd)/../../bin/pk" go test ./internal/pkcli/...
+
+  # E7 `setup-pk` composite action 的两条验证路径：
+  # 冷（首次、缓存未命中）与热（同一缓存 key 复跑）都必须装出可执行的 pk --version，
+  # 并且要真的装上工具（归档落 PK_ROOT/cache/archives）才能验证缓存到底存了什么。
+  setup-pk-cold:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: 冷路径安装（key 带 run_id/run_attempt：每次 run 都未命中）
+        id: setup
+        uses: ./.github/actions/setup-pk
+        with:
+          cache-key-extra: e7-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: 断言冷路径：cache-hit=false 且 pk 可执行
+        env:
+          CACHE_HIT: ${{ steps.setup.outputs.cache-hit }}
+          SETUP_VERSION: ${{ steps.setup.outputs.version }}
+        run: |
+          set -eu
+          [ "$CACHE_HIT" = "false" ] || { echo "冷路径不该命中缓存（cache-hit=$CACHE_HIT）"; exit 1; }
+          pk --version
+          [ "$SETUP_VERSION" = "$(tr -d ' \t\r\n' < scripts/latest)" ] || { echo "版本不符：$SETUP_VERSION"; exit 1; }
+          out=$(pk --version); echo "$out"
+          case "$out" in "packnest v${SETUP_VERSION}"*) ;; *) echo "版本不符：$out"; exit 1 ;; esac
+          pk --version --json > version.json
+          grep -q '"schema": 1' version.json
+          # 装一个真实运行时：归档落到 PK_ROOT/cache/archives，job 收尾时由 actions/cache 存下
+          pk install node@22
+          ls -la "$PK_ROOT/cache/archives"
+
+  setup-pk-warm:
+    needs: setup-pk-cold
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: 热路径安装（与冷 job 完全相同的 key → 命中）
+        id: setup
+        uses: ./.github/actions/setup-pk
+        with:
+          cache-key-extra: e7-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: 断言热路径：cache-hit=true 且 pk 可执行、归档缓存真带下来
+        env:
+          CACHE_HIT: ${{ steps.setup.outputs.cache-hit }}
+          SETUP_VERSION: ${{ steps.setup.outputs.version }}
+        run: |
+          set -eu
+          [ "$CACHE_HIT" = "true" ] || { echo "热路径没命中缓存（cache-hit=$CACHE_HIT）"; exit 1; }
+          out=$(pk --version); echo "$out"
+          case "$out" in "packnest v${SETUP_VERSION}"*) ;; *) echo "版本不符：$out"; exit 1 ;; esac
+          [ -n "$(ls -A "$PK_ROOT/cache/archives" 2>/dev/null || true)" ] || { echo "命中缓存但 archives 是空的"; exit 1; }

@@ -30,7 +30,7 @@ internal/companion     250
 internal/coded         120
 internal/shim          250
 internal/jsonout       250
-cmd/pk-mcp             800  # 2026-12-18：零依赖 stdio MCP server（JSON-RPC 最小面 + 10 命令 tool 映射 + NDJSON 转发）
+cmd/pk-mcp            1000  # 2026-12-19：800→1000（现用 951，余量 5.1%）—— 并发化换来的：单 writer 通道 + tools/call 派 goroutine + notifications/cancelled 杀子进程（proc_unix/windows 各一份）；理由同步记 docs/progress.md
 # GUI（cmd/pk-desktop，桌面补充界面）
 cmd/pk-desktop                 3050  # 0.15.0：CDS 令牌移植（tokens.go 调色板/尺度表 + 主题字段补全 + 切页动效 + 窄窗响应式）；预算靠正文注释解释，不搞拆包钓鱼
 cmd/pk-desktop/internal/pkcli   700

@@ -4,10 +4,16 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"io"
 	"os"
 	"path/filepath"
+	"runtime"
+	"strconv"
 	"strings"
+	"sync"
+	"syscall"
 	"testing"
+	"time"
 )
 
 // writeStub 造一个假 pk：--version 握手 + install 发两条 NDJSON 事件 + 其它命令回显 argv，
@@ -135,7 +141,9 @@ func TestInitializeAndToolList(t *testing.T) {
 	}
 }
 
-func TestProtocolVersionNegativeStillServes(t *testing.T) {
+// MCP 生命周期规范：服务端不支持客户端请求的 protocolVersion 时 MUST 回自己支持的最新版本
+// （由客户端决定是否继续），不是回错误。
+func TestProtocolVersionFallback(t *testing.T) {
 	s, buf := newStubServer(t, writeStub(t))
 	input := request(1, "initialize", `{"protocolVersion":"1999-01-01"}`) + "\n" +
 		request(2, "initialize", `{"protocolVersion":"2025-11-25"}`) + "\n"
@@ -146,12 +154,11 @@ func TestProtocolVersionNegativeStillServes(t *testing.T) {
 	if len(lines) != 2 {
 		t.Fatalf("want 2 responses, got %d", len(lines))
 	}
-	werr := lines[0]["error"].(map[string]any)
-	if int(werr["code"].(float64)) != codeInvalidParams {
-		t.Errorf("error code = %v", werr["code"])
+	if got := lines[0]["result"].(map[string]any)["protocolVersion"]; got != supportedProtocols[0] {
+		t.Errorf("unsupported version fallback = %v, want %v", got, supportedProtocols[0])
 	}
 	if lines[1]["result"].(map[string]any)["protocolVersion"] != "2025-11-25" {
-		t.Errorf("server did not recover: %v", lines[1])
+		t.Errorf("server did not echo supported version: %v", lines[1])
 	}
 }
 
@@ -232,26 +239,50 @@ func TestValidationAndParseErrors(t *testing.T) {
 		request(2, "tools/call", `{"name":"pk_which","arguments":{}}`),
 		callToolReq(3, "pk_install", `{"bogus":true}`, ""),
 		callToolReq(4, "pk_uninstall", `{"spec":"node@20","all":true}`, ""),
+		// pk_mirror 只有 action=use 允许带 profile（否则第二个位置参数被 CLI 静默吞掉）
+		callToolReq(6, "pk_mirror", `{"action":"probe","profile":"cn"}`, ""),
 		`{not json`,
+		`{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":99}}`,
+		`{"jsonrpc":"2.0","method":"notifications/cancelled"}`,
 		request(5, "ping", ""),
 	}, "\n") + "\n"
 	if rc := s.serve(strings.NewReader(input)); rc != 0 {
 		t.Fatalf("serve exit=%d", rc)
 	}
 	lines := decodeLines(t, buf)
-	if len(lines) != 6 {
-		t.Fatalf("want 6 responses, got %d", len(lines))
+	if len(lines) != 7 {
+		t.Fatalf("want 7 responses, got %d", len(lines))
 	}
-	for i := 0; i < 4; i++ {
-		if lines[i]["error"].(map[string]any)["code"].(float64) != codeInvalidParams {
-			t.Errorf("line %d error = %v", i, lines[i]["error"])
+	// tools/call 并发执行，响应顺序不固定：按 id 认领（parse 错误 id=null）。
+	byID := map[string]map[string]any{}
+	parseErrs := 0
+	for _, m := range lines {
+		id, ok := m["id"].(float64)
+		if !ok {
+			if m["error"].(map[string]any)["code"].(float64) != codeParse {
+				t.Errorf("id=null 应为 parse error，得到 %v", m)
+			}
+			parseErrs++
+			continue
+		}
+		byID[itoa(int(id))] = m
+	}
+	if parseErrs != 1 {
+		t.Errorf("parse error 条数 = %d, want 1", parseErrs)
+	}
+	for _, id := range []string{"1", "2", "3", "4", "6"} {
+		m, ok := byID[id]
+		if !ok {
+			t.Errorf("id=%s 没有响应", id)
+			continue
+		}
+		errObj, ok := m["error"].(map[string]any)
+		if !ok || errObj["code"].(float64) != codeInvalidParams {
+			t.Errorf("id=%s 应为 invalid params 错误，得到 %v", id, m)
 		}
 	}
-	if lines[4]["error"].(map[string]any)["code"].(float64) != codeParse {
-		t.Errorf("parse error = %v", lines[4]["error"])
-	}
-	if _, ok := lines[5]["result"]; !ok {
-		t.Errorf("server did not keep serving after parse error: %v", lines[5])
+	if m, ok := byID["5"]; !ok || m["result"] == nil {
+		t.Errorf("parse error 后服务未继续：id=5 响应 = %v", byID["5"])
 	}
 }
 
@@ -266,6 +297,7 @@ func TestToolArgvMapping(t *testing.T) {
 		{"pk_list", `{"tool":"node","available":true,"limit":5,"major":"22"}`, "list node --available --major 22 --limit 5 --json"},
 		{"pk_which", `{"command":"node"}`, "which node --json"},
 		{"pk_mirror", `{"action":"probe","tool":"node"}`, "mirror probe --tool node --json"},
+		{"pk_mirror", `{"action":"list"}`, "mirror list --json"},
 		{"pk_mirror", `{"action":"use","profile":"cn"}`, "mirror use cn --json"},
 		{"pk_doctor", `{"globals":true,"fix":true}`, "doctor --globals --fix --json"},
 		{"pk_env", `{"shell":"bash","write":true}`, "env --write --shell bash --json"},
@@ -314,5 +346,297 @@ func TestMissingPkAndBadHandshake(t *testing.T) {
 	lines = decodeLines(t, &buf)
 	if lines[0]["error"] == nil || !strings.Contains(lines[0]["error"].(map[string]any)["message"].(string), "unexpected") {
 		t.Fatalf("want handshake schema error, got %v", lines)
+	}
+}
+
+// ── 并发与取消语义（读循环不阻塞 / cancelled 杀子进程 / 进度不再外推）──────────────
+
+// syncBuffer 并发安全缓冲：serve 的 writer goroutine 写，测试主 goroutine 轮询读。
+type syncBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *syncBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *syncBuffer) lines() []string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if strings.TrimSpace(b.buf.String()) == "" {
+		return nil
+	}
+	return strings.Split(strings.TrimSpace(b.buf.String()), "\n")
+}
+
+// waitLine 轮询等第一条满足 pred 的输出行（serve 还没结束也要能读到）。
+func (b *syncBuffer) waitLine(t *testing.T, what string, timeout time.Duration, pred func(string) bool) string {
+	t.Helper()
+	deadline := time.Now().Add(timeout)
+	for {
+		for _, l := range b.lines() {
+			if pred(l) {
+				return l
+			}
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("等待 %s 超时（%v）；已有输出：%v", what, timeout, b.lines())
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+// session 是交互式 serve：stdin 用管道，测试可以"跑着的时候"再喂 ping / cancelled。
+type session struct {
+	s    *Server
+	in   *io.PipeWriter
+	buf  *syncBuffer
+	done chan struct{}
+	rc   int
+	once sync.Once
+}
+
+func startSession(t *testing.T, stub string, env ...string) *session {
+	t.Helper()
+	for _, kv := range env {
+		k, v, _ := strings.Cut(kv, "=")
+		t.Setenv(k, v)
+	}
+	buf := &syncBuffer{}
+	s := newServer(context.Background(), func(k string) string {
+		if k == "PK_BIN" {
+			return stub
+		}
+		return os.Getenv(k)
+	}, buf)
+	inR, inW := io.Pipe()
+	x := &session{s: s, in: inW, buf: buf, done: make(chan struct{})}
+	go func() { x.rc = s.serve(inR); close(x.done) }()
+	t.Cleanup(func() { x.finish(t) })
+	return x
+}
+
+// finish 关 stdin 并等 serve 收尾（幂等）。
+func (x *session) finish(t *testing.T) {
+	t.Helper()
+	x.once.Do(func() {
+		_ = x.in.Close()
+		select {
+		case <-x.done:
+		case <-time.After(5 * time.Second):
+			t.Errorf("serve 未在 5s 内退出")
+		}
+	})
+}
+
+func (x *session) send(t *testing.T, line string) {
+	t.Helper()
+	if _, err := x.in.Write([]byte(line + "\n")); err != nil {
+		t.Fatalf("写 stdin 失败: %v", err)
+	}
+}
+
+// writeSlowStub 造一个慢 pk：`install slow` 先落 PID（PK_TEST_PIDFILE）再吐事件、
+// 睡 sleepSec 秒后再吐事件，用来验证"长 install 期间 ping 秒回"与"cancelled 立刻杀子进程"。
+func writeSlowStub(t *testing.T, sleepSec string) string {
+	t.Helper()
+	script := `#!/bin/sh
+if [ "$1" = "--version" ]; then
+  printf '%s\n' '{"schema":1,"name":"packnest","version":"9.9.9"}'
+  exit 0
+fi
+if [ "$1" = "install" ] && [ "$2" = "slow" ]; then
+  [ -n "${PK_TEST_PIDFILE:-}" ] && echo $$ > "$PK_TEST_PIDFILE"
+  echo '{"ev":"resolve","tool":"slow"}'
+  sleep ` + sleepSec + `
+  echo '{"ev":"done","tool":"slow"}'
+  exit 0
+fi
+printf '{"schema":1,"args":"%s"}\n' "$*"
+`
+	p := filepath.Join(t.TempDir(), "pk")
+	if err := os.WriteFile(p, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+func TestPingResponsiveDuringLongToolCall(t *testing.T) {
+	x := startSession(t, writeSlowStub(t, "0.6"))
+	x.send(t, request(1, "initialize", `{}`))
+	x.buf.waitLine(t, "initialize 响应", 2*time.Second, func(l string) bool { return strings.Contains(l, `"id":1`) })
+
+	x.send(t, callToolReq(2, "pk_install", `{"tools":["slow"]}`, "tok-slow"))
+	x.buf.waitLine(t, "install 首条 progress", 2*time.Second, func(l string) bool {
+		return strings.Contains(l, `"method":"notifications/progress"`)
+	})
+
+	// 长 install 正在跑：ping 与 tools/list 必须立即可答（serve 不再串行）。
+	for _, c := range []struct {
+		id     int
+		method string
+	}{{3, "ping"}, {4, "tools/list"}} {
+		start := time.Now()
+		x.send(t, request(c.id, c.method, ""))
+		x.buf.waitLine(t, c.method+" 响应", 2*time.Second, func(l string) bool {
+			return strings.Contains(l, `"id":`+itoa(c.id)+`,`) ||
+				strings.Contains(l, `"id":`+itoa(c.id)+`}`)
+		})
+		if d := time.Since(start); d > 100*time.Millisecond {
+			t.Fatalf("长 install 期间 %s 响应耗时 %v，应 <100ms", c.method, d)
+		}
+	}
+	// 等 install 跑完：两条 progress + 一条结果。
+	x.buf.waitLine(t, "install 结果", 3*time.Second, func(l string) bool {
+		return strings.Contains(l, `"id":2,`) || strings.Contains(l, `"id":2}`)
+	})
+	if rc := x.finishRC(t); rc != 0 {
+		t.Fatalf("serve exit=%d", rc)
+	}
+}
+
+// finishRC 收尾并返回 serve 退出码（幂等）。
+func (x *session) finishRC(t *testing.T) int {
+	t.Helper()
+	x.finish(t)
+	return x.rc
+}
+
+func TestCancelledKillsSubprocessAndStopsProgress(t *testing.T) {
+	pidFile := filepath.Join(t.TempDir(), "pk.pid")
+	x := startSession(t, writeSlowStub(t, "5"), "PK_TEST_PIDFILE="+pidFile)
+
+	x.send(t, request(1, "initialize", `{}`))
+	x.buf.waitLine(t, "initialize 响应", 2*time.Second, func(l string) bool { return strings.Contains(l, `"id":1`) })
+
+	x.send(t, callToolReq(2, "pk_install", `{"tools":["slow"]}`, "tok-cancel"))
+	x.buf.waitLine(t, "install 首条 progress", 2*time.Second, func(l string) bool {
+		return strings.Contains(l, `"method":"notifications/progress"`)
+	})
+	// 等慢 pk 落 PID（证明子进程真的起来了）。
+	pid := waitPidFile(t, pidFile, 2*time.Second)
+
+	// 取消：不该等 sleep 5s 结束，而是立刻杀子进程并回取消错误。
+	start := time.Now()
+	x.send(t, `{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":2,"reason":"user cancelled"}}`)
+	line := x.buf.waitLine(t, "取消错误响应", 2*time.Second, func(l string) bool {
+		return strings.Contains(l, `"id":2,`) || strings.Contains(l, `"id":2}`)
+	})
+	if d := time.Since(start); d > 1500*time.Millisecond {
+		t.Fatalf("cancelled 后 %v 才收到响应（子进程没被杀？）", d)
+	}
+	var resp map[string]any
+	if err := json.Unmarshal([]byte(line), &resp); err != nil {
+		t.Fatalf("取消响应不是合法 JSON: %v (%q)", err, line)
+	}
+	errObj, ok := resp["error"].(map[string]any)
+	if !ok {
+		t.Fatalf("取消响应应为 error，得到 %q", line)
+	}
+	if code := int(errObj["code"].(float64)); code != codeRequestCancelled {
+		t.Errorf("取消错误码 = %d, want %d", code, codeRequestCancelled)
+	}
+	if runtime.GOOS != "windows" {
+		deadline := time.Now().Add(time.Second)
+		for syscall.Kill(pid, 0) == nil {
+			if time.Now().After(deadline) {
+				t.Fatalf("取消后 pk 子进程 %d 仍活着", pid)
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	}
+
+	// 取消后服务照常：后续请求不挂死。
+	x.send(t, request(3, "ping", ""))
+	x.buf.waitLine(t, "取消后 ping", 2*time.Second, func(l string) bool {
+		return strings.Contains(l, `"id":3,`) || strings.Contains(l, `"id":3}`)
+	})
+
+	rc := x.finishRC(t)
+	if rc != 0 {
+		t.Fatalf("serve exit=%d", rc)
+	}
+	// 取消后不再推该 call 的 progress：错误响应那条之后不许再出现 progress 行。
+	lines := x.buf.lines()
+	errIdx := -1
+	lastProgress := -1
+	for i, l := range lines {
+		if strings.Contains(l, `"id":2,`) || strings.Contains(l, `"id":2}`) {
+			errIdx = i
+		}
+		if strings.Contains(l, `"method":"notifications/progress"`) {
+			lastProgress = i
+		}
+	}
+	if errIdx < 0 || lastProgress > errIdx {
+		t.Fatalf("取消后仍有 progress 输出（errIdx=%d lastProgress=%d）：%v", errIdx, lastProgress, lines)
+	}
+}
+
+func waitPidFile(t *testing.T, path string, timeout time.Duration) int {
+	t.Helper()
+	deadline := time.Now().Add(timeout)
+	for {
+		if b, err := os.ReadFile(path); err == nil {
+			if s := strings.TrimSpace(string(b)); s != "" {
+				if pid, err := strconv.Atoi(s); err == nil {
+					return pid
+				}
+			}
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("慢 pk 未在 %v 内写 PID 到 %s", timeout, path)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+// 客户端没给 progressToken 时不许伪造 token 推 unsolicited progress 通知。
+func TestNoProgressWithoutProgressToken(t *testing.T) {
+	s, buf := newStubServer(t, writeStub(t))
+	if rc := s.serve(strings.NewReader(callToolReq(1, "pk_install", `{"tools":["node@22"]}`, "") + "\n")); rc != 0 {
+		t.Fatalf("serve exit=%d", rc)
+	}
+	lines := decodeLines(t, buf)
+	if len(lines) != 1 {
+		t.Fatalf("未给 progressToken 时只想收到 1 条结果，得到 %d 条: %v", len(lines), lines)
+	}
+	if _, ok := lines[0]["result"]; !ok {
+		t.Errorf("结果响应异常: %v", lines[0])
+	}
+}
+
+// 并发 tools/call + ping：单 writer 保证每行都是完整 JSON（不交错），每个 id 只回一次。
+func TestConcurrentToolCallsSingleWriter(t *testing.T) {
+	s, buf := newStubServer(t, writeStub(t))
+	var in []string
+	for i := 1; i <= 8; i++ {
+		in = append(in, callToolReq(i, "pk_install", `{"tools":["node@22"],"dry_run":true}`, "tok-"+itoa(i)))
+	}
+	in = append(in, request(100, "ping", ""), request(101, "tools/list", ""))
+	if rc := s.serve(strings.NewReader(strings.Join(in, "\n") + "\n")); rc != 0 {
+		t.Fatalf("serve exit=%d", rc)
+	}
+	lines := decodeLines(t, buf) // 行级 json.Unmarshal 失败即说明交错写
+	ids := map[int]bool{}
+	results := 0
+	for _, m := range lines {
+		if m["method"] == "notifications/progress" {
+			continue
+		}
+		id := int(m["id"].(float64))
+		if ids[id] {
+			t.Errorf("响应 id=%d 重复", id)
+		}
+		ids[id] = true
+		if id >= 1 && id <= 8 {
+			results++
+		}
+	}
+	if results != 8 || len(ids) != 10 {
+		t.Fatalf("并发调用响应不齐：results=%d ids=%d（期望 8 + 2）", results, len(ids))
 	}
 }

@@ -1,0 +1,100 @@
+name: setup-pk
+description: 装 packnest（pk）CLI，并用 actions/cache 缓存归档目录（PK_ROOT/cache/archives），命中即免重新下载
+author: packnest
+branding:
+  icon: package
+  color: purple
+
+# 与独立仓库 nekoleamo/setup-pk 的 composite action 同源，这里收进本仓供
+# `uses: nekoleamo/packnest/.github/actions/setup-pk@v<版本>` 直接引用（也可以 `./.github/actions/setup-pk`）。
+# 设计要点：
+# 1. 安装走本仓 scripts/install.sh（按 tag 取 + 内部做 sha256/签名校验），不自己拼下载逻辑；
+# 2. 缓存挂在 PK_ROOT/cache/archives（归档目录）：台账/shim/锁每次重算，缓存只装可复用的归档；
+# 3. 脚本与版本号都从 action 自己的仓库取（$GITHUB_ACTION_PATH/../../..），消费方工作区不需要有本仓代码。
+inputs:
+  version:
+    description: 要装的 CLI 版本（如 1.10.0，不带 v）；留空读仓库 scripts/latest
+    required: false
+    default: ''
+  base-url:
+    description: 产物来源基地址（布局 <base>/v<ver>/<file>）；默认 GitHub Releases，国内可换 gitee 镜像
+    required: false
+    default: 'https://github.com/nekoleamo/packnest/releases/download'
+  cache:
+    description: 是否用 actions/cache 缓存 PK_ROOT/cache/archives（true/false）
+    required: false
+    default: 'true'
+  cache-key-extra:
+    description: 追加到缓存 key 的额外片段（例如 ${{ github.run_id }} 强制走冷路径）
+    required: false
+    default: ''
+  install-dir:
+    description: pk 装到哪（默认 $RUNNER_TEMP/pk-bin，并自动加进 PATH）
+    required: false
+    default: ''
+
+outputs:
+  version:
+    description: 实际装上的 pk 版本（不带 v）
+    value: ${{ steps.install.outputs.version }}
+  cache-hit:
+    description: 本次是否命中归档缓存
+    value: ${{ steps.cache.outputs.cache-hit || 'false' }}
+
+runs:
+  using: composite
+  steps:
+    - name: 解析版本与路径
+      id: paths
+      shell: bash
+      env:
+        INPUT_VERSION: ${{ inputs.version }}
+        INPUT_DIR: ${{ inputs.install-dir }}
+      run: |
+        set -eu
+        repo="$(cd "$GITHUB_ACTION_PATH/../../.." && pwd)"
+        echo "repo=$repo" >> "$GITHUB_OUTPUT"
+        ver="${INPUT_VERSION#v}"
+        if [ -z "$ver" ]; then
+          ver=$(tr -d ' \t\r\n' < "$repo/scripts/latest" 2>/dev/null || true)
+        fi
+        [ -n "$ver" ] || { echo "::error::拿不到版本：传 version 输入，或在仓库里保留 scripts/latest"; exit 2; }
+        root="${PK_ROOT:-$RUNNER_TEMP/pk-root}"
+        bin="${INPUT_DIR:-$RUNNER_TEMP/pk-bin}"
+        {
+          echo "version=$ver"
+          echo "root=$root"
+          echo "archives=$root/cache/archives"
+          echo "bin=$bin"
+        } >> "$GITHUB_OUTPUT"
+        echo "PK_ROOT=$root" >> "$GITHUB_ENV"
+
+    # 缓存先于安装：命中时归档已在盘上，pk install 不必重新下载
+    - name: 缓存归档目录
+      id: cache
+      if: inputs.cache == 'true'
+      uses: actions/cache@v4
+      with:
+        path: ${{ steps.paths.outputs.archives }}
+        key: pk-archives-${{ runner.os }}-${{ runner.arch }}-${{ steps.paths.outputs.version }}-${{ hashFiles('pk.toml', 'pk.lock', 'package.json') }}-${{ inputs.cache-key-extra }}
+        restore-keys: |
+          pk-archives-${{ runner.os }}-${{ runner.arch }}-${{ steps.paths.outputs.version }}-
+
+    - name: 安装 pk（install.sh + 校验）
+      id: install
+      shell: bash
+      env:
+        INPUT_VERSION: ${{ steps.paths.outputs.version }}
+        BIN_DIR: ${{ steps.paths.outputs.bin }}
+        BASE_URL: ${{ inputs.base-url }}
+        REPO_DIR: ${{ steps.paths.outputs.repo }}
+      run: |
+        set -eu
+        mkdir -p "$BIN_DIR"
+        sh "$REPO_DIR/scripts/install.sh" --base "$BASE_URL" --version "$INPUT_VERSION" --dir "$BIN_DIR"
+        echo "$BIN_DIR" >> "$GITHUB_PATH"
+        # `pk --version` 带编译器/平台后缀（packnest v1.10.0 (go…, linux/amd64)），版本从 --json 取
+        "$BIN_DIR/pk" --version
+        ver=$("$BIN_DIR/pk" --version --json | sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')
+        [ -n "$ver" ] || { echo "::error::pk --version --json 没有可解析的 version"; exit 3; }
+        echo "version=${ver}" >> "$GITHUB_OUTPUT"

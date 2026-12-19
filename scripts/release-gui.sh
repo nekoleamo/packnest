@@ -15,6 +15,10 @@
 # 用一个可整体删除重建的 tag 才不会把旧产物留在同一个 release 里。
 set -eu
 DIST="${DIST:-dist}"
+# 产物可字节复现（与 CLI 侧 make release 同一口径）：归档内文件 mtime 全钉为 SOURCE_DATE，
+# tar 走 `gzip -n`（不写名/时间戳）、zip 用 -X 且按排序后的成员清单打包。同版本重跑两次
+# 必须得到同样的 5 份 sha256（只影响新生成产物；不重签也不改已发布的 gui-v1.0.1）。
+SRC_DATE="${SOURCE_DATE:-202001010000}"
 GITEE_REPO="${PK_GITEE_REPO:-null_593_5354/packnest}"
 GH_REPO="${PK_GH_REPO:-nekoleamo/packnest}"
 DRY=0
@@ -186,9 +190,18 @@ if [ "${build_gui}" = "1" ]; then
   rm -rf "$app"
   # 打包逻辑只有一处：cmd/pk-desktop/packaging/build-macos.sh（图标 / Info.plist / 签名都在里面）
   ( cd cmd/pk-desktop && sh packaging/build-macos.sh "$VER" arm64 >/dev/null )
+  # build-macos.sh 固定把 .app 写到仓库根的 dist/gui；DIST 指到别处（临时输出目录复现验证）
+  # 时把它搬过去，否则下面的 "$DIST/gui/packnest.app" 根本不存在。
+  if [ "$app" != "dist/gui/packnest.app" ]; then
+    rm -rf "$app"
+    cp -R dist/gui/packnest.app "$app" && rm -rf dist/gui/packnest.app
+  fi
   out="$DIST/gui/packnest-desktop_${VER}_darwin_arm64.app.zip"
   rm -f "$out"
-  ( cd "$DIST/gui" && zip -q -r -X "$(basename "$out")" packnest.app )
+  # -depth：先 touch 文件再 touch 目录，否则改完子项又把父目录 mtime 刷回当前时间；
+  # 按排序后的成员清单打包（zip -@），不依赖文件系统 readdir 顺序。
+  ( cd "$DIST/gui" && find packnest.app -depth -exec touch -t "$SRC_DATE" {} + \
+      && find packnest.app | LC_ALL=C sort | zip -q -X "$(basename "$out")" -@ )
   printf '  %-52s %s\n' "$(basename "$out")" "$(du -h "$out" | cut -f1)"
 
   # Windows / Linux：纯 Go，任何一台机器都能交叉编（CGO_ENABLED=0 是项目硬约束）
@@ -201,6 +214,7 @@ if [ "${build_gui}" = "1" ]; then
     ldf="-s -w"; [ "$os" = windows ] && ldf="-s -w -H windowsgui"
     ( cd cmd/pk-desktop && CGO_ENABLED=0 GOOS=$os GOARCH=$arch \
         go build -trimpath -buildvcs=false -ldflags "$ldf" -o "../../$tmp$ext" . ) || { echo "构建 $os/$arch 失败" >&2; exit 5; }
+    touch -t "$SRC_DATE" "$tmp$ext"
     if [ "$os" = windows ]; then
       out="$DIST/gui/packnest-desktop_${VER}_${os}_${arch}.zip"
       rm -f "$out"
@@ -208,7 +222,8 @@ if [ "${build_gui}" = "1" ]; then
     else
       out="$DIST/gui/packnest-desktop_${VER}_${os}_${arch}.tar.gz"
       rm -f "$out"
-      tar -czf "$out" -C "$DIST/gui" pk-desktop
+      # gzip -n：不把名字与当前时间写进 gzip 头（tar -czf 会写，重跑一次 hash 就变）
+      tar -cf - -C "$DIST/gui" pk-desktop | gzip -n > "$out"
     fi
     rm -f "$tmp$ext"
     printf '  %-52s %s\n' "$(basename "$out")" "$(du -h "$out" | cut -f1)"

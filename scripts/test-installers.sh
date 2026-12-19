@@ -275,7 +275,12 @@ if [ "$WANT_SH" = "1" ]; then
   expect_in "正常安装：验签通过" "$WORK/sh.normal.log" "sshsig OK"
   expect_in "正常安装：哈希通过" "$WORK/sh.normal.log" "sha256 OK"
   if [ -x "$WORK/bin-sh-normal/pk" ]; then ok "正常安装：产物落到 --dir"; else bad "正常安装：--dir 里没有 pk"; fi
-  if [ -x "$WORK/bin-sh-normal/pk-mcp" ]; then ok "正常安装：pk-mcp 一并落地"; else bad "正常安装：--dir 里没有 pk-mcp"; fi
+  # 不只是看文件存在：真跑一下安装后的 pk-mcp，输出不对（错位/坏文件/不可执行）都要红。
+  if [ -x "$WORK/bin-sh-normal/pk-mcp" ] && [ "$("$WORK/bin-sh-normal/pk-mcp" 2>&1 || true)" = "pk-mcp $VERSION" ]; then
+    ok "正常安装：pk-mcp 一并落地且可执行（输出 pk-mcp ${VERSION}）"
+  else
+    bad "正常安装：--dir 里没有可执行的 pk-mcp（或输出不对）"
+  fi
 
   restore
   tamper_artifact
@@ -422,7 +427,13 @@ if [ "$WANT_PS1" = "1" ]; then
     say "  · 跳过验签断言：本机没有 ssh-keygen（Windows 可选功能）"
   fi
   if [ -f "$WORK/bin-ps-normal/pk.exe" ]; then ok "正常安装：产物落到 -Dir"; else bad "正常安装：-Dir 里没有 pk.exe"; fi
-  if [ -f "$WORK/bin-ps-normal/pk-mcp.exe" ]; then ok "正常安装：pk-mcp.exe 一并落地"; else bad "正常安装：-Dir 里没有 pk-mcp.exe"; fi
+  # 夹具的 pk-mcp.exe 是内容带版本标记的假二进制（非 Windows 不能执行）：
+  # 至少断言非空且内容是本版的那个，空文件/错文件/拿错归档都要红。
+  if [ -s "$WORK/bin-ps-normal/pk-mcp.exe" ] && grep -q "pk-mcp.exe $VERSION" "$WORK/bin-ps-normal/pk-mcp.exe"; then
+    ok "正常安装：pk-mcp.exe 一并落地且内容为本版"
+  else
+    bad "正常安装：-Dir 里没有 pk-mcp.exe 或内容不是本版"
+  fi
   if [ "$ON_WINDOWS" = "1" ]; then expect_exit "正常安装" 0 "$c"; fi
 
   restore

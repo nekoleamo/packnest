@@ -1,7 +1,14 @@
 #!/bin/sh
-# pk-mcp 协议冒烟（全程零人工、离线）：printf 管道喂 initialize → notifications/initialized →
-# tools/list → tools/call(pk_list)，用 jq 断言响应 shape、serverInfo 版本、10 个 tool、结果结构。
-# 用法：bash scripts/mcp-smoke.sh（或 make 里单独跑）
+# pk-mcp 协议冒烟（全自动、离线）：printf 管道喂 initialize → notifications/initialized →
+# tools/list → tools/call(pk_list)，用 jq 断言：协议版本回显、serverInfo.version **精确等于**
+# 期望版本、10 个 tool 名称集合与 inputSchema、结果结构与 exit 0。
+#
+# 被测二进制优先级（先真产物，后开发现编）：
+#   1. 显式 PK_MCP_BIN + PK_BIN（CI 解包发布产物后直接喂进来）
+#   2. dist/v<ver>/packnest_<ver>_<os>_<arch>.{tar.gz,zip}（本机刚 make release 的官方归档）
+#   3. 源码现编（带 -X main.Version 对齐期望版本；归档漏打/打坏只有 1、2 测得到）
+# 期望版本：PK_VERSION > scripts/latest（发版真源）。
+# 用法：sh scripts/mcp-smoke.sh（或 make 里单独跑）
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -13,10 +20,35 @@ fi
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/pk-mcp-smoke.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT HUP INT TERM
 
-# 临时构建 pk-mcp 与 pk（用临时 PK_ROOT/PK_CACHE，绝不碰 ~/.packnest 或外网）
-go build -o "$tmp/pk-mcp" ./cmd/pk-mcp
-go build -o "$tmp/pk" ./cmd/pk
-export PK_BIN="$tmp/pk" PK_ROOT="$tmp/root" PK_CACHE="$tmp/cache" PK_LANG=zh
+VER="${PK_VERSION:-$(tr -d ' \t\r\n' < scripts/latest)}"
+[ -n "$VER" ] || { echo "mcp-smoke: 拿不到期望版本（scripts/latest 为空）" >&2; exit 2; }
+
+os=$(uname -s | tr 'A-Z' 'a-z')
+case "$(uname -m)" in
+	x86_64|amd64) arch=amd64 ;;
+	arm64|aarch64) arch=arm64 ;;
+	*) echo "mcp-smoke: 不认识的架构 $(uname -m)" >&2; exit 2 ;;
+esac
+
+src=source
+if [ -n "${PK_MCP_BIN:-}" ] && [ -n "${PK_BIN:-}" ]; then
+	mcp="$PK_MCP_BIN"; pk="$PK_BIN"; src=env
+elif [ -f "dist/v${VER}/packnest_${VER}_${os}_${arch}.tar.gz" ] || [ -f "dist/v${VER}/packnest_${VER}_${os}_${arch}.zip" ]; then
+	mkdir -p "$tmp/bin"
+	if [ -f "dist/v${VER}/packnest_${VER}_${os}_${arch}.tar.gz" ]; then
+		tar -xzf "dist/v${VER}/packnest_${VER}_${os}_${arch}.tar.gz" -C "$tmp/bin"
+	else
+		unzip -q "dist/v${VER}/packnest_${VER}_${os}_${arch}.zip" -d "$tmp/bin"
+	fi
+	mcp="$tmp/bin/pk-mcp"; pk="$tmp/bin/packnest"
+	[ -x "$mcp" ] || { echo "mcp-smoke: 发布归档里没有可执行的 pk-mcp（打包漏文件？）" >&2; exit 4; }
+	src=archive
+else
+	go build -trimpath -buildvcs=false -ldflags "-s -w -X main.Version=$VER" -o "$tmp/pk-mcp" ./cmd/pk-mcp
+	go build -trimpath -buildvcs=false -ldflags "-s -w -X main.Version=$VER" -o "$tmp/pk" ./cmd/pk
+	mcp="$tmp/pk-mcp"; pk="$tmp/pk"
+fi
+export PK_BIN="$pk" PK_ROOT="$tmp/root" PK_CACHE="$tmp/cache" PK_LANG=zh
 
 out="$tmp/out.jsonl"
 printf '%s\n' \
@@ -24,19 +56,22 @@ printf '%s\n' \
 	'{"jsonrpc":"2.0","method":"notifications/initialized"}' \
 	'{"jsonrpc":"2.0","id":2,"method":"tools/list"}' \
 	'{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"pk_list","arguments":{}}}' \
-	| "$tmp/pk-mcp" > "$out"
+	| "$mcp" > "$out"
 
-# 1) initialize：协议版本回显 + serverInfo 名与语义化版本
-jq -e 'select(.id==1)
+# 1) initialize：协议版本回显 + serverInfo 名 + version 精确等于期望版本（漂移/旧二进制必红）
+if ! jq -e --arg v "$VER" 'select(.id==1)
 	| .result.protocolVersion=="2025-06-18"
 	and .result.serverInfo.name=="pk-mcp"
-	and (.result.serverInfo.version | test("^[0-9]+\\.[0-9]+\\.[0-9]+"))' "$out" >/dev/null
+	and .result.serverInfo.version==$v' "$out" >/dev/null; then
+	got=$(jq -r 'select(.id==1) | "\(.result.serverInfo.name // "?") \(.result.serverInfo.version // "?")"' "$out" 2>/dev/null || echo "无响应")
+	echo "mcp-smoke: initialize 断言失败（期望版本 ${VER}，实际 ${got}）" >&2
+	exit 3
+fi
 
-# 2) tools/list：10 个 tool 且首尾齐全
+# 2) tools/list：10 个 tool 名称集合完全一致（排序后逐名比对）+ 每个都有 object inputSchema
 jq -e 'select(.id==2)
-	| (.result.tools | length) == 10
-	and ([.result.tools[].name] | index("pk_install") != null)
-	and ([.result.tools[].name] | index("pk_upgrade") != null)' "$out" >/dev/null
+	| ([.result.tools[].name] | sort) == ["pk_doctor","pk_env","pk_gc","pk_install","pk_list","pk_mirror","pk_uninstall","pk_upgrade","pk_use","pk_which"]
+	and ([.result.tools[] | select(.inputSchema.type != "object")] | length) == 0' "$out" >/dev/null
 
 # 3) tools/call pk_list：非错误、退出码 0、data.schema==1、文本内容存在
 jq -e 'select(.id==3)
@@ -46,4 +81,4 @@ jq -e 'select(.id==3)
 	and (.result.content[0].type == "text")
 	and ((.result.content[0].text | fromjson | .schema) == 1)' "$out" >/dev/null
 
-echo "pk-mcp smoke OK（initialize / tools/list=10 / tools/call pk_list）"
+echo "pk-mcp smoke OK（initialize v${VER} / tools/list=10 名称集合 / tools/call pk_list；二进制来源：${src}）"
