@@ -34,7 +34,7 @@
 ```bash
 cd ~/Documents/Working/packnest
 
-make check                              # ① 8 项门禁（含 make loc 行数红线）
+make check                              # ① 14 项门禁（含 make loc 行数红线）
 make release                            # ② 6 平台产物 + checksums.txt → dist/v<ver>/
 sh scripts/release-gitee.sh             # ③ 上传 gitee release（凭据只在本机）
 make github-release                     # ③b 同步 GitHub Releases（海外主源，gh 自带凭据）
@@ -47,7 +47,7 @@ make gui-test                           # 先跑 GUI 契约测试（用真 bin/p
 PK_SIGNING_KEY=~/.packnest-signing/pk-release-2026 sh scripts/release-gui.sh
 #    版本号取自 cmd/pk-desktop/main.go 的 guiVersion（--version 只在与之**完全相同**时才接受，
 #    不一致或取不到就 exit 2，且发生在构建/写 scripts/latest-gui **之前**）
-#    0.12 起纯 Go 原生界面：mac/win/linux **四份产物都在本机交叉编译**（不再需要 CI 的 --from-dir）
+#    0.12 起纯 Go 原生界面：mac/win/linux **五份产物都在本机构建**（mac .app.zip + win/linux 各 2 份，不再需要 CI 的 --from-dir）
 #    重发同一个 tag 必须加 --republish（详见「五点六」）
 #    旧做法（仅存档）：gh run download <run-id> -n gui-all -D /tmp/gui && \
 #                      sh scripts/release-gui.sh --from-dir /tmp/gui
@@ -109,7 +109,7 @@ make verify-release                                     # 远端有 .sig 就一�
 - `sbom.cdx.json` 是 CycloneDX 1.5（`go list -m all` 的全部模块 + purl），`trivy sbom` 等工具可直接解析。
 - GUI 产物走同一个签名函数（`scripts/lib/sign.sh`），自己一份 `checksums.txt` + `.sig`；
   签名统一在**本机**做，CI 只产二进制、不碰私钥。
-- 公钥要同时写进**六处**（`make keys-sync` 门禁逐处核对，清单以 `tools/keys-sync.sh` 为准）：
+- 公钥要同时写进**六处**（`make keys` 门禁逐处核对，清单以 `tools/keys-sync.sh` 为准）：
   `internal/verify/keys/allowed_signers`、`scripts/install.sh` 的 `ALLOWED_SIGNERS`、
   `scripts/install.ps1` 的 `$AllowedSigners`、`scripts/install-gui.sh` 的 `ALLOWED_SIGNERS`、
   `scripts/install-gui.ps1` 的 `$AllowedSigners`、`cmd/pk-desktop/internal/update/allowed_signers`（GUI 自更新器）。
@@ -201,8 +201,8 @@ sh cmd/pk-desktop/packaging/build-macos.sh 0.10.2 arm64
 
 ### Windows / Linux
 
-**0.12 起这部分不再依赖 CI**：界面是纯 Go 原生 UI（无 cgo、无 webview），mac/win/linux 四份产物
-都在本机交叉编译（`release-gui.sh` 里的构建段，等价于 `make gui-cross`）。
+**0.12 起这部分不再依赖 CI**：界面是纯 Go 原生 UI（无 cgo、无 webview），mac/win/linux 五份产物
+都在本机构建（mac `.app.zip` + win/linux 各 2 份；`release-gui.sh` 里的构建段，等价于 `make gui-cross`）。
 `.github/workflows/gui-build.yml` 退化成**一个 macOS job 的冗余校验**（单 job 交叉编四份 + mac 打 `.app.zip`），
 需要时仍可 `gh run download -n gui-all` 再用 `--from-dir` 上传。
 
@@ -327,7 +327,7 @@ gh api -X POST repos/nekoleamo/packnest/environments/github-pages/deployment-bra
 ## 八、发布前自检清单
 
 ```bash
-make check                        # 8 项门禁（含行数红线）
+make check                        # 14 项门禁（含 loc/lang/keys/codes/sync）
 make release && ls dist/v*/       # 6 产物 + checksums.txt
 make verify-release               # 线上 vs 本地清单（发布后必跑）
 sh scripts/release-taps.sh --dry-run   # 只打印将要推送的清单文件

@@ -1,15 +1,19 @@
 package install
 
 import (
+	"bytes"
 	"context"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/packnest/packnest/internal/provider"
+	"github.com/packnest/packnest/internal/testkit"
 )
 
 // 多工具索引预取：`pk install a b c` / `pk upgrade` 之前先把索引并发拉回来，
@@ -58,7 +62,201 @@ func TestPrefetchIndexesParallel(t *testing.T) {
 	if elapsed > 200*time.Millisecond {
 		t.Fatalf("两个索引应并行拉取，实际耗时 %s", elapsed)
 	}
-	if got := atomic.LoadInt32(&peak); got < 2 {
-		t.Fatalf("最大并发应 ≥2，实际 %d", got)
+	if got := atomic.LoadInt32(&peak); got < 2 || got > prefetchWorkers {
+		t.Fatalf("最大并发应在 [2,%d]，实际 %d", prefetchWorkers, got)
 	}
+}
+
+// 索引预取上限：工具数远大于 worker 数时并发必须封顶在 prefetchWorkers（不能按工具数无界起 goroutine）。
+func TestPrefetchIndexesBoundedConcurrency(t *testing.T) {
+	var inflight, peak int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		n := atomic.AddInt32(&inflight, 1)
+		for {
+			p := atomic.LoadInt32(&peak)
+			if n <= p || atomic.CompareAndSwapInt32(&peak, p, n) {
+				break
+			}
+		}
+		time.Sleep(60 * time.Millisecond)
+		atomic.AddInt32(&inflight, -1)
+		_, _ = io.WriteString(w, `[{"version":"1.0.0"}]`)
+	}))
+	defer srv.Close()
+
+	const n = 10
+	provs := map[string]*provider.Provider{}
+	names := make([]string, 0, n)
+	for k := 0; k < n; k++ {
+		id := fmt.Sprintf("tool%02d", k)
+		names = append(names, id)
+		provs[id] = &provider.Provider{ID: id, Index: provider.IndexBlock{Kind: provider.IndexJSON, URLs: map[string]string{"cn": srv.URL}}}
+	}
+	inst := newInstaller(t, nil, func(o *Options) {
+		o.Profile = "cn"
+		o.LookupProvider = func(id string) (*provider.Provider, error) { return provs[id], nil }
+	})
+	ctx := context.Background()
+	inst.PrefetchIndexes(ctx, names)
+	for _, id := range names {
+		if _, err := inst.loadOrTakeIndex(ctx, provs[id]); err != nil {
+			t.Fatalf("%s: %v", id, err)
+		}
+	}
+	if got := atomic.LoadInt32(&peak); got < 2 || got > prefetchWorkers {
+		t.Fatalf("预取并发应在 [2,%d]，实际 %d", prefetchWorkers, got)
+	}
+}
+
+// countingMirror 起一个假镜像：用同一份文件表，对 match 命中的请求统计并发峰值并加延迟
+// （自己起 NewServer 而不是事后改 Handler，避免与已启动服务器竞争）。
+func countingMirror(t *testing.T, files map[string][]byte, match func(string) bool, delay time.Duration) (*httptest.Server, *int32) {
+	t.Helper()
+	var cur, peak int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if match(r.URL.Path) {
+			n := atomic.AddInt32(&cur, 1)
+			for {
+				old := atomic.LoadInt32(&peak)
+				if n <= old || atomic.CompareAndSwapInt32(&peak, old, n) {
+					break
+				}
+			}
+			time.Sleep(delay)
+			defer atomic.AddInt32(&cur, -1)
+		}
+		body, ok := files[r.URL.Path]
+		if !ok {
+			body, ok = files[strings.TrimPrefix(r.URL.Path, "/")]
+		}
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		http.ServeContent(w, r, r.URL.Path, time.Unix(1700000000, 0), bytes.NewReader(body))
+	}))
+	t.Cleanup(srv.Close)
+	return srv, &peak
+}
+
+// 产物预取上限：PrefetchArtifacts 固定 3 个 worker，目标数再多也不超过 3 路并发下载。
+func TestPrefetchArtifactsBoundedConcurrency(t *testing.T) {
+	specs := make([]testkit.NodeSpec, 0, 8)
+	targets := make([]Target, 0, 8)
+	for k := 0; k < 8; k++ {
+		v := fmt.Sprintf("22.9%d.0", k)
+		specs = append(specs, testkit.NodeSpec{Version: v, NPMVersion: "11.20.0"})
+		targets = append(targets, Target{Tool: "node", Spec: v})
+	}
+	fm := testkit.NewFakeNode(t, testkit.FakeNodeOptions{Versions: specs, NPM: npmMatrix()})
+	srv, peak := countingMirror(t, fm.Files, func(p string) bool { return strings.HasSuffix(p, ".tar.gz") }, 60*time.Millisecond)
+	p, err := provider.Parse([]byte(testkit.NodeProviderTOML(srv.URL)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	inst := newInstaller(t, fm, func(o *Options) {
+		o.LookupProvider = func(id string) (*provider.Provider, error) { return p, nil }
+	})
+	inst.PrefetchArtifacts(context.Background(), targets)
+	if got := atomic.LoadInt32(peak); got < 2 || got > 3 {
+		t.Fatalf("产物预取并发应在 [2,3]，实际 %d", got)
+	}
+	if left := tmpLeftovers(t, inst); len(left) != 0 {
+		t.Fatalf("不该残留 .tmp 目录: %v", left)
+	}
+}
+
+// 并行安装（InstallMany / --atomic）的 worker 池上限：8 个同层目标时并发下载不超过 3 路。
+func TestInstallParallelWorkerPoolBounded(t *testing.T) {
+	for _, atomicMode := range []bool{false, true} {
+		t.Run(fmt.Sprintf("atomic=%v", atomicMode), func(t *testing.T) {
+			const n = 8
+			files := map[string][]byte{}
+			ids := make([]string, 0, n)
+			for k := 0; k < n; k++ {
+				id := fmt.Sprintf("tool%d", k)
+				ids = append(ids, id)
+				files["/"+id+"/index.json"] = []byte(`[{"version":"v1.0.0","lts":false,"date":"2026-10-01"}]`)
+				name := id + "-darwin-arm64.tar.gz"
+				ark := testkit.MakeTarGz(map[string]string{"v1.0.0/bin/" + id: "#!/bin/sh\necho 1.0.0\n"})
+				files["/"+id+"/v1.0.0/"+name] = ark
+				files["/"+id+"/v1.0.0/SHASUMS256.txt"] = testkit.SumsFile(map[string][]byte{name: ark})
+			}
+			srv, peak := countingMirror(t, files, func(p string) bool { return strings.HasSuffix(p, ".tar.gz") }, 60*time.Millisecond)
+			provs := map[string]*provider.Provider{}
+			targets := make([]Target, 0, n)
+			for _, id := range ids {
+				provs[id] = parseSyntheticProvider(t, srv.URL, id)
+				targets = append(targets, Target{Tool: id, Spec: "1.0.0"})
+			}
+			inst := newInstaller(t, nil, func(o *Options) {
+				o.Atomic = atomicMode
+				o.LookupProvider = func(id string) (*provider.Provider, error) {
+					p, ok := provs[id]
+					if !ok {
+						return nil, fmt.Errorf("未知工具 %s", id)
+					}
+					return p, nil
+				}
+			})
+			out := inst.InstallMany(context.Background(), targets)
+			if err := inst.Finalize(); err != nil {
+				t.Fatal(err)
+			}
+			for _, oc := range out {
+				if oc.Err != nil {
+					t.Fatalf("%s 失败: %v", oc.Tool, oc.Err)
+				}
+			}
+			if got := atomic.LoadInt32(peak); got < 2 || got > 3 {
+				t.Fatalf("并行安装并发应在 [2,3]，实际 %d", got)
+			}
+		})
+	}
+}
+
+// parseSyntheticProvider 造一个 JSON 索引 + tar.gz 产物 + gnu-sums 校验和的合成工具清单（每工具唯一 id/bin）。
+func parseSyntheticProvider(t *testing.T, base, id string) *provider.Provider {
+	t.Helper()
+	toml := fmt.Sprintf(`id = %[1]q
+display = "Synthetic"
+kind = "binary"
+
+[index]
+kind = "json"
+[index.urls]
+default = "%[2]s/%[1]s/index.json"
+cn = "%[2]s/%[1]s/index.json"
+
+[artifact]
+[artifact.urls]
+default = "%[2]s/%[1]s/v{version}/%[1]s-{platform}.{ext}"
+cn = "%[2]s/%[1]s/v{version}/%[1]s-{platform}.{ext}"
+[artifact.ext]
+darwin = "tar.gz"
+linux = "tar.gz"
+windows = "zip"
+[artifact.platform]
+darwin-arm64 = "darwin-arm64"
+darwin-amd64 = "darwin-x64"
+linux-amd64 = "linux-x64"
+linux-arm64 = "linux-arm64"
+windows-amd64 = "win-x64"
+
+[checksum]
+format = "gnu-sums"
+mode = "tofu-then-verify"
+[checksum.urls]
+default = "%[2]s/%[1]s/v{version}/SHASUMS256.txt"
+cn = "%[2]s/%[1]s/v{version}/SHASUMS256.txt"
+
+[layout]
+strip = 1
+bins = ["%[1]s"]
+`, id, base)
+	p, err := provider.Parse([]byte(toml))
+	if err != nil {
+		t.Fatalf("合成清单非法: %v", err)
+	}
+	return p
 }

@@ -955,9 +955,18 @@ func setShasumFor(t *testing.T, reg, version, shasum string) string {
 	if err := json.Unmarshal([]byte(reg), &doc); err != nil {
 		t.Fatalf("registry JSON 解析失败: %v", err)
 	}
-	versions := doc["versions"].(map[string]any)
-	rec := versions[version].(map[string]any)
-	dist := rec["dist"].(map[string]any)
+	versions, ok := doc["versions"].(map[string]any)
+	if !ok {
+		t.Fatalf("registry 缺 versions 对象: %v", doc)
+	}
+	rec, ok := versions[version].(map[string]any)
+	if !ok {
+		t.Fatalf("registry 缺 %s 记录: %v", version, versions)
+	}
+	dist, ok := rec["dist"].(map[string]any)
+	if !ok {
+		t.Fatalf("%s 缺 dist 对象: %v", version, rec)
+	}
 	dist["shasum"] = shasum
 	out, err := json.Marshal(doc)
 	if err != nil {

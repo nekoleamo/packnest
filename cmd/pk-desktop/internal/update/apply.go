@@ -102,24 +102,23 @@ func ApplyGUI(ctx context.Context, opt ApplyOptions) (string, error) {
 	return opt.Current, nil
 }
 
-// findSshKeygen 只从系统固定位置取 ssh-keygen（PATH 只当“装了 OpenSSH”的门槛，不拿它解析出的路径执行）。
+// sshKeygenPaths 返回 ssh-keygen 的固定系统候选（测试可整体替换；不经 PATH 查，防同名 exe 劫持）。
+var sshKeygenPaths = func() []string {
+	out := []string{`C:\Windows\System32\OpenSSH\ssh-keygen.exe`, "/usr/bin/ssh-keygen", "/usr/local/bin/ssh-keygen", "/opt/homebrew/bin/ssh-keygen"}
+	if r := os.Getenv("SystemRoot"); r != "" && filepath.IsAbs(r) {
+		out = append([]string{filepath.Join(r, "System32", "OpenSSH", "ssh-keygen.exe")}, out...)
+	}
+	return out
+}
+
+// findSshKeygen 只从系统固定位置取 ssh-keygen（不依赖 PATH 是否命中；没有就拒绝自更新。
 func findSshKeygen() (string, error) {
-	onPath, err := exec.LookPath("ssh-keygen")
-	root := os.Getenv("SystemRoot")
-	fixed := []string{filepath.Join(root, "System32", "OpenSSH", "ssh-keygen.exe"), `C:\Windows\System32\OpenSSH\ssh-keygen.exe`, "/usr/bin/ssh-keygen", "/usr/local/bin/ssh-keygen"}
-	for _, p := range fixed {
-		if st, serr := os.Stat(p); err == nil && serr == nil && !st.IsDir() {
+	for _, p := range sshKeygenPaths() {
+		if st, err := os.Stat(p); err == nil && !st.IsDir() {
 			return p, nil
 		}
 	}
-	sys := strings.ToLower(filepath.Join(root, "System32") + string(os.PathSeparator))
-	inSys := strings.HasPrefix(onPath, "/usr/") || strings.HasPrefix(onPath, "/bin/") || strings.HasPrefix(onPath, "/opt/homebrew/bin/") ||
-		(root != "" && strings.HasPrefix(strings.ToLower(filepath.Clean(onPath)), sys))
-	if err == nil && inSys {
-		return onPath, nil // PATH 命中的只有在系统目录里才准回退使用
-	}
-	return "", errors.New(msg.T("没找到 ssh-keygen（Windows 需安装 OpenSSH 客户端功能）；请改用 scripts/install-gui.sh / install-gui.ps1 升级",
-		"ssh-keygen not found (on Windows install the OpenSSH Client feature); upgrade with scripts/install-gui.sh / install-gui.ps1 instead"))
+	return "", errors.New(msg.T("没找到 ssh-keygen（Windows 需安装 OpenSSH 客户端功能）；请改用 scripts/install-gui.sh / install-gui.ps1 升级", "ssh-keygen not found (on Windows install the OpenSSH Client feature); upgrade with scripts/install-gui.sh / install-gui.ps1 instead"))
 }
 
 // sshKeygenVerify 用 ssh-keygen 验清单签名（与 install-gui.sh 同源公钥）；找不到 ssh-keygen 就拒绝自更新。

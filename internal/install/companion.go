@@ -259,9 +259,15 @@ func readNpmVersion(pkgPath string) string {
 type indexCache struct {
 	mu      sync.Mutex
 	futures map[string]*indexFuture
+	sem     chan struct{} // 限并发拉索引用（一次升级几十个工具不把连接/句柄打爆）
 }
 
-func newIndexCache() *indexCache { return &indexCache{futures: map[string]*indexFuture{}} }
+func newIndexCache() *indexCache {
+	return &indexCache{futures: map[string]*indexFuture{}, sem: make(chan struct{}, prefetchWorkers)}
+}
+
+// prefetchWorkers 是索引后台预取的并发上限（升级/多工具预取不按工具数无界起 goroutine）。
+const prefetchWorkers = 3
 
 // indexFuture 是一次后台索引加载的结果槽。
 type indexFuture struct {
@@ -311,6 +317,12 @@ func (i *Installer) startPrefetch(ctx context.Context, p *provider.Provider) *in
 		if i.pfWG != nil {
 			defer i.pfWG.Done()
 		}
+		select {
+		case i.pf.sem <- struct{}{}:
+		case <-ctx.Done():
+			return
+		}
+		defer func() { <-i.pf.sem }()
 		if idx, err := i.loadIndex(ctx, p); err == nil {
 			f.idx = idx
 		}

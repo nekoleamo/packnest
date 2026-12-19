@@ -115,7 +115,7 @@ its `engines.node` becomes the node range:
 
 ```bash
 $ pk install                      # engines.node: "^20.17 || >=22.9"
-按 package.json 的 engines.node 装 node：^20.17 || >=22.9
+installing node per package.json engines.node: ^20.17 || >=22.9
 ```
 
 Precedence: command-line args > `pk.toml` `[tools]` > `package.json` `engines.node` (node only, read-only).
@@ -426,5 +426,7 @@ Chinese is the default. `--lang=en` (or `export PK_LANG=en`) switches the CLI ou
 (a `C`/`en_US` CI locale should not silently change log language).
 
 `--json` structure never depends on the language: `code`, `ev` and exit codes are the contract;
-`msg`/`message` strings may stay Chinese. Error messages coming from `internal/*` are Chinese only
-(English coverage stops at the CLI layer).
+`msg`/`message` text follows the language where possible, but machine checks always read
+`code`/`ev`/exit code. Since 1.8 `internal/*` emits no human text at all: only stable codes + args,
+with all wording in `cmd/pk/present` tables (zh/en), so `--lang en` also gets English errors from
+internal packages.

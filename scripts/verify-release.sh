@@ -14,6 +14,13 @@ set -eu
 cd "$(dirname "$0")/.."
 
 DIST="${DIST:-dist}"
+# 系统工具只从固定目录取（不经 PATH 查，防同名命令劫持）；找不到返回 1。
+sysbin() {
+  for d in /usr/bin /bin /usr/local/bin /opt/homebrew/bin /sbin /c/Windows/System32/OpenSSH; do
+    [ -x "$d/$1" ] && { printf '%s\n' "$d/$1"; return 0; }
+  done
+  return 1
+}
 GITEE_REPO="${PK_GITEE_REPO:-null_593_5354/packnest}"
 SIGNERS="${PK_SIGNERS_FILE:-internal/verify/keys/allowed_signers}"
 GUI=0
@@ -74,13 +81,13 @@ fi
 # 发布签名：fail-closed —— 缺 .sig、或前提（ssh-keygen / 内置公钥）不满足，一律算核对不通过。
 # （旧版的“跳过 / 兼容期正常”已经删掉：发布核对的意义就是发现缺签与降级。）
 if curl -fsSL --max-time 60 -o "$tmp/checksums.txt.sig" "$BASE/checksums.txt.sig" 2>/dev/null; then
-  if ! command -v ssh-keygen >/dev/null 2>&1; then
-    echo "  签名：无法校验（本机没有 ssh-keygen，装 OpenSSH 客户端后重跑）" >&2
+  if ! SSHKEY=$(sysbin ssh-keygen); then
+    echo "  签名：无法校验（固定系统位置找不到 ssh-keygen，装 OpenSSH 客户端后重跑）" >&2
     fail=1
   elif ! grep -q 'ssh-ed25519' "$SIGNERS" 2>/dev/null; then
     echo "  签名：无法校验（${SIGNERS} 里没有内置公钥）" >&2
     fail=1
-  elif ssh-keygen -Y verify -f "$SIGNERS" -I release@packnest.dev -n pk-release \
+  elif "$SSHKEY" -Y verify -f "$SIGNERS" -I release@packnest.dev -n pk-release \
        -s "$tmp/checksums.txt.sig" < "$SUMS" >/dev/null 2>&1; then
     echo "  签名：OK（sshsig / pk-release）"
   else
@@ -98,8 +105,8 @@ while read -r want file; do
   if ! curl -fsSL --max-time 300 -o "$tmp/$file" "$BASE/$file"; then
     echo "下载失败"; fail=1; continue
   fi
-  got=$(shasum -a 256 "$tmp/$file" 2>/dev/null | cut -d' ' -f1)
-  [ -n "$got" ] || got=$(sha256sum "$tmp/$file" | cut -d' ' -f1)
+  if c=$(sysbin shasum); then got=$("$c" -a 256 "$tmp/$file" 2>/dev/null | cut -d' ' -f1)
+  else got=$("$(sysbin sha256sum)" "$tmp/$file" | cut -d' ' -f1); fi
   if [ "$got" = "$want" ]; then
     echo "OK"
   else

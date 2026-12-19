@@ -164,11 +164,16 @@ func (a *app) envWindowsPath(pathSegs []string, unset bool) {
 		changed, before, after, perr = env.AddUserPath(pathSegs)
 	}
 	if perr == nil && changed {
-		// 兜底：改用户 PATH 前留一份旧值，出问题能照着抄回去
+		// 兜底：改用户 PATH 前留一份旧值，出问题能照着抄回去；备份没写成要如实告警，不能谎称已备份。
 		bak := filepath.Join(a.paths.State(), "user-path.bak.txt")
-		_ = os.MkdirAll(filepath.Dir(bak), 0o755)
-		_ = os.WriteFile(bak, []byte(before+"\n"), 0o644)
-		if !a.json {
+		berr := os.MkdirAll(filepath.Dir(bak), 0o755)
+		if berr == nil {
+			berr = os.WriteFile(bak, []byte(before+"\n"), 0o644)
+		}
+		if berr != nil {
+			fmt.Fprintf(a.errOut, tr("pk: 警告：旧 Path 备份失败（%v）；改动已生效，但无法自动回滚到旧值\n",
+				"pk: warning: failed to back up the old Path (%v); the change is applied but cannot be rolled back automatically\n"), berr)
+		} else if !a.json {
 			fmt.Fprintf(a.out, tr("旧 Path 已备份到 %s\n", "old Path backed up to %s\n"), bak)
 		}
 	}

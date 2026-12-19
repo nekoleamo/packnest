@@ -2,6 +2,7 @@ package mirror
 
 import (
 	"context"
+	"fmt"
 	"github.com/packnest/packnest/internal/coded"
 	"net/http"
 	"net/http/httptest"
@@ -237,6 +238,34 @@ func TestProbeAllParallelPersists(t *testing.T) {
 	cache := p.Load()
 	if len(cache.Results) != 3 {
 		t.Fatalf("探测结果应落盘: %+v", cache)
+	}
+}
+
+// Probe 并发上限：候选数远大于 probeWorkers 时并发封顶（不按 URL 数无界起 goroutine）。
+func TestProbeBoundedConcurrency(t *testing.T) {
+	var cur, peak int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		n := atomic.AddInt32(&cur, 1)
+		for {
+			p := atomic.LoadInt32(&peak)
+			if n <= p || atomic.CompareAndSwapInt32(&peak, p, n) {
+				break
+			}
+		}
+		time.Sleep(40 * time.Millisecond)
+		atomic.AddInt32(&cur, -1)
+	}))
+	defer srv.Close()
+	urls := make([]string, 0, 4*probeWorkers)
+	for i := 0; i < 4*probeWorkers; i++ {
+		urls = append(urls, fmt.Sprintf("%s/%d", srv.URL, i))
+	}
+	p := &Prober{Client: fetch.New(), Path: filepath.Join(t.TempDir(), "probe.json")}
+	if got := p.Probe(context.Background(), urls); len(got) != len(urls) {
+		t.Fatalf("应探测全部 %d 个源，得到 %d", len(urls), len(got))
+	}
+	if n := atomic.LoadInt32(&peak); n < 2 || n > probeWorkers {
+		t.Fatalf("Probe 并发应在 [2,%d]，实际 %d", probeWorkers, n)
 	}
 }
 

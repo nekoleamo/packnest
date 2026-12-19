@@ -30,17 +30,26 @@ case "$(uname -m)" in
 	*) echo "mcp-smoke: 不认识的架构 $(uname -m)" >&2; exit 2 ;;
 esac
 
-sha256_of() {
-	if command -v shasum >/dev/null 2>&1; then shasum -a 256 "$1" | cut -d' ' -f1
-	else sha256sum "$1" | cut -d' ' -f1; fi
+# 系统工具只从固定目录取（不经 PATH 查，防同名命令劫持）；找不到返回 1。
+sysbin() {
+	for d in /usr/bin /bin /usr/local/bin /opt/homebrew/bin /sbin /c/Windows/System32/OpenSSH; do
+		[ -x "$d/$1" ] && { printf '%s\n' "$d/$1"; return 0; }
+	done
+	return 1
 }
+sha256_of() {
+	if c=$(sysbin shasum); then "$c" -a 256 "$1" | cut -d' ' -f1
+	elif c=$(sysbin sha256sum); then "$c" "$1" | cut -d' ' -f1
+	else echo "mcp-smoke: 找不到系统 sha256 工具（/usr/bin/shasum 或 /usr/bin/sha256sum）" >&2; return 1; fi
+}
+SSHBIN=$(sysbin ssh-keygen || true)
 
 src=source
 if [ -n "${PK_MCP_BIN:-}" ] && [ -n "${PK_BIN:-}" ]; then
 	mcp="$PK_MCP_BIN"; pk="$PK_BIN"; src=env
 elif [ -f "dist/v${VER}/packnest_${VER}_${os}_${arch}.tar.gz" ] || [ -f "dist/v${VER}/packnest_${VER}_${os}_${arch}.zip" ]; then
-	# 解包产物会被直接执行：先按 dist/v<ver>/checksums.txt 校 sha256，有签名再验 sshsig
-	# （公钥/signer/namespace 从 scripts/install.sh 同一处取，不另存一份）。
+	# 解包产物会被直接执行：先按 dist/v<ver>/checksums.txt 校 sha256，再强制验 sshsig（fail-closed，
+	# 缺 .sig/ssh-keygen/公钥一律 exit 4；公钥/signer/namespace 从 scripts/install.sh 同一处取）。
 	ext=tar.gz; [ -f "dist/v${VER}/packnest_${VER}_${os}_${arch}.tar.gz" ] || ext=zip
 	arch="dist/v${VER}/packnest_${VER}_${os}_${arch}.${ext}"
 	sums="dist/v${VER}/checksums.txt"
@@ -51,7 +60,7 @@ elif [ -f "dist/v${VER}/packnest_${VER}_${os}_${arch}.tar.gz" ] || [ -f "dist/v$
 	# 签名 fail-closed：.sig 必须在、ssh-keygen 必须有、公钥/signer/命名空间必须能解析，
 	# 任一不满足直接 exit 4（不再静默跳过验签）。
 	[ -f "${sums}.sig" ] || { echo "mcp-smoke: 缺 ${sums}.sig（拒绝解包未签名清单对应的归档）" >&2; exit 4; }
-	command -v ssh-keygen >/dev/null 2>&1 || { echo "mcp-smoke: 有 ${sums}.sig 但本机没有 ssh-keygen，无法验签" >&2; exit 4; }
+	[ -n "$SSHBIN" ] || { echo "mcp-smoke: 有 ${sums}.sig 但固定系统位置找不到 ssh-keygen，无法验签" >&2; exit 4; }
 	signers=$(sed -n 's/^ALLOWED_SIGNERS="\(.*\)"$/\1/p' scripts/install.sh | head -1)
 	signer=$(sed -n 's/^SIGNER="\(.*\)"$/\1/p' scripts/install.sh | head -1)
 	ns=$(sed -n 's/^SSHSIG_NAMESPACE="\(.*\)"$/\1/p' scripts/install.sh | head -1)
@@ -59,7 +68,7 @@ elif [ -f "dist/v${VER}/packnest_${VER}_${os}_${arch}.tar.gz" ] || [ -f "dist/v$
 	[ -n "$signer" ] || { echo "mcp-smoke: 从 scripts/install.sh 解析不到 SIGNER" >&2; exit 4; }
 	[ -n "$ns" ] || { echo "mcp-smoke: 从 scripts/install.sh 解析不到 SSHSIG_NAMESPACE" >&2; exit 4; }
 	printf '%s\n' "$signers" > "$tmp/allowed_signers"
-	ssh-keygen -Y verify -f "$tmp/allowed_signers" -I "$signer" -n "$ns" -s "${sums}.sig" < "$sums" >/dev/null 2>&1 \
+	"$SSHBIN" -Y verify -f "$tmp/allowed_signers" -I "$signer" -n "$ns" -s "${sums}.sig" < "$sums" >/dev/null 2>&1 \
 		|| { echo "mcp-smoke: ${sums} 发布签名不符" >&2; exit 4; }
 	mkdir -p "$tmp/bin"
 	if [ "$ext" = tar.gz ]; then tar -xzf "$arch" -C "$tmp/bin"; else unzip -q "$arch" -d "$tmp/bin"; fi

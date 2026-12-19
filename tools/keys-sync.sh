@@ -2,7 +2,7 @@
 # 发布签名公钥必须六处一致：pk 内置、install.sh、install.ps1、install-gui.sh、install-gui.ps1、GUI 自更新器。
 # 漏一处就是"静默降级成只比 sha256"——所以做成门禁，而不是靠记忆。
 #
-#   用法：make keys-sync / sh tools/keys-sync.sh
+#   用法：make keys / sh tools/keys-sync.sh
 #   未配公钥（自己从源码构建）时：打印 warn，不失败。
 set -eu
 cd "$(dirname "$0")/.."

@@ -422,7 +422,13 @@ func (a *app) eventWriterFor(quiet bool) func(jsonout.Event) {
 		return func(jsonout.Event) {}
 	}
 	if a.json {
-		return func(ev jsonout.Event) { _ = jsonout.WriteEvent(a.out, a.renderEvent(ev)) }
+		failed := false
+		return func(ev jsonout.Event) {
+			if err := jsonout.WriteEvent(a.out, a.renderEvent(ev)); err != nil && !failed {
+				failed = true // 首次写失败就向 stderr 报一次（stdout 断开/磁盘满不再静默截断）
+				fmt.Fprintf(a.errOut, tr("pk: 写 --json 事件失败: %v（后续事件可能缺失）\n", "pk: failed to write --json event: %v (later events may be missing)\n"), err)
+			}
+		}
 	}
 	return func(ev jsonout.Event) {
 		ev = a.renderEvent(ev)

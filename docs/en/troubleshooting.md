@@ -282,8 +282,8 @@ Since 1.6 the install scripts verify `checksums.txt.sig` (sshsig) before compari
 | Symptom | Meaning | Fix |
 |---|---|---|
 | `signature verification failed ... built-in public key` | manifest was rewritten, or the key rotated and your installer is old | fetch the install script again from the official URL; compare the published key fingerprint |
-| `note: not verified (no ssh-keygen ...)` | OpenSSH missing/older than 8.0, sha256 still checked | install OpenSSH, or accept the note |
-| `note: no release signature for this version` | version predates signing (fine during transition) | nothing to do |
+| `release signature present ... cannot verify` (exit 4) | OpenSSH missing/older than 8.0: fail-closed by default, install refused | install OpenSSH (8.0+), or pass `--skip-verify` if you trust the source |
+| `missing release signature` (exit 4) | the release has no `.sig`: fail-closed by default (no transition grace) | fetch from the official URL, serve the `.sig` on a self-hosted source, or pass `--skip-verify` |
 | `Cannot read <base>/latest` (exit 3) | `--base` is an **authoritative source**: it will not fall back to gitee's newest version | serve a `latest` file (one line, e.g. `1.9.3`) on that host, or pass `--version v1.9.3` |
 
 `--skip-verify` skips both the signature and the sha256 comparison — only when you trust the source.

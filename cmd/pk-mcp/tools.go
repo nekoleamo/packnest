@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 )
@@ -37,7 +38,6 @@ func findTool(name string) *toolSpec {
 	return nil
 }
 
-// 通用 schema 片段。
 func ps(desc string) map[string]any { return map[string]any{"type": "string", "description": desc} }
 func pb(desc string) map[string]any { return map[string]any{"type": "boolean", "description": desc} }
 func pi(desc string) map[string]any { return map[string]any{"type": "integer", "description": desc} }
@@ -50,9 +50,7 @@ func objSchema(props map[string]any, required ...string) map[string]any {
 		"offline": pb("forbid all network access (pk --offline)"),
 		"yes":     pb("non-interactive confirmation (pk --yes)"),
 	}
-	for k, v := range props {
-		all[k] = v
-	}
+	maps.Copy(all, props)
 	s := map[string]any{"type": "object", "properties": all, "additionalProperties": false}
 	if len(required) > 0 {
 		s["required"] = required
@@ -145,6 +143,12 @@ func positionalValues(m map[string]any, key, wantType string) ([]string, error) 
 	if len(out) == 1 && out[0] == "" {
 		return nil, nil
 	}
+	for _, s := range out {
+		// 位置参数以 '-' 开头会被 pk CLI 当成开关（如 spec="--all"），一律按非法参数拒。
+		if strings.HasPrefix(s, "-") {
+			return nil, fmt.Errorf("%s must not start with '-' (got %q)", key, s)
+		}
+	}
 	return out, nil
 }
 
@@ -161,17 +165,21 @@ func buildTool(t *toolSpec, m map[string]any) ([]string, error) {
 			v, present := m[k]
 			if !present || v == nil {
 				return nil, fmt.Errorf("%s is required", k)
-			}
-			if s, ok := v.(string); ok && strings.TrimSpace(s) == "" {
+			} else if s, ok := v.(string); ok && strings.TrimSpace(s) == "" {
 				return nil, fmt.Errorf("%s is required", k)
 			}
 		}
 	}
 	// enum 校验（pk_mirror 的 action / pk_env 的 shell、completion 之类）。
+	// 空串当“未传”放行（CLI 也如此）；大小写不敏感（与 internal/env.ParseShell 一致）。
 	for k, v := range m {
 		prop, _ := props[k].(map[string]any)
 		vals, _ := prop["enum"].([]string)
-		if s, ok := v.(string); ok && len(vals) > 0 && !slices.Contains(vals, s) {
+		s, ok := v.(string)
+		if !ok || len(vals) == 0 || s == "" {
+			continue
+		}
+		if !slices.ContainsFunc(vals, func(e string) bool { return strings.EqualFold(e, s) }) {
 			return nil, fmt.Errorf("%s must be one of %s", k, strings.Join(vals, ", "))
 		}
 	}
@@ -222,11 +230,9 @@ func buildTool(t *toolSpec, m map[string]any) ([]string, error) {
 
 func optCommonFlags(args []string, m map[string]any) ([]string, error) {
 	for _, f := range []struct{ key, flag string }{{"offline", "--offline"}, {"yes", "--yes"}} {
-		b, err := optBool(m, f.key)
-		if err != nil {
+		if b, err := optBool(m, f.key); err != nil {
 			return nil, err
-		}
-		if b {
+		} else if b {
 			args = append(args, f.flag)
 		}
 	}
@@ -357,7 +363,7 @@ var tools = []toolSpec{
 		name: "pk_env", cmd: "env",
 		description: "Print shell env snippet, or write/remove the managed rc block; project=true prints direnv env.",
 		schema: objSchema(map[string]any{
-			"shell":      map[string]any{"type": "string", "enum": []string{"bash", "zsh", "sh", "powershell"}, "description": "shell dialect (--shell)"},
+			"shell":      map[string]any{"type": "string", "enum": []string{"bash", "zsh", "sh", "posix", "powershell", "pwsh", "ps"}, "description": "shell dialect (--shell; aliases pwsh/ps/posix, case-insensitive, empty = default)"},
 			"write":      pb("write managed block into shell rc (--write)"),
 			"unset":      pb("remove managed block from rc (--unset)"),
 			"completion": map[string]any{"type": "string", "enum": []string{"bash", "zsh", "powershell"}, "description": "print completion script (--completion)"},

@@ -44,7 +44,7 @@ func removeSelf(exe, goos string) (bool, string) {
 	// cmd.exe 走固定系统路径（不经 PATH 搜索）：%SystemRoot%\System32\cmd.exe，
 	// SystemRoot 缺失或文件不在时回退 C:\Windows\System32\cmd.exe。
 	cmdExe := `C:\Windows\System32\cmd.exe`
-	if root := os.Getenv("SystemRoot"); root != "" {
+	if root := os.Getenv("SystemRoot"); root != "" && filepath.IsAbs(root) {
 		if p := filepath.Join(root, "System32", "cmd.exe"); fileExists(p) {
 			cmdExe = p
 		}

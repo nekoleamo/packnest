@@ -27,11 +27,21 @@ ALLOWED_SIGNERS="release@packnest.dev ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJEVfr
 SIGNER="release@packnest.dev"
 SSHSIG_NAMESPACE="pk-release"
 
+# 系统工具只从固定目录取（不经 PATH 查，防同名命令劫持）；找不到返回 1。
+sysbin() {
+  for d in /usr/bin /bin /usr/local/bin /opt/homebrew/bin /sbin /c/Windows/System32/OpenSSH; do
+    [ -x "$d/$1" ] && { printf '%s\n' "$d/$1"; return 0; }
+  done
+  return 1
+}
+
 sha256_of() {
-  if command -v shasum >/dev/null 2>&1; then shasum -a 256 "$1" | cut -d' ' -f1
-  elif command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1
+  if c=$(sysbin shasum); then "$c" -a 256 "$1" | cut -d' ' -f1
+  elif c=$(sysbin sha256sum); then "$c" "$1" | cut -d' ' -f1
+  else echo "找不到系统 sha256 工具（/usr/bin/shasum 或 /usr/bin/sha256sum）" >&2; return 1
   fi
 }
+SSHBIN=$(sysbin ssh-keygen || true)
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -52,6 +62,10 @@ case "$DIR" in
   ""|"/"|"."|"./"|".."|"../")
     echo "--dir 不能为空/根/当前目录：'${DIR}'" >&2
     exit 2 ;;
+esac
+# 任何含 '..' 路径段的写法（a/..、/x/..、x/../y）解析后可能落到根或当前目录，一并拒
+case "/$DIR/" in
+  */../*) echo "--dir 不许含 '..' 路径段：'${DIR}'" >&2; exit 2 ;;
 esac
 
 os=$(uname -s | tr '[:upper:]' '[:lower:]')
@@ -129,16 +143,16 @@ if [ "$SKIP_VERIFY" -eq 0 ]; then
     echo "  确认来源可信后可显式加 --skip-verify（只比 sha256，不验签）" >&2
     exit 4
   fi
-  if [ -z "$ALLOWED_SIGNERS" ] || ! command -v ssh-keygen >/dev/null 2>&1; then
+  if [ -z "$ALLOWED_SIGNERS" ] || [ -z "$SSHBIN" ]; then
     [ -n "$ALLOWED_SIGNERS" ] || echo "  原因：脚本未内置发布公钥（ALLOWED_SIGNERS 为空）" >&2
-    command -v ssh-keygen >/dev/null 2>&1 || echo "  原因：本机没有 ssh-keygen（装 OpenSSH 客户端）" >&2
+    [ -n "$SSHBIN" ] || echo "  原因：固定系统位置找不到 ssh-keygen（/usr/bin/ssh-keygen 等；装 OpenSSH 客户端）" >&2
     echo "有发布签名 ${sums_url}.sig 但无法验签：默认 fail-closed 拒绝安装；确认来源可信后可显式加 --skip-verify" >&2
     exit 4
   fi
   printf '%s\n' "$sig" > "$tmp/checksums.txt.sig"
   printf '%s\n' "$ALLOWED_SIGNERS" > "$tmp/allowed_signers"
   printf '%s\n' "$sums" > "$tmp/checksums.txt"
-  if ! ssh-keygen -Y verify -f "$tmp/allowed_signers" -I "$SIGNER" \
+  if ! "$SSHBIN" -Y verify -f "$tmp/allowed_signers" -I "$SIGNER" \
        -n "$SSHSIG_NAMESPACE" -s "$tmp/checksums.txt.sig" < "$tmp/checksums.txt" >/dev/null 2>&1; then
     echo "签名校验失败：${sums_url}.sig 与内置公钥不匹配（清单或产物可能被篡改）" >&2
     exit 4

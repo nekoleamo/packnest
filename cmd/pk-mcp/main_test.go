@@ -138,6 +138,43 @@ func decodeLines(t *testing.T, buf *syncBuffer) []map[string]any {
 	return decodeRaw(t, strings.Join(buf.lines(), "\n"))
 }
 
+// 断言取值助手（带 ok 检查）：响应形状异常时 Fatal 报出实际类型，不让裸断言 panic 掩盖真错误。
+func tObj(t *testing.T, v any, what string) map[string]any {
+	t.Helper()
+	m, ok := v.(map[string]any)
+	if !ok {
+		t.Fatalf("%s 应为对象，实际 %T: %v", what, v, v)
+	}
+	return m
+}
+
+func tArr(t *testing.T, v any, what string) []any {
+	t.Helper()
+	a, ok := v.([]any)
+	if !ok {
+		t.Fatalf("%s 应为数组，实际 %T: %v", what, v, v)
+	}
+	return a
+}
+
+func tStr(t *testing.T, v any, what string) string {
+	t.Helper()
+	s, ok := v.(string)
+	if !ok {
+		t.Fatalf("%s 应为字符串，实际 %T: %v", what, v, v)
+	}
+	return s
+}
+
+func tNum(t *testing.T, v any, what string) float64 {
+	t.Helper()
+	n, ok := v.(float64)
+	if !ok {
+		t.Fatalf("%s 应为数字，实际 %T: %v", what, v, v)
+	}
+	return n
+}
+
 func callToolReq(id int, name, args, token string) string {
 	meta := ""
 	if token != "" {
@@ -162,26 +199,27 @@ func TestInitializeAndToolList(t *testing.T) {
 	if len(lines) != 3 { // notification 不回
 		t.Fatalf("want 3 responses, got %d: %s", len(lines), buf.String())
 	}
-	init := lines[0]["result"].(map[string]any)
+	init := tObj(t, lines[0]["result"], "initialize.result")
 	if init["protocolVersion"] != "2024-11-05" {
 		t.Errorf("protocolVersion = %v", init["protocolVersion"])
 	}
-	info := init["serverInfo"].(map[string]any)
+	info := tObj(t, init["serverInfo"], "serverInfo")
 	if info["name"] != "pk-mcp" || info["version"] != Version {
 		t.Errorf("serverInfo = %v", info)
 	}
-	tools := lines[1]["result"].(map[string]any)["tools"].([]any)
+	tools := tArr(t, tObj(t, lines[1]["result"], "tools/list.result")["tools"], "tools")
 	if len(tools) != 10 {
 		t.Fatalf("tools/list want 10, got %d", len(tools))
 	}
 	want := map[string]bool{"pk_install": true, "pk_uninstall": true, "pk_use": true, "pk_list": true,
 		"pk_which": true, "pk_mirror": true, "pk_doctor": true, "pk_env": true, "pk_gc": true, "pk_upgrade": true}
 	for _, it := range tools {
-		name := it.(map[string]any)["name"].(string)
+		tool := tObj(t, it, "tool")
+		name := tStr(t, tool["name"], "tool.name")
 		if !want[name] {
 			t.Errorf("unexpected tool %q", name)
 		}
-		if _, ok := it.(map[string]any)["inputSchema"].(map[string]any); !ok {
+		if _, ok := tool["inputSchema"].(map[string]any); !ok {
 			t.Errorf("tool %s missing inputSchema", name)
 		}
 		delete(want, name)
@@ -204,10 +242,10 @@ func TestProtocolVersionFallback(t *testing.T) {
 	if len(lines) != 2 {
 		t.Fatalf("want 2 responses, got %d", len(lines))
 	}
-	if got := lines[0]["result"].(map[string]any)["protocolVersion"]; got != supportedProtocols[0] {
+	if got := tObj(t, lines[0]["result"], "initialize.result")["protocolVersion"]; got != supportedProtocols[0] {
 		t.Errorf("unsupported version fallback = %v, want %v", got, supportedProtocols[0])
 	}
-	if lines[1]["result"].(map[string]any)["protocolVersion"] != "2025-11-25" {
+	if tObj(t, lines[1]["result"], "initialize.result")["protocolVersion"] != "2025-11-25" {
 		t.Errorf("server did not echo supported version: %v", lines[1])
 	}
 }
@@ -226,33 +264,36 @@ func TestToolCallInstallStreamsProgress(t *testing.T) {
 		if lines[i]["method"] != "notifications/progress" {
 			t.Fatalf("line %d not progress: %v", i, lines[i])
 		}
-		params := lines[i]["params"].(map[string]any)
-		if params["progressToken"] != "tok-1" || int(params["progress"].(float64)) != i+1 {
+		params := tObj(t, lines[i]["params"], "progress.params")
+		if params["progressToken"] != "tok-1" || int(tNum(t, params["progress"], "progress")) != i+1 {
 			t.Errorf("progress params = %v", params)
 		}
-		if _, ok := params["event"].(map[string]any)["ev"]; !ok {
+		if _, ok := tObj(t, params["event"], "progress.event")["ev"]; !ok {
 			t.Errorf("progress event missing ev: %v", params)
 		}
 	}
-	res := lines[2]["result"].(map[string]any)
+	res := tObj(t, lines[2]["result"], "tools/call.result")
 	if res["isError"] != false {
 		t.Errorf("isError = %v", res["isError"])
 	}
-	sc := res["structuredContent"].(map[string]any)
-	if int(sc["exit"].(float64)) != 0 {
+	sc := tObj(t, res["structuredContent"], "structuredContent")
+	if int(tNum(t, sc["exit"], "exit")) != 0 {
 		t.Errorf("exit = %v", sc["exit"])
 	}
-	events := sc["events"].([]any)
+	events := tArr(t, sc["events"], "events")
 	if len(events) != 2 {
 		t.Fatalf("want 2 events, got %d", len(events))
 	}
-	done := events[1].(map[string]any)
-	if !strings.Contains(done["path"].(string), "install node@22") || !strings.Contains(done["path"].(string), "--dry-run") ||
-		!strings.Contains(done["path"].(string), "--json") {
-		t.Errorf("install argv = %q", done["path"])
+	argv := tStr(t, tObj(t, events[1], "done event")["path"], "done.path")
+	if !strings.Contains(argv, "install node@22") || !strings.Contains(argv, "--dry-run") || !strings.Contains(argv, "--json") {
+		t.Errorf("install argv = %q", argv)
 	}
-	content := res["content"].([]any)[0].(map[string]any)
-	if content["type"] != "text" || !strings.Contains(content["text"].(string), `"ev": "done"`) {
+	contents := tArr(t, res["content"], "content")
+	if len(contents) == 0 {
+		t.Fatal("content 为空")
+	}
+	content := tObj(t, contents[0], "content[0]")
+	if content["type"] != "text" || !strings.Contains(tStr(t, content["text"], "content[0].text"), `"ev": "done"`) {
 		t.Errorf("content = %v", content)
 	}
 }
@@ -268,12 +309,12 @@ func TestToolErrorExitCodes(t *testing.T) {
 		if len(lines) != 1 {
 			t.Fatalf("want 1 response, got %d", len(lines))
 		}
-		res := lines[0]["result"].(map[string]any)
+		res := tObj(t, lines[0]["result"], "tools/call.result")
 		if res["isError"] != true {
 			t.Errorf("exit %d: isError = %v, want true", code, res["isError"])
 		}
-		sc := res["structuredContent"].(map[string]any)
-		if int(sc["exit"].(float64)) != code {
+		sc := tObj(t, res["structuredContent"], "structuredContent")
+		if int(tNum(t, sc["exit"], "exit")) != code {
 			t.Errorf("exit = %v, want %d", sc["exit"], code)
 		}
 		if _, ok := sc["stderr"].(string); !ok {
@@ -318,7 +359,7 @@ func TestValidationAndParseErrors(t *testing.T) {
 	for _, m := range lines {
 		id, ok := m["id"].(float64)
 		if !ok {
-			if m["error"].(map[string]any)["code"].(float64) != codeParse {
+			if tNum(t, tObj(t, m["error"], "parse error")["code"], "error.code") != codeParse {
 				t.Errorf("id=null 应为 parse error，得到 %v", m)
 			}
 			parseErrs++
@@ -336,7 +377,11 @@ func TestValidationAndParseErrors(t *testing.T) {
 			continue
 		}
 		errObj, ok := m["error"].(map[string]any)
-		if !ok || errObj["code"].(float64) != codeInvalidParams {
+		if !ok {
+			t.Errorf("id=%s 应为 error，得到 %v", id, m)
+			continue
+		}
+		if tNum(t, errObj["code"], "error.code") != float64(codeInvalidParams) {
 			t.Errorf("id=%s 应为 invalid params 错误，得到 %v", id, m)
 		}
 	}
@@ -360,6 +405,14 @@ func TestToolArgvMapping(t *testing.T) {
 		{"pk_mirror", `{"action":"use","profile":"cn"}`, "mirror use cn --json"},
 		{"pk_doctor", `{"globals":true,"fix":true}`, "doctor --globals --fix --json"},
 		{"pk_env", `{"shell":"bash","write":true}`, "env --write --shell bash --json"},
+		// enum 收 CLI 全部合法别名，空串按缺省（--shell 不下发），大小写不敏感（同 env.ParseShell）
+		{"pk_env", `{"shell":"zsh"}`, "env --shell zsh --json"},
+		{"pk_env", `{"shell":"posix"}`, "env --shell posix --json"},
+		{"pk_env", `{"shell":"pwsh"}`, "env --shell pwsh --json"},
+		{"pk_env", `{"shell":"ps"}`, "env --shell ps --json"},
+		{"pk_env", `{"shell":"BASH"}`, "env --shell BASH --json"},
+		{"pk_env", `{"shell":""}`, "env --json"},
+		{"pk_env", `{"completion":"zsh"}`, "env --completion zsh --json"},
 		{"pk_gc", `{"dry_run":true,"cache_max":"20G","keep":2}`, "gc --dry-run --cache-max 20G --keep 2 --json"},
 		{"pk_upgrade", `{"tools":["node"],"dry_run":true,"offline":true}`, "upgrade node --dry-run --offline --json"},
 	}
@@ -369,8 +422,8 @@ func TestToolArgvMapping(t *testing.T) {
 			t.Fatalf("serve exit=%d", rc)
 		}
 		lines := decodeLines(t, buf)
-		sc := lines[0]["result"].(map[string]any)["structuredContent"].(map[string]any)
-		got := sc["data"].(map[string]any)["args"].(string)
+		sc := tObj(t, tObj(t, lines[0]["result"], "tools/call.result")["structuredContent"], "structuredContent")
+		got := tStr(t, tObj(t, sc["data"], "data")["args"], "data.args")
 		if got != c.want {
 			t.Errorf("%s %s: argv = %q, want %q", c.tool, c.args, got, c.want)
 		}
@@ -403,7 +456,7 @@ func TestMissingPkAndBadHandshake(t *testing.T) {
 	s2 := newServer(context.Background(), func(k string) string { return bad }, &buf)
 	_ = s2.serve(strings.NewReader(request(1, "initialize", `{}`) + "\n"))
 	lines = decodeRaw(t, buf.String())
-	if lines[0]["error"] == nil || !strings.Contains(lines[0]["error"].(map[string]any)["message"].(string), "unexpected") {
+	if herr := tObj(t, lines[0]["error"], "handshake error"); !strings.Contains(tStr(t, herr["message"], "error.message"), "unexpected") {
 		t.Fatalf("want handshake schema error, got %v", lines)
 	}
 }
@@ -601,7 +654,7 @@ func TestCancelledKillsSubprocessAndStopsProgress(t *testing.T) {
 	if !ok {
 		t.Fatalf("取消响应应为 error，得到 %q", line)
 	}
-	if code := int(errObj["code"].(float64)); code != codeRequestCancelled {
+	if code := int(tNum(t, errObj["code"], "error.code")); code != codeRequestCancelled {
 		t.Errorf("取消错误码 = %d, want %d", code, codeRequestCancelled)
 	}
 	if runtime.GOOS != "windows" {
@@ -692,7 +745,7 @@ func TestConcurrentToolCallsSingleWriter(t *testing.T) {
 		if m["method"] == "notifications/progress" {
 			continue
 		}
-		id := int(m["id"].(float64))
+		id := int(tNum(t, m["id"], "id"))
 		if ids[id] {
 			t.Errorf("响应 id=%d 重复", id)
 		}
@@ -830,6 +883,14 @@ func TestToolArgMappingNegative(t *testing.T) {
 		{"pk_env", `{"shell":["bash"]}`},    // 类型错
 		{"pk_gc", `{"keep":"3"}`},           // 整数参数传字符串
 		{"pk_doctor", `{"bogus":true}`},     // 未知参数
+		// 位置参数以 '-' 开头会被 CLI 当开关（旗标注入），一律按非法参数拒
+		{"pk_install", `{"tools":["--offline"]}`},
+		{"pk_install", `{"tools":["node@22","-y"]}`},
+		{"pk_uninstall", `{"spec":"--force"}`},
+		{"pk_use", `{"spec":"-x"}`},
+		{"pk_which", `{"command":"--help"}`},
+		{"pk_mirror", `{"action":"use","profile":"-cn"}`},
+		{"pk_upgrade", `{"tools":["--self"]}`},
 	}
 	for _, c := range cases {
 		s, buf := newStubServer(t, writeStub(t))
@@ -841,7 +902,11 @@ func TestToolArgMappingNegative(t *testing.T) {
 		if len(lines) == 1 {
 			errObj, _ = lines[0]["error"].(map[string]any)
 		}
-		if errObj == nil || errObj["code"].(float64) != codeInvalidParams {
+		if errObj == nil {
+			t.Errorf("%s %s: 应回 error，得到 %v", c.tool, c.args, lines)
+			continue
+		}
+		if tNum(t, errObj["code"], "error.code") != float64(codeInvalidParams) {
 			t.Errorf("%s %s: 应回 invalid params(-32602)，得到 %v", c.tool, c.args, lines)
 		}
 	}

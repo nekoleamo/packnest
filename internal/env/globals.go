@@ -201,7 +201,9 @@ func CheckShadowing(pkgs []GlobalPackage, projectBins map[string]string) []Globa
 		}
 	}
 	slices.SortFunc(problems, func(a, b GlobalProblem) int {
-		return strings.Compare(a.Detail["bin"].(string), b.Detail["bin"].(string))
+		sa, _ := a.Detail["bin"].(string) // Detail 是 map[string]any：非字符串按空串排，别 panic
+		sb, _ := b.Detail["bin"].(string)
+		return strings.Compare(sa, sb)
 	})
 	return problems
 }

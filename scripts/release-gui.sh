@@ -59,6 +59,13 @@ fi
 [ -n "$TAG" ] || TAG="gui-v$VER"
 
 PYBIN=$(command -v python3 || command -v python || true)
+# 系统工具只从固定目录取（不经 PATH 查，防同名命令劫持）；找不到返回 1。
+sysbin() {
+  for d in /usr/bin /bin /usr/local/bin /opt/homebrew/bin /sbin; do
+    [ -x "$d/$1" ] && { printf '%s\n' "$d/$1"; return 0; }
+  done
+  return 1
+}
 [ -n "$PYBIN" ] || { echo "需要 python（列/删 release 用）" >&2; exit 2; }
 
 # gui_release_list 读 stdin 的 gitee releases JSON，输出 `tag id`（按版本升序）。
@@ -273,7 +280,7 @@ _gui_list=$(gui_artifacts)
 _gui_names=$(printf '%s\n' "$_gui_list" | xargs -n1 basename | sort -u)
 [ -n "$_gui_names" ] || { echo "没有 GUI 产物可算校验和（glob 没匹配到）" >&2; exit 4; }
 # shellcheck disable=SC2086
-( cd "$DIST/gui" && { shasum -a 256 $_gui_names 2>/dev/null || sha256sum $_gui_names; } | sort -k2 > checksums.txt )
+( cd "$DIST/gui" && { if c=$(sysbin shasum); then "$c" -a 256 $_gui_names; else "$(sysbin sha256sum)" $_gui_names; fi; } | sort -k2 > checksums.txt )
 _lines=$(grep -c . "$DIST/gui/checksums.txt" || true)
 _expected=$(printf '%s\n' "$_gui_names" | grep -c . || true)
 [ "$_lines" = "$_expected" ] || {

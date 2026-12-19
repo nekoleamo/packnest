@@ -72,13 +72,15 @@ function Get-GuiVersion {
 # Windows 优先 %SystemRoot%\System32\OpenSSH\ssh-keygen.exe，类 Unix 优先 /usr/bin/ssh-keygen，
 # PATH 仅作受控回退；找不到返回 $null。
 function Find-SshKeygen {
-  if ($env:SystemRoot) {
+  # SystemRoot 只采信绝对路径（相对路径会相对当前目录解析）
+  if ($env:SystemRoot -and [IO.Path]::IsPathRooted($env:SystemRoot)) {
     $p = Join-Path $env:SystemRoot 'System32\OpenSSH\ssh-keygen.exe'
     if (Test-Path -LiteralPath $p) { return $p }
+    return $null   # Windows 只认系统 OpenSSH；PATH 命中一律不采信（fail-closed）
   }
   if (Test-Path -LiteralPath '/usr/bin/ssh-keygen') { return '/usr/bin/ssh-keygen' }
   $c = Get-Command ssh-keygen -ErrorAction SilentlyContinue
-  if ($c) { return $c.Source }
+  if ($c -and ($c.Source -like '/usr/*' -or $c.Source -like '/bin/*' -or $c.Source -like '/opt/homebrew/*')) { return $c.Source }
   return $null
 }
 
@@ -151,11 +153,18 @@ try {
     $signersTmp = Join-Path $tmp.FullName 'allowed_signers'
     $sumsFile = Join-Path $tmp.FullName 'checksums.txt'
     Set-Content -Path $signersTmp -Value $AllowedSigners -NoNewline
-    Set-Content -Path $sumsFile -Value $sums -NoNewline
-    $verifyOut = (Get-Content $sumsFile -Raw | & $ssh -Y verify -f $signersTmp `
-      -I 'release@packnest.dev' -n pk-release -s $sigTmp 2>&1) -join "`n"
-    if ($verifyOut -notmatch 'Good "pk-release" signature') {
-      throw "Signature verification failed for $sumsUrl.sig (manifest or artifact may be tampered with)."
+    Set-Content -Path $sumsFile -Value (($sums.TrimEnd()) + "`n") -NoNewline
+    # 待验数据必须走**文件重定向**，不能用 PowerShell 管道：管道会给最后一行再补一个换行，
+    # ssh-keygen 看到的字节就跟签名时不一致了 → 永远验不过。
+    $sigOut = Join-Path $tmp.FullName 'sig.out'
+    $sigErr = Join-Path $tmp.FullName 'sig.err'
+    $proc = Start-Process -FilePath $ssh -NoNewWindow -Wait -PassThru `
+      -ArgumentList @('-Y', 'verify', '-f', $signersTmp, '-I', 'release@packnest.dev', '-n', 'pk-release', '-s', $sigTmp) `
+      -RedirectStandardInput $sumsFile -RedirectStandardOutput $sigOut -RedirectStandardError $sigErr
+    if ($proc.ExitCode -ne 0) {
+      $detail = ((Get-Content $sigErr -Raw -ErrorAction SilentlyContinue) + (Get-Content $sigOut -Raw -ErrorAction SilentlyContinue))
+      if ($detail) { $detail = $detail.Trim() }
+      throw "Signature verification failed for $sumsUrl.sig (manifest or artifact may be tampered with). $detail"
     }
     Write-Host '  verify: sshsig OK (release signature)'
 

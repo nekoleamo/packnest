@@ -29,8 +29,11 @@ func TestProbeNative(t *testing.T) {
 		t.Fatalf("加载成功不该报问题: %+v", got)
 	}
 	got := ProbeNative(napi, bad, 10*time.Second)
-	if len(got) != 1 || got[0].Code != "GLOBAL_NATIVE_ABI" || !strings.Contains(got[0].Detail["file"].(string), "addon.node") {
-		t.Fatalf("应报 GLOBAL_NATIVE_ABI 并指出文件: %+v", got)
+	if len(got) != 1 || got[0].Code != "GLOBAL_NATIVE_ABI" {
+		t.Fatalf("应报 GLOBAL_NATIVE_ABI: %+v", got)
+	}
+	if f, _ := got[0].Detail["file"].(string); !strings.Contains(f, "addon.node") {
+		t.Fatalf("应指出文件 addon.node: %+v", got)
 	}
 	if got := ProbeNative(plain, bad, 10*time.Second); len(got) != 0 {
 		t.Fatalf("非 N-API 交给静态检查，探针不该重复报: %+v", got)

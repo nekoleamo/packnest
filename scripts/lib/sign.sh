@@ -19,6 +19,12 @@ sign_checksums() {
   _dir="$1"
   _sums="$_dir/checksums.txt"
   _key="${PK_SIGNING_KEY:-}"
+  # 只从固定系统目录取 ssh-keygen（不经 PATH 查，防签名机被同名命令劫持）
+  _kg=""
+  for d in /usr/bin /bin /usr/local/bin /opt/homebrew/bin /sbin /c/Windows/System32/OpenSSH; do
+    [ -x "$d/ssh-keygen" ] && { _kg="$d/ssh-keygen"; break; }
+  done
+  [ -n "$_kg" ] || { echo "固定系统位置找不到 ssh-keygen（/usr/bin/ssh-keygen 等）" >&2; return 2; }
 
   [ -n "$_key" ] || {
     echo "需要 PK_SIGNING_KEY 指向离线私钥（如 /Volumes/usb/pk-release-2026）" >&2
@@ -33,7 +39,7 @@ sign_checksums() {
     return 1
   }
   # 先确认私钥能读：设了口令的私钥在非交互环境会卡在提示上，提前给出明确说明。
-  if ! ssh-keygen -y -f "$_key" >/dev/null 2>&1; then
+  if ! "$_kg" -y -f "$_key" >/dev/null 2>&1; then
     echo "读不出私钥 ${_key}：多半是设了口令（非交互环境没法输入）。" >&2
     echo "用无口令的离线密钥，或在交互终端里手动跑 ssh-keygen -Y sign。" >&2
     return 2
@@ -41,7 +47,7 @@ sign_checksums() {
 
   umask 077
   rm -f "$_sums.sig"
-  ssh-keygen -Y sign -f "$_key" -n pk-release "$_sums" >/dev/null 2>&1
+  "$_kg" -Y sign -f "$_key" -n pk-release "$_sums" >/dev/null 2>&1
   [ -f "$_sums.sig" ] || {
     echo "签名没生成（ssh-keygen 失败？）" >&2
     return 1
@@ -49,13 +55,13 @@ sign_checksums() {
 
   # 自验：从私钥推导公钥，确认签名可验（防止用错密钥发出）
   _tmp=$(mktemp -d)
-  ssh-keygen -y -f "$_key" > "$_tmp/pub" 2>/dev/null || {
+  "$_kg" -y -f "$_key" > "$_tmp/pub" 2>/dev/null || {
     echo "读不出公钥（私钥损坏？）" >&2
     rm -rf "$_tmp"
     return 1
   }
   printf 'release@packnest.dev %s\n' "$(cat "$_tmp/pub")" > "$_tmp/allowed_signers"
-  if ! ssh-keygen -Y verify -f "$_tmp/allowed_signers" -I release@packnest.dev -n pk-release \
+  if ! "$_kg" -Y verify -f "$_tmp/allowed_signers" -I release@packnest.dev -n pk-release \
        -s "$_sums.sig" < "$_sums" >/dev/null; then
     rm -rf "$_tmp"
     echo "自验失败：签名与私钥不匹配" >&2

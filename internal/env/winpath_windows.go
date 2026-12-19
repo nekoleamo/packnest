@@ -3,6 +3,7 @@
 package env
 
 import (
+	"errors"
 	"github.com/packnest/packnest/internal/coded"
 	"os"
 	"os/exec"
@@ -209,20 +210,26 @@ func PowerShellScriptsBlocked() bool {
 // runPowerShell 以 -NoProfile 调用系统自带的 Windows PowerShell（不加载任何 profile）。
 func runPowerShell(script string) (string, error) {
 	// 系统自带的 Windows PowerShell 固定在 %SystemRoot%\System32\WindowsPowerShell\v1.0；
-	// 优先用它（不用任意 PATH 查，防工作区同名 exe 劫持），找不到才退回 PATH。
+	// SystemRoot 须是绝对路径。PATH 命中也只有落在 %SystemRoot%\System32 下才准回退（防同名 exe 劫持）。
+	root := os.Getenv("SystemRoot")
+	abs := root != "" && filepath.IsAbs(root)
 	ps := ""
-	if root := os.Getenv("SystemRoot"); root != "" {
+	if abs {
 		p := filepath.Join(root, "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
 		if st, err := os.Stat(p); err == nil && !st.IsDir() {
 			ps = p
 		}
 	}
 	if ps == "" {
-		var err error
-		ps, err = exec.LookPath("powershell.exe")
+		p, err := exec.LookPath("powershell.exe")
 		if err != nil {
 			return "", err
 		}
+		low := strings.ToLower(filepath.Clean(p))
+		if !abs || !strings.HasPrefix(low, strings.ToLower(filepath.Join(root, "System32")+string(os.PathSeparator))) {
+			return "", errors.New("powershell.exe not found under %SystemRoot%\\System32 (refusing untrusted PATH hit)")
+		}
+		ps = p
 	}
 	cmd := exec.Command(ps, "-NoProfile", "-NonInteractive", "-Command", script)
 	out, err := cmd.Output()

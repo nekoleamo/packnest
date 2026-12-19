@@ -23,8 +23,7 @@ import (
 var Version = "1.0.0"
 
 const (
-	serverName = "pk-mcp"
-	// jsonrpcVersion 固定 2.0。
+	serverName     = "pk-mcp"
 	jsonrpcVersion = "2.0"
 )
 
@@ -61,8 +60,12 @@ func (s *Server) serve(in io.Reader) int {
 	writerDone := make(chan struct{})
 	go func() {
 		defer close(writerDone)
+		reported := false
 		for b := range s.writes {
-			_, _ = s.out.Write(b)
+			if _, err := s.out.Write(b); err != nil && !reported {
+				reported = true // 首个写失败往 stderr 记一次诊断（EPIPE 等不再完全静默）
+				fmt.Fprintf(os.Stderr, "pk-mcp: write stdout: %v\n", err)
+			}
 		}
 	}()
 	rc := s.readLoop(in)
@@ -97,11 +100,14 @@ func (s *Server) handleLine(line []byte) {
 		return
 	}
 	if req.JSONRPC != jsonrpcVersion {
-		s.writeError(idOrNull(req.ID), codeInvalidRequest, `jsonrpc must be "2.0"`)
+		id := req.ID
+		if len(id) == 0 {
+			id = json.RawMessage("null")
+		}
+		s.writeError(id, codeInvalidRequest, `jsonrpc must be "2.0"`)
 		return
 	}
 	hasID := len(req.ID) > 0
-	// 通知/派发类请求在这里收尾（不写响应）；其余方法算好 (res, rerr) 后统一写一条响应。
 	var res any
 	var rerr *rpcErr
 	switch req.Method {
@@ -156,16 +162,12 @@ func (s *Server) initialize(raw json.RawMessage) (any, *rpcErr) {
 		"protocolVersion": proto,
 		"capabilities":    map[string]any{"tools": map[string]any{"listChanged": false}},
 		"serverInfo":      map[string]any{"name": serverName, "version": Version},
-		"instructions": "pk runtime installer: call pk_* tools; all tools run `pk ... --json` " +
-			"and return exit code plus parsed JSON/events. Read docs/agents.md for the command guide.",
+		"instructions":    "pk runtime installer: call pk_* tools; all tools run `pk ... --json` and return exit code plus parsed JSON/events. Read docs/agents.md for the command guide.",
 	}, nil
 }
 
 // 并发上限：maxConcurrentCalls 限同时在跑；maxPendingCalls 限「在跑+排队」总数（超过回 server busy）。
-const (
-	maxConcurrentCalls = 8
-	maxPendingCalls    = 64
-)
+const maxConcurrentCalls, maxPendingCalls = 8, 64
 
 var (
 	callSlots    = make(chan struct{}, maxConcurrentCalls)
@@ -265,17 +267,11 @@ func canonicalID(raw json.RawMessage) string {
 	return string(bytes.TrimSpace(raw))
 }
 
-func idOrNull(id json.RawMessage) json.RawMessage {
-	if len(id) == 0 {
-		return json.RawMessage("null")
-	}
-	return id
-}
 func (s *Server) writeResult(id json.RawMessage, result any) {
-	s.write(map[string]any{"jsonrpc": jsonrpcVersion, "id": idOrNull(id), "result": result})
+	s.write(map[string]any{"jsonrpc": jsonrpcVersion, "id": id, "result": result})
 }
 func (s *Server) writeError(id json.RawMessage, code int, msg string) {
-	s.write(map[string]any{"jsonrpc": jsonrpcVersion, "id": idOrNull(id), "error": map[string]any{"code": code, "message": msg}})
+	s.write(map[string]any{"jsonrpc": jsonrpcVersion, "id": id, "error": map[string]any{"code": code, "message": msg}})
 }
 
 func (s *Server) write(v any) {

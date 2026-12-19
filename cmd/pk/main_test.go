@@ -42,7 +42,8 @@ func TestVersionAndHelp(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &doc); err != nil {
 		t.Fatalf("非法 JSON: %v\n%s", err, out)
 	}
-	if doc["schema"].(float64) != 1 || doc["name"] != "packnest" {
+	schema, _ := doc["schema"].(float64)
+	if schema != 1 || doc["name"] != "packnest" {
 		t.Fatalf("版本 JSON 异常: %v", doc)
 	}
 

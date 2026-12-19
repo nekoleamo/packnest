@@ -100,7 +100,8 @@ func TestWriteEventNDJSON(t *testing.T) {
 	if err := json.Unmarshal(lines[0], &ev); err != nil {
 		t.Fatalf("第一行不是合法 JSON: %v", err)
 	}
-	if ev["ev"] != "download" || ev["bytes"].(float64) != 47238101 {
+	n, _ := ev["bytes"].(float64)
+	if ev["ev"] != "download" || n != 47238101 {
 		t.Fatalf("事件字段异常: %v", ev)
 	}
 	if _, ok := ev["path"]; ok {

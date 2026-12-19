@@ -1,4 +1,4 @@
-# 安装脚本集成测试（完善路线 §E8b）：install.sh / install.ps1 的四条关键路径
+# 安装脚本集成测试（完善路线 §E8b）：install.sh / install.ps1 / install-gui.sh / install-gui.ps1 的全部关键路径
 #
 # 为什么单独一个 workflow：这两条脚本是**用户第一行命令**，却一直在门禁之外
 # （make check 只测 Go）。改了 install.sh 的校验顺序、或发布物少了个 .sig，
@@ -7,8 +7,8 @@
 # 仓库里的脚本一个字节不改（公钥注入到副本里）。
 #
 # 两个 job：
-#   installers-sh   —— ubuntu 上跑 scripts/test-installers.sh（install.sh 五条路径）
-#   installers-ps1  —— windows 上跑同一脚本（install.ps1 五条路径，含 ssh-keygen 可用性探测）
+#   installers-sh   —— ubuntu 上跑 scripts/test-installers.sh（install.sh + install-gui.sh 全套用例）
+#   installers-ps1  —— windows 上跑同一脚本（install.ps1 + install-gui.ps1 全套用例；ssh-keygen 是硬依赖，缺了直接 exit 1）
 name: script-test
 
 on:
@@ -63,7 +63,6 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v4
-      # ssh-keygen 是 Windows 的「可选功能」：runner 通常带，缺了脚本会 skip 掉验签断言
       # ssh-keygen 现在是 fail-closed 验签的硬依赖：缺了 test-installers.sh 直接 exit 1，
       # 所以这里先把它放进 PATH，仍缺就让 job 红（不再容忍跳过验签断言的降级通过）。
       - name: 确认 ssh-keygen 可用

@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -410,6 +411,9 @@ func TestApplyGUI_MissingAppBundle(t *testing.T) {
 
 // TestSSHKeygenVerify_Missing 守"没有 ssh-keygen 就拒绝自更新"（不做只比 sha256 的降级）。
 func TestSSHKeygenVerify_Missing(t *testing.T) {
+	oldPaths := sshKeygenPaths
+	sshKeygenPaths = func() []string { return nil } // 固定候选表置空（否则本机 /usr/bin/ssh-keygen 会被命中）
+	t.Cleanup(func() { sshKeygenPaths = oldPaths })
 	dir := t.TempDir()
 	sums := filepath.Join(dir, "checksums.txt")
 	sig := filepath.Join(dir, "checksums.txt.sig")
@@ -419,13 +423,50 @@ func TestSSHKeygenVerify_Missing(t *testing.T) {
 	if err := os.WriteFile(sig, []byte("SIG"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("PATH", "") // 造出"Windows 没装 OpenSSH 客户端"的效果
+	t.Setenv("PATH", "") // PATH 里也没有 ssh-keygen
 	err := sshKeygenVerify(sums, sig)
 	if err == nil || !strings.Contains(err.Error(), "ssh-keygen") {
 		t.Fatalf("缺 ssh-keygen 时必须拒绝并说明，实际 %v", err)
 	}
 	if !strings.Contains(err.Error(), "install-gui") {
 		t.Fatalf("错误信息要给出替代方案，实际 %v", err)
+	}
+}
+
+// TestFindSshKeygen_FixedPathNotGatedByPATH：PATH 里没有 ssh-keygen 时（LookPath 失败），
+// 固定路径表仍要命中（回归：曾把固定表循环条件绑在 LookPath 的 err 上，回退成了死代码）。
+func TestFindSshKeygen_FixedPathNotGatedByPATH(t *testing.T) {
+	dir := t.TempDir()
+	fake := filepath.Join(dir, "ssh-keygen")
+	if err := os.WriteFile(fake, []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	oldPaths := sshKeygenPaths
+	sshKeygenPaths = func() []string { return []string{fake} }
+	t.Cleanup(func() { sshKeygenPaths = oldPaths })
+	t.Setenv("PATH", "")
+	got, err := findSshKeygen()
+	if err != nil || got != fake {
+		t.Fatalf("固定路径应命中（不依赖 PATH）：got=%q err=%v", got, err)
+	}
+}
+
+// TestFindSshKeygen_RejectsUntrustedPATH：固定表空 + PATH 上的 ssh-keygen 在系统目录外 → 必须拒绝。
+func TestFindSshKeygen_RejectsUntrustedPATH(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows 默认候选 C:\\Windows\\System32\\OpenSSH\\ssh-keygen.exe 在真实系统上存在")
+	}
+	dir := t.TempDir()
+	fake := filepath.Join(dir, "ssh-keygen")
+	if err := os.WriteFile(fake, []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	oldPaths := sshKeygenPaths
+	sshKeygenPaths = func() []string { return nil }
+	t.Cleanup(func() { sshKeygenPaths = oldPaths })
+	t.Setenv("PATH", dir)
+	if got, err := findSshKeygen(); err == nil || got != "" {
+		t.Fatalf("系统目录外的 PATH 命中必须被拒：got=%q err=%v", got, err)
 	}
 }
 

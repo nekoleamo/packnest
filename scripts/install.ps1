@@ -57,13 +57,15 @@ $arch = switch ($env:PROCESSOR_ARCHITECTURE) {
 # Windows 优先 %SystemRoot%\System32\OpenSSH\ssh-keygen.exe，类 Unix 优先 /usr/bin/ssh-keygen，
 # PATH 仅作受控回退；找不到返回 $null。
 function Find-SshKeygen {
-  if ($env:SystemRoot) {
+  # SystemRoot 只采信绝对路径（相对路径会相对当前目录解析）
+  if ($env:SystemRoot -and [IO.Path]::IsPathRooted($env:SystemRoot)) {
     $p = Join-Path $env:SystemRoot 'System32\OpenSSH\ssh-keygen.exe'
     if (Test-Path -LiteralPath $p) { return $p }
+    return $null   # Windows 只认系统 OpenSSH；PATH 命中一律不采信（fail-closed）
   }
   if (Test-Path -LiteralPath '/usr/bin/ssh-keygen') { return '/usr/bin/ssh-keygen' }
   $c = Get-Command ssh-keygen -ErrorAction SilentlyContinue
-  if ($c) { return $c.Source }
+  if ($c -and ($c.Source -like '/usr/*' -or $c.Source -like '/bin/*' -or $c.Source -like '/opt/homebrew/*')) { return $c.Source }
   return $null
 }
 
@@ -105,11 +107,11 @@ function Download-File {
   throw "Download failed after $rounds attempts ($url). Last error: $last"
 }
 
-# tar 命令：Windows 10 1803+ 自带 tar.exe（bsdtar）；其它平台用 tar。
+# tar 命令：只用系统自带 tar.exe（%SystemRoot%\System32\tar.exe，不走 PATH 搜索，防同名 exe 劫持）。
 function Get-TarCommand {
-  foreach ($c in @('tar.exe', 'tar')) {
-    $cmd = Get-Command $c -ErrorAction SilentlyContinue
-    if ($cmd) { return $cmd.Source }
+  if ($env:SystemRoot -and [IO.Path]::IsPathRooted($env:SystemRoot)) {
+    $p = Join-Path $env:SystemRoot 'System32\tar.exe'
+    if (Test-Path -LiteralPath $p) { return $p }
   }
   throw 'tar not found: this Windows build cannot extract .tgz; use the gitee zip channel instead.'
 }
@@ -203,7 +205,9 @@ try {
       Download-File -url $sumsUrl -out $sumsTmp -rounds 2
       Get-Content -Raw $sumsTmp
     } catch { $null }
-    if ($null -eq $sums) { $sums = '' }
+    if (-not $sums) {
+      throw "Cannot fetch $sumsUrl (network down or this version has no checksums.txt); re-run with -SkipVerify only if you trust the source."
+    }
 
     # (1) 签名：默认 fail-closed —— 缺 .sig 或前提（ssh-keygen / 内置公钥）不满足就拒绝安装，
     # 只有显式 -SkipVerify 才允许“只比 sha256”。

@@ -33,9 +33,7 @@ func (g *gui) prefsLoad() {
 	if json.Unmarshal(b, &p) != nil {
 		return
 	}
-	// schema 缺省（1.0 之前的文件没有这个字段）视为当前版本；比本程序新 → 整份放弃，
-	// 本会话按默认值跑且不再回写。未知的新字段（如 future 版本的 json 结构）在上面
-	// 反序列化时自然被忽略，不会影响读写。
+	// schema 缺省（1.0 之前没有此字段）视为当前版本；比本程序新 → 整份放弃、不回写（未知新字段反序列化时自然忽略）。
 	if p.Schema > prefsSchema {
 		g.prefsFrozen = true
 		// langcheck:ignore 日志（界面上不会显示；写日志时语言本身就还没定）
@@ -67,5 +65,7 @@ func (g *gui) prefsSave() {
 	if err != nil {
 		return
 	}
-	_ = os.WriteFile(prefsPath(), b, 0o644)
+	if err := os.WriteFile(prefsPath(), b, 0o644); err != nil {
+		log.Printf("pk-desktop: save prefs: %v", err)
+	} // 写盘失败至少留一条可诊断日志
 }

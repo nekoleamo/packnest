@@ -22,8 +22,8 @@ import (
 
 // localNpmRegistry 造最小的 npm registry 元数据（version → engines.node）。
 func localNpmRegistry(versions map[string]string) []byte {
-	doc := map[string]any{"name": "npm", "versions": map[string]any{}}
-	vs := doc["versions"].(map[string]any)
+	vs := map[string]any{}
+	doc := map[string]any{"name": "npm", "versions": vs}
 	for v, engines := range versions {
 		rec := map[string]any{"version": v, "dist": map[string]any{"tarball": "npm-" + v + ".tgz"}}
 		if engines != "" {
@@ -389,7 +389,8 @@ func TestParseRegistryIndexEngineObjects(t *testing.T) {
 	}
 }
 
-// TestLoadAllConcurrent：6 个工具的索引要并发拉（串行时总耗时是"所有工具之和"）。
+// TestLoadAllConcurrent：多个工具的索引要并发拉（串行时总耗时是"所有工具之和"），
+// 且样本数大于 loadAllWorkers：并发必须封顶（不能按工具数无界起 goroutine）。
 // 用慢服务 + 最大并发计数断言，不看墙钟，避免 CI 抖动。
 func TestLoadAllConcurrent(t *testing.T) {
 	index := []byte(`[{"version":"v22.22.2","lts":"Jod"}]`)
@@ -409,7 +410,7 @@ func TestLoadAllConcurrent(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	ps := make([]*Provider, 6)
+	ps := make([]*Provider, 2*loadAllWorkers+4)
 	for i := range ps {
 		ps[i] = &Provider{
 			ID:    fmt.Sprintf("tool%d", i),
@@ -430,11 +431,11 @@ func TestLoadAllConcurrent(t *testing.T) {
 			t.Fatalf("结果顺序必须与入参一致（第 %d 项）", i)
 		}
 	}
-	if got := atomic.LoadInt32(&maxSeen); got < 2 {
-		t.Fatalf("应并发拉取，实际最大并发 %d", got)
+	if got := atomic.LoadInt32(&maxSeen); got < 2 || got > loadAllWorkers {
+		t.Fatalf("最大并发应在 [2,%d]，实际 %d", loadAllWorkers, got)
 	}
-	if d := time.Since(start); d > 400*time.Millisecond {
-		t.Fatalf("6×80ms 并发应在 400ms 内完成，实际 %v", d)
+	if d := time.Since(start); d > 700*time.Millisecond {
+		t.Fatalf("%d×80ms 按 %d 路并发应在 700ms 内完成，实际 %v", len(ps), loadAllWorkers, d)
 	}
 
 	// 单个工具失败不影响其他（只写在它自己的 Err 上）

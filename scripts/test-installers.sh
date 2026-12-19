@@ -1,17 +1,17 @@
 #!/bin/sh
 # 安装脚本集成测试（完善路线 §E8b；R-GUI-1 加 GUI）：install.sh / install.ps1 / install-gui.sh / install-gui.ps1
-# 的「正常 / 产物被改 / 缺 .sig / --skip-verify / 清单签名被改」五条路径，外加 gui-v* release 的回收排序。
+# 的「正常 / 产物被改 / 缺 .sig / --skip-verify / 清单被改 / 签名被改」路径，外加 gui-v* release 回收排序。
 #
 # 做法：**完全离线** —— 临时目录造 v<VERSION> 静态源（假产物 + checksums.txt + sshsig），
 # 用 python 起本地 http.server 当 CDN，脚本副本里把内置公钥换成临时生成的公钥
 # （仓库里的脚本一个字节都不改）。所以本机、CI、断网环境都能跑。
 #
 # 用法：
-#   sh scripts/test-installers.sh            # 按当前平台自动选（macOS/Linux 跑 sh 四条，Windows 跑 ps1 五条）
+#   sh scripts/test-installers.sh            # 按当前平台自动选（macOS/Linux 跑 sh 全套，Windows 跑 ps1 全套）
 #   PK_FORCE_SH=1 / PK_FORCE_PS1=1           # 强制只跑某一边（默认按 uname 判断）
 #
 # 依赖：sh、tar、curl、ssh-keygen（OpenSSH 8.2+ 支持 -Y sign）、python3/python（起 http.server 并造 zip）。
-# 缺 ssh-keygen 时**跳过整轮并说明**，不是假绿：没有它测不了签名这一半。
+# 缺任一依赖直接 exit 1（不再跳过整轮假绿：没有它测不了签名这一半）。
 #
 # 注意：install.ps1 成功后会把自己追加进**用户 PATH**（脚本设计如此）。CI 是短命机无所谓，
 # 本地在 Windows 上跑请自己清掉那条 `%TEMP%\pk-it-*` 路径。
@@ -134,6 +134,13 @@ with zipfile.ZipFile(name, "w", zipfile.ZIP_STORED) as z:
     z.writestr("packnest.app/Contents/MacOS/packnest", "#!/bin/sh\n")
     if extra:
         z.writestr("packnest.app/Contents/extra.txt", extra)
+# Windows GUI 产物（install-gui.ps1 用例用：含 pk-desktop.exe）
+for a in ("amd64", "arm64"):
+    wname = os.path.join(vdir, f"packnest-desktop_{ver}_windows_{a}.zip")
+    with zipfile.ZipFile(wname, "w", zipfile.ZIP_STORED) as z:
+        z.writestr("pk-desktop.exe", f"fake pk-desktop.exe {ver} {a}\n")
+        if extra:
+            z.writestr("extra.txt", extra)
 PY
 }
 make_gui_artifacts
@@ -144,13 +151,23 @@ printf '%s\n' "$VERSION" > "$SRV/latest"
 mkdir -p "$WORK/fakebin"
 printf '#!/bin/sh\necho "packnest %s"\n' "$VERSION" > "$WORK/fakebin/pk"
 chmod +x "$WORK/fakebin/pk"
+# 平台无关跑 install-gui.sh：uname 垫片让它看到 Darwin/arm64（脚本本身只支持 macOS arm64 产物）
+cat > "$WORK/fakebin/uname" <<'SH'
+#!/bin/sh
+case "$1" in
+  -s) echo Darwin ;;
+  -m) echo arm64 ;;
+  *) echo Darwin ;;
+esac
+SH
+chmod +x "$WORK/fakebin/uname"
 
 # 临时发布密钥 + 对 checksums.txt 的 sshsig（namespace 与发布签名一致）
 ssh-keygen -q -t ed25519 -N '' -C "pk-it-$(date +%s)" -f "$WORK/key"
 make_checksums() {
   # 一份清单覆盖 CLI 归档与 GUI 产物（真实发布里两者分属不同 tag，测试里合并更省事）
   ( cd "$VDIR" &&
-    files=$(ls packnest_*.tar.gz packnest_*.zip packnest-desktop_*.app.zip 2>/dev/null || true)
+    files=$(ls packnest_*.tar.gz packnest_*.zip packnest-desktop_*.app.zip packnest-desktop_*.zip 2>/dev/null || true)
     if [ -n "$files" ]; then
       shasum -a 256 $files 2>/dev/null || sha256sum $files
     fi ) | sort -k2 > "$VDIR/checksums.txt"
@@ -311,6 +328,7 @@ if [ "$WANT_SH" = "1" ]; then
   c=$(run_sh nosigskip --skip-verify)
   expect_exit "缺 .sig + --skip-verify 放行" 0 "$c"
   expect_in "缺 .sig + --skip-verify：照装" "$WORK/sh.nosigskip.log" "装好了"
+  if [ -x "$WORK/bin-sh-nosigskip/pk" ]; then ok "缺 .sig + --skip-verify：pk 落地"; else bad "缺 .sig + --skip-verify：-Dir 里没有 pk"; fi
 
   restore
   swap_artifact
@@ -338,9 +356,9 @@ run_gui() { # $1=名字 [$2...=额外参数]
   printf '%s' "$code"
 }
 
-if [ "$(uname -s)" = "Darwin" ] && [ "$ARCH" = "arm64" ]; then
+if [ "$WANT_SH" = "1" ]; then
   say ""
-  say "== install-gui.sh（macOS arm64，本地源 ${BASE}/v${VERSION}）"
+  say "== install-gui.sh（本地源 ${BASE}/v${VERSION}；uname 垫片模拟 Darwin/arm64）"
 
   restore
   c=$(run_gui normal)
@@ -350,9 +368,12 @@ if [ "$(uname -s)" = "Darwin" ] && [ "$ARCH" = "arm64" ]; then
   if [ -d "$WORK/gui-normal/packnest.app" ]; then ok "GUI：解压到 --dir"; else bad "GUI：--dir 里没有 packnest.app"; fi
   expect_in "GUI：首启提示" "$WORK/gui.normal.log" "仍要打开"
 
-  # 没有 CLI 时必须拒绝（GUI 只是 pk 的可视化壳）
+  # 没有 CLI 时必须拒绝（GUI 只是 pk 的可视化壳）。uname 垫片仍要在（模拟 Darwin/arm64），
+  # 但 fakebin 里没有 pk：单独放一个只含 uname 的目录。
+  mkdir -p "$WORK/fakebin-nopk"
+  cp "$WORK/fakebin/uname" "$WORK/fakebin-nopk/uname"
   set +e
-  PATH="/usr/bin:/bin" sh "$WORK/install-gui-it.sh" --base "$BASE/v$VERSION" --version "$VERSION" --dir "$WORK/gui-nopk" \
+  PATH="$WORK/fakebin-nopk:/usr/bin:/bin" sh "$WORK/install-gui-it.sh" --base "$BASE/v$VERSION" --version "$VERSION" --dir "$WORK/gui-nopk" \
     > "$WORK/gui.nopk.log" 2>&1
   c=$?
   set -e
@@ -370,15 +391,44 @@ if [ "$(uname -s)" = "Darwin" ] && [ "$ARCH" = "arm64" ]; then
   c=$(run_gui nosig)
   expect_exit "GUI 缺 .sig：fail-closed 拒绝" 4 "$c"
   expect_in "GUI 缺 .sig：报缺发布签名" "$WORK/gui.nosig.log" "缺少发布签名"
+  if [ ! -e "$WORK/gui-nosig/packnest.app" ]; then ok "GUI 缺 .sig：不留产物"; else bad "GUI 缺 .sig：失败却留下了产物"; fi
   c=$(run_gui nosigskip --skip-verify)
   expect_exit "GUI 缺 .sig + --skip-verify 放行" 0 "$c"
   expect_in "GUI 缺 .sig + --skip-verify：照装" "$WORK/gui.nosigskip.log" "装好了"
+  if [ -d "$WORK/gui-nosigskip/packnest.app" ]; then ok "GUI 缺 .sig + --skip-verify：packnest.app 落地"; else bad "GUI 缺 .sig + --skip-verify：--dir 里没有 packnest.app"; fi
 
   restore
   swap_gui
   c=$(run_gui skip --skip-verify)
   expect_exit "GUI --skip-verify 放行" 0 "$c"
   expect_in "GUI --skip-verify：照装" "$WORK/gui.skip.log" "装好了" "sha256 校验失败"
+
+  # --dir 守卫（负向表驱动）：空/根/当前目录/含 '..' 段的写法一律 exit 2，且不会对目标执行 rm -rf
+  for bad_dir in '' '/' '.' './' '..' '../' 'a/..' '/x/..' 'x/../y'; do
+    set +e
+    PATH="$WORK/fakebin:$PATH" PK_ROOT="$WORK/root-gui-baddir" \
+      sh "$WORK/install-gui-it.sh" --base "$BASE/v$VERSION" --version "$VERSION" --dir "$bad_dir" \
+      > "$WORK/gui.baddir.log" 2>&1
+    c=$?
+    set -e
+    if [ "$c" = "2" ] && grep -qF -- "--dir" "$WORK/gui.baddir.log"; then
+      ok "--dir 守卫拒绝 '${bad_dir}'（exit 2）"
+    else
+      bad "--dir '${bad_dir}' 应 exit 2，实际 ${c}"
+    fi
+  done
+
+  # PATH 劫持：PATH 最前面的假 ssh-keygen（永远 exit 0）与假 shasum（固定返回 0）都不能被采信
+  printf '#!/bin/sh\nexit 0\n' > "$WORK/fakebin/ssh-keygen"
+  printf '#!/bin/sh\necho "0000000000000000000000000000000000000000000000000000000000000000  -"\n' > "$WORK/fakebin/shasum"
+  printf '#!/bin/sh\nprintf "0000000000000000000000000000000000000000000000000000000000000000  %%s\\n" "$1"\n' > "$WORK/fakebin/sha256sum"
+  chmod +x "$WORK/fakebin/ssh-keygen" "$WORK/fakebin/shasum" "$WORK/fakebin/sha256sum"
+  restore
+  tamper_gui
+  c=$(run_gui hijack)
+  expect_exit "GUI：PATH 上的假 ssh-keygen/shasum 不被采信（篡改产物仍被拒 exit 4）" 4 "$c"
+  expect_in "GUI PATH 劫持：仍报 sha256 校验失败" "$WORK/gui.hijack.log" "sha256 校验失败"
+  rm -f "$WORK/fakebin/ssh-keygen" "$WORK/fakebin/shasum" "$WORK/fakebin/sha256sum"
 fi
 
 # ── gui-v* release 回收排序（release-gui.sh 的 --prune 依据，纯离线）──
@@ -420,18 +470,50 @@ else
   else
     bad "release-gui 路径规范化不对（exit ${c}）：$(tail -2 "$WORK/rg.alias.log" | tr '\n' ' ')"
   fi
+  # build_gui=1 分支（DIST 指到临时相对目录）：.app 应被搬到 $DIST/gui，仓库 dist/gui/packnest.app 清走
+  # （仅 macOS arm64 跑：要走 build-macos.sh 的 cgo 构建）
+  if [ "$(uname -s)" = "Darwin" ] && [ "$(uname -m)" = "arm64" ]; then
+    RG_BUILD="build/test-rg-$$"
+    rm -rf "$ROOT/$RG_BUILD"
+    set +e
+    ( cd "$ROOT" && PK_SIGNING_KEY= DIST="$RG_BUILD" sh scripts/release-gui.sh --version "$RG_VER" --dry-run ) \
+      > "$WORK/rg.build.log" 2>&1
+    c=$?
+    set -e
+    if [ "$c" = "0" ] && [ -d "$ROOT/$RG_BUILD/gui/packnest.app" ] && [ ! -e "$ROOT/dist/gui/packnest.app" ]; then
+      ok "release-gui：build_gui=1 时 .app 搬到 DIST/gui（仓库 dist/gui/packnest.app 已清走）"
+    else
+      bad "release-gui build 路径不对（exit ${c}）：$(tail -3 "$WORK/rg.build.log" | tr '\n' ' ')"
+    fi
+    rm -rf "$ROOT/$RG_BUILD"
+  fi
 fi
 
 # ─────────────────────────── install.ps1（pwsh）
 W() { # Git Bash 路径 → Windows 路径（pwsh 不认 /tmp/...）
   if command -v cygpath >/dev/null 2>&1; then cygpath -w "$1"; else printf '%s' "$1"; fi
 }
-run_ps() { # $1=名字 [$2...=额外参数]
+run_ps() { # $1=名字 [$2...=额外参数]；PS_PATH_PREFIX 非空时前置到 PATH（假 bin 注入用例）
   name=$1
   shift
   set +e
-  PK_ROOT="$(W "$WORK/root-ps-$name")" pwsh -NoProfile -NonInteractive -File "$(W "$WORK/install-it.ps1")" \
-    -Base "$BASE" -Dir "$(W "$WORK/bin-ps-$name")" "$@" > "$WORK/ps.$name.log" 2>&1
+  PATH="${PS_PATH_PREFIX:-}$PATH" PK_ROOT="$(W "$WORK/root-ps-$name")" pwsh -NoProfile -NonInteractive \
+    -File "$(W "$WORK/install-it.ps1")" -Base "$BASE" -Dir "$(W "$WORK/bin-ps-$name")" "$@" \
+    > "$WORK/ps.$name.log" 2>&1
+  code=$?
+  set -e
+  printf '%s' "$code"
+}
+
+# run_ps_gui：跑 install-gui.ps1 的注入密钥副本（同样支持 PS_PATH_PREFIX）
+run_ps_gui() { # $1=名字 [$2...=额外参数]
+  name=$1
+  shift
+  set +e
+  PROCESSOR_ARCHITECTURE=AMD64 PATH="${PS_PATH_PREFIX:-}$PATH" PK_ROOT="$(W "$WORK/root-psgui-$name")" \
+    pwsh -NoProfile -NonInteractive -File "$(W "$WORK/install-gui-it.ps1")" \
+    -Base "$BASE/v$VERSION" -Version "$VERSION" -Dir "$(W "$WORK/gui-ps-$name")" "$@" \
+    > "$WORK/psgui.$name.log" 2>&1
   code=$?
   set -e
   printf '%s' "$code"
@@ -483,6 +565,29 @@ if [ "$WANT_PS1" = "1" ]; then
   if [ "$c" = "0" ]; then bad "缺 .sig：应失败，实际 exit 0"; else ok "缺 .sig 拒绝安装（exit ${c}）"; fi
   c=$(run_ps nosigskip -SkipVerify)
   expect_in "缺 .sig + -SkipVerify：照装" "$WORK/ps.nosigskip.log" "Installed:"
+  if [ -f "$WORK/bin-ps-nosigskip/pk.exe" ]; then ok "缺 .sig + -SkipVerify：pk.exe 落地"; else bad "缺 .sig + -SkipVerify：-Dir 里没有 pk.exe"; fi
+  if [ "$ON_WINDOWS" = "1" ]; then expect_exit "缺 .sig + -SkipVerify 放行" 0 "$c"; fi
+
+  # PATH 劫持：PATH 最前面的假 ssh-keygen（永远 exit 0）不能被 Find-SshKeygen 采信
+  mkdir -p "$WORK/psfakebin"
+  printf '#!/bin/sh\nexit 0\n' > "$WORK/psfakebin/ssh-keygen"
+  chmod +x "$WORK/psfakebin/ssh-keygen"
+  restore
+  tamper_sig
+  PS_PATH_PREFIX="$WORK/psfakebin:"
+  c=$(run_ps sig-hijack)
+  PS_PATH_PREFIX=
+  if [ "$c" = "0" ]; then bad "PATH 上的假 ssh-keygen 被采信（签名被改却 exit 0）"; else ok "PATH 劫持：假 ssh-keygen 不被采信（exit ${c}）"; fi
+  expect_in "PATH 劫持：仍报签名失败" "$WORK/ps.sig-hijack.log" "Signature verification failed"
+
+  # 清单拉不到：应报 Cannot fetch（而不是继续走验签误报 Missing release signature / Signature failed）
+  restore
+  mv "$VDIR/checksums.txt" "$WORK/checksums.saved"
+  c=$(run_ps nomanifest)
+  mv "$WORK/checksums.saved" "$VDIR/checksums.txt"
+  expect_in "清单拉不到：报 Cannot fetch" "$WORK/ps.nomanifest.log" "Cannot fetch"
+  if grep -qF "Signature verification failed" "$WORK/ps.nomanifest.log"; then bad "清单拉不到：不该误报签名失败"; else ok "清单拉不到：不误报签名失败"; fi
+  if [ "$c" = "0" ]; then bad "清单拉不到：应失败"; else ok "清单拉不到：拒绝安装（exit ${c}）"; fi
 
   restore
   swap_artifact
@@ -496,6 +601,40 @@ if [ "$WANT_PS1" = "1" ]; then
   expect_in "旧归档（无 pk-mcp）兼容：哈希通过" "$WORK/ps.legacy.log" "verify: sha256 OK"
   if [ -f "$WORK/bin-ps-legacy/pk.exe" ] && [ ! -f "$WORK/bin-ps-legacy/pk-mcp.exe" ]; then ok "旧归档：pk.exe 落地、不造 pk-mcp.exe"; else bad "旧归档兼容安装不对"; fi
   if [ "$ON_WINDOWS" = "1" ]; then expect_exit "旧归档正常安装" 0 "$c"; fi
+fi
+
+if [ "$WANT_PS1" = "1" ]; then
+  say ""
+  say "== install-gui.ps1（Windows GUI 安装脚本，本地源 ${BASE}/v${VERSION}）"
+  # 与 install.ps1 段同构：验签通过 / 产物被改 / 缺 .sig / -SkipVerify
+  restore
+  c=$(run_ps_gui normal)
+  expect_in "GUI ps1：验签通过" "$WORK/psgui.normal.log" "verify: sshsig OK"
+  expect_in "GUI ps1：哈希通过" "$WORK/psgui.normal.log" "verify: sha256 OK"
+  if [ -f "$WORK/gui-ps-normal/pk-desktop.exe" ]; then ok "GUI ps1：pk-desktop.exe 落地"; else bad "GUI ps1：-Dir 里没有 pk-desktop.exe"; fi
+  if [ "$ON_WINDOWS" = "1" ]; then
+    expect_exit "GUI ps1 正常安装" 0 "$c"
+  else
+    if [ "$c" = "0" ]; then ok "GUI ps1 正常安装（exit 0）"; else bad "GUI ps1 正常安装失败（exit ${c}）"; fi
+  fi
+
+  restore
+  tamper_gui
+  c=$(run_ps_gui tampered)
+  expect_in "GUI ps1 产物被改：报 mismatch" "$WORK/psgui.tampered.log" "SHA256 mismatch"
+  if [ "$c" = "0" ]; then bad "GUI ps1 产物被改：应该失败"; else ok "GUI ps1 产物被改（exit ${c}）"; fi
+
+  restore
+  drop_sig
+  c=$(run_ps_gui nosig)
+  expect_in "GUI ps1 缺 .sig：fail-closed 报缺签名" "$WORK/psgui.nosig.log" "Missing release signature"
+  if [ "$c" = "0" ]; then bad "GUI ps1 缺 .sig：应该失败"; else ok "GUI ps1 缺 .sig 拒绝安装（exit ${c}）"; fi
+
+  restore
+  swap_gui
+  c=$(run_ps_gui skip -SkipVerify)
+  expect_in "GUI ps1 -SkipVerify：照装" "$WORK/psgui.skip.log" "Installed:" "SHA256 mismatch"
+  if [ -f "$WORK/gui-ps-skip/pk-desktop.exe" ]; then ok "GUI ps1 -SkipVerify：pk-desktop.exe 落地"; else bad "GUI ps1 -SkipVerify：-Dir 里没有 pk-desktop.exe"; fi
 fi
 
 say ""
