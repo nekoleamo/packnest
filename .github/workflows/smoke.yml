@@ -98,15 +98,24 @@ jobs:
           fi
           echo "已校验并解出 $name"
 
-      - name: 跑起来（--version / doctor / install node / 卸载零残留）
+      - name: 跑起来（--version / pk-mcp / doctor / install node / 卸载零残留）
         shell: bash
         env:
           PK_ROOT: ${{ runner.temp }}/pkroot
+          V: ${{ steps.ver.outputs.v }}
         run: |
           set -eu
           ext=""; [ "${{ matrix.os }}" = windows ] && ext=".exe"
           pk="$RUNNER_TEMP/bin/packnest$ext"
           ver=$("$pk" --version); echo "$ver"; echo "$ver" | grep -q "packnest v"   # git-bash 没有 /dev/stderr
+          # pk-mcp 随归档发布：必须同目录可执行，initialize 回 serverInfo.name=pk-mcp 且 version 匹配该 release
+          mcp="$RUNNER_TEMP/bin/pk-mcp$ext"
+          [ -x "$mcp" ] || { echo "归档里缺可执行的 pk-mcp$ext"; exit 1; }
+          init='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05"}}'
+          mcpout=$(printf '%s\n' "$init" | PK_BIN="$pk" "$mcp")
+          printf '%s\n' "$mcpout" | grep -q '"name":"pk-mcp"' || { echo "pk-mcp initialize 没回 serverInfo: $mcpout"; exit 1; }
+          printf '%s\n' "$mcpout" | grep -q "\"version\":\"${V}\"" || { echo "pk-mcp serverInfo.version 不匹配 release ${V}: $mcpout"; exit 1; }
+          echo "pk-mcp OK: $mcpout"
           "$pk" doctor --json > doctor.json || true   # 有 error 级问题会退出 1，这里只断言内容
           grep -q '"schema": 1' doctor.json
           # 装真实运行时（走镜像回退链）；git-bash 不认 .cmd shim，Windows 只核对台账

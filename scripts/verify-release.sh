@@ -71,6 +71,19 @@ fi
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
+# check_members：CLI 发布归档必须同时含 packnest 与 pk-mcp（Windows 是 .exe）；
+# 返回 0=齐全（或非发布归档跳过），否则把缺失成员名打在 stdout 供调用方报错。
+check_members() { # $1=归档文件名 $2=本地路径
+  case "$1" in
+    packnest_[0-9]*_*.tar.gz) b=$(sysbin tar) && list=$("$b" -tzf "$2" 2>/dev/null) || { echo "tar 不可用或读不了"; return 1; }; want="packnest pk-mcp" ;;
+    packnest_[0-9]*_*.zip) b=$(sysbin unzip) && list=$("$b" -Z1 "$2" 2>/dev/null) || { echo "unzip 不可用或读不了"; return 1; }; want="packnest.exe pk-mcp.exe" ;;
+    *) return 0 ;;
+  esac
+  for f in $want; do
+    printf '%s\n' "$list" | grep -qx "$f" || { echo "缺成员 $f"; return 1; }
+  done
+}
+
 fail=0
 if [ "$GUI" = "1" ]; then
   printf '核对 GUI %s 的已发布产物：%s\n' "$TAG" "$BASE"
@@ -108,7 +121,13 @@ while read -r want file; do
   if c=$(sysbin shasum); then got=$("$c" -a 256 "$tmp/$file" 2>/dev/null | cut -d' ' -f1)
   else got=$("$(sysbin sha256sum)" "$tmp/$file" | cut -d' ' -f1); fi
   if [ "$got" = "$want" ]; then
-    echo "OK"
+    if miss=$(check_members "$file" "$tmp/$file"); then
+      echo "OK"
+    else
+      echo "成员异常"
+      printf '      %s\n' "$miss"
+      fail=1
+    fi
   else
     echo "不符"
     printf '      清单 %s\n      实际 %s\n' "$want" "$got"

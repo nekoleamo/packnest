@@ -122,11 +122,14 @@ pk gc --keep 2 --json       # keep the latest 2 versions per tool and reclaim th
 
 ## Relation to MCP
 
-This repo ships `cmd/pk-mcp`, a dependency-free stdio JSON-RPC MCP server that maps the 10 commands
-directly to 10 tools (`pk_install` / `pk_uninstall` / `pk_use` / `pk_list` / `pk_which` / `pk_mirror` /
-`pk_doctor` / `pk_env` / `pk_gc` / `pk_upgrade`). Internally it still spawns `pk --json`, so behavior is
-identical to the CLI and GUI. Since v1.10.0 release archives and install scripts ship `pk-mcp` next to `pk`,
-and `pk upgrade --self` replaces both together. The MCP layer validates argument types and enums against each
-tool's `inputSchema` (e.g. `profile` must be a string, `action` must be a valid enum member); invalid input
-returns JSON-RPC `invalid params` (-32602) instead of silently coercing values into CLI flags.
-Pick whichever fits the host environment.
+This repo ships `cmd/pk-mcp`, a dependency-free stdio JSON-RPC MCP server that maps the 10 commands to
+10 tools (`pk_install` / `pk_uninstall` / `pk_use` / `pk_list` / `pk_which` / `pk_mirror` /
+`pk_doctor` / `pk_env` / `pk_gc` / `pk_upgrade`). Internally it still spawns `pk --json`.
+The MCP argument surface is a **subset** of the CLI: each tool declares its fields in `inputSchema` and
+validates types/required/enums (enums accept every CLI alias, case-insensitively, empty string means
+default), and positional values must not start with `-` (flag-injection guard). Invalid input always
+returns JSON-RPC `invalid params` (-32602) and never silently coerces values into CLI flags. For flags not
+declared in the schema, use the CLI directly. Since v1.10.0 release archives and install scripts ship
+`pk-mcp` next to `pk`, and `pk upgrade --self` replaces both together.
+If unsure whether to use the shell or MCP, check the tool's `inputSchema` for the flag you need; otherwise
+pick whichever fits the host environment.

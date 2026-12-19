@@ -52,7 +52,11 @@ class Packnest < Formula
   end
 
   test do
-    assert_match "packnest v", shell_output("#{bin}/pk --version")
+    assert_match "packnest v#{version}", shell_output("#{bin}/pk --version")
+    init = '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}'
+    out = shell_output("printf '%s\\\\n' '#{init}' | PK_BIN=#{bin}/pk #{bin}/pk-mcp")
+    assert_match '"name":"pk-mcp"', out
+    assert_match '"version":"#{version}"', out
   end
 end
 RB

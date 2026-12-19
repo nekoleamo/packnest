@@ -30,7 +30,7 @@ LDFLAGS := -s -w -X main.Version=$(VERSION)
 SOURCE_DATE := 202001010000
 PLATFORMS := darwin/amd64 darwin/arm64 linux/amd64 linux/arm64 windows/amd64 windows/arm64
 
-.PHONY: gitee-release help build test race racecover check sync fmt loc vet cover cross fuzz bench golden accept clean dist list-providers release checksums provenance sbom site verify-release publish-manifests github-release gui gui-app gui-serve gui-test gui-cross gui-frontend codes test-installers
+.PHONY: gitee-release help build test race racecover check sync fmt loc vet cover cross fuzz bench golden accept clean dist list-providers release checksums provenance sbom site verify-release publish-manifests github-release gui gui-app gui-serve gui-test gui-cross gui-frontend codes test-installers mcp-smoke
 
 help:
 	@echo "make build     构建 ./bin/pk（CGO_ENABLED=0）"
@@ -38,7 +38,8 @@ help:
 	@echo "make check     14 项门禁（提交前必跑）"
 	@echo "make loc       只看行数预算（逐包对 tools/loc-budgets.txt；总量只统计不设硬顶）"
 	@echo "make accept    只跑验收用例 TestAcceptance_*"
-	@echo "make test-installers  安装脚本集成测试（离线，五条路径）"
+	@echo "make test-installers  安装脚本集成测试（离线全套）"
+	@echo "make mcp-smoke pk-mcp 协议冒烟（需 jq；优先解包 dist/v<ver> 发布归档）"
 	@echo "make cross     6 平台交叉编译到 $(DIST)/"
 	@echo "make cover     只看覆盖率明细（internal≥88，internal/install≥92，cmd≥70）"
 	@echo "make bench     只看性能预算"
@@ -159,6 +160,11 @@ accept:
 # 不进 make check（要 ssh-keygen 与 python，且仓库外的人未必装了）；CI 用 script-test.yml 跑。
 test-installers:
 	@sh scripts/test-installers.sh
+
+# pk-mcp 协议冒烟（initialize / tools/list / tools/call pk_list）。
+# 不进 make check（要 jq；且优先解包 dist/v<ver> 发布归档）；CI 有独立 job，由 .github/workflows/ci.yml 的 mcp-smoke 跑。
+mcp-smoke:
+	@sh scripts/mcp-smoke.sh
 
 # ⭐ 14 项门禁，顺序即"越便宜越先"（loc/lang/keys/codes/sync 是纯统计，紧跟 fmt）。
 check: fmt loc lang keys codes sync vet racecover cross fuzz bench golden gui-test

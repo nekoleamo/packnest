@@ -145,6 +145,17 @@ make verify-release                                     # 远端有 .sig 就一�
 清单也安装 `pk-mcp`；`pk upgrade --self` 会把同目录的 `pk-mcp` 一并换新，`pk uninstall --all --self`
 一并清理。checksums.txt 仍只列归档与 provenance/sbom，不单独出 pk-mcp 附件。
 
+测试与核对口径（v1.10.0 后补齐，防"hash 对但漏打包"）：
+- `packaging/brew/packnest.rb` 的 `test do` 断言 `pk --version` 且 `pk-mcp` initialize 回
+  `serverInfo.name=pk-mcp`、`serverInfo.version=<formula version>`（模板在 `scripts/gen-manifests.sh`，
+  重生成不会回退）；scoop 清单只有 `bin` 声明，不写 test，靠下面两条兜住；
+- `scripts/release-taps.sh` 推送前预检除 hash 双向外，还核每个归档成员含 `packnest` + `pk-mcp`
+  （Windows 为 `packnest.exe` + `pk-mcp.exe`），缺件拒绝推清单；
+- `scripts/verify-release.sh` 对每个线上 CLI 归档也核同样成员，缺件算核对不通过；
+- `.github/workflows/smoke.yml` 在 6 平台解包真发布产物后断言同目录 `pk-mcp` 可执行，且 initialize
+  的 `serverInfo.version` 精确匹配该 release 版本；`scripts/mcp-smoke.sh`（`make mcp-smoke` / ci.yml
+  的 `mcp-smoke` job）对官方归档跑完整协议断言（版本、10 名称集合、inputSchema、`pk_list`）。
+
 ## 五、Homebrew tap / Scoop bucket
 
 - 模板：`packaging/brew/packnest.rb`、`packaging/scoop/packnest.json`（由 `scripts/gen-manifests.sh` 从

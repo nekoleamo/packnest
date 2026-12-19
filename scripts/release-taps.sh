@@ -52,6 +52,23 @@ if [ "$GOT" != "$ARCHIVES" ]; then
 fi
 echo "预检 OK：清单覆盖 checksums.txt 里的全部归档（$(printf '%s\n' "$ARCHIVES" | wc -l | tr -d ' ') 个），且没有多余 hash"
 
+# 归档成员预检：每个归档必须同时带 packnest 与 pk-mcp（Windows 是 .exe）。
+# 只核 hash 不够 —— 打包漏件时 hash 与清单仍然一致，用户装完才发现少了 pk-mcp。
+n_arch=0
+for a in "$(dirname "$SUMS")"/packnest_"$VER"_*.tar.gz "$(dirname "$SUMS")"/packnest_"$VER"_*.zip; do
+  [ -f "$a" ] || continue
+  n_arch=$((n_arch + 1))
+  case "$a" in
+    *.zip) members=$(unzip -Z1 "$a") || { echo "读不了归档成员：$a" >&2; exit 1; }; want="packnest.exe pk-mcp.exe" ;;
+    *) members=$(tar -tzf "$a") || { echo "读不了归档成员：$a" >&2; exit 1; }; want="packnest pk-mcp" ;;
+  esac
+  for f in $want; do
+    printf '%s\n' "$members" | grep -qx "$f" || { echo "归档 $a 缺成员 ${f}（打包漏件，拒绝推清单）" >&2; exit 1; }
+  done
+done
+[ "$n_arch" -gt 0 ] || { echo "找不到 $(dirname "$SUMS")/packnest_${VER}_*.{tar.gz,zip}（先跑 make release）" >&2; exit 1; }
+echo "预检 OK：${n_arch} 个归档成员都含 packnest + pk-mcp"
+
 # GUI 清单（如果这次也发了桌面端）：单独对自己的 checksums.txt 核对
 GUI_JSON="packaging/scoop/packnest-desktop.json"
 GUI_SUMS="dist/gui/checksums.txt"
