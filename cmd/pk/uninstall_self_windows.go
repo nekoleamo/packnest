@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 )
@@ -27,6 +28,19 @@ func fileExists(p string) bool {
 	return err == nil && !st.IsDir()
 }
 
+// trustedSystemRoot：只采信盘符根（C:\ 或 C:/），拒 UNC（\\server 与 //server）、盘符相对（C:evil）、
+// 相对路径与 '..' 段（与 internal/env/trustedWindowsRoot / install.ps1 同口径）。
+func trustedSystemRoot(root string) bool {
+	if len(root) < 3 || root[1] != ':' || (root[2] != '\\' && root[2] != '/') {
+		return false
+	}
+	c := root[0]
+	if !(('A' <= c && c <= 'Z') || ('a' <= c && c <= 'z')) || strings.Contains(root, "..") {
+		return false
+	}
+	return true
+}
+
 func removeSelf(exe, goos string) (bool, string) {
 	if exe == "" {
 		return false, tr("拿不到自身路径", "cannot determine own path")
@@ -42,9 +56,9 @@ func removeSelf(exe, goos string) (bool, string) {
 	}
 
 	// cmd.exe 走固定系统路径（不经 PATH 搜索）：%SystemRoot%\System32\cmd.exe，
-	// SystemRoot 缺失或文件不在时回退 C:\Windows\System32\cmd.exe。
+	// SystemRoot 缺失、非盘符根或文件不在时回退 C:\Windows\System32\cmd.exe。
 	cmdExe := `C:\Windows\System32\cmd.exe`
-	if root := os.Getenv("SystemRoot"); root != "" && filepath.IsAbs(root) {
+	if root := os.Getenv("SystemRoot"); trustedSystemRoot(root) {
 		if p := filepath.Join(root, "System32", "cmd.exe"); fileExists(p) {
 			cmdExe = p
 		}

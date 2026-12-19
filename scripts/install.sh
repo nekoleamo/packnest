@@ -11,7 +11,7 @@
 #   --repo owner/name     gitee 仓库（默认 null_593_5354/packnest）
 #   --version vX.Y.Z      指定版本（默认最新）
 #   --dir DIR             安装目录（默认 ~/.local/bin，无需 sudo）
-#   --skip-verify         跳过 sha256 与签名校验（不推荐；只在拿不到校验和时用）
+#   --skip-verify         跳过签名与 sha256 校验（不推荐；缺 .sig/缺 ssh-keygen 默认拒绝，确认来源可信才用）
 #   --dry-run             只打印将要做什么
 #
 # 只要能 GET 到 <base>/v<版本>/packnest_<版本>_<os>_<arch>.tar.gz + checksums.txt，就能装。
@@ -29,12 +29,14 @@ DRY_RUN=0
 SKIP_VERIFY="${PK_SKIP_VERIFY:-0}"
 
 # 发布签名公钥（allowed_signers 格式，与 pk 二进制内置的那份同源）。
-# 发版前由 scripts/sign-release.sh 派生的一行填在这里；为空则只做 sha256 并打印提示。
+# 发版前由 scripts/sign-release.sh 派生的一行填在这里；为空则无法验签、默认拒绝安装（fail-closed）。
 ALLOWED_SIGNERS="release@packnest.dev ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJEVfrMrDRIA2v/PHcPC6gzhU4q0cc+ak8KRr5idL/Xm pk-release-2026 pk-release-2026"
 SIGNER="release@packnest.dev"
 SSHSIG_NAMESPACE="pk-release"
 
-# 系统工具只从固定目录取（不经 PATH 查，防同名命令劫持；白名单不含 /usr/local/bin、/opt/homebrew/bin 这类同用户可写前缀）；找不到返回 1。
+# 系统工具只从固定目录取（不经 PATH 查，防同名命令劫持）：白名单仅 /usr/bin /bin /sbin /usr/sbin（
+# 系统所有、普通用户写不了；/sbin 与 /usr/sbin 覆盖 Debian 合并 /usr 与旧布局的 root 工具），
+# 明确不含 /usr/local/bin、/opt/homebrew/bin 这类同用户可写前缀；找不到返回 1。
 sysbin() {
   for d in /usr/bin /bin /sbin /usr/sbin /c/Windows/System32/OpenSSH; do
     [ -x "$d/$1" ] && { printf '%s\n' "$d/$1"; return 0; }
@@ -190,9 +192,10 @@ if [ "$SKIP_VERIFY" -eq 0 ]; then
 
   # sha256sum 的二进制模式会在文件名前加 `*`：两种都认（Git Bash / 某些镜像的命令输出）
   want=$(printf '%s\n' "$sums" | "$AWKBIN" -v f="${name}.tar.gz" '{ n=$2; sub(/^\*/, "", n); if (n==f) { print $1; exit } }')
-  got=$(sha256_of "$tmp/pk.tar.gz" || true)
-  if [ -z "$want" ] || [ -z "$got" ]; then
-    echo "拿不到 ${name}.tar.gz 的 sha256（${sums_url}）；确认来源可信后可加 --skip-verify" >&2
+  # sha256_of 缺工具时已向 stderr 说明原因：直接退出 4，不把「工具缺失」误报成「清单缺条目」
+  got=$(sha256_of "$tmp/pk.tar.gz") || exit 4
+  if [ -z "$want" ]; then
+    echo "清单 ${sums_url} 里找不到 ${name}.tar.gz 的 sha256；确认来源可信后可加 --skip-verify" >&2
     exit 4
   fi
   [ "$want" = "$got" ] || {

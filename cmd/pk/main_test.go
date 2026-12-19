@@ -765,11 +765,41 @@ func TestCLIUninstallRepoints(t *testing.T) {
 }
 
 func TestWriteCompletion(t *testing.T) {
-	// 脚本生成本身由 present.TestWriteCompletion 守；这里只验 CLI 接线。
+	// 脚本生成本身由 present.TestWriteCompletion 守；这里只验 CLI 接线与大小写/空白归一。
 	var out bytes.Buffer
 	code := run([]string{"env", "--completion", "bash"}, &out, &bytes.Buffer{})
 	if code != 0 || !strings.Contains(out.String(), "complete -F _packnest pk") {
 		t.Fatalf("pk env --completion bash = %d\n%s", code, out.String())
+	}
+	out.Reset()
+	code = run([]string{"env", "--completion", " ZSH "}, &out, &bytes.Buffer{})
+	if code != 0 || !strings.Contains(out.String(), "compdef _packnest") {
+		t.Fatalf("pk env --completion ' ZSH ' = %d\n%s", code, out.String())
+	}
+}
+
+// 子命令与档位大小写不敏感（与 MCP enum 契约一致）：大写 USE/CN 能切档，大写未知子命令仍 exit 2。
+func TestMirrorCaseInsensitive(t *testing.T) {
+	root := t.TempDir()
+	code, out, _ := execCLI(t, "--root", root, "mirror", "LIST")
+	if code != 0 || !strings.Contains(out, "cn") {
+		t.Fatalf("mirror LIST = %d %q", code, out)
+	}
+	code, out, errOut := execCLI(t, "--root", root, "mirror", "USE", "CN")
+	if code != 0 || !strings.Contains(out, "cn") {
+		t.Fatalf("mirror USE CN = %d %q %q", code, out, errOut)
+	}
+	p, _ := paths.New(root)
+	cfg, err := store.LoadConfig(p.Config())
+	if err != nil || cfg.Mirror != "cn" {
+		t.Fatalf("大写档位未写入配置: %+v %v", cfg, err)
+	}
+	code, _, _ = execCLI(t, "--root", root, "mirror", "use", " CN ")
+	if code != 0 {
+		t.Fatalf("mirror use ' CN ' 应成功，得到 %d", code)
+	}
+	if code, _, _ := execCLI(t, "--root", root, "mirror", "BOGUS"); code != 2 {
+		t.Fatalf("大写未知子命令应退出 2，得到 %d", code)
 	}
 }
 

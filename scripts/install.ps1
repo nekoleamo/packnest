@@ -8,7 +8,7 @@ packnest installer for Windows (never touches GitHub)
   -Base URL            any static host base URL (self-hosted OSS/CDN/intranet), highest priority
   -Version vX.Y.Z      exact version
   -Dir DIR             install dir (default: $env:LOCALAPPDATA\packnest\bin)
-  -SkipVerify          skip the hash check (not recommended; only when checksums are unreachable)
+  -SkipVerify          skip signature + sha256 verification (not recommended; fail-closed refuses install when .sig/ssh-keygen is missing; only when you trust the source)
   -DryRun              print the plan only
 
 NOTE: every user-facing message is ASCII on purpose. This script is executed via
@@ -53,16 +53,16 @@ $arch = switch ($env:PROCESSOR_ARCHITECTURE) {
 # Two usual causes: Windows PowerShell 5.1 defaults to old TLS, and IWR goes through the
 # system proxy (which may reset long transfers to domestic hosts). So each attempt tries
 # WebClient-without-proxy first, then IWR, with a short backoff between rounds.
-# 系统 OpenSSH 的 ssh-keygen：不走任意 PATH（工作区同名 exe 可被劫持）——
-# Windows 优先 %SystemRoot%\System32\OpenSSH\ssh-keygen.exe，类 Unix 优先 /usr/bin/ssh-keygen，
-# PATH 仅作受控回退；找不到返回 $null。
+# 系统 OpenSSH 的 ssh-keygen：不采信任意 PATH 中的同名工具（工作区同名 exe 可被劫持）——
+# Windows 只认 %SystemRoot%\System32\OpenSSH\ssh-keygen.exe，类 Unix 只认 /usr/bin/ssh-keygen；
+# PATH 一律不查，找不到返回 $null（fail-closed）。
 function Find-SshKeygen {
   # SystemRoot 只采信盘符根（C:\...）：拒相对路径、盘符相对（C:evil）、UNC（\\server\share）与 '..' 段；
   # 为空时回退系统默认根 C:\Windows（与 cmd/pk/uninstall_self_windows.go 同口径）。
   $root = $env:SystemRoot
   if (-not $root -and ($IsWindows -or $PSVersionTable.PSEdition -eq 'Desktop' -or $env:OS -eq 'Windows_NT')) { $root = 'C:\Windows' }
   if ($root) {
-    if ($root -notmatch '^[A-Za-z]:\\' -or $root -match '(^|\\)\.\.(\\|$)' -or $root -match '^\\\\') { return $null }
+    if ($root -notmatch '^[A-Za-z]:\\' -or $root -match '(^|[\\/])\.\.([\\/]|$)' -or $root -match '^(\\\\|//)') { return $null }
     $p = Join-Path $root 'System32\OpenSSH\ssh-keygen.exe'
     if (Test-Path -LiteralPath $p) { return $p }
     return $null   # Windows 只认系统 OpenSSH；PATH 命中一律不采信（fail-closed）
@@ -152,7 +152,7 @@ function Get-LatestVersion {
 if ($env:PK_SKIP_VERIFY -eq '1') { $SkipVerify = [switch]$true }   # `iwr | iex` 传不了开关，用环境变量代替
 
 # 发布签名公钥（allowed_signers 格式，与 pk 内置的那份同源）。
-# 发版前把 scripts/sign-release.sh 打印的那行填进来；为空则只做 sha256 并打印提示。
+# 发版前把 scripts/sign-release.sh 打印的那行填进来；为空则无法验签、默认拒绝安装（fail-closed）。
 $AllowedSigners = 'release@packnest.dev ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJEVfrMrDRIA2v/PHcPC6gzhU4q0cc+ak8KRr5idL/Xm pk-release-2026 pk-release-2026'
 if (-not $Version -and $env:PK_VERSION) { $Version = $env:PK_VERSION }
 if ($env:PK_INSTALL_DIR) { $Dir = $env:PK_INSTALL_DIR }

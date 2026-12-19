@@ -68,16 +68,16 @@ function Get-GuiVersion {
   throw 'Cannot detect the GUI version; pass -Version explicitly.'
 }
 
-# 系统 OpenSSH 的 ssh-keygen：不走任意 PATH（工作区同名 exe 可被劫持）——
-# Windows 优先 %SystemRoot%\System32\OpenSSH\ssh-keygen.exe，类 Unix 优先 /usr/bin/ssh-keygen，
-# PATH 仅作受控回退；找不到返回 $null。
+# 系统 OpenSSH 的 ssh-keygen：不采信任意 PATH 中的同名工具（工作区同名 exe 可被劫持）——
+# Windows 只认 %SystemRoot%\System32\OpenSSH\ssh-keygen.exe，类 Unix 只认 /usr/bin/ssh-keygen；
+# PATH 一律不查，找不到返回 $null（fail-closed）。
 function Find-SshKeygen {
   # SystemRoot 只采信盘符根（C:\...）：拒相对路径、盘符相对（C:evil）、UNC（\\server\share）与 '..' 段；
   # 为空时回退系统默认根 C:\Windows（与 cmd/pk/uninstall_self_windows.go 同口径）。
   $root = $env:SystemRoot
   if (-not $root -and ($IsWindows -or $PSVersionTable.PSEdition -eq 'Desktop' -or $env:OS -eq 'Windows_NT')) { $root = 'C:\Windows' }
   if ($root) {
-    if ($root -notmatch '^[A-Za-z]:\\' -or $root -match '(^|\\)\.\.(\\|$)' -or $root -match '^\\\\') { return $null }
+    if ($root -notmatch '^[A-Za-z]:\\' -or $root -match '(^|[\\/])\.\.([\\/]|$)' -or $root -match '^(\\\\|//)') { return $null }
     $p = Join-Path $root 'System32\OpenSSH\ssh-keygen.exe'
     if (Test-Path -LiteralPath $p) { return $p }
     return $null   # Windows 只认系统 OpenSSH；PATH 命中一律不采信（fail-closed）

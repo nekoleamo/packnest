@@ -65,8 +65,10 @@ elif [ -f "dist/v${VER}/packnest_${VER}_${os}_${arch}.tar.gz" ] || [ -f "dist/v$
 	sums="dist/v${VER}/checksums.txt"
 	[ -f "$sums" ] || { echo "mcp-smoke: 缺 ${sums}（拒绝解包未校验的归档）" >&2; exit 4; }
 	want=$("$AWKBIN" -v f="$("$BASENAMEBIN" "$arch")" '{ n=$2; sub(/^\*/, "", n); if (n==f) { print $1; exit } }' "$sums")
-	got=$(sha256_of "$arch" || true)
-	{ [ -n "$want" ] && [ "$want" = "$got" ]; } || { echo "mcp-smoke: 归档 sha256 不符（want=${want:-无} got=${got}）" >&2; exit 4; }
+	[ -n "$want" ] || { echo "mcp-smoke: ${sums} 里找不到 ${arch} 的 sha256" >&2; exit 4; }
+	# sha256_of 缺工具时已向 stderr 说明原因：直接 exit 4，不误报成「哈希不符」
+	got=$(sha256_of "$arch") || exit 4
+	[ "$want" = "$got" ] || { echo "mcp-smoke: 归档 sha256 不符（want=${want} got=${got}）" >&2; exit 4; }
 	# 签名 fail-closed：.sig 必须在、ssh-keygen 必须有、公钥/signer/命名空间必须能解析，
 	# 任一不满足直接 exit 4（不再静默跳过验签）。
 	[ -f "${sums}.sig" ] || { echo "mcp-smoke: 缺 ${sums}.sig（拒绝解包未签名清单对应的归档）" >&2; exit 4; }

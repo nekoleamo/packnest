@@ -45,8 +45,6 @@ jobs:
       # （含测试编译）：Linux 上从不执行 windows 平台测试，至少保证 Windows 门禁分支能编译通过。
       - name: GOOS=windows vet（覆盖 Windows 门禁分支编译）
         run: CGO_ENABLED=0 GOOS=windows go vet ./...
-      - name: GOOS=windows vet（GUI 模块）
-        run: cd cmd/pk-desktop && CGO_ENABLED=0 GOOS=windows go vet ./...
       # 渠道清单生成器回归：引号/heredoc 转义改动极易带病上线（brew test 里 Ruby 单引号不插值
       # 曾让 version 断言恒失败）。用假 dist 重跑 gen-manifests：生成 formula 的 test 块必须与
       # 仓库已提交的一致，且 version 断言必须是双引号插值。
@@ -78,9 +76,14 @@ jobs:
           fetch-depth: 0 # VERSION 来自 git describe：浅克隆会退化成短 SHA
       - uses: actions/setup-go@v5
         with:
-          go-version: '1.26'
+          # 与 cmd/pk-desktop/go.mod 对齐（补丁号一致才不会隐式下载工具链）；依赖缓存键指向 GUI 模块
+          go-version: '1.27.3'
           cache: true
           cache-dependency-path: cmd/pk-desktop/go.sum
+      # Windows 专用文件（winpath_windows.go / uninstall_self_windows.go 等）在这一 job 用 GUI 模块工具链做类型检查
+      # （含测试编译）：Linux 上从不执行 windows 平台测试，至少保证 Windows 门禁分支能编译通过。
+      - name: GOOS=windows vet（GUI 模块）
+        run: cd cmd/pk-desktop && CGO_ENABLED=0 GOOS=windows go vet ./...
       # contract_test 用仓库根的 bin/pk 跑真 CLI（没构建就 skip，等于白测 —— 这里先构建）
       - name: 构建 CLI
         run: make build
@@ -112,7 +115,7 @@ jobs:
           SETUP_VERSION: ${{ steps.setup.outputs.version }}
         run: |
           set -eu
-          [ "$CACHE_HIT" = "false" ] || { echo "冷路径不该命中缓存（cache-hit=$CACHE_HIT）"; exit 1; }
+          [ "$CACHE_HIT" = "false" ] || { echo "冷路径不该命中缓存（cache-hit=${CACHE_HIT}）"; exit 1; }
           pk --version
           [ "$SETUP_VERSION" = "$(tr -d ' \t\r\n' < scripts/latest)" ] || { echo "版本不符：$SETUP_VERSION"; exit 1; }
           out=$(pk --version); echo "$out"
@@ -157,7 +160,7 @@ jobs:
           SETUP_VERSION: ${{ steps.setup.outputs.version }}
         run: |
           set -eu
-          [ "$CACHE_HIT" = "true" ] || { echo "热路径没命中缓存（cache-hit=$CACHE_HIT）"; exit 1; }
+          [ "$CACHE_HIT" = "true" ] || { echo "热路径没命中缓存（cache-hit=${CACHE_HIT}）"; exit 1; }
           out=$(pk --version); echo "$out"
           case "$out" in "packnest v${SETUP_VERSION}"*) ;; *) echo "版本不符：$out"; exit 1 ;; esac
           [ -n "$(ls -A "$PK_ROOT/cache/archives" 2>/dev/null || true)" ] || { echo "命中缓存但 archives 是空的"; exit 1; }

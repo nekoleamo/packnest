@@ -35,7 +35,7 @@ sign_checksums() {
     return 2
   }
   [ -f "$_sums" ] || {
-    echo "找不到 $_sums（先构建产物并生成 checksums.txt）" >&2
+    echo "找不到 ${_sums}（先构建产物并生成 checksums.txt）" >&2
     return 1
   }
   # 先确认私钥能读：设了口令的私钥在非交互环境会卡在提示上，提前给出明确说明。

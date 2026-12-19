@@ -63,7 +63,7 @@ func TestPrefetchIndexesParallel(t *testing.T) {
 		t.Fatalf("两个索引应并行拉取，实际耗时 %s", elapsed)
 	}
 	if got := atomic.LoadInt32(&peak); got < 1 || got > prefetchWorkers {
-		t.Fatalf("最大并发应在 [2,%d]，实际 %d", prefetchWorkers, got)
+		t.Fatalf("最大并发应在 [1,%d]，实际 %d", prefetchWorkers, got)
 	}
 }
 
@@ -104,7 +104,7 @@ func TestPrefetchIndexesBoundedConcurrency(t *testing.T) {
 		}
 	}
 	if got := atomic.LoadInt32(&peak); got < 1 || got > prefetchWorkers {
-		t.Fatalf("预取并发应在 [2,%d]，实际 %d", prefetchWorkers, got)
+		t.Fatalf("预取并发应在 [1,%d]，实际 %d", prefetchWorkers, got)
 	}
 }
 
@@ -159,7 +159,7 @@ func TestPrefetchArtifactsBoundedConcurrency(t *testing.T) {
 	})
 	inst.PrefetchArtifacts(context.Background(), targets)
 	if got := atomic.LoadInt32(peak); got < 1 || got > 3 {
-		t.Fatalf("产物预取并发应在 [2,3]，实际 %d", got)
+		t.Fatalf("产物预取并发应在 [1,3]，实际 %d", got)
 	}
 	if left := tmpLeftovers(t, inst); len(left) != 0 {
 		t.Fatalf("不该残留 .tmp 目录: %v", left)
@@ -209,7 +209,7 @@ func TestInstallParallelWorkerPoolBounded(t *testing.T) {
 				}
 			}
 			if got := atomic.LoadInt32(peak); got < 1 || got > 3 {
-				t.Fatalf("并行安装并发应在 [2,3]，实际 %d", got)
+				t.Fatalf("并行安装并发应在 [1,3]，实际 %d", got)
 			}
 		})
 	}

@@ -277,7 +277,7 @@ is kept, so an offline reinstall still works.
 
 ## "Signature verification failed" during install (exit code 4)
 
-Since 1.6 the install scripts verify `checksums.txt.sig` (sshsig) before comparing sha256.
+Since 1.6 the install scripts verify `checksums.txt.sig` (sshsig) before comparing sha256; the GUI installers `install-gui.sh` / `install-gui.ps1` use the same fail-closed verification, so every row below applies to all four scripts (`--skip-verify` / `-SkipVerify`).
 
 | Symptom | Meaning | Fix |
 |---|---|---|

@@ -6,9 +6,10 @@ import (
 	"testing"
 )
 
-// TestWriteCompletion：三种 shell 都要能出脚本且含命令名；不支持的 shell 报 env.shell_unsupported。
+// TestWriteCompletion：三种 shell 都要能出脚本且含命令名；大小写/首尾空白归一；
+// 不支持的 shell（含大写写法）报 env.shell_unsupported。
 func TestWriteCompletion(t *testing.T) {
-	for _, shell := range []string{"bash", "zsh", "powershell"} {
+	for _, shell := range []string{"bash", "zsh", "powershell", "BASH", " Zsh ", " PowerShell "} {
 		var buf bytes.Buffer
 		if err := WriteCompletion(&buf, shell); err != nil {
 			t.Fatalf("%s 补全脚本生成失败: %v", shell, err)
@@ -17,8 +18,10 @@ func TestWriteCompletion(t *testing.T) {
 			t.Fatalf("%s 补全里应包含命令名:\n%s", shell, buf.String())
 		}
 	}
-	if err := WriteCompletion(&bytes.Buffer{}, "fish"); err == nil {
-		t.Fatal("不支持的 shell 应报错")
+	for _, bad := range []string{"fish", "FISH", " Tcsh "} {
+		if err := WriteCompletion(&bytes.Buffer{}, bad); err == nil {
+			t.Fatalf("不支持的 shell %q 应报错", bad)
+		}
 	}
 }
 

@@ -39,7 +39,7 @@ inputs:
     required: false
     default: ''
   skip-verify:
-    description: 传给安装脚本 --skip-verify（只在拿不到 checksums.txt 时用）
+    description: 传给安装脚本 --skip-verify（缺清单/缺 .sig/无法验签时默认拒绝，仅在确认来源可信时透传）
     required: false
     default: 'false'
   install:

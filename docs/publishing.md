@@ -85,7 +85,7 @@ make github-release      # 用 gh 把 dist/v<ver>/ 的 6 产物 + checksums.txt 
 
 ## 三点七、发布签名（1.7 起）
 
-产物清单可以签 sshsig，客户端（`install.sh` / `install.ps1`）在比 sha256 之前先验签。
+产物清单可以签 sshsig，客户端（`install.sh` / `install.ps1` / `install-gui.sh` / `install-gui.ps1`）在比 sha256 之前先验签。
 **默认 fail-closed**：缺 `.sig`、或本机缺 `ssh-keygen` / 脚本未内置公钥导致无法验签时，安装脚本
 直接 `exit 4` 并提示——只有显式 `--skip-verify`（ps1 是 `-SkipVerify`）才允许“只比 sha256”。
 `verify-release.sh` 同样把缺 `.sig` 与无法验签算核对失败（旧版的“兼容期正常/跳过”已删除）。
@@ -94,7 +94,7 @@ make github-release      # 用 gh 把 dist/v<ver>/ 的 6 产物 + checksums.txt 
 make release                                            # 6 归档 + provenance.json + sbom.cdx.json + checksums.txt
 PK_SIGNING_KEY=/Volumes/usb/pk-release-2026 sh scripts/sign-release.sh
 sh scripts/release-gitee.sh && sh scripts/release-github.sh
-make verify-release                                     # 远端有 .sig 就一起验
+make verify-release                                     # 缺 .sig 或无法验签即核对失败（fail-closed）
 ```
 
 **顺序不能换**：`provenance.json` / `sbom.cdx.json` 必须在 `checksums.txt` **之前**生成

@@ -64,7 +64,7 @@ nothing to open without one**.
 
 | Channel | Status | Notes |
 |---|---|---|
-| Install script (curl / iwr) | ✅ available | Same release key and same manifest verification as the CLI; `--skip-verify` only when the manifest is unreachable |
+| Install script (curl / iwr) | ✅ available | Same release key and same manifest verification as the CLI; missing manifest / `.sig` / `ssh-keygen` refuses install by default; pass `--skip-verify` only when you trust the source |
 | Manual zip download | ✅ | See the table above; run `shasum -a 256` against the manifest first |
 | Scoop | ✅ published (1.0.1, amd64 + arm64) | `scoop install packnest-desktop` (`depends: packnest`, so the CLI comes first); the manifest ships `shortcuts` (Start menu) and keeps the GUI off `PATH`; the unsigned exe triggers a SmartScreen prompt on first launch. **The manifest only declares architectures that `checksums.txt` actually has** — never an empty hash |
 | **Homebrew cask** | ❌ **not planned** | The artifact is ad-hoc signed (not notarized) and cannot pass Gatekeeper, and Homebrew removed `--no-quarantine` and disables casks that fail the check. A cask needs a **Developer ID + notarization ($99/yr)** first; decided 2026-11-14 to **not schedule it** |

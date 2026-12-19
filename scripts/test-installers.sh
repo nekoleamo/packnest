@@ -195,7 +195,16 @@ for a in "\$@"; do f="\$a"; done
 awk -v n="\$(basename "\$f")" '{ n2=\$2; sub(/^\\*/,"",n2); if (n2==n) { print \$1; exit } }' "$VDIR/checksums.txt"
 SH
   done
-  chmod +x "$1/ssh-keygen" "$1/shasum" "$1/sha256sum"
+  # 解包器假工具（tar/unzip 恒失败）：只有脚本退回「按 PATH 找解包器」时才会命中并让安装失败；
+  # 走 sysbin 固定目录时它们不被采信 —— 判别抽取器解析是否回归。
+  for t in tar unzip; do
+    cat > "$1/$t" <<SH
+#!/bin/sh
+echo "fake $t from PATH (hijack)" >&2
+exit 1
+SH
+  done
+  chmod +x "$1/ssh-keygen" "$1/shasum" "$1/sha256sum" "$1/tar" "$1/unzip"
 }
 
 # 临时发布密钥 + 对 checksums.txt 的 sshsig（namespace 与发布签名一致）
@@ -368,6 +377,17 @@ if [ "$WANT_SH" = "1" ]; then
   expect_exit "install.sh PATH 劫持：假 ssh-keygen/shasum 不被采信（清单被改仍 exit 4）" 4 "$c"
   expect_in "install.sh PATH 劫持：仍报签名失败" "$WORK/sh.hijack.log" "签名校验失败"
 
+  # 解包器劫持（判别性）：fakebin 放恒失败的假 tar/unzip；--skip-verify 照装时若退回 PATH 找 tar
+  # 会解包失败非 0 退出；只有走固定目录 tar 才装得出 pk。
+  restore
+  make_fake_hijack_bin "$WORK/fakebin-tar"
+  SH_PATH_PREFIX="$WORK/fakebin-tar:"
+  c=$(run_sh tarbin --skip-verify)
+  SH_PATH_PREFIX=
+  expect_exit "install.sh PATH 劫持：假 tar 不被采信（走固定目录 tar）" 0 "$c"
+  expect_in "install.sh PATH 劫持：解包成功装好" "$WORK/sh.tarbin.log" "装好了"
+  if [ -x "$WORK/bin-sh-tarbin/pk" ]; then ok "install.sh PATH 劫持：pk 落地"; else bad "install.sh PATH 劫持：pk 未落地（可能用了假 tar）"; fi
+
   restore
   drop_sig
   c=$(run_sh nosig)
@@ -393,11 +413,11 @@ if [ "$WANT_SH" = "1" ]; then
 fi
 
 # ─────────────────────────── install-gui.sh（GUI，mac arm64）
-run_gui() { # $1=名字 [$2...=额外参数]
+run_gui() { # $1=名字 [$2...=额外参数]；GUI_PATH_PREFIX 可前置 PATH
   name=$1
   shift
   set +e
-  PATH="$WORK/fakebin:$PATH" PK_ROOT="$WORK/root-gui-$name" \
+  PATH="${GUI_PATH_PREFIX:-}$WORK/fakebin:$PATH" PK_ROOT="$WORK/root-gui-$name" \
     sh "$WORK/install-gui-it.sh" --base "$BASE/v$VERSION" --version "$VERSION" --dir "$WORK/gui-$name" "$@" \
     > "$WORK/gui.$name.log" 2>&1
   code=$?
@@ -467,9 +487,13 @@ if [ "$WANT_SH" = "1" ]; then
   # --dir 守卫（负向表驱动）：空/根/当前目录/含 '..' 段的写法一律 exit 2，且**不得执行 rm -rf**。
   # 每个 bad_dir 都从各自临时 cwd 跑，在 cwd 与父目录的 packnest.app 放 canary，跑完必须还在。
   BD="$WORK/baddir"
-  mkdir -p "$BD/packnest.app" "$BD/cwd/packnest.app" "$BD/cwd/a" "$BD/cwd/x"
+  mkdir -p "$BD/packnest.app" "$BD/cwd/packnest.app" "$BD/cwd/a" "$BD/cwd/x" "$BD/cwd/y"
   printf 'canary-cwd\n' > "$BD/cwd/packnest.app/canary.txt"
   printf 'canary-parent\n' > "$BD/packnest.app/canary.txt"
+  # 'a/..' 解析到 cwd、'x/../y' 解析到 cwd/y：这些解析目标也要有 canary，漏放 '..' 才会被抓到
+  printf 'canary-a\n' > "$BD/cwd/a/canary.txt"
+  printf 'canary-x\n' > "$BD/cwd/x/canary.txt"
+  printf 'canary-y\n' > "$BD/cwd/y/canary.txt"
   for bad_dir in '' '/' '.' './' '..' '../' 'a/..' '/x/..' 'x/../y'; do
     set +e
     ( cd "$BD/cwd" && PATH="$WORK/fakebin:$PATH" PK_ROOT="$WORK/root-gui-baddir" \
@@ -478,7 +502,8 @@ if [ "$WANT_SH" = "1" ]; then
     c=$?
     set -e
     if [ "$c" = "2" ] && grep -qF -- "--dir" "$WORK/gui.baddir.log" \
-       && [ -f "$BD/cwd/packnest.app/canary.txt" ] && [ -f "$BD/packnest.app/canary.txt" ]; then
+       && [ -f "$BD/cwd/packnest.app/canary.txt" ] && [ -f "$BD/packnest.app/canary.txt" ] \
+       && [ -f "$BD/cwd/a/canary.txt" ] && [ -f "$BD/cwd/x/canary.txt" ] && [ -f "$BD/cwd/y/canary.txt" ]; then
       ok "--dir 守卫拒绝 '${bad_dir}'（exit 2，且未删除 canary）"
     else
       bad "--dir '${bad_dir}' 应 exit 2 且不删目标，实际 ${c} / canary=$(ls "$BD/cwd/packnest.app" 2>/dev/null)"
@@ -498,6 +523,17 @@ if [ "$WANT_SH" = "1" ]; then
   set -e
   expect_exit "GUI PATH 劫持：假 ssh-keygen/shasum 不被采信（清单被改仍 exit 4）" 4 "$c"
   expect_in "GUI PATH 劫持：仍报签名失败" "$WORK/gui.hijack.log" "签名校验失败"
+
+  # 解包器劫持（判别性）：fakebin 放恒失败的假 unzip；--skip-verify 照装时若退回 PATH 找 unzip
+  # 会解包失败 exit 非 0；只有走固定目录 unzip 才装得出 packnest.app。
+  restore
+  make_fake_hijack_bin "$WORK/fakebin-unzip"
+  GUI_PATH_PREFIX="$WORK/fakebin-unzip:"
+  c=$(run_gui unzipbin --skip-verify)
+  GUI_PATH_PREFIX=
+  expect_exit "GUI PATH 劫持：假 unzip 不被采信（走固定目录 unzip）" 0 "$c"
+  expect_in "GUI PATH 劫持：解包成功装好" "$WORK/gui.unzipbin.log" "装好了"
+  if [ -d "$WORK/gui-unzipbin/packnest.app" ]; then ok "GUI PATH 劫持：packnest.app 落地"; else bad "GUI PATH 劫持：packnest.app 未落地（可能用了假 unzip）"; fi
 
   # 架构拒绝分支：uname -m 非 arm64（Intel / 未知）
   for a in x86_64 riscv64; do
@@ -692,6 +728,14 @@ if [ "$WANT_PS1" = "1" ]; then
   PS_SYSROOT=
   if [ "$c" = "0" ]; then bad "SystemRoot=C:evil 应被拒，实际 exit 0"; else ok "SystemRoot=C:evil 被拒（exit ${c}）"; fi
   expect_in "SystemRoot=C:evil：报无法验签" "$WORK/ps.sysroot-rel.log" "cannot be verified"
+  for unc in '//server/share' '\\server\share'; do
+    restore
+    PS_SYSROOT="$unc"
+    c=$(run_ps sysroot-unc)
+    PS_SYSROOT=
+    if [ "$c" = "0" ]; then bad "SystemRoot=${unc} 应被拒，实际 exit 0"; else ok "SystemRoot=${unc} 被拒（exit ${c}）"; fi
+    expect_in "SystemRoot=${unc}：报无法验签" "$WORK/ps.sysroot-unc.log" "cannot be verified"
+  done
   restore
   PS_SYSROOT="$(W "$WORK/nosysroot")"
   c=$(run_ps sysroot-none)
@@ -795,6 +839,14 @@ if [ "$WANT_PS1" = "1" ]; then
   PS_SYSROOT=
   if [ "$c" = "0" ]; then bad "GUI ps1 SystemRoot=C:evil 应被拒，实际 exit 0"; else ok "GUI ps1 SystemRoot=C:evil 被拒（exit ${c}）"; fi
   expect_in "GUI ps1 SystemRoot=C:evil：报无法验签" "$WORK/psgui.sysroot-rel.log" "cannot be verified"
+  for unc in '//server/share' '\\server\share'; do
+    restore
+    PS_SYSROOT="$unc"
+    c=$(run_ps_gui sysroot-unc)
+    PS_SYSROOT=
+    if [ "$c" = "0" ]; then bad "GUI ps1 SystemRoot=${unc} 应被拒，实际 exit 0"; else ok "GUI ps1 SystemRoot=${unc} 被拒（exit ${c}）"; fi
+    expect_in "GUI ps1 SystemRoot=${unc}：报无法验签" "$WORK/psgui.sysroot-unc.log" "cannot be verified"
+  done
 fi
 
 say ""

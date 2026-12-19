@@ -23,7 +23,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version: '1.27'
+          # 与 cmd/pk-desktop/go.mod 钉的版本对齐（补丁号一致不触发隐式 toolchain 下载）；缓存键指向 GUI 模块
+          go-version: '1.27.3'
+          cache-dependency-path: cmd/pk-desktop/go.sum
 
       - name: 版本号
         id: v

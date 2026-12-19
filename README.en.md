@@ -40,7 +40,10 @@ Outside China you can pull the very same artifacts from GitHub Releases (identic
 
 Installer switches: `--from gitee|base` · `--base URL` · `--version` · `--dir` · `--skip-verify` ·
 `--dry-run` (`--mirror cn|default` is still accepted but both now mean gitee). The download verifies
-the **`checksums.txt.sig` (sshsig)** first and then the **sha256**; a mismatch exits with code 4. The
+the **`checksums.txt.sig` (sshsig)** first and then the **sha256**; **fail-closed by default**:
+missing `.sig`, missing `ssh-keygen`, or no built-in public key refuses installation (`install.sh`
+exit 4, `install.ps1` throws), and only explicit `--skip-verify` skips verification; a mismatch
+exits with code 4. The
 PowerShell script uses `-Base` / `-Version` / `-Dir` / `-SkipVerify` / `-DryRun`.
 
 `--base` / `-Base` is an **authoritative source**: it must serve a `latest` file (one line, the
@@ -91,9 +94,9 @@ picks the download source from current network conditions (gitee / GitHub) and a
 
 | Platform | Way | Command / file | Verification |
 |---|---|---|---|
-| **macOS** (arm64) | one-liner (recommended) | `curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.sh \| sh`<br>options: `--version` / `--dir` (default `~/Applications`) / `--skip-verify` / `--dry-run` | `checksums.txt.sig` (sshsig) first, then sha256 |
+| **macOS** (arm64) | one-liner (recommended) | `curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.sh \| sh`<br>options: `--version` / `--dir` (default `~/Applications`) / `--skip-verify` / `--dry-run` | `checksums.txt.sig` (sshsig) first, then sha256; **fail-closed** (missing `.sig` / `ssh-keygen` refuses install), `--skip-verify` opts out |
 | | manual | `packnest-desktop_<version>_darwin_arm64.app.zip` → unzip → `open packnest.app` | check the manifest yourself |
-| **Windows** (amd64 / **arm64**) | PowerShell one-liner (recommended) | `iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.ps1 -UseB \| iex` | same as macOS (sshsig + sha256) |
+| **Windows** (amd64 / **arm64**) | PowerShell one-liner (recommended) | `iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.ps1 -UseB \| iex` | same as macOS (sshsig + sha256; fail-closed) |
 | | Scoop | `scoop bucket add nekoleamo https://github.com/nekoleamo/scoop-bucket`<br>`scoop install packnest-desktop` (`depends: packnest`, installs the CLI first) | sha256 from the manifest |
 | | manual | `packnest-desktop_<version>_windows_{amd64,arm64}.zip` → unzip → `pk-desktop.exe` | check the manifest yourself |
 | **Linux** (amd64 / **arm64**) | manual (no script) | `packnest-desktop_<version>_linux_<arch>.tar.gz` → unpack → `./pk-desktop`<br>needs GTK3 only; the **tray** also wants `libayatana-appindicator3` | check the manifest yourself |
@@ -114,7 +117,7 @@ together with `checksums.txt` + `checksums.txt.sig` (same release key as the CLI
 
 If the CLI is missing, the app shows the install command for your platform with a copy button.
 macOS builds are ad-hoc signed (allow once in System Settings → Privacy & Security); Windows and Linux need no webview runtime (the Linux tray icon wants `libayatana-appindicator3`).
-`sh scripts/install-gui.sh` (macOS) / `install-gui.ps1` (Windows) download, verify sshsig + sha256, and unpack into `~/Applications`.
+`sh scripts/install-gui.sh` (macOS) / `install-gui.ps1` (Windows) download, verify sshsig + sha256 (fail-closed by default: missing `.sig` / `ssh-keygen` refuses install), and unpack into `~/Applications`.
 No desktop runtime? Use `pk-desktop --serve` → `http://127.0.0.1:7799/`.
 
 ## Differences from proto / mise / nvm
@@ -275,7 +278,10 @@ to English; the `--json` structure never changes (`code`/`ev`/exit codes are the
 `msg` strings may stay Chinese). `LANG` is deliberately ignored so CI logs never flip language silently.
 
 Releases are signed since 1.6: `checksums.txt.sig` (sshsig, namespace `pk-release`) is verified by
-`install.sh` / `install.ps1` before the sha256 comparison. `brew`/`scoop` only check sha256.
+`install.sh` / `install.ps1` / `install-gui.sh` / `install-gui.ps1` before the sha256 comparison.
+They are **fail-closed by default**: missing `.sig`, missing `ssh-keygen`, or no built-in public key
+refuses installation (`install.sh` exits 4, `.ps1` throws), and only explicit `--skip-verify`
+(`-SkipVerify`) degrades to sha256-only. `brew`/`scoop` only check sha256.
 
 ## Development
 

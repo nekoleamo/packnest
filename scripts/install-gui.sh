@@ -167,9 +167,10 @@ if [ "$SKIP_VERIFY" -eq 0 ]; then
   echo "  校验：sshsig OK（发布签名）"
   # ② 再比产物 sha256
   want=$(printf '%s\n' "$sums" | "$AWKBIN" -v f="$file" '$2==f {print $1; exit}')
-  got=$(sha256_of "$tmp/gui.zip" || true)
-  if [ -z "$want" ] || [ -z "$got" ]; then
-    echo "拿不到 ${file} 的 sha256（${sums_url}）；确认来源可信后可加 --skip-verify" >&2
+  # sha256_of 缺工具时已向 stderr 说明原因：直接退出 4，不把「工具缺失」误报成「清单缺条目」
+  got=$(sha256_of "$tmp/gui.zip") || exit 4
+  if [ -z "$want" ]; then
+    echo "清单 ${sums_url} 里找不到 ${file} 的 sha256；确认来源可信后可加 --skip-verify" >&2
     exit 4
   fi
   [ "$want" = "$got" ] || {

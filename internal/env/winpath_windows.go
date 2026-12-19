@@ -207,12 +207,17 @@ func PowerShellScriptsBlocked() bool {
 	return false
 }
 
-// trustedWindowsRoot：SystemRoot 只采信盘符根路径（C:\...），拒相对、盘符相对、UNC（\\...）与 '..' 段。
+// trustedWindowsRoot：SystemRoot 只采信盘符根路径（形如 C:\ 或 C:/），拒相对、盘符相对（C:evil）、
+// UNC（\\server 与 //server）与 '..' 段；与 install.ps1 / proc_windows.go / uninstall_self_windows.go 同口径。
 func trustedWindowsRoot(root string) bool {
-	if root == "" || strings.HasPrefix(root, `\\`) || strings.Contains(root, "..") {
+	if len(root) < 3 || root[1] != ':' || (root[2] != '\\' && root[2] != '/') {
 		return false
 	}
-	return filepath.IsAbs(root)
+	c := root[0]
+	if !(('A' <= c && c <= 'Z') || ('a' <= c && c <= 'z')) || strings.Contains(root, "..") {
+		return false
+	}
+	return true
 }
 
 // runPowerShell 以 -NoProfile 调用系统自带的 Windows PowerShell（不加载任何 profile）。
