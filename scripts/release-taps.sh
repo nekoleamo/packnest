@@ -15,12 +15,11 @@ sysbin() {
   return 1
 }
 
-# 文本工具也全部经固定系统目录解析（不经 PATH；缺任一按校验失败退出，防同名命令劫持改写校验结果）。
-__bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少文本工具（/usr/bin：awk/sed/grep/sort/cut 等），拒绝继续" >&2; exit 1; }; done; }
+# 只解析本脚本实际调用的文本工具（固定目录，不经 PATH）；缺任一按校验失败 exit 4（防同名命令劫持改写校验结果）。
+__bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少本脚本需要的文本工具（/usr/bin：awk/sed/grep/sort 等），拒绝继续" >&2; exit 4; }; done; }
 AWKBIN=$(sysbin awk || true); SEDBIN=$(sysbin sed || true); GREPBIN=$(sysbin grep || true); SORTBIN=$(sysbin sort || true)
-CUTBIN=$(sysbin cut || true); HEADBIN=$(sysbin head || true); TAILBIN=$(sysbin tail || true); TRBIN=$(sysbin tr || true)
-COMMBIN=$(sysbin comm || true); WCBIN=$(sysbin wc || true); BASENAMEBIN=$(sysbin basename || true); DIRNAMEBIN=$(sysbin dirname || true)
-__bins "$AWKBIN" "$SEDBIN" "$GREPBIN" "$SORTBIN" "$CUTBIN" "$HEADBIN" "$TAILBIN" "$TRBIN" "$COMMBIN" "$WCBIN" "$BASENAMEBIN" "$DIRNAMEBIN"
+TRBIN=$(sysbin tr || true); COMMBIN=$(sysbin comm || true); WCBIN=$(sysbin wc || true); DIRNAMEBIN=$(sysbin dirname || true)
+__bins "$AWKBIN" "$SEDBIN" "$GREPBIN" "$SORTBIN" "$TRBIN" "$COMMBIN" "$WCBIN" "$DIRNAMEBIN"
 
 OWNER="${PK_GH_OWNER:-}"
 DRY=0
@@ -83,7 +82,16 @@ members_have() { # $1=期望成员 $2=成员清单
 # （缺 packnest/pk-mcp 或文件缺失/改名都直接红；不再用本地 glob + continue 静默跳过）。
 n_arch=0
 [ -n "$ARCHIVE_FILES" ] || { echo "${SUMS} 里没有 packnest_* 归档行（清单坏了）" >&2; exit 1; }
-for af in $ARCHIVE_FILES; do
+# 逐行读（不靠未引号分词），并先锚定白名单：拒绝路径分隔符、隐藏文件、非 [A-Za-z0-9._-] 与未知归档名。
+while IFS= read -r af; do
+  [ -n "$af" ] || continue
+  case "$af" in
+    */*|.*|*[!A-Za-z0-9._-]*) echo "checksums.txt 里有非法归档名：${af}（拒绝拼路径）" >&2; exit 1 ;;
+  esac
+  case "$af" in
+    packnest_[0-9]*_*.tar.gz|packnest_[0-9]*_*.zip) ;;
+    *) echo "checksums.txt 里有未知归档名：${af}（不跳过成员核对）" >&2; exit 1 ;;
+  esac
   a="$("$DIRNAMEBIN" "$SUMS")/$af"
   [ -f "$a" ] || { echo "checksums.txt 列出的归档缺失：${a}（改名或漏构建，拒绝推清单）" >&2; exit 1; }
   n_arch=$((n_arch + 1))
@@ -101,7 +109,9 @@ for af in $ARCHIVE_FILES; do
   for f in $want; do
     members_have "$f" "$members" || { echo "归档 $a 缺成员 ${f}（打包漏件，拒绝推清单）" >&2; exit 1; }
   done
-done
+done <<AF_EOF
+$ARCHIVE_FILES
+AF_EOF
 echo "预检 OK：${n_arch} 个归档（按 checksums.txt 清单）成员都含 packnest + pk-mcp"
 
 # GUI 清单（如果这次也发了桌面端）：单独对自己的 checksums.txt 核对

@@ -1,7 +1,7 @@
 #!/bin/sh
 # pk-mcp 协议冒烟（全自动、离线）：printf 管道喂 initialize → notifications/initialized →
-# tools/list → tools/call(pk_list)，用 jq 断言：协议版本回显、serverInfo.version **精确等于**
-# 期望版本、10 个 tool 名称集合与 inputSchema、结果结构与 exit 0。
+# tools/list → tools/call(pk_list)，用固定目录的 python3 解析 JSON 断言：协议版本回显、
+# serverInfo.version **精确等于**期望版本、10 个 tool 名称集合与 inputSchema、结果结构与 exit 0。
 #
 # 被测二进制优先级（先真产物，后开发现编）：
 #   1. 显式 PK_MCP_BIN + PK_BIN（CI 解包发布产物后直接喂进来）
@@ -11,11 +11,6 @@
 # 用法：sh scripts/mcp-smoke.sh（或 make 里单独跑）
 set -eu
 cd "$(dirname "$0")/.."
-
-if ! command -v jq >/dev/null 2>&1; then
-	echo "mcp-smoke: 需要 jq（断言 JSON 响应）" >&2
-	exit 1
-fi
 
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/pk-mcp-smoke.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT HUP INT TERM
@@ -28,14 +23,15 @@ sysbin() {
 	return 1
 }
 
-# 文本工具也全部经固定系统目录解析（不经 PATH；缺任一按校验失败退出，防同名命令劫持改写校验结果）。
-__bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少文本工具（/usr/bin：awk/sed/grep/sort/cut 等），拒绝继续" >&2; exit 4; }; done; }
-AWKBIN=$(sysbin awk || true); SEDBIN=$(sysbin sed || true); GREPBIN=$(sysbin grep || true); SORTBIN=$(sysbin sort || true)
-CUTBIN=$(sysbin cut || true); HEADBIN=$(sysbin head || true); TAILBIN=$(sysbin tail || true); TRBIN=$(sysbin tr || true)
-COMMBIN=$(sysbin comm || true); WCBIN=$(sysbin wc || true); BASENAMEBIN=$(sysbin basename || true); DIRNAMEBIN=$(sysbin dirname || true)
-__bins "$AWKBIN" "$SEDBIN" "$GREPBIN" "$SORTBIN" "$CUTBIN" "$HEADBIN" "$TAILBIN" "$TRBIN" "$COMMBIN" "$WCBIN" "$BASENAMEBIN" "$DIRNAMEBIN"
+# 只解析本脚本实际调用的文本工具/python（固定目录，不经 PATH）；缺任一按校验失败 exit 4。
+# JSON 断言用固定目录 python3，不再依赖 PATH 上的 jq（被劫持的 jq 可让冒烟全绿）。
+__bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：awk/sed/cut/head/tr/python3），拒绝继续" >&2; exit 4; }; done; }
+AWKBIN=$(sysbin awk || true); SEDBIN=$(sysbin sed || true); CUTBIN=$(sysbin cut || true)
+HEADBIN=$(sysbin head || true); TRBIN=$(sysbin tr || true); BASENAMEBIN=$(sysbin basename || true)
+PYBIN=$(sysbin python3 || true)
+__bins "$AWKBIN" "$SEDBIN" "$CUTBIN" "$HEADBIN" "$TRBIN" "$BASENAMEBIN" "$PYBIN"
 
-VER="${PK_VERSION:-$(tr -d ' \t\r\n' < scripts/latest)}"
+VER="${PK_VERSION:-$("$TRBIN" -d ' \t\r\n' < scripts/latest)}"
 [ -n "$VER" ] || { echo "mcp-smoke: 拿不到期望版本（scripts/latest 为空）" >&2; exit 2; }
 
 os=$(uname -s | "$TRBIN" 'A-Z' 'a-z')
@@ -114,27 +110,72 @@ printf '%s\n' \
 	'{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"pk_list","arguments":{}}}' \
 	| "$mcp" > "$out"
 
-# 1) initialize：协议版本回显 + serverInfo 名 + version 精确等于期望版本（漂移/旧二进制必红）
-if ! jq -e --arg v "$VER" 'select(.id==1)
-	| .result.protocolVersion=="2025-06-18"
-	and .result.serverInfo.name=="pk-mcp"
-	and .result.serverInfo.version==$v' "$out" >/dev/null; then
-	got=$(jq -r 'select(.id==1) | "\(.result.serverInfo.name // "?") \(.result.serverInfo.version // "?")"' "$out" 2>/dev/null || echo "无响应")
-	echo "mcp-smoke: initialize 断言失败（期望版本 ${VER}，实际 ${got}）" >&2
-	exit 3
-fi
+# 1-3) 协议断言：initialize（版本精确）/ tools/list（10 个 tool 名称集合 + inputSchema）/
+# tools/call pk_list（非错误、exit 0、schema 1、文本内容可解析）；exit 3 专指 initialize 失败。
+check_out() {
+	"$PYBIN" - "$out" "$VER" <<'PY'
+import json, sys
+outpath, want = sys.argv[1], sys.argv[2]
+rows = {}
+with open(outpath, encoding="utf-8") as fh:
+    for line in fh:
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            obj = json.loads(line)
+        except Exception:
+            continue
+        if isinstance(obj, dict) and "id" in obj:
+            rows[obj["id"]] = obj
 
-# 2) tools/list：10 个 tool 名称集合完全一致（排序后逐名比对）+ 每个都有 object inputSchema
-jq -e 'select(.id==2)
-	| ([.result.tools[].name] | sort) == ["pk_doctor","pk_env","pk_gc","pk_install","pk_list","pk_mirror","pk_uninstall","pk_upgrade","pk_use","pk_which"]
-	and ([.result.tools[] | select(.inputSchema.type != "object")] | length) == 0' "$out" >/dev/null
+def init_ok(obj):
+    try:
+        r = obj["result"]
+        return (r["protocolVersion"] == "2025-06-18"
+                and r["serverInfo"]["name"] == "pk-mcp"
+                and r["serverInfo"]["version"] == want)
+    except Exception:
+        return False
 
-# 3) tools/call pk_list：非错误、退出码 0、data.schema==1、文本内容存在
-jq -e 'select(.id==3)
-	| .result.isError == false
-	and .result.structuredContent.exit == 0
-	and .result.structuredContent.data.schema == 1
-	and (.result.content[0].type == "text")
-	and ((.result.content[0].text | fromjson | .schema) == 1)' "$out" >/dev/null
+if not init_ok(rows.get(1, {})):
+    got = "无响应"
+    try:
+        si = rows[1]["result"]["serverInfo"]
+        got = f'{si.get("name", "?")} {si.get("version", "?")}'
+    except Exception:
+        pass
+    print(f"mcp-smoke: initialize 断言失败（期望版本 {want}，实际 {got}）", file=sys.stderr)
+    raise SystemExit(3)
+
+tools = rows.get(2, {}).get("result", {}).get("tools", [])
+if not isinstance(tools, list):
+    print("mcp-smoke: tools/list 断言失败（tools 不是数组）", file=sys.stderr)
+    raise SystemExit(1)
+names = sorted(t.get("name", "") for t in tools if isinstance(t, dict))
+want_names = ["pk_doctor", "pk_env", "pk_gc", "pk_install", "pk_list", "pk_mirror", "pk_uninstall", "pk_upgrade", "pk_use", "pk_which"]
+bad_schema = [t for t in tools if not isinstance(t, dict) or t.get("inputSchema", {}).get("type") != "object"]
+if names != want_names or bad_schema:
+    print(f"mcp-smoke: tools/list 断言失败（names={names} 非 object inputSchema={len(bad_schema)}）", file=sys.stderr)
+    raise SystemExit(1)
+
+try:
+    r3 = rows[3]["result"]
+    ok3 = (r3.get("isError") is False
+           and r3.get("structuredContent", {}).get("exit") == 0
+           and r3.get("structuredContent", {}).get("data", {}).get("schema") == 1
+           and isinstance(r3.get("content"), list) and r3["content"]
+           and r3["content"][0].get("type") == "text"
+           and json.loads(r3["content"][0]["text"]).get("schema") == 1)
+except Exception:
+    ok3 = False
+if not ok3:
+    print("mcp-smoke: tools/call pk_list 断言失败（isError/exit/schema/content）", file=sys.stderr)
+    raise SystemExit(1)
+PY
+}
+rc=0
+check_out || rc=$?
+[ "$rc" = 0 ] || exit "$rc"
 
 echo "pk-mcp smoke OK（initialize v${VER} / tools/list=10 名称集合 / tools/call pk_list；二进制来源：${src}）"

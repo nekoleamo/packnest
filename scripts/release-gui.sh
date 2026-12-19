@@ -40,6 +40,22 @@ while [ $# -gt 0 ]; do
     *) echo "未知参数: $1" >&2; exit 2 ;;
   esac
 done
+# 系统工具只从固定目录取（不经 PATH 查，防同名命令劫持；白名单不含 /usr/local/bin、/opt/homebrew/bin 这类同用户可写前缀）；找不到返回 1。
+sysbin() {
+  for d in /usr/bin /bin /sbin /usr/sbin; do
+    [ -x "$d/$1" ] && { printf '%s\n' "$d/$1"; return 0; }
+  done
+  return 1
+}
+
+# 只解析本脚本实际调用的文本工具/python（固定目录，不经 PATH）；缺任一按校验失败 exit 4。
+# 放在 gui_version 首次调用之前（set -u 下未赋值即失败；曾导致默认发布路径/--prune-only 全挂）。
+__bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少本脚本需要的文本工具/python（/usr/bin：sed/grep/sort 等），拒绝继续" >&2; exit 4; }; done; }
+SEDBIN=$(sysbin sed || true); GREPBIN=$(sysbin grep || true); SORTBIN=$(sysbin sort || true)
+CUTBIN=$(sysbin cut || true); HEADBIN=$(sysbin head || true); TAILBIN=$(sysbin tail || true); TRBIN=$(sysbin tr || true)
+WCBIN=$(sysbin wc || true); BASENAMEBIN=$(sysbin basename || true); DIRNAMEBIN=$(sysbin dirname || true)
+PYBIN=$(sysbin python3 || sysbin python || true)
+__bins "$SEDBIN" "$GREPBIN" "$SORTBIN" "$CUTBIN" "$HEADBIN" "$TAILBIN" "$TRBIN" "$WCBIN" "$BASENAMEBIN" "$DIRNAMEBIN" "$PYBIN"
 # GUI 自己的版本（与 CLI 解耦，见 cmd/pk-desktop/main.go:30-32：guiVersion 是编译期常量，
 # 没有 ldflags 覆盖）。为什么不再回退到 $DIST/latest（2026-12-14 审查，high）：
 # 那是 Makefile 写的 **CLI** 版本（当时 1.9.2），会被原样写进 scripts/latest-gui，
@@ -58,22 +74,6 @@ if [ -z "$VER" ]; then
 fi
 [ -n "$TAG" ] || TAG="gui-v$VER"
 
-# 系统工具只从固定目录取（不经 PATH 查，防同名命令劫持；白名单不含 /usr/local/bin、/opt/homebrew/bin 这类同用户可写前缀）；找不到返回 1。
-sysbin() {
-  for d in /usr/bin /bin /sbin /usr/sbin; do
-    [ -x "$d/$1" ] && { printf '%s\n' "$d/$1"; return 0; }
-  done
-  return 1
-}
-
-# 文本工具也全部经固定系统目录解析（不经 PATH；缺任一按校验失败退出，防同名命令劫持改写校验结果）。
-__bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少文本工具（/usr/bin：awk/sed/grep/sort/cut 等），拒绝继续" >&2; exit 4; }; done; }
-AWKBIN=$(sysbin awk || true); SEDBIN=$(sysbin sed || true); GREPBIN=$(sysbin grep || true); SORTBIN=$(sysbin sort || true)
-CUTBIN=$(sysbin cut || true); HEADBIN=$(sysbin head || true); TAILBIN=$(sysbin tail || true); TRBIN=$(sysbin tr || true)
-COMMBIN=$(sysbin comm || true); WCBIN=$(sysbin wc || true); BASENAMEBIN=$(sysbin basename || true); DIRNAMEBIN=$(sysbin dirname || true)
-__bins "$AWKBIN" "$SEDBIN" "$GREPBIN" "$SORTBIN" "$CUTBIN" "$HEADBIN" "$TAILBIN" "$TRBIN" "$COMMBIN" "$WCBIN" "$BASENAMEBIN" "$DIRNAMEBIN"
-PYBIN=$(sysbin python3 || sysbin python || true)
-[ -n "$PYBIN" ] || { echo "需要 python（列/删 release 用；固定系统位置 /usr/bin/python3 等）" >&2; exit 2; }
 
 # gui_release_list 读 stdin 的 gitee releases JSON，输出 `tag id`（按版本升序）。
 # 抽成独立函数是为了能离线测：喂一段 fixture JSON 就能验证"删哪几个"。
@@ -81,9 +81,12 @@ gui_release_list() {
   "$PYBIN" -c '
 import json, sys
 try:
-    data = json.load(sys.stdin) or []
-except Exception:
-    raise SystemExit(0)
+    data = json.load(sys.stdin)
+    if not isinstance(data, list):
+        raise ValueError("顶层不是数组")
+except Exception as e:
+    print(f"ERR 列 release 返回非 JSON 数组或解析失败：{e}", flush=True)
+    raise SystemExit(1)
 rows = [(r.get("tag_name", ""), r.get("id")) for r in data if (r.get("tag_name") or "").startswith("gui-v")]
 
 def key(tag):
@@ -104,9 +107,12 @@ for tag, rid in sorted(rows, key=lambda r: key(r[0])):
 prune_gui() {
   keep="$1"
   echo "回收旧 GUI release（保留最近 ${keep} 个，最新那个永远保留）"
-  list=$(curl -s --max-time 30 "$api/releases?access_token=$(printf '%s' "$TOKEN" | "$SEDBIN" 's/ /%20/g')&per_page=100&page=1" | gui_release_list)
+  # 凭据走 Authorization 头（不放 URL 查询串，避免进访问日志/错误输出）；curl -f 遇 HTTP 错误即失败
+  if ! list=$(curl -fsSL --max-time 30 -H "Authorization: token $TOKEN" "$api/releases?per_page=100&page=1" | gui_release_list); then
+    echo "  列 release 失败（${list:-无输出}）：无法回收旧 GUI 版本，按失败退出（不假装回收成功）" >&2; return 1
+  fi
   case "$list" in
-    ERR*) echo "  列 release 失败（${list}）：无法回收旧 GUI 版本，按失败退出（不假装回收成功）" >&2; return 1 ;;
+    ERR*|'') echo "  列 release 失败（${list:-空}）：无法回收旧 GUI 版本，按失败退出（不假装回收成功）" >&2; return 1 ;;
   esac
   total=$(printf '%s\n' "$list" | "$SEDBIN" '/^$/d' | "$WCBIN" -l | "$TRBIN" -d ' ')
   echo "  线上 gui-v* release：${total} 个"
@@ -123,7 +129,7 @@ prune_gui() {
       printf '  dry-run：会删 %s（gitee id=%s）\n' "$tag" "$rid"
       continue
     fi
-    code=$(curl -s -o /dev/null -w '%{http_code}' -X DELETE "$api/releases/$rid?access_token=$TOKEN")
+    code=$(curl -s -o /dev/null -w '%{http_code}' -X DELETE -H "Authorization: token $TOKEN" "$api/releases/$rid")
     printf '  已删 %s（gitee id=%s）→ %s\n' "$tag" "$rid" "$code"
     if command -v gh >/dev/null 2>&1 && gh release view "$tag" --repo "$GH_REPO" >/dev/null 2>&1; then
       if gh release delete "$tag" --repo "$GH_REPO" --yes >/dev/null 2>&1; then
@@ -138,7 +144,7 @@ prune_gui() {
 # --prune-only：只要回收旧 release（不构建、不上传、不要求产物存在）
 if [ "$PRUNE_ONLY" = "1" ]; then
   [ -n "$PRUNE" ] || PRUNE=3
-  . "$(dirname "$0")/lib/secrets.sh"
+  . "$("$DIRNAMEBIN" "$0")/lib/secrets.sh"
   TOKEN_FILE="${PK_SECRETS_FILE:-$HOME/.pi/agent/local/secrets.env}"
   TOKEN="${GITEE_TOKEN:-$(secret_from_file "$TOKEN_FILE" GITEE_TOKEN GITEE_ACCESS_TOKEN)}"
   [ -n "$TOKEN" ] || { echo "没有 GITEE_TOKEN（${TOKEN_FILE}）" >&2; exit 3; }
@@ -322,25 +328,25 @@ fi
 if [ "$DRY" -eq 1 ]; then echo "dry-run：没有上传"; exit 0; fi
 
 # 上传还是走"本机唯一发布者"：gitee 用 token（凭据文件），GitHub 用 gh
-. "$(dirname "$0")/lib/secrets.sh"
+. "$("$DIRNAMEBIN" "$0")/lib/secrets.sh"
 TOKEN_FILE="${PK_SECRETS_FILE:-$HOME/.pi/agent/local/secrets.env}"
 TOKEN="${GITEE_TOKEN:-$(secret_from_file "$TOKEN_FILE" GITEE_TOKEN GITEE_ACCESS_TOKEN)}"
 api="https://gitee.com/api/v5/repos/$GITEE_REPO"
 if [ "$REPUBLISH" = "1" ]; then
   # gitee 的附件删不掉、也换不掉：要"重新构建后整套重传"只能删整条 release 再建。
   # 不这么做就会出现"产物是上一批、checksums.txt 是新的"——校验必然对不上（0.12.2 实测踩到）。
-  old=$(curl -s "$api/releases/tags/$TAG" | python3 -c 'import sys,json
+  old=$(curl -s "$api/releases/tags/$TAG" | "$PYBIN" -c 'import sys,json
 try: print((json.load(sys.stdin) or {}).get("id") or "")
 except Exception: print("")')
   if [ -n "$old" ]; then
     echo "  --republish: delete gitee release ${TAG} (id=${old})"
-    curl -s -o /dev/null -X DELETE "$api/releases/$old?access_token=$TOKEN"
+    curl -s -o /dev/null -X DELETE -H "Authorization: token $TOKEN" "$api/releases/$old"
   fi
   if command -v gh >/dev/null 2>&1; then
     gh release delete "$TAG" --repo "$GH_REPO" --yes --cleanup-tag >/dev/null 2>&1 || true
   fi
 fi
-rel_id=$(curl -s "$api/releases/tags/$TAG" | python3 -c 'import sys,json
+rel_id=$(curl -s "$api/releases/tags/$TAG" | "$PYBIN" -c 'import sys,json
 try: print((json.load(sys.stdin) or {}).get("id") or "")
 except Exception: print("")' 2>/dev/null || true)
 if [ -z "$rel_id" ]; then
@@ -349,7 +355,7 @@ if [ -z "$rel_id" ]; then
     --data-urlencode "access_token=$TOKEN" --data-urlencode "tag_name=$TAG" \
     --data-urlencode "name=$TAG" --data-urlencode "body=packnest GUI ${VER} (requires pk CLI)" \
     --data-urlencode "target_commitish=main")
-  rel_id=$(python3 -c 'import json
+  rel_id=$("$PYBIN" -c 'import json
 try: print((json.load(open("/tmp/gitee-gui-rel.json")) or {}).get("id") or "")
 except Exception: print("")' 2>/dev/null || true)
   echo "  建 GUI release $TAG → $code (id=$rel_id)"
@@ -358,7 +364,7 @@ fi
 [ -n "$rel_id" ] || { echo "gitee 上建/找 release $TAG 失败（token 权限？）" >&2; exit 3; }
 # gitee 的 release API 不提供附件 id（只有名字 + URL），**删不掉**已上传的附件：
 # 所以上传前先查一遍，同名直接跳过，避免同名重复累积。
-existing=$(curl -s "$api/releases/tags/$TAG" | python3 -c '
+existing=$(curl -s "$api/releases/tags/$TAG" | "$PYBIN" -c '
 import sys, json
 try:
     d = json.load(sys.stdin)

@@ -62,11 +62,9 @@ jobs:
           ARCH: ${{ matrix.arch }}
         run: |
           set -eu
-          # 步骤输出是数据不是代码：先过格式闸再用（防未校验内插注入 shell）
-          case "$V" in
-            [0-9]*.[0-9]*.[0-9]*) ;;
-            *) echo "steps.ver 输出不是合法版本号：$V"; exit 1 ;;
-          esac
+          # 步骤输出是数据不是代码：先过严格锚定格式闸再用（只允许纯数字三段，拒后缀/元字符）
+          printf '%s\n' "$V" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || {
+            echo "steps.ver 输出不是合法版本号：$V"; exit 1; }
           # 固定系统目录解析（不经 PATH 查，防同名命令劫持改写验签/哈希结果）
           # System32 排最前：Windows 上 tar 先命中 bsdtar（System32/tar.exe，能解 zip），
           # 不让 Git 自带 GNU tar（/usr/bin/tar，读不了 zip）抢先；其余工具在 System32 找不到再落到 /usr/bin。
@@ -109,9 +107,12 @@ jobs:
           [ -n "$want" ] && [ "$want" = "$got" ] || { echo "sha256 不符（want=${want} got=${got}）"; exit 4; }
           mkdir -p "$RUNNER_TEMP/bin"
           if [ "$OS" = windows ]; then
+            # Windows：Git-bash 的 /usr/bin/tar 是 GNU tar、读不了 zip；优先 unzip，
+            # 兜底必须用 System32 的 bsdtar（GNU tar 排最后只防极端环境）
             if u=$(sysbin unzip); then "$u" -q "$RUNNER_TEMP/$name" -d "$RUNNER_TEMP/bin"
+            elif [ -x /c/Windows/System32/tar.exe ]; then /c/Windows/System32/tar.exe -xf "$RUNNER_TEMP/$name" -C "$RUNNER_TEMP/bin"
             elif t=$(sysbin tar); then "$t" -xf "$RUNNER_TEMP/$name" -C "$RUNNER_TEMP/bin"
-            else echo "no fixed-path unzip/tar: cannot extract release archive"; exit 4; fi
+            else echo "no fixed-path unzip/bsdtar(tar): cannot extract release archive"; exit 4; fi
           else
             t=$(sysbin tar) || { echo "no fixed-path tar: cannot extract release archive"; exit 4; }
             "$t" -xzf "$RUNNER_TEMP/$name" -C "$RUNNER_TEMP/bin"
@@ -126,15 +127,13 @@ jobs:
           V: ${{ steps.ver.outputs.v }}
         run: |
           set -eu
-          # 步骤输出先过格式闸再用（与上一步同口径）
-          case "$V" in
-            [0-9]*.[0-9]*.[0-9]*) ;;
-            *) echo "steps.ver 输出不是合法版本号：$V"; exit 1 ;;
-          esac
+          # 步骤输出先过严格锚定格式闸再用（与上一步同口径：只允许纯数字三段）
+          printf '%s\n' "$V" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || {
+            echo "steps.ver 输出不是合法版本号：$V"; exit 1; }
           ext=""; [ "${{ matrix.os }}" = windows ] && ext=".exe"
           pk="$RUNNER_TEMP/bin/packnest$ext"
           ver=$("$pk" --version); echo "$ver"
-          case "$ver" in "packnest v"*) ;; *) echo "版本输出异常：$ver"; exit 1 ;; esac
+          case "$ver" in "packnest v${V}"*) ;; *) echo "版本输出与 release ${V} 不符：$ver"; exit 1 ;; esac
           # pk-mcp 随归档发布：必须同目录可执行，initialize 回 serverInfo.name=pk-mcp 且 version 匹配该 release
           mcp="$RUNNER_TEMP/bin/pk-mcp$ext"
           [ -x "$mcp" ] || { echo "归档里缺可执行的 pk-mcp$ext"; exit 1; }

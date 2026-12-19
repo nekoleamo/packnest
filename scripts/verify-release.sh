@@ -22,12 +22,10 @@ sysbin() {
   return 1
 }
 
-# 文本工具也全部经固定系统目录解析（不经 PATH；缺任一按校验失败退出，防同名命令劫持改写校验结果）。
-__bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少文本工具（/usr/bin：awk/sed/grep/sort/cut 等），拒绝继续" >&2; exit 1; }; done; }
-AWKBIN=$(sysbin awk || true); SEDBIN=$(sysbin sed || true); GREPBIN=$(sysbin grep || true); SORTBIN=$(sysbin sort || true)
-CUTBIN=$(sysbin cut || true); HEADBIN=$(sysbin head || true); TAILBIN=$(sysbin tail || true); TRBIN=$(sysbin tr || true)
-COMMBIN=$(sysbin comm || true); WCBIN=$(sysbin wc || true); BASENAMEBIN=$(sysbin basename || true); DIRNAMEBIN=$(sysbin dirname || true)
-__bins "$AWKBIN" "$SEDBIN" "$GREPBIN" "$SORTBIN" "$CUTBIN" "$HEADBIN" "$TAILBIN" "$TRBIN" "$COMMBIN" "$WCBIN" "$BASENAMEBIN" "$DIRNAMEBIN"
+# 只解析本脚本实际调用的文本工具（固定目录，不经 PATH）；缺任一按校验失败 exit 4（防同名命令劫持改写校验结果）。
+__bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少本脚本需要的文本工具（/usr/bin：grep/tr），拒绝继续" >&2; exit 4; }; done; }
+GREPBIN=$(sysbin grep || true); TRBIN=$(sysbin tr || true)
+__bins "$GREPBIN" "$TRBIN"
 GITEE_REPO="${PK_GITEE_REPO:-null_593_5354/packnest}"
 SIGNERS="${PK_SIGNERS_FILE:-internal/verify/keys/allowed_signers}"
 GUI=0
@@ -108,7 +106,9 @@ check_members() { # $1=文件名 $2=本地路径
       want="packnest.exe pk-mcp.exe" ;;
     packnest-desktop_*.app.zip)
       b=$(sysbin unzip) && list=$("$b" -Z1 "$2" 2>/dev/null) || { echo "unzip 不可用或读不了"; return 1; }
-      members_have "packnest.app/Contents/Info.plist" "$list" || { echo "缺成员 packnest.app/Contents/Info.plist"; return 1; }
+      for f in packnest.app/Contents/Info.plist packnest.app/Contents/MacOS/pk-desktop; do
+        members_have "$f" "$list" || { echo "缺成员 $f"; return 1; }
+      done
       return 0 ;;
     packnest-desktop_*.tar.gz)
       b=$(sysbin tar) && list=$("$b" -tzf "$2" 2>/dev/null) || { echo "tar 不可用或读不了"; return 1; }
@@ -152,9 +152,18 @@ else
   echo "  签名：缺失（${BASE}/checksums.txt.sig 拉不到：每个 release 都必须带 .sig）" >&2
   fail=1
 fi
+# 验签失败/缺 .sig 直接失败退出：不再继续下载产物（fail-closed，别拿「已下载但没验签」的现场误导人）
+if [ "$fail" -ne 0 ]; then
+  echo "  签名核对未通过：拒绝继续下载产物" >&2
+  exit 1
+fi
 
 while read -r want file; do
   [ -n "${file:-}" ] || continue
+  # 文件名锚定白名单：拒绝路径穿越（斜杠/..）、隐藏文件与非 [A-Za-z0-9._-] 字符，再拼进 $tmp 落盘
+  case "$file" in
+    */*|.*|*[!A-Za-z0-9._-]*) echo "  非法产物名（拒绝拼路径）：${file}" >&2; fail=1; continue ;;
+  esac
   printf '  %-46s ' "$file"
   if ! curl -fsSL --max-time 300 -o "$tmp/$file" "$BASE/$file"; then
     echo "下载失败"; fail=1; continue

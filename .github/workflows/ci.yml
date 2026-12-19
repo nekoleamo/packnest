@@ -65,7 +65,20 @@ jobs:
           awk '/^  test do/,/^  end/' "$tmp/packaging/brew/packnest.rb" > "$tmp/gen.block"
           awk '/^  test do/,/^  end/' packaging/brew/packnest.rb > "$tmp/repo.block"
           diff -u "$tmp/repo.block" "$tmp/gen.block"
-          grep -qF 'assert_match "\"version\":\"#{version}\"", out' packaging/brew/packnest.rb
+          grep -qF 'assert_match "\"version\":\"#{Regexp.escape(version)}\"", out' packaging/brew/packnest.rb
+          # scoop 清单（CLI + GUI desktop）同样纳入模板回归：归一版本号/64 位假 hash 后与仓库文件 diff
+          mkdir -p "$tmp/dist/gui"
+          printf '%s  packnest-desktop_9.9.9_windows_amd64.zip\n%s  packnest-desktop_9.9.9_windows_arm64.zip\n' "$h" "$h" > "$tmp/dist/gui/checksums.txt"
+          ( cd "$tmp" && sh "$GITHUB_WORKSPACE/scripts/gen-manifests.sh" >/dev/null )
+          cli_ver=$(tr -d ' \t\r\n' < scripts/latest)
+          gui_ver=$(tr -d ' \t\r\n' < scripts/latest-gui)
+          normalize() { sed -E "s/[0-9a-f]{64}/HASH/g; s/9\.9\.9/VERSION/g; s/$cli_ver/VERSION/g; s/$gui_ver/VERSION/g" "$1"; }
+          normalize "$tmp/packaging/scoop/packnest.json" > "$tmp/gen.scoop"
+          normalize packaging/scoop/packnest.json > "$tmp/repo.scoop"
+          diff -u "$tmp/repo.scoop" "$tmp/gen.scoop"
+          normalize "$tmp/packaging/scoop/packnest-desktop.json" > "$tmp/gen.gui.json"
+          normalize packaging/scoop/packnest-desktop.json > "$tmp/repo.gui.json"
+          diff -u "$tmp/repo.gui.json" "$tmp/gen.gui.json"
 
   gui-contract:
     runs-on: ubuntu-latest
@@ -130,11 +143,10 @@ jobs:
           VER: ${{ steps.setup.outputs.version }}
         run: |
           set -eu
-          # 步骤输出是数据不是代码：先过格式闸再用，且不直接内插 ${{ }} 进 shell
-          case "$VER" in
-            [0-9]*.[0-9]*.[0-9]*) ;;
-            *) echo "setup-pk 输出的版本号格式非法：$VER"; exit 1 ;;
-          esac
+          # 步骤输出是数据不是代码：先过严格锚定格式闸再用（只允许纯数字三段，拒后缀/元字符），
+          # 且不直接内插 ${{ }} 进 shell
+          printf '%s\n' "$VER" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || {
+            echo "setup-pk 输出的版本号格式非法：$VER"; exit 1; }
           bad="$RUNNER_TEMP/pk-badbase"
           rm -rf "$bad"
           if sh scripts/install.sh --base https://example.invalid/packnest --version "$VER" --dir "$bad" > "$RUNNER_TEMP/badbase.log" 2>&1; then

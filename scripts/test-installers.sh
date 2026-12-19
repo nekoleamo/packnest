@@ -149,7 +149,7 @@ vdir, ver, arch, extra = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
 name = os.path.join(vdir, f"packnest-desktop_{ver}_darwin_{arch}.app.zip")
 with zipfile.ZipFile(name, "w", zipfile.ZIP_STORED) as z:
     z.writestr("packnest.app/Contents/Info.plist", "<plist>fake</plist>")
-    z.writestr("packnest.app/Contents/MacOS/packnest", "#!/bin/sh\n")
+    z.writestr("packnest.app/Contents/MacOS/pk-desktop", "#!/bin/sh\n")
     if extra:
         z.writestr("packnest.app/Contents/extra.txt", extra)
 # Windows GUI 产物（install-gui.ps1 用例用：含 pk-desktop.exe）
@@ -195,16 +195,16 @@ for a in "\$@"; do f="\$a"; done
 awk -v n="\$(basename "\$f")" '{ n2=\$2; sub(/^\\*/,"",n2); if (n2==n) { print \$1; exit } }' "$VDIR/checksums.txt"
 SH
   done
-  # 解包器假工具（tar/unzip 恒失败）：只有脚本退回「按 PATH 找解包器」时才会命中并让安装失败；
-  # 走 sysbin 固定目录时它们不被采信 —— 判别抽取器解析是否回归。
-  for t in tar unzip; do
+  # 解包器 / 文本工具假工具（恒失败）：只有脚本退回「按 PATH 找工具」时才会命中并让安装/校验失败；
+  # 走 sysbin 固定目录时它们不被采信 —— 判别 tar/unzip 与 awk/sed/tr 解析是否回归。
+  for t in tar unzip awk sed tr; do
     cat > "$1/$t" <<SH
 #!/bin/sh
 echo "fake $t from PATH (hijack)" >&2
 exit 1
 SH
   done
-  chmod +x "$1/ssh-keygen" "$1/shasum" "$1/sha256sum" "$1/tar" "$1/unzip"
+  chmod +x "$1/ssh-keygen" "$1/shasum" "$1/sha256sum" "$1/tar" "$1/unzip" "$1/awk" "$1/sed" "$1/tr"
 }
 
 # 临时发布密钥 + 对 checksums.txt 的 sshsig（namespace 与发布签名一致）
@@ -388,6 +388,16 @@ if [ "$WANT_SH" = "1" ]; then
   expect_in "install.sh PATH 劫持：解包成功装好" "$WORK/sh.tarbin.log" "装好了"
   if [ -x "$WORK/bin-sh-tarbin/pk" ]; then ok "install.sh PATH 劫持：pk 落地"; else bad "install.sh PATH 劫持：pk 未落地（可能用了假 tar）"; fi
 
+  # 文本工具劫持（判别性）：同一 fakebin 还有恒失败的假 awk/sed/tr；走完整验签+哈希的正常安装
+  # 必须仍成功 —— 若 AWKBIN/SEDBIN/TRBIN 退化回 PATH，拼清单/解析 signer/裁剪版本会直接失败。
+  restore
+  SH_PATH_PREFIX="$WORK/fakebin-tar:"
+  c=$(run_sh toolbin)
+  SH_PATH_PREFIX=
+  expect_exit "install.sh PATH 劫持：假 awk/sed/tr 不被采信（走固定目录）" 0 "$c"
+  expect_in "install.sh PATH 劫持：文本工具仍完成验签" "$WORK/sh.toolbin.log" "sshsig OK"
+  expect_in "install.sh PATH 劫持：文本工具仍完成哈希" "$WORK/sh.toolbin.log" "sha256 OK"
+
   restore
   drop_sig
   c=$(run_sh nosig)
@@ -535,6 +545,15 @@ if [ "$WANT_SH" = "1" ]; then
   expect_in "GUI PATH 劫持：解包成功装好" "$WORK/gui.unzipbin.log" "装好了"
   if [ -d "$WORK/gui-unzipbin/packnest.app" ]; then ok "GUI PATH 劫持：packnest.app 落地"; else bad "GUI PATH 劫持：packnest.app 未落地（可能用了假 unzip）"; fi
 
+  # 文本工具劫持（判别性）：fakebin 的假 awk/sed/sort/tail/tr 恒失败；完整验签+哈希的正常安装必须仍成功。
+  restore
+  GUI_PATH_PREFIX="$WORK/fakebin-unzip:"
+  c=$(run_gui toolbin)
+  GUI_PATH_PREFIX=
+  expect_exit "GUI PATH 劫持：假 awk/sed/sort/tail/tr 不被采信" 0 "$c"
+  expect_in "GUI PATH 劫持：文本工具仍完成验签" "$WORK/gui.toolbin.log" "sshsig OK"
+  expect_in "GUI PATH 劫持：文本工具仍完成哈希" "$WORK/gui.toolbin.log" "sha256 OK"
+
   # 架构拒绝分支：uname -m 非 arm64（Intel / 未知）
   for a in x86_64 riscv64; do
     mkdir -p "$WORK/fakebin-$a"
@@ -573,6 +592,30 @@ if [ "$sorted" = "gui-v0.9.0 1 gui-v0.10.2 2 gui-v0.10.10 4 " ]; then
 else
   bad "gui_release_list 排序不对：${sorted}"
 fi
+# 非 JSON / 非数组输入必须输出 ERR 且非零退出（prune_gui 的 fail-closed 分支由此可达）
+for badgeo in 'not-json' '{"message":"error"}' ''; do
+  set +e
+  badout=$(printf '%s' "$badgeo" | PYBIN="$PY" sh -c '. "$1" 2>/dev/null; gui_release_list' _ "$WORK/gui_list.sh" 2>/dev/null)
+  c=$?
+  set -e
+  if [ "$c" != "0" ] && case "$badout" in ERR*) true ;; *) false ;; esac; then
+    ok "gui_release_list：非法输入（${badgeo:-空}）输出 ERR 并非零退出"
+  else
+    bad "gui_release_list 非法输入（${badgeo:-空}）应输出 ERR 且非零：exit=${c} out=${badout}"
+  fi
+done
+
+# __bins 缺必需文本工具必须 fail-closed exit 4（所有带 __bins 的脚本同口径）
+say ""
+say "== __bins 缺工具退出码"
+for s in install.sh install-gui.sh release-taps.sh verify-release.sh; do
+  awk '/^__bins\(\)/' "$ROOT/scripts/$s" > "$WORK/bins.sh"
+  set +e
+  sh -c '. "$1"; __bins ""' _ "$WORK/bins.sh" >/dev/null 2>&1
+  c=$?
+  set -e
+  expect_exit "${s} __bins 缺工具 exit 4" 4 "$c"
+done
 
 # ── release-gui.sh 路径规范化（符号链接别名 / 归一分支，纯离线）──
 say ""
