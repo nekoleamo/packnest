@@ -42,6 +42,8 @@ while [ $# -gt 0 ]; do
 done
 if [ -n "$PRUNE" ]; then
   case "$PRUNE" in *[!0-9]*) echo "--prune 需要非负整数：${PRUNE}" >&2; exit 2 ;; esac
+  # 前导零（08/007）会被 $((...)) 当八进制解析（08 直接报 value too great for base），按校验拒绝
+  case "$PRUNE" in 0 | 0*) [ "$PRUNE" = 0 ] || { echo "--prune 不接受前导零：${PRUNE}" >&2; exit 2; } ;; esac
 fi
 # 固定目录工具解析复用 scripts/lib/sign.sh 的共享 sysbin（固定 5 目录，含 Git Bash 的 System32/OpenSSH）
 . scripts/lib/sign.sh
@@ -140,6 +142,7 @@ for tag, rid in sorted(rows, key=lambda r: key(r[0])):
 prune_gui() {
   keep="$1"
   case "$keep" in ''|*[!0-9]*) echo "  回收参数需要非负整数：${keep}" >&2; return 2 ;; esac
+  case "$keep" in 0 | 0*) [ "$keep" = 0 ] || { echo "  回收参数不接受前导零：${keep}" >&2; return 2; } ;; esac
   echo "回收旧 GUI release（保留最近 ${keep} 个，最新那个永远保留）"
   # 凭据走 Authorization 头（不放 URL 查询串，避免进访问日志/错误输出）；HTTP 码必须 2xx
   _rf=$(mktemp)

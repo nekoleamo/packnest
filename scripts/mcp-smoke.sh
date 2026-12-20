@@ -16,13 +16,14 @@ cd "$(dirname "$0")/.."
 
 # 只解析本脚本实际调用的文本工具/python/落盘工具（共享 sysbin：固定 5 目录，不经 PATH）；缺任一按校验失败 exit 4。
 # JSON 断言用固定目录 python3，不再依赖 PATH 上的 jq（被劫持的 jq 可让冒烟全绿）。
-__bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：awk/sed/cut/head/tr/basename/python3/mkdir/rm），拒绝继续" >&2; exit 4; }; done; }
+__bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：awk/sed/cut/head/tr/basename/python3/mkdir/rm/mktemp/uname），拒绝继续" >&2; exit 4; }; done; }
 AWKBIN=$(sysbin awk || true); SEDBIN=$(sysbin sed || true); CUTBIN=$(sysbin cut || true)
 HEADBIN=$(sysbin head || true); TRBIN=$(sysbin tr || true); BASENAMEBIN=$(sysbin basename || true)
 PYBIN=$(sysbin python3 || true); MKDIRBIN=$(sysbin mkdir || true); RMBIN=$(sysbin rm || true)
-__bins "$AWKBIN" "$SEDBIN" "$CUTBIN" "$HEADBIN" "$TRBIN" "$BASENAMEBIN" "$PYBIN" "$MKDIRBIN" "$RMBIN"
+MKTEMPBIN=$(sysbin mktemp || true); UNAMBIN=$(sysbin uname || true)
+__bins "$AWKBIN" "$SEDBIN" "$CUTBIN" "$HEADBIN" "$TRBIN" "$BASENAMEBIN" "$PYBIN" "$MKDIRBIN" "$RMBIN" "$MKTEMPBIN" "$UNAMBIN"
 
-tmp=$(mktemp -d "${TMPDIR:-/tmp}/pk-mcp-smoke.XXXXXX")
+tmp=$("$MKTEMPBIN" -d "${TMPDIR:-/tmp}/pk-mcp-smoke.XXXXXX")
 trap '"$RMBIN" -rf "$tmp"' EXIT HUP INT TERM
 
 valid_ver() { # 与安装脚本 / setup-pk 同口径：纯数字三段 X.Y.Z（拒后缀/元字符）
@@ -42,11 +43,12 @@ else
   valid_ver "$VER" || { echo "mcp-smoke: scripts/latest 不是纯数字三段 X.Y.Z：${VER}" >&2; exit 2; }
 fi
 
-os=$(uname -s | "$TRBIN" 'A-Z' 'a-z')
-case "$(uname -m)" in
+os=$("$UNAMBIN" -s | "$TRBIN" 'A-Z' 'a-z')
+uname_m=$("$UNAMBIN" -m)
+case "$uname_m" in
 	x86_64|amd64) arch=amd64 ;;
 	arm64|aarch64) arch=arm64 ;;
-	*) echo "mcp-smoke: 不认识的架构 $(uname -m)" >&2; exit 2 ;;
+	*) echo "mcp-smoke: 不认识的架构 ${uname_m}" >&2; exit 2 ;;
 esac
 
 sha256_of() { # 输出 64 位 sha256；工具缺失/执行失败/空输出都返回 1 并说明原因（不把工具失败误报成哈希不符）
@@ -63,6 +65,16 @@ sha256_of() { # 输出 64 位 sha256；工具缺失/执行失败/空输出都返
 SSHBIN=$(sysbin ssh-keygen || true)
 TARBIN=$(sysbin tar || true)
 UNZIPBIN=$(sysbin unzip || true)
+
+# 环境变量必须成对提供：输入校验不依赖归档是否存在，先判掉（否则归档在时半套 env 被静默忽略）。
+if [ -n "${PK_MCP_BIN:-}" ] && [ -z "${PK_BIN:-}" ]; then
+	echo "mcp-smoke: PK_MCP_BIN 与 PK_BIN 必须同时提供（当前只设了 PK_MCP_BIN）" >&2
+	exit 2
+fi
+if [ -z "${PK_MCP_BIN:-}" ] && [ -n "${PK_BIN:-}" ]; then
+	echo "mcp-smoke: PK_MCP_BIN 与 PK_BIN 必须同时提供（当前只设了 PK_BIN）" >&2
+	exit 2
+fi
 
 src=source
 if [ -n "${PK_MCP_BIN:-}" ] && [ -n "${PK_BIN:-}" ]; then
@@ -108,15 +120,6 @@ else
 	if [ "${PK_MCP_REQUIRE_ARCHIVE:-0}" = "1" ]; then
 		echo "mcp-smoke: PK_MCP_REQUIRE_ARCHIVE=1 但缺 dist/v${VER}/packnest_${VER}_${os}_${arch}.{tar.gz,zip} 官方归档（拒绝退化到源码现编）" >&2
 		exit 4
-	fi
-	# 环境变量只设了一半与归档缺失是两种原因，分开报，不能统一误报成未找到归档。
-	if [ -n "${PK_MCP_BIN:-}" ] && [ -z "${PK_BIN:-}" ]; then
-		echo "mcp-smoke: PK_MCP_BIN 与 PK_BIN 必须同时提供（当前只设了 PK_MCP_BIN）" >&2
-		exit 2
-	fi
-	if [ -z "${PK_MCP_BIN:-}" ] && [ -n "${PK_BIN:-}" ]; then
-		echo "mcp-smoke: PK_MCP_BIN 与 PK_BIN 必须同时提供（当前只设了 PK_BIN）" >&2
-		exit 2
 	fi
 	echo "mcp-smoke: 未找到 dist/v${VER} 官方归档，退回源码现编（只测协议行为，不覆盖归档打包）" >&2
 	go build -trimpath -buildvcs=false -ldflags "-s -w -X main.Version=$VER" -o "$tmp/pk-mcp" ./cmd/pk-mcp

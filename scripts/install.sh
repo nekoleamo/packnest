@@ -53,7 +53,8 @@ AWKBIN=$(sysbin awk || true); SEDBIN=$(sysbin sed || true); CUTBIN=$(sysbin cut 
 HEADBIN=$(sysbin head || true); TRBIN=$(sysbin tr || true)
 __bins "$AWKBIN" "$SEDBIN" "$CUTBIN" "$HEADBIN" "$TRBIN"
 # 下载与平台探测也走固定目录（不经 PATH，防同名命令劫持）：curl/uname/mktemp 缺任一 exit 4。
-CURLBIN=$(sysbin curl || true); UNAMBIN=$(sysbin uname || true); MKTEMPBIN=$(sysbin mktemp || true)
+# curl 与 release-* 脚本同口径，测试可用 PK_CURL_BIN 指到假 curl（离线覆盖 gitee 探测分支）。
+CURLBIN="${PK_CURL_BIN:-$(sysbin curl || true)}"; UNAMBIN=$(sysbin uname || true); MKTEMPBIN=$(sysbin mktemp || true)
 for _p in "$CURLBIN" "$UNAMBIN" "$MKTEMPBIN"; do
   [ -n "$_p" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：curl/uname/mktemp），拒绝继续" >&2; exit 4; }
 done
@@ -154,6 +155,9 @@ if [ -z "$VERSION" ]; then
   _resp=$("$CURLBIN" -fsSL --max-time 15 "https://gitee.com/api/v5/repos/${GITEE_REPO}/releases/latest" 2>/dev/null || true)
   _raw=""
   [ -z "$_resp" ] || _raw=$(printf '%s\n' "$_resp" | "$SEDBIN" -n 's/.*"tag_name":"\([^"]*\)".*/\1/p' | "$HEADBIN" -1 || true)
+  # 远端 tag 只用于报错回显：先只留 [A-Za-z0-9._-] 并截到 40 字节，挡掉控制字符
+  # （ESC 转义注入终端）与换行（在 CI 日志里伪造新行）；合法 vX.Y.Z 不受影响。
+  [ -z "$_raw" ] || _raw=$(printf '%s' "$_raw" | "$TRBIN" -dc 'A-Za-z0-9._-' | "$HEADBIN" -c 40 || true)
   _why=""
   VERSION=""
   if [ -z "$_resp" ]; then
@@ -179,8 +183,10 @@ if [ -z "$VERSION" ]; then
       | "$TRBIN" -d ' \t\r\n' || true)
     _latest_err=""
     if [ -n "$VERSION" ]; then
+      # 回退源同样是远端数据：报错要回显它，先过一遍字符白名单（合法 X.Y.Z 不变）
+      _preview=$(printf '%s' "$VERSION" | "$TRBIN" -dc 'A-Za-z0-9._-' | "$HEADBIN" -c 40 || true)
       case "$VERSION" in v*) VERSION=${VERSION#v} ;; esac
-      valid_ver "$VERSION" || { _latest_err="scripts/latest 内容不是 X.Y.Z（${VERSION}）"; VERSION=""; }
+      valid_ver "$VERSION" || { _latest_err="scripts/latest 内容不是 X.Y.Z（${_preview}）"; VERSION=""; }
     else
       _latest_err="scripts/latest 拉不到或为空"
     fi

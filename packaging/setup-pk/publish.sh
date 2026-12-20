@@ -16,6 +16,15 @@ set -eu
 cd "$(dirname "$0")/../.."
 SRC="packaging/setup-pk"
 
+# 固定系统目录工具解析复用 scripts/lib/sign.sh 的共享 sysbin（固定 5 目录，不经 PATH，防同名命令劫持）
+. scripts/lib/sign.sh
+CURLBIN=$(sysbin curl || true); MKTEMPBIN=$(sysbin mktemp || true); RMBIN=$(sysbin rm || true)
+TRBIN=$(sysbin tr || true); CUTBIN=$(sysbin cut || true); SEDBIN=$(sysbin sed || true)
+GREPBIN=$(sysbin grep || true); SORTBIN=$(sysbin sort || true); TAILBIN=$(sysbin tail || true)
+for _p in "$CURLBIN" "$MKTEMPBIN" "$RMBIN" "$TRBIN" "$CUTBIN" "$SEDBIN" "$GREPBIN" "$SORTBIN" "$TAILBIN"; do
+  [ -n "$_p" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：curl/mktemp/rm/tr/cut/sed/grep/sort/tail），拒绝继续" >&2; exit 4; }
+done
+
 OWNER="${PK_GH_OWNER:-nekoleamo}"
 REPO="${PK_SETUP_REPO:-setup-pk}"
 GITEE_REPO="${PK_GITEE_REPO:-null_593_5354/packnest}"
@@ -29,7 +38,7 @@ while [ $# -gt 0 ]; do
     --version) VERSION="$2"; shift 2 ;;
     --sha256) SHA256="$2"; shift 2 ;;
     --dry-run) DRY=1; shift ;;
-    -h|--help) sed -n '2,16p' "$0"; exit 0 ;;
+    -h|--help) "$SEDBIN" -n '2,16p' "$0"; exit 0 ;;
     *) echo "未知参数: $1" >&2; exit 2 ;;
   esac
 done
@@ -42,12 +51,20 @@ valid_ver() { # 与安装脚本 / setup-pk 同口径：纯数字三段 X.Y.Z
   return 0
 }
 valid_sha256() { [ ${#1} -eq 64 ] || return 1; case "$1" in *[!0-9a-f]*) return 1 ;; esac; }
+sha256_of() { # $1=文件：输出 64 位 sha256；找不到工具时报「缺工具」而非把它报成值非法
+  if _c=$(sysbin shasum); then "$_c" -a 256 "$1" | "$CUTBIN" -d' ' -f1
+  elif _c=$(sysbin sha256sum); then "$_c" "$1" | "$CUTBIN" -d' ' -f1
+  else echo "找不到系统 sha256 工具（/usr/bin/shasum 或 /usr/bin/sha256sum）；请装 coreutils 或显式传 --sha256" >&2; return 1
+  fi
+}
 
 if [ -n "$SHA256" ]; then
-  SHA256=$(printf '%s' "$SHA256" | tr -d ' \t\r\n' | tr 'A-F' 'a-f')
+  SHA256=$(printf '%s' "$SHA256" | "$TRBIN" -d ' \t\r\n' | "$TRBIN" 'A-F' 'a-f')
   valid_sha256 "$SHA256" || { echo "--sha256 必须是 64 位十六进制：${SHA256}" >&2; exit 2; }
 fi
 if [ -n "$VERSION" ]; then
+  # 与 install.sh / action.yml / build-site.sh 同口径：v 前缀先剥掉再校验
+  case "$VERSION" in v*) VERSION=${VERSION#v} ;; esac
   valid_ver "$VERSION" || { echo "--version 必须是纯数字三段 X.Y.Z：${VERSION}" >&2; exit 2; }
 fi
 
@@ -55,25 +72,25 @@ command -v gh >/dev/null 2>&1 || { echo "需要 gh（brew install gh）" >&2; ex
 command -v git >/dev/null 2>&1 || { echo "需要 git" >&2; exit 1; }
 
 # 默认版本：最近一个 v* tag（GUI 的 gui-v* 不算）
-[ -n "$VERSION" ] || VERSION=$(git tag --list 'v[0-9]*' | sed 's/^v//' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -t. -k1,1n -k2,2n -k3,3n | tail -1)
+[ -n "$VERSION" ] || VERSION=$(git tag --list 'v[0-9]*' | "$SEDBIN" 's/^v//' | "$GREPBIN" -E '^[0-9]+\.[0-9]+\.[0-9]+$' | "$SORTBIN" -t. -k1,1n -k2,2n -k3,3n | "$TAILBIN" -1)
 [ -n "$VERSION" ] || { echo "拿不到 CLI 版本（先打 tag，或用 --version 指定）" >&2; exit 2; }
+case "$VERSION" in v*) VERSION=${VERSION#v} ;; esac
 valid_ver "$VERSION" || { echo "版本必须是纯数字三段 X.Y.Z：${VERSION}" >&2; exit 2; }
 
 # sha256 默认现算：pin 的是**那个 tag 上的** install.sh，而不是工作树里的
 if [ -z "$SHA256" ]; then
   url="https://gitee.com/${GITEE_REPO}/raw/v${VERSION}/scripts/install.sh"
   echo "取 ${url} 的 sha256 …"
-  tmp=$(mktemp)
-  if ! curl -fsSL --max-time 60 -o "$tmp" "$url"; then
+  tmp=$("$MKTEMPBIN")
+  if ! "$CURLBIN" -fsSL --max-time 60 -o "$tmp" "$url"; then
     echo "下载失败：tag v${VERSION} 上可能没有 scripts/install.sh" >&2
-    rm -f "$tmp"
+    "$RMBIN" -f "$tmp"
     exit 3
   fi
-  if command -v shasum >/dev/null 2>&1; then SHA256=$(shasum -a 256 "$tmp" | cut -d' ' -f1)
-  else SHA256=$(sha256sum "$tmp" | cut -d' ' -f1); fi
-  rm -f "$tmp"
+  SHA256=$(sha256_of "$tmp") || { "$RMBIN" -f "$tmp"; exit 4; }
+  "$RMBIN" -f "$tmp"
 fi
-SHA256=$(printf '%s' "$SHA256" | tr -d ' \t\r\n' | tr 'A-F' 'a-f')
+SHA256=$(printf '%s' "$SHA256" | "$TRBIN" -d ' \t\r\n' | "$TRBIN" 'A-F' 'a-f')
 valid_sha256 "$SHA256" || { echo "install.sh sha256 不是 64 位十六进制：${SHA256}" >&2; exit 4; }
 echo "版本 v${VERSION} · install.sh sha256 ${SHA256}"
 
@@ -101,8 +118,8 @@ else
 fi
 
 # 2) 只推那四件（用临时工作树，避免把 packnest 整棵树带过去）
-work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+work=$("$MKTEMPBIN" -d)
+trap '"$RMBIN" -rf "$work"' EXIT
 cp "$SRC/action.yml" "$work/action.yml"
 cp "$SRC/README.md" "$work/README.md"
 mkdir -p "$work/.github/workflows" "$work/examples"
@@ -144,5 +161,5 @@ echo "    with:"
 echo "      version: ${VERSION}"
 echo "      installer-sha256: ${SHA256}"
 echo ""
-echo "验收（DoD）：${OWNER}/${REPO} 的 self-test 工作流 cold/warm 两个 job 跑绿"
+echo "验收（DoD）：${OWNER}/${REPO} 的 self-test 工作流三个 job（version-gate-negative、cold、warm）跑绿"
 gh run list --repo "${OWNER}/${REPO}" --limit 3 2>/dev/null || true

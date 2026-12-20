@@ -122,15 +122,16 @@ runs:
       shell: bash
       env:
         VER: ${{ steps.paths.outputs.version }}
+        BIN: ${{ steps.paths.outputs.bin }}
         INPUT_SKIP_VERIFY: ${{ inputs.skip-verify }}
       run: |
         set -eu
-        args="--version ${VER} --dir ${{ steps.paths.outputs.bin }}"
+        args="--version ${VER} --dir ${BIN}"
         if [ "$INPUT_SKIP_VERIFY" = "true" ]; then args="$args --skip-verify"; fi
         # shellcheck disable=SC2086
         sh "$RUNNER_TEMP/pk-install.sh" $args
-        echo "${{ steps.paths.outputs.bin }}" >> "$GITHUB_PATH"
-        echo "version=$("${{ steps.paths.outputs.bin }}/pk" --version)" >> "$GITHUB_OUTPUT"
+        echo "$BIN" >> "$GITHUB_PATH"
+        echo "version=$("$BIN/pk" --version)" >> "$GITHUB_OUTPUT"
 
     - name: 按 pk.toml 装工具链
       if: inputs.install == 'true'

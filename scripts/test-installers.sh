@@ -734,7 +734,7 @@ for entry in \
   "install.sh|固定系统位置缺少本脚本需要的文本工具（/usr/bin：awk/sed/cut/head/tr）" \
   "install-gui.sh|固定系统位置缺少本脚本需要的文本工具（/usr/bin：awk/sed/cut/sort/tail/tr）" \
   "release-gitee.sh|固定系统位置缺少本脚本需要的工具（/usr/bin：python3）" \
-  "mcp-smoke.sh|固定系统位置缺少本脚本需要的工具（/usr/bin：awk/sed/cut/head/tr/basename/python3/mkdir/rm）" \
+  "mcp-smoke.sh|固定系统位置缺少本脚本需要的工具（/usr/bin：awk/sed/cut/head/tr/basename/python3/mkdir/rm/mktemp/uname）" \
   "release-gui.sh|固定系统位置缺少本脚本需要的文本工具/python（/usr/bin：sed/grep/sort 等）" \
   "release-taps.sh|固定系统位置缺少本脚本需要的文本工具（/usr/bin：awk/sed/grep/sort 等）" \
   "verify-release.sh|固定系统位置缺少本脚本需要的文本工具（/usr/bin：grep/tr）"; do
@@ -755,6 +755,35 @@ for entry in \
       ok "$(basename "$doc") 收录 ${s} __bins 原文"
     else
       bad "$(basename "$doc") 缺少 ${s} __bins 原文：${want}"
+    fi
+  done
+done
+
+# __bins 之外同族的「固定系统位置缺少…」原文（落盘/解包、curl/uname/mktemp、mktemp/rm 等）：
+# 脚本侧字面必须在、且两份故障表都收录（防脚本消息改了/文档误删抓不到）
+say ""
+say "== 固定系统工具原文与文档字面同步（__bins 之外）"
+for entry in \
+  "install.sh|固定系统位置缺少本脚本需要的工具（/usr/bin：curl/uname/mktemp）" \
+  "install-gui.sh|固定系统位置缺少本脚本需要的工具（/usr/bin：curl/uname/mktemp）" \
+  "install.sh|固定系统位置缺少落盘/解包工具（tar/mkdir/install/ln/rm），无法安装（/usr/bin）" \
+  "install-gui.sh|固定系统位置缺少解包/落盘工具（unzip/mkdir/rm/mv），无法安装（/usr/bin）" \
+  "verify-release.sh|固定系统位置缺少本脚本需要的工具（/usr/bin：mktemp/rm）" \
+  "release-gitee.sh|固定系统位置缺少本脚本需要的工具（/usr/bin：curl）" \
+  "release-gui.sh|固定系统位置缺少本脚本需要的工具（/usr/bin：curl）" \
+  "verify-release.sh|固定系统位置缺少本脚本需要的工具（/usr/bin：curl）" \
+  "lib/sign.sh|固定系统位置缺少本脚本需要的工具（/usr/bin：mktemp/rm/cat）"; do
+  s=${entry%%|*}; want=${entry#*|}
+  if grep -qF -- "$want" "$ROOT/scripts/$s"; then
+    ok "scripts/${s} 含原文：${want}"
+  else
+    bad "scripts/${s} 缺原文（脚本消息与文档对不上）：${want}"
+  fi
+  for doc in "$ROOT/docs/troubleshooting.md" "$ROOT/docs/en/troubleshooting.md"; do
+    if grep -qF -- "$want" "$doc"; then
+      ok "$(basename "$doc") 收录 ${s} 原文"
+    else
+      bad "$(basename "$doc") 缺少 ${s} 原文：${want}"
     fi
   done
 done
@@ -798,11 +827,19 @@ awk '/^[[:space:]]*sha256_of\(\)/,/^[[:space:]]*}/' "$ROOT/.github/workflows/smo
 check_sha_fn "smoke.yml"
 
 # 版本格式闸（ci.yml 1 处 + smoke.yml 4 处手抄）：行为等价断言（合法保留/非法拒绝或清空）
+# 另单独抽取 smoke.yml 的 v 前缀闸（case "$v" in v[0-9]*)）断言：v1.2.3→1.2.3、无 v 前缀→清空
 say ""
-say "== workflow 版本格式闸（5 处）行为等价"
+say "== workflow 版本格式闸（5 处）行为等价 + v 前缀闸"
 if "$PY" - "$ROOT/.github/workflows/ci.yml" "$ROOT/.github/workflows/smoke.yml" <<'PY'
 import os, pathlib, re, subprocess, sys, tempfile
+def run_block(body, var, sample, tail):
+    script = f"set -eu\n{var}='{sample}'\n{body}\n{tail}\n"
+    fd, p = tempfile.mkstemp(suffix=".sh"); os.write(fd, script.encode()); os.close(fd)
+    r = subprocess.run(["sh", p], capture_output=True, text=True)
+    os.unlink(p)
+    return r
 blocks = []
+vstrip = []
 for path in sys.argv[1:]:
     lines = pathlib.Path(path).read_text(encoding="utf-8").splitlines()
     i = 0
@@ -821,32 +858,78 @@ for path in sys.argv[1:]:
                 sys.exit(f"{path}:{i+1} 找不到版本闸变量")
             blocks.append((f"{path}:{i+1}", m.group(1), body))
             i = j
+        elif lines[i].strip() == 'case "$v" in':
+            # v 前缀闸：块体含 v[0-9]*) v="${v#v}"（其余 case "$v" in 都嵌套在 v_ok 块内，已被上面跳掉）
+            j = i
+            while j < len(lines) and lines[j].strip() != "esac":
+                j += 1
+            raw = lines[i:j+1]
+            if any('v[0-9]*) v="${v#v}"' in l for l in raw):
+                indent = len(raw[0]) - len(raw[0].lstrip())
+                body = "\n".join(l[indent:] if len(l) >= indent else l for l in raw)
+                vstrip.append((f"{path}:{i+1}", body))
+            i = j
         i += 1
 if len(blocks) != 5:
     sys.exit(f"版本闸手抄数变了：期望 5，实得 {len(blocks)}")
+if len(vstrip) != 1:
+    sys.exit(f"v 前缀闸手抄数变了：期望 1，实得 {len(vstrip)}")
 valid = ["1.2.3", "0.0.0", "10.20.30"]
-invalid = ["", "1.2", "1.2.3.4", "1.2.3;x", "1..2", ".1.2", "1.2.", "v1.2.3", "1.2.3-rc1", "1.2 .3"]
+# v1.2.3 归 v 前缀闸管（剥 v 后保留），不再塞进格式闸的 invalid 清单
+invalid = ["", "1.2", "1.2.3.4", "1.2.3;x", "1..2", ".1.2", "1.2.", "1.2.3-rc1", "1.2 .3"]
 for name, var, body in blocks:
     for sample in valid:
-        script = f"set -eu\n{var}='{sample}'\n{body}\nprintf '%s' \"${var}\"\n"
-        fd, p = tempfile.mkstemp(suffix=".sh"); os.write(fd, script.encode()); os.close(fd)
-        r = subprocess.run(["sh", p], capture_output=True, text=True)
-        os.unlink(p)
+        r = run_block(body, var, sample, 'printf \'%s\' "$' + var + '"')
         if r.returncode != 0 or r.stdout != sample:
             sys.exit(f"{name} {var}={sample!r} 应保留，实际 rc={r.returncode} out={r.stdout!r} err={r.stderr!r}")
     for sample in invalid:
-        script = f"set -eu\n{var}='{sample}'\n{body}\nprintf '%s' \"${var}\"\n"
-        fd, p = tempfile.mkstemp(suffix=".sh"); os.write(fd, script.encode()); os.close(fd)
-        r = subprocess.run(["sh", p], capture_output=True, text=True)
-        os.unlink(p)
+        r = run_block(body, var, sample, 'printf \'%s\' "$' + var + '"')
         if r.returncode == 0 and r.stdout != "":
             sys.exit(f"{name} {var}={sample!r} 应被拒/清空，实际 rc=0 out={r.stdout!r}")
-print(f"OK {len(blocks)} 处")
+for name, body in vstrip:
+    for sample, want in [("v1.2.3", "1.2.3"), ("v0.0.0", "0.0.0"), ("1.2.3", ""), ("gui-v1.2.3", ""), ("v", "")]:
+        r = run_block(body, "v", sample, 'printf \'%s\' "$v"')
+        if r.returncode != 0 or r.stdout != want:
+            sys.exit(f"{name} v={sample!r} 应得 {want!r}，实际 rc={r.returncode} out={r.stdout!r} err={r.stderr!r}")
+print(f"OK {len(blocks)} 处 v_ok + {len(vstrip)} 处 v 前缀闸")
 PY
 then
-  ok "workflow 版本格式闸 5 处手抄行为一致（合法保留/非法拒绝或清空）"
+  ok "workflow 版本格式闸 5 处手抄行为一致 + v 前缀闸（v1.2.3→1.2.3、无 v 前缀→清空）"
 else
-  bad "workflow 版本格式闸行为不一致或手抄数变了"
+  bad "workflow 版本格式闸或 v 前缀闸行为不一致/手抄数变了"
+fi
+
+# 各 sh 脚本的 valid_ver 副本（11 份手抄）必须与 workflow 闸同一样本集判定一致（防两套实现漂移）
+say ""
+say "== 各 sh 脚本 valid_ver 副本交叉等价"
+if "$PY" - "$ROOT/scripts" <<'PY'
+import os, pathlib, re, subprocess, sys, tempfile
+root = pathlib.Path(sys.argv[1])
+scripts = ["build-site.sh", "gen-manifests.sh", "install-gui.sh", "install.sh", "mcp-smoke.sh",
+           "release-gitee.sh", "release-github.sh", "release-gui.sh", "release-taps.sh",
+           "sign-release.sh", "verify-release.sh"]
+valid = ["1.2.3", "0.0.0", "10.20.30"]
+invalid = ["", "1.2", "1.2.3.4", "1.2.3;x", "1..2", ".1.2", "1.2.", "v1.2.3", "1.2.3-rc1", "1.2 .3", "../1.2.3"]
+for s in scripts:
+    lines = (root / s).read_text(encoding="utf-8").splitlines()
+    i = next((k for k, l in enumerate(lines) if re.match(r"^valid_ver\(\)\s*\{", l)), None)
+    if i is None:
+        sys.exit(f"{s}: 找不到 valid_ver()")
+    j = next((k for k in range(i, len(lines)) if lines[k].rstrip() == "}"), None)
+    if j is None:
+        sys.exit(f"{s}: valid_ver() 未闭合")
+    fd, p = tempfile.mkstemp(suffix=".sh"); os.write(fd, ("\n".join(lines[i:j+1]) + "\n").encode()); os.close(fd)
+    for sample, want in [(x, 0) for x in valid] + [(x, 1) for x in invalid]:
+        r = subprocess.run(["sh", "-c", '. "$1"; valid_ver "$2"', "_", p, sample], capture_output=True, text=True)
+        if r.returncode != want:
+            sys.exit(f"{s} valid_ver({sample!r}) 应返回 {want}，实际 {r.returncode}")
+    os.unlink(p)
+print(f"OK {len(scripts)} 个脚本")
+PY
+then
+  ok "11 个 sh 脚本的 valid_ver 副本对同一样本集判定一致"
+else
+  bad "各 sh 脚本 valid_ver 副本判定漂移"
 fi
 
 # script-test.yml 触发路径 / Windows Go 单测覆盖（防新用例被 paths 白名单静默跳过）
@@ -860,6 +943,11 @@ required = {
     "cmd/pk-desktop/go.mod", "cmd/pk-desktop/go.sum",
     "cmd/pk-desktop/internal/autostart/**", "cmd/pk-desktop/internal/pkcli/**",
     "go.mod", "go.sum",
+    # 新增、且确有测试读取的路径（从 paths 白名单删掉会让这些断言静默停跑）
+    ".github/workflows/ci.yml", ".github/workflows/smoke.yml",
+    "docs/troubleshooting.md", "docs/en/troubleshooting.md",
+    "packaging/setup-pk/action.yml", "packaging/setup-pk/publish.sh",
+    "scripts/release-github.sh", "scripts/build-site.sh",
 }
 for block in ("push", "pull_request"):
     m = re.search(r"^  " + block + r":\n(.*?)(?=^  [a-z_]+:|\Z)", text, re.S | re.M)
@@ -913,11 +1001,12 @@ gho = os.path.join(work, "action_gh_output")
 env = dict(os.environ, GITHUB_OUTPUT=gho,
            RUNNER_TOOL_CACHE=os.path.join(work, "rtc"), RUNNER_TEMP=os.path.join(work, "rt"))
 for bad in ("1.2", "1.2.3-rc1", "1.2.3;x", ""):
-    r = subprocess.run(["sh", gate], env=dict(env, INPUT_VERSION=bad), capture_output=True, text=True)
+    # 解析步骤脚本用 [[ =~ ]]（bash 语法）：必须用 bash 跑，dash 下会把任意输入都判成 exit 2
+    r = subprocess.run(["bash", gate], env=dict(env, INPUT_VERSION=bad), capture_output=True, text=True)
     if r.returncode != 2 or "X.Y.Z" not in (r.stderr + r.stdout):
         sys.exit(f"version={bad!r} 应 exit 2 且报 X.Y.Z：rc={r.returncode} out={r.stderr}{r.stdout}")
 pathlib.Path(gho).write_text("", encoding="utf-8")
-r = subprocess.run(["sh", gate], env=dict(env, INPUT_VERSION="v1.2.3"), capture_output=True, text=True)
+r = subprocess.run(["bash", gate], env=dict(env, INPUT_VERSION="v1.2.3"), capture_output=True, text=True)
 if r.returncode != 0:
     sys.exit(f"合法 version exit={r.returncode} err={r.stderr}")
 got = dict(l.split("=", 1) for l in pathlib.Path(gho).read_text(encoding="utf-8").splitlines() if "=" in l)
@@ -995,6 +1084,107 @@ if [ "$WANT_SH" = "1" ]; then
     expect_exit "install-gui.sh --base latest 非 X.Y.Z（${bad}）拒绝" 3 "$c"
     expect_in "install-gui.sh --base latest 非 X.Y.Z（${bad}）：报纯数字三段" "$WORK/gui.badlatest-$dname.log" "不是 X.Y.Z 纯数字三段"
   done
+  # install.sh gitee 版本探测（假 curl，离线）：API 成功 / API 失败回退 / gui-v 拒绝 / tag 非法 / latest 非法
+  say ""
+  say "== install.sh gitee 版本探测（假 curl）"
+  GC="$WORK/gitee-curl"; mkdir -p "$GC"
+  cat > "$GC/curl" <<'SH'
+#!/bin/sh
+# 假 curl：只服务 install.sh 的 gitee 版本探测（releases/latest 与 raw/main/scripts/latest 两个 URL）
+url=""
+for a in "$@"; do case "$a" in http://*|https://*) url="$a" ;; esac; done
+case "$url" in
+  *releases/latest*)
+    [ "${FAKE_API_FAIL:-0}" = 1 ] && exit 22
+    printf '%s' "${FAKE_API_BODY:-}" ;;
+  *raw/main/scripts/latest*)
+    [ "${FAKE_LATEST_FAIL:-0}" = 1 ] && exit 22
+    printf '%s' "${FAKE_LATEST_BODY:-}" ;;
+  *) exit 22 ;;
+esac
+SH
+  chmod +x "$GC/curl"
+  gitee_probe() { # $1=API 响应体 $2=scripts/latest 响应体 $3=API 是否失败(1/0)；结果落 $out / $c
+    set +e
+    out=$(env FAKE_API_FAIL="${3:-0}" FAKE_API_BODY="$1" FAKE_LATEST_BODY="$2" \
+      PK_CURL_BIN="$GC/curl" PK_ROOT="$WORK/root-gitee" sh "$ROOT/scripts/install.sh" --dry-run 2>&1)
+    c=$?
+    set -e
+  }
+  # 1) API 返回合法 vX.Y.Z：直接用它（不走回退）
+  gitee_probe '{"tag_name":"v1.9.3"}' '' 0
+  if [ "$c" = 0 ] && printf '%s\n' "$out" | grep -qF "将要安装 packnest 1.9.3（" && ! printf '%s\n' "$out" | grep -qF "警告："; then
+    ok "install.sh gitee API：tag v1.9.3 → 解析出 1.9.3（无回退警告）"
+  else
+    bad "install.sh gitee API v1.9.3 解析不对：exit=${c} out=${out}"
+  fi
+  # 2) API 失败（网络/限流）：回退 scripts/latest 并告警
+  gitee_probe '' '2.3.4
+' 1
+  if [ "$c" = 0 ] && printf '%s\n' "$out" | grep -qF "将要安装 packnest 2.3.4（" \
+     && printf '%s\n' "$out" | grep -qF "gitee releases/latest 请求失败" \
+     && printf '%s\n' "$out" | grep -qF "回退 scripts/latest=2.3.4"; then
+    ok "install.sh gitee API 失败：回退 scripts/latest=2.3.4 并告警"
+  else
+    bad "install.sh gitee API 失败回退不对：exit=${c} out=${out}"
+  fi
+  # 3) API 返回 GUI 的独立 tag（gui-vX.Y.Z）：拒绝后回退 scripts/latest
+  gitee_probe '{"tag_name":"gui-v0.10.4"}' '2.3.4
+' 0
+  if [ "$c" = 0 ] && printf '%s\n' "$out" | grep -qF "将要安装 packnest 2.3.4（" \
+     && printf '%s\n' "$out" | grep -qF "不是 vX.Y.Z（实得 gui-v0.10.4）"; then
+    ok "install.sh gitee API：gui-v tag 拒绝（报不是 vX.Y.Z）→ 回退 scripts/latest"
+  else
+    bad "install.sh gitee gui-v tag 处理不对：exit=${c} out=${out}"
+  fi
+  # 4) API 返回无 v 前缀的 tag：同样拒绝（报不是 vX.Y.Z）
+  gitee_probe '{"tag_name":"1.9.3"}' '2.3.4
+' 0
+  if [ "$c" = 0 ] && printf '%s\n' "$out" | grep -qF "不是 vX.Y.Z（实得 1.9.3）" && printf '%s\n' "$out" | grep -qF "回退 scripts/latest=2.3.4"; then
+    ok "install.sh gitee API：无 v 前缀 tag 拒绝 → 回退 scripts/latest"
+  else
+    bad "install.sh gitee 无 v 前缀 tag 处理不对：exit=${c} out=${out}"
+  fi
+  # 5) API 返回 v 前缀但三段非法（v1.2）：报不是合法 vX.Y.Z，再回退
+  gitee_probe '{"tag_name":"v1.2"}' '2.3.4
+' 0
+  if [ "$c" = 0 ] && printf '%s\n' "$out" | grep -qF "不是合法 vX.Y.Z（实得 v1.2）" && printf '%s\n' "$out" | grep -qF "回退 scripts/latest=2.3.4"; then
+    ok "install.sh gitee API：v 前缀但格式非法（v1.2）拒绝 → 回退 scripts/latest"
+  else
+    bad "install.sh gitee 非法 vX.Y.Z 处理不对：exit=${c} out=${out}"
+  fi
+  # 6) API 失败 + scripts/latest 内容非法：exit 3，报拿不到最新版本
+  gitee_probe '' '1.2.3;x
+' 1
+  if [ "$c" = 3 ] && printf '%s\n' "$out" | grep -qF "拿不到最新版本" && printf '%s\n' "$out" | grep -qF "scripts/latest 内容不是 X.Y.Z"; then
+    ok "install.sh gitee 兜底都失败：exit 3 + 报拿不到最新版本"
+  else
+    bad "install.sh gitee 兜底失败应 exit 3：exit=${c} out=${out}"
+  fi
+  # 6b) scripts/latest 带 v 前缀仍等价接受（与 --base latest 同口径）
+  gitee_probe '' 'v2.3.4
+' 1
+  if [ "$c" = 0 ] && printf '%s\n' "$out" | grep -qF "将要安装 packnest 2.3.4（"; then
+    ok "install.sh gitee 回退 scripts/latest 带 v 前缀：剥掉后等价接受"
+  else
+    bad "install.sh gitee 回退 scripts/latest v 前缀处理不对：exit=${c} out=${out}"
+  fi
+  # 7) 远端 tag / latest 里的控制字符（ESC ANSI）必须被清洗，不进 stderr/CI 日志
+  esc=$(printf '\033')
+  gitee_probe "$(printf '{"tag_name":"gui-%s[31mEVIL"}' "$esc")" '2.3.4
+' 0
+  if [ "$c" = 0 ] && ! printf '%s' "$out" | grep -qF "$esc" && printf '%s\n' "$out" | grep -qF "回退 scripts/latest=2.3.4"; then
+    ok "install.sh gitee：远端 tag 含 ESC 控制字符被清洗（原样回显为零）"
+  else
+    bad "install.sh gitee 远端 tag 控制字符未清洗：exit=${c} out=$(printf '%s' "$out" | cat -v)"
+  fi
+  gitee_probe '' "$(printf '1.2%s[31mEVIL
+' "$esc")" 1
+  if [ "$c" = 3 ] && ! printf '%s' "$out" | grep -qF "$esc" && printf '%s\n' "$out" | grep -qF "拿不到最新版本"; then
+    ok "install.sh gitee：scripts/latest 含 ESC 控制字符被清洗"
+  else
+    bad "install.sh gitee scripts/latest 控制字符未清洗：exit=${c} out=$(printf '%s' "$out" | cat -v)"
+  fi
   mkdir -p "$WORK/sh-nolatest"
   c=$(run_sh shnolatest --base "file://$WORK/sh-nolatest")
   expect_exit "install.sh --base 缺 latest 拒绝" 3 "$c"
@@ -1137,14 +1327,14 @@ if [ "$WANT_SH" = "1" ]; then
   fi
 
   # release-gui.sh --prune
-  for pbad in '1+9' 'abc' '3x'; do
+  for pbad in '1+9' 'abc' '3x' '08' '007'; do
     set +e
     out=$(cd "$ROOT" && sh scripts/release-gui.sh --prune-only --prune "$pbad" 2>&1); c=$?
     set -e
     if [ "$c" = 2 ] && printf '%s\n' "$out" | grep -qF -- "--prune"; then
-      ok "release-gui.sh --prune 非数字（${pbad}）exit 2"
+      ok "release-gui.sh --prune 非数字/前导零（${pbad}）exit 2"
     else
-      bad "release-gui.sh --prune 非数字（${pbad}）应 exit 2：exit=${c} out=${out}"
+      bad "release-gui.sh --prune 非数字/前导零（${pbad}）应 exit 2：exit=${c} out=${out}"
     fi
   done
 
@@ -1156,6 +1346,19 @@ if [ "$WANT_SH" = "1" ]; then
     ok "release-taps.sh 非法 --owner exit 2"
   else
     bad "release-taps.sh 非法 --owner 应 exit 2：exit=${c} out=${out}"
+  fi
+  # release-taps.sh：dist/latest 内容非法必须 exit 1（不能把非法版本号推给下游）；用临时工作目录里的 dist/latest
+  RTW="$WORK/rt-work"; mkdir -p "$RTW/dist"
+  ln -sfn "$ROOT/scripts" "$RTW/scripts"
+  printf '1.2.3;x\n' > "$RTW/dist/latest"
+  set +e
+  out=$(cd "$RTW" && sh scripts/release-taps.sh --owner okowner 2>&1); c=$?
+  set -e
+  if [ "$c" = 1 ] && printf '%s
+' "$out" | grep -qF "不是合法版本号"; then
+    ok "release-taps.sh dist/latest 非法版本 exit 1"
+  else
+    bad "release-taps.sh dist/latest 非法版本应 exit 1：exit=${c} out=${out}"
   fi
 
   # mcp-smoke.sh：PK_VERSION 白名单 + 半套环境变量文案
@@ -1186,9 +1389,29 @@ if [ "$WANT_SH" = "1" ]; then
   else
     bad "mcp-smoke.sh 只设 PK_BIN 报错不对：exit=${c} out=${out}"
   fi
+  # 归档存在时半套 env 同样必须被拒：校验不依赖归档是否存在（不能被归档分支静默忽略）
+  mkdir -p "$MS/dist/v$VERSION"
+  _ms_os=$(uname -s | tr 'A-Z' 'a-z')
+  case "$(uname -m)" in
+    x86_64|amd64) _ms_arch=amd64 ;;
+    arm64|aarch64) _ms_arch=arm64 ;;
+    *) _ms_arch=unknown ;;
+  esac
+  : > "$MS/dist/v$VERSION/packnest_${VERSION}_${_ms_os}_${_ms_arch}.tar.gz"
+  set +e
+  out=$(cd "$MS" && env -u PK_BIN PK_MCP_BIN=/bin/true PK_VERSION="$VERSION" sh scripts/mcp-smoke.sh 2>&1); c=$?
+  set -e
+  if [ "$c" = 2 ] && printf '%s
+' "$out" | grep -qF "必须同时提供" && ! printf '%s
+' "$out" | grep -qF "sha256"; then
+    ok "mcp-smoke.sh 归档存在 + 只设 PK_MCP_BIN：仍报必须同时提供（半套 env 不被静默忽略）"
+  else
+    bad "mcp-smoke.sh 归档存在 + 半套 env 应 exit 2：exit=${c} out=${out}"
+  fi
+  rm -rf "$MS/dist"
 
   # packaging/setup-pk/publish.sh --version / --sha256
-  for badv in '1.2' '1.2.3-rc1' 'v1.2.3'; do
+  for badv in '1.2' '1.2.3-rc1' 'v1.2.3;x'; do
     set +e
     out=$(sh "$ROOT/packaging/setup-pk/publish.sh" --version "$badv" 2>&1); c=$?
     set -e
@@ -1198,6 +1421,17 @@ if [ "$WANT_SH" = "1" ]; then
       bad "publish.sh 非法 --version（${badv}）应 exit 2：exit=${c} out=${out}"
     fi
   done
+  # 与 install.sh / action.yml / build-site.sh 同口径：v 前缀先剥掉再校验（v1.2.3 等价 1.2.3）
+  ok64=$("$PY" -c 'print("a" * 64)')
+  set +e
+  out=$(sh "$ROOT/packaging/setup-pk/publish.sh" --version v1.2.3 --sha256 "$ok64" --dry-run 2>&1); c=$?
+  set -e
+  if [ "$c" = 0 ] && printf '%s
+' "$out" | grep -qF "版本 v1.2.3"; then
+    ok "publish.sh --version v1.2.3 剥 v 前缀后等价接受（dry-run）"
+  else
+    bad "publish.sh --version v1.2.3 应剥 v 前缀后接受：exit=${c} out=${out}"
+  fi
   badsha64=$(printf 'z%.0s' 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63 64)
   for bads in 'deadbeef' "$badsha64"; do
     set +e

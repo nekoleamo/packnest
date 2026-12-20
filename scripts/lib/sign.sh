@@ -36,6 +36,10 @@ sign_checksums() {
   # 只从固定系统目录取 ssh-keygen（共享 sysbin，不经 PATH 查，防签名机被同名命令劫持）
   _kg="$(sysbin ssh-keygen || true)"
   [ -n "$_kg" ] || { echo "固定系统位置找不到 ssh-keygen（/usr/bin/ssh-keygen 等）" >&2; return 2; }
+  # 落盘/清理工具同样只走固定系统目录（不经 PATH，防同名命令劫持）
+  _mb=$(sysbin mktemp || true); _rb=$(sysbin rm || true); _cb=$(sysbin cat || true)
+  [ -n "$_mb" ] && [ -n "$_rb" ] && [ -n "$_cb" ] || {
+    echo "固定系统位置缺少本脚本需要的工具（/usr/bin：mktemp/rm/cat），拒绝继续" >&2; return 2; }
 
   [ -n "$_key" ] || {
     echo "需要 PK_SIGNING_KEY 指向离线私钥（如 /Volumes/usb/pk-release-2026）" >&2
@@ -57,7 +61,7 @@ sign_checksums() {
   fi
 
   umask 077
-  rm -f "$_sums.sig"
+  "$_rb" -f "$_sums.sig"
   "$_kg" -Y sign -f "$_key" -n pk-release "$_sums" >/dev/null 2>&1
   [ -f "$_sums.sig" ] || {
     echo "签名没生成（ssh-keygen 失败？）" >&2
@@ -65,21 +69,21 @@ sign_checksums() {
   }
 
   # 自验：从私钥推导公钥，确认签名可验（防止用错密钥发出）
-  _tmp=$(mktemp -d)
+  _tmp=$("$_mb" -d)
   "$_kg" -y -f "$_key" > "$_tmp/pub" 2>/dev/null || {
     echo "读不出公钥（私钥损坏？）" >&2
-    rm -rf "$_tmp"
+    "$_rb" -rf "$_tmp"
     return 1
   }
-  printf 'release@packnest.dev %s\n' "$(cat "$_tmp/pub")" > "$_tmp/allowed_signers"
+  printf 'release@packnest.dev %s\n' "$("$_cb" "$_tmp/pub")" > "$_tmp/allowed_signers"
   if ! "$_kg" -Y verify -f "$_tmp/allowed_signers" -I release@packnest.dev -n pk-release \
        -s "$_sums.sig" < "$_sums" >/dev/null; then
-    rm -rf "$_tmp"
+    "$_rb" -rf "$_tmp"
     echo "自验失败：签名与私钥不匹配" >&2
     return 1
   fi
-  _pub=$(cat "$_tmp/pub")
-  rm -rf "$_tmp"
+  _pub=$("$_cb" "$_tmp/pub")
+  "$_rb" -rf "$_tmp"
 
   echo "已签名：$_sums → $_sums.sig"
   echo "这把公钥要同时写进六处（否则用户侧认不出，清单见 tools/keys-sync.sh）："

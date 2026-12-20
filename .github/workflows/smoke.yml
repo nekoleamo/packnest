@@ -46,6 +46,9 @@ jobs:
           # 装到上一个版本（2026-11-12 连踩两次），所以先查 GitHub Releases，查不到才回退仓库文件。
           api_failed=0
           raw="$(gh api "repos/${{ github.repository }}/releases/latest" -q .tag_name 2>/dev/null)" || api_failed=1
+          # 远端 tag 是数据不是代码：只留 [A-Za-z0-9._-] 并截 40 字节再用于回显/warning，
+          # 挡掉控制字符与换行（::warning:: 里塞换行可以伪造日志行）。
+          raw="$(printf '%s' "$raw" | tr -dc 'A-Za-z0-9._-' | head -c 40)"
           v="$raw"
           # 只认 vX.Y.Z tag：无 v 前缀与下载 URL 的 v 前缀约定不符（会请求不存在的 v1.2.3），一律视为无 release
           case "$v" in

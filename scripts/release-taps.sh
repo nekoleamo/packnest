@@ -13,7 +13,8 @@ set -eu
 __bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少本脚本需要的文本工具（/usr/bin：awk/sed/grep/sort 等），拒绝继续" >&2; exit 4; }; done; }
 AWKBIN=$(sysbin awk || true); SEDBIN=$(sysbin sed || true); GREPBIN=$(sysbin grep || true); SORTBIN=$(sysbin sort || true)
 TRBIN=$(sysbin tr || true); COMMBIN=$(sysbin comm || true); WCBIN=$(sysbin wc || true); DIRNAMEBIN=$(sysbin dirname || true)
-__bins "$AWKBIN" "$SEDBIN" "$GREPBIN" "$SORTBIN" "$TRBIN" "$COMMBIN" "$WCBIN" "$DIRNAMEBIN"
+MKTEMPBIN=$(sysbin mktemp || true); RMBIN=$(sysbin rm || true); MKDIRBIN=$(sysbin mkdir || true); CATBIN=$(sysbin cat || true)
+__bins "$AWKBIN" "$SEDBIN" "$GREPBIN" "$SORTBIN" "$TRBIN" "$COMMBIN" "$WCBIN" "$DIRNAMEBIN" "$CATBIN" "$MKTEMPBIN" "$RMBIN" "$MKDIRBIN"
 
 OWNER="${PK_GH_OWNER:-}"
 DRY=0
@@ -45,7 +46,7 @@ case "$OWNER" in
   ''|*[!A-Za-z0-9_-]*|[!A-Za-z0-9]*)
     echo "--owner / gh api user 解析不合法：${OWNER}" >&2; exit 2 ;;
 esac
-VER=$(cat dist/latest 2>/dev/null || echo "")
+VER=$("$CATBIN" dist/latest 2>/dev/null || echo "")
 [ -n "$VER" ] || { echo "先跑 make release && sh scripts/gen-manifests.sh" >&2; exit 1; }
 valid_ver "$VER" || { echo "dist/latest 不是合法版本号（需 X.Y.Z 纯数字三段）：${VER}" >&2; exit 1; }
 [ -f packaging/brew/packnest.rb ] && [ -f packaging/scoop/packnest.json ] || {
@@ -69,13 +70,13 @@ ARCHIVES=$("$AWKBIN" '/packnest_[0-9]/ {print tolower($1)}' "$SUMS" | "$SORTBIN"
 GOT=$("$GREPBIN" -hoE '[0-9a-f]{64}' packaging/brew/packnest.rb packaging/scoop/packnest.json | "$SORTBIN" || true)
 if [ "$GOT" != "$ARCHIVES" ]; then
   echo "清单与 ${SUMS} 不一致（推上去用户必踩校验失败）：" >&2
-  w=$(mktemp); g=$(mktemp); a=$(mktemp); b=$(mktemp)
+  w=$("$MKTEMPBIN"); g=$("$MKTEMPBIN"); a=$("$MKTEMPBIN"); b=$("$MKTEMPBIN")
   printf '%s\n' "$ARCHIVES" > "$a"; printf '%s\n' "$GOT" > "$b"
   printf '%s\n' "$WANT" > "$w"; printf '%s\n' "$GOT" > "$g"
   "$COMMBIN" -13 "$w" "$g" | "$SEDBIN" 's/^/  只在清单里（checksums 里没有这个 hash）: /' >&2
   "$COMMBIN" -23 "$a" "$b" | "$SEDBIN" 's/^/  归档没进清单: /' >&2
   "$COMMBIN" -13 "$a" "$b" | "$SEDBIN" 's/^/  清单里有 checksums 不认识的 hash: /' >&2
-  rm -f "$w" "$g" "$a" "$b"
+  "$RMBIN" -f "$w" "$g" "$a" "$b"
   echo "先跑 sh scripts/gen-manifests.sh 重新生成" >&2
   exit 1
 fi
@@ -135,11 +136,11 @@ if [ -f "$GUI_JSON" ]; then
   # scoop 清单只覆盖 windows 产物 → 判据是"子集"：清单里的每个 hash 都必须出现在 checksums.txt 里
   want_gui=$("$AWKBIN" '{print tolower($1)}' "$GUI_SUMS" | "$SORTBIN")
   got_gui=$("$GREPBIN" -oE '[0-9a-f]{64}' "$GUI_JSON" | "$SORTBIN" || true)
-  _w=$(mktemp); _g=$(mktemp)
+  _w=$("$MKTEMPBIN"); _g=$("$MKTEMPBIN")
   printf '%s\n' "$want_gui" > "$_w"
   printf '%s\n' "$got_gui" > "$_g"
   bogus=$("$COMMBIN" -13 "$_w" "$_g" || true)
-  rm -f "$_w" "$_g"
+  "$RMBIN" -f "$_w" "$_g"
   if [ -n "$bogus" ]; then
     echo "GUI 清单里有 ${GUI_SUMS} 不认识的 hash（用户 scoop install packnest-desktop 会校验失败）：" >&2
     printf '%s\n' "$bogus" | "$SEDBIN" 's/^/  /' >&2
@@ -168,36 +169,36 @@ fi
 # 读远端清单用 git 而不是 raw.githubusercontent：raw 有几十秒到几分钟的 CDN 缓存，
 # 会把刚推上去的正确清单误报成"旧"（首发时就这样被坑过）。
 remote_hashes() { # 读远端两处清单里的 sha256（tap 的 .rb + bucket 的 .json），排序输出
-  tmp=$(mktemp -d)
+  tmp=$("$MKTEMPBIN" -d)
   for r in homebrew-packnest scoop-bucket; do
     git clone -q --depth 1 "https://github.com/${OWNER}/$r.git" "$tmp/$r" 2>/dev/null \
-      || { rm -rf "$tmp"; return 1; }
+      || { "$RMBIN" -rf "$tmp"; return 1; }
   done
   "$GREPBIN" -hoE '[0-9a-f]{64}' "$tmp/homebrew-packnest/Formula/packnest.rb" \
     "$tmp/scoop-bucket/bucket/packnest.json" | "$SORTBIN"
-  rm -rf "$tmp"
+  "$RMBIN" -rf "$tmp"
 }
 
 verify_pushed_gui() { # GUI 清单单独回读（不与 CLI 的 hash 集合混在一起比较）
   [ -f "$GUI_JSON" ] || return 0
   want=$("$GREPBIN" -oE '[0-9a-f]{64}' "$GUI_JSON" | "$SORTBIN")
-  work=$(mktemp -d)
+  work=$("$MKTEMPBIN" -d)
   i=0
   while [ $i -lt 4 ]; do
-    rm -rf "$work/b"
+    "$RMBIN" -rf "$work/b"
     got=""
     if git clone -q --depth 1 "https://github.com/${OWNER}/scoop-bucket.git" "$work/b" 2>/dev/null; then
       got=$("$GREPBIN" -oE '[0-9a-f]{64}' "$work/b/bucket/packnest-desktop.json" 2>/dev/null | "$SORTBIN" || true)
     fi
     if [ "$got" = "$want" ]; then
-      rm -rf "$work"
+      "$RMBIN" -rf "$work"
       echo "远端核对 OK：bucket 里的 packnest-desktop.json 与本地一致"
       return 0
     fi
     i=$((i + 1))
     sleep 5
   done
-  rm -rf "$work"
+  "$RMBIN" -rf "$work"
   echo "⚠ 远端 GUI 清单与本地不一致（推送没生效，或推的是旧清单）" >&2
   return 1
 }
@@ -228,11 +229,11 @@ ensure_repo() { # $1=repo名
 }
 
 push_dir() { # $1=repo名 $2=本地待推目录
-  work=$(mktemp -d)
+  work=$("$MKTEMPBIN" -d)
   if gh repo view "${OWNER}/$1" >/dev/null 2>&1; then
     git clone -q "https://github.com/${OWNER}/$1.git" "$work/repo"
   else
-    mkdir -p "$work/repo" && ( cd "$work/repo" && git init -q )
+    "$MKDIRBIN" -p "$work/repo" && ( cd "$work/repo" && git init -q )
   fi
   cp -R "$2"/. "$work/repo"/
   ( cd "$work/repo"
@@ -247,14 +248,14 @@ push_dir() { # $1=repo名 $2=本地待推目录
         git remote add origin "https://github.com/${OWNER}/$1.git"
     fi
     git push -q -u origin main )
-  rm -rf "$work"
+  "$RMBIN" -rf "$work"
   echo "已推送 ${OWNER}/$1"
 }
 
 # 1) Homebrew tap：仓库名必须是 homebrew-<tap>，formula 放 Formula/
-tap_dir=$(mktemp -d); mkdir -p "$tap_dir/Formula"
+tap_dir=$("$MKTEMPBIN" -d); "$MKDIRBIN" -p "$tap_dir/Formula"
 cp packaging/brew/packnest.rb "$tap_dir/Formula/packnest.rb"
-cat > "$tap_dir/README.md" <<MD
+"$CATBIN" > "$tap_dir/README.md" <<MD
 # homebrew-packnest
 
 \`\`\`sh
@@ -263,12 +264,12 @@ brew install ${OWNER}/packnest/packnest   # 命令名是 pk
 MD
 
 # 2) Scoop bucket：仓库名任意（这里 scoop-bucket），manifest 放 bucket/
-bucket_dir=$(mktemp -d); mkdir -p "$bucket_dir/bucket"
+bucket_dir=$("$MKTEMPBIN" -d); "$MKDIRBIN" -p "$bucket_dir/bucket"
 cp packaging/scoop/packnest.json "$bucket_dir/bucket/packnest.json"
 if [ -f packaging/scoop/packnest-desktop.json ]; then
   cp packaging/scoop/packnest-desktop.json "$bucket_dir/bucket/packnest-desktop.json"
 fi
-cat > "$bucket_dir/README.md" <<MD
+"$CATBIN" > "$bucket_dir/README.md" <<MD
 # scoop-bucket
 
 \`\`\`powershell
@@ -292,4 +293,4 @@ else
   echo "  brew install ${OWNER}/packnest/packnest"
   echo "  scoop bucket add ${OWNER} https://github.com/${OWNER}/scoop-bucket && scoop install packnest"
 fi
-rm -rf "$tap_dir" "$bucket_dir"
+"$RMBIN" -rf "$tap_dir" "$bucket_dir"

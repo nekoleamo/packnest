@@ -1,6 +1,7 @@
 # 这个 action 自己的验收（放到 setup-pk 仓库的 .github/workflows/ 下）：
-# 两个 job 串起来验证**冷缓存 → 热缓存**两条路径。
+# 三个 job 串起来验证**冷缓存 → 热缓存**两条路径，外加版本白名单负向：
 #
+#   version-gate-negative：非法 version 必须在解析步骤 exit 2 失败且报错含 X.Y.Z
 #   cold：第一次跑，断言 cache-hit=false，且 pk install 的 NDJSON 里出现 download
 #   warm：复用 cold 存下的缓存，断言 cache-hit=true；清掉工具树与 state/（模拟**全新 runner**）
 #         后重装必须只出 cache 事件、不出 download（说明吃的是本地归档，不是又下了一遍）
@@ -38,7 +39,9 @@ jobs:
         run: |
           set -eu
           [ "$OUTCOME" = "failure" ] || { echo "::error::非法 version 应失败（outcome=$OUTCOME）"; exit 1; }
-          # 从 action.yml 抽取解析路径步骤的 run 块，直接用非法 version 跑一遍，断言 exit 2 与 X.Y.Z 文案
+          # 从 action.yml 抽取解析路径步骤的 run 块（脚本用 [[ =~ ]] 的 bash 语法，
+          # 必须用 bash 跑：ubuntu 的 sh 是 dash，会让断言变成「对任意输入都 exit 2」的假绿），
+          # 先用非法 version 跑一遍断言 exit 2 与 X.Y.Z 文案，再用合法 version 做正向对照。
           python3 - <<'PY'
           import re, sys
           lines = open('action.yml', encoding='utf-8').read().splitlines()
@@ -53,12 +56,20 @@ jobs:
           open('/tmp/paths-gate.sh', 'w', encoding='utf-8').write('\n'.join(out) + '\n')
           PY
           set +e
-          out=$(INPUT_VERSION=1.2 GITHUB_OUTPUT=/tmp/gh-output sh /tmp/paths-gate.sh 2>&1)
+          out=$(INPUT_VERSION=1.2 GITHUB_OUTPUT=/tmp/gh-output bash /tmp/paths-gate.sh 2>&1)
           rc=$?
           set -e
           [ "$rc" = 2 ] || { echo "::error::版本白名单应 exit 2，实际 ${rc}"; echo "$out"; exit 1; }
           printf '%s' "$out" | grep -qF 'X.Y.Z' || { echo "::error::报错应含 X.Y.Z：$out"; exit 1; }
-          echo "版本白名单负向 OK（exit 2，文案含 X.Y.Z）"
+          # 正向对照：同一段脚本 + 合法 version 必须 exit 0 且 GITHUB_OUTPUT 写出 version（且剥掉 v 前缀）
+          : > /tmp/gh-output
+          set +e
+          out=$(INPUT_VERSION=v1.2.3 GITHUB_OUTPUT=/tmp/gh-output bash /tmp/paths-gate.sh 2>&1)
+          rc=$?
+          set -e
+          [ "$rc" = 0 ] || { echo "::error::合法 version 应 exit 0，实际 ${rc}"; echo "$out"; exit 1; }
+          grep -q '^version=1\.2\.3$' /tmp/gh-output || { echo "::error::GITHUB_OUTPUT 未写出 version=1.2.3"; cat /tmp/gh-output; exit 1; }
+          echo "版本白名单负面/正面 OK（非法 exit 2 含 X.Y.Z；合法 v1.2.3 → exit 0 且 version=1.2.3）"
 
   cold:
     runs-on: ubuntu-latest

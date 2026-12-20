@@ -1,7 +1,8 @@
 #!/bin/sh
 # 把 dist/v<版本>/ 的产物同步到 GitHub Releases（海外主源 / CI 可验证的来源）。
 #
-#   sh scripts/release-github.sh [--dry-run] [--tag v0.9.0] [--repo owner/name]
+#   sh scripts/release-github.sh [--dry-run] [--repo owner/name]
+#   （--tag 默认 v<dist/latest>，只允许与 dist/latest 一致，不等/非法一律 exit 2）
 #
 # 为什么要有它：
 #   - gitee 是国内主源，但**对海外数据中心 IP 常返回 404**（GitHub Actions runner 实测），
@@ -18,11 +19,11 @@ valid_ver() { # 与安装脚本 / setup-pk 同口径：纯数字三段 X.Y.Z（�
   case "$_vv" in ''|*.*) return 1 ;; esac
   return 0
 }
-valid_repo() { # owner/name：只允许字母数字与 _.-，拒路径分隔/查询串/空白
+valid_repo() { # owner/name：只允许字母数字与 _.-，拒路径分隔/查询串/空白与纯点段（"."/".." 会成 URL 路径遍历）
   case "$1" in */*) ;; *) return 1 ;; esac
   _o=${1%%/*}; _n=${1#*/}
-  case "$_o" in ''|*[!A-Za-z0-9_.-]*) return 1 ;; esac
-  case "$_n" in ''|*/*|*[!A-Za-z0-9_.-]*) return 1 ;; esac
+  case "$_o" in ''|.|..|*[!A-Za-z0-9_.-]*) return 1 ;; esac
+  case "$_n" in ''|.|..|*/*|*[!A-Za-z0-9_.-]*) return 1 ;; esac
   return 0
 }
 DIST="${DIST:-dist}"

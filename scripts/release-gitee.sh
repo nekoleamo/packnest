@@ -1,7 +1,8 @@
 #!/bin/sh
 # 把 dist/v<版本>/ 的产物传到 gitee release（国内二进制主源，免费）。
 #
-#   sh scripts/release-gitee.sh [--dry-run] [--tag v0.6.1] [--repo owner/name]
+#   sh scripts/release-gitee.sh [--dry-run] [--repo owner/name]
+#   （--tag 默认 v<dist/latest>，只允许与 dist/latest 一致，不等/非法一律 exit 2）
 #
 # 凭据：GITEE_TOKEN 从环境变量或 ~/.pi/agent/local/secrets.env 读（不打印不入库）。
 # 需要 token 勾选 projects / releases 权限。
@@ -24,11 +25,11 @@ valid_ver() { # 与安装脚本 / setup-pk 同口径：纯数字三段 X.Y.Z（�
   case "$_vv" in ''|*.*) return 1 ;; esac
   return 0
 }
-valid_repo() { # owner/name：只允许字母数字与 _.-，拒路径分隔/查询串/空白
+valid_repo() { # owner/name：只允许字母数字与 _.-，拒路径分隔/查询串/空白与纯点段（"."/".." 会成 URL 路径遍历）
   case "$1" in */*) ;; *) return 1 ;; esac
   _o=${1%%/*}; _n=${1#*/}
-  case "$_o" in ''|*[!A-Za-z0-9_.-]*) return 1 ;; esac
-  case "$_n" in ''|*/*|*[!A-Za-z0-9_.-]*) return 1 ;; esac
+  case "$_o" in ''|.|..|*[!A-Za-z0-9_.-]*) return 1 ;; esac
+  case "$_n" in ''|.|..|*/*|*[!A-Za-z0-9_.-]*) return 1 ;; esac
   return 0
 }
 print_api_err() { # $1=前缀 $2=HTTP 码：只报状态码与固定文案，绝不回显远端响应体
