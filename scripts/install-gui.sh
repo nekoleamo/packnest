@@ -41,10 +41,10 @@ sysbin() {
 }
 
 # 只解析本脚本实际调用的文本工具（固定目录，不经 PATH）；缺任一按校验失败 exit 4（防同名命令劫持改写校验结果）。
-__bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少本脚本需要的文本工具（/usr/bin：awk/sed/cut/sort/tail/tr），拒绝继续" >&2; exit 4; }; done; }
+__bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少本脚本需要的文本工具（/usr/bin：awk/sed/cut/sort/tail/tr/cat），拒绝继续" >&2; exit 4; }; done; }
 AWKBIN=$(sysbin awk || true); SEDBIN=$(sysbin sed || true); CUTBIN=$(sysbin cut || true)
-SORTBIN=$(sysbin sort || true); TAILBIN=$(sysbin tail || true); TRBIN=$(sysbin tr || true)
-__bins "$AWKBIN" "$SEDBIN" "$CUTBIN" "$SORTBIN" "$TAILBIN" "$TRBIN"
+SORTBIN=$(sysbin sort || true); TAILBIN=$(sysbin tail || true); TRBIN=$(sysbin tr || true); CATBIN=$(sysbin cat || true)
+__bins "$AWKBIN" "$SEDBIN" "$CUTBIN" "$SORTBIN" "$TAILBIN" "$TRBIN" "$CATBIN"
 # 下载与平台探测也走固定目录（不经 PATH，防同名命令劫持）：curl/uname/mktemp 缺任一 exit 4。
 CURLBIN=$(sysbin curl || true); UNAMBIN=$(sysbin uname || true); MKTEMPBIN=$(sysbin mktemp || true)
 for _p in "$CURLBIN" "$UNAMBIN" "$MKTEMPBIN"; do
@@ -118,7 +118,7 @@ esac
 
 # CLI 必须先装：GUI 只是 pk 的可视化壳，没有 pk 它开起来也是空的
 if ! command -v pk >/dev/null 2>&1; then
-  cat >&2 <<'MSG'
+  "$CATBIN" >&2 <<'MSG'
 先装 CLI，再装桌面端：
   curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.sh | sh
 MSG
@@ -130,7 +130,8 @@ if [ -z "$VER" ]; then
   if [ -n "$BASE" ]; then
     # --base 是权威源（与 install.sh 同口径）：先问它要 latest；查不到当场 exit 3，**绝不**回退 gitee 的版本号
     #（否则拼出该源上不存在的目录 → 下载 404）。gitee 的 gui-v* 列表只在没给 --base 时才问。
-    VER=$("$CURLBIN" -fsSL --max-time 15 "${BASE%/}/latest" 2>/dev/null | "$TRBIN" -d ' \t\r\nv' || true)
+    VER=$("$CURLBIN" -fsSL --max-time 15 "${BASE%/}/latest" 2>/dev/null | "$SEDBIN" 's/^[[:space:]]*//; s/[[:space:]]*$//' || true)
+    case "$VER" in v*) VER=${VER#v} ;; esac
     [ -n "$VER" ] && valid_ver "$VER" || { echo "读不到 ${BASE%/}/latest（缺失或不是 X.Y.Z 纯数字三段，退出码 3）；请用 --version 指定版本（--base 是权威源，不会回退到 gitee）" >&2; exit 3; }
   else
     VER=$("$CURLBIN" -fsSL --max-time 20 "https://gitee.com/api/v5/repos/${GITEE_REPO}/releases?per_page=50&page=1" 2>/dev/null \
@@ -164,7 +165,7 @@ done
 tmp=$("$MKTEMPBIN" -d)
 trap '"$RMBIN" -rf "$tmp"' EXIT
 if ! "$CURLBIN" -fsSL --retry 3 --retry-delay 1 --retry-connrefused --max-time 600 -o "$tmp/gui.zip" "$url"; then
-  cat >&2 <<MSG
+  "$CATBIN" >&2 <<MSG
 下载失败：${url}
   · 重试一次（gitee 国内偶发连接重置）
   · 或换自托管源：sh install-gui.sh --base https://你的静态源/packnest/gui-v${VER}

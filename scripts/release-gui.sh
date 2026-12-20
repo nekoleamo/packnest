@@ -50,15 +50,23 @@ fi
 
 # 只解析本脚本实际调用的文本工具/python（共享 sysbin：固定目录，不经 PATH）；缺任一按校验失败 exit 4。
 # 放在 gui_version 首次调用之前（set -u 下未赋值即失败；曾导致默认发布路径/--prune-only 全挂）。
-__bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：sed/grep/sort/cut/head/tail/tr/wc/basename/dirname/python3/mktemp/rm），拒绝继续" >&2; exit 4; }; done; }
+__bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：sed/grep/sort/cut/head/tail/tr/wc/basename/dirname/python3/mktemp/rm/mkdir/cp/find/touch/ls/du/xargs/zip/tar/gzip），拒绝继续" >&2; exit 4; }; done; }
 SEDBIN=$(sysbin sed || true); GREPBIN=$(sysbin grep || true); SORTBIN=$(sysbin sort || true)
 CUTBIN=$(sysbin cut || true); HEADBIN=$(sysbin head || true); TAILBIN=$(sysbin tail || true); TRBIN=$(sysbin tr || true)
 WCBIN=$(sysbin wc || true); BASENAMEBIN=$(sysbin basename || true); DIRNAMEBIN=$(sysbin dirname || true)
 PYBIN=$(sysbin python3 || true); MKTEMPBIN=$(sysbin mktemp || true); RMBIN=$(sysbin rm || true)
-__bins "$SEDBIN" "$GREPBIN" "$SORTBIN" "$CUTBIN" "$HEADBIN" "$TAILBIN" "$TRBIN" "$WCBIN" "$BASENAMEBIN" "$DIRNAMEBIN" "$PYBIN" "$MKTEMPBIN" "$RMBIN"
+CPBIN=$(sysbin cp || true); MKDIRBIN=$(sysbin mkdir || true); FINDBIN=$(sysbin find || true); TOUCHBIN=$(sysbin touch || true)
+LSBIN=$(sysbin ls || true); DUBIN=$(sysbin du || true); XARGSBIN=$(sysbin xargs || true)
+ZIPBIN=$(sysbin zip || true); TARBIN=$(sysbin tar || true); GZIPBIN=$(sysbin gzip || true)
+__bins "$SEDBIN" "$GREPBIN" "$SORTBIN" "$CUTBIN" "$HEADBIN" "$TAILBIN" "$TRBIN" "$WCBIN" "$BASENAMEBIN" "$DIRNAMEBIN" \
+  "$PYBIN" "$MKTEMPBIN" "$RMBIN" "$CPBIN" "$MKDIRBIN" "$FINDBIN" "$TOUCHBIN" "$LSBIN" "$DUBIN" \
+  "$XARGSBIN" "$ZIPBIN" "$TARBIN" "$GZIPBIN"
 # 上传/查询都走固定目录 curl；测试钩子 PK_CURL_BIN 仅 PK_TEST=1 时生效（防生产环境变量被劫持），缺工具 exit 4
 CURLBIN=$(sysbin curl || true)
-if [ "${PK_TEST:-0}" = "1" ] && [ -n "${PK_CURL_BIN:-}" ]; then CURLBIN="$PK_CURL_BIN"; fi
+if [ "${PK_TEST:-0}" = "1" ] && [ -n "${PK_CURL_BIN:-}" ]; then
+  CURLBIN="$PK_CURL_BIN"
+  echo "提示：PK_TEST=1，使用测试指定的 curl：${CURLBIN}（仅测试钩子）" >&2
+fi
 [ -n "$CURLBIN" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：curl），拒绝继续" >&2; exit 4; }
 # 带凭据的 curl：Authorization 头经 stdin 配置传入（不落 argv，ps 看不到 token）
 gitee_curl() {
@@ -234,7 +242,7 @@ _gv=$(gui_version || true)
   exit 2
 }
 
-mkdir -p "$DIST/gui"
+"$MKDIRBIN" -p "$DIST/gui"
 build_gui=1
 if [ -n "$FROM" ]; then
   [ -d "$FROM" ] || { echo "--from-dir 不是目录: $FROM" >&2; exit 2; }
@@ -254,14 +262,14 @@ if [ -n "$FROM" ]; then
         # set -e 对它无效（2026-12-15 实测：3 个源里 1 个不可读 → copied=2、脚本 rc=0，
         # 下面 copied>0 守卫照样放行，等于把**缺件的部分产物**当成 CI 全套上传）。
         *.zip|*.tar.gz|*.exe)
-          cp "$f" "$DIST/gui"/ || { echo "拷贝失败：${f}（--from-dir 产物不完整，拒绝上传部分产物）" >&2; exit 2; }
+          "$CPBIN" "$f" "$DIST/gui"/ || { echo "拷贝失败：${f}（--from-dir 产物不完整，拒绝上传部分产物）" >&2; exit 2; }
           copied=$((copied + 1))
           ;;
       esac
     done
     # 0 个拷贝不能静默继续：会把 $DIST/gui 里的旧产物（或空目录）当成预构建产物上传
     [ "$copied" -gt 0 ] || { echo "--from-dir ${FROM} 里没有 zip/tar.gz/exe 产物：拒绝继续（检查 CI 产物路径）" >&2; exit 2; }
-    ls "$DIST/gui" | "$SEDBIN" 's|^|  |'
+    "$LSBIN" "$DIST/gui" | "$SEDBIN" 's|^|  |'
     build_gui=0
   fi
 else
@@ -280,15 +288,15 @@ if [ "${build_gui}" = "1" ]; then
   [ -d "$DIST/gui" ] || { echo "${DIST}/gui 不存在（build-macos.sh 没写出产物？）" >&2; exit 2; }
   if [ -d dist/gui ] && [ "$(cd "$DIST/gui" && pwd -P)" != "$(cd dist/gui && pwd -P)" ]; then
     "$RMBIN" -rf "$app"
-    cp -R dist/gui/packnest.app "$app" && "$RMBIN" -rf dist/gui/packnest.app
+    "$CPBIN" -R dist/gui/packnest.app "$app" && "$RMBIN" -rf dist/gui/packnest.app
   fi
   out="$DIST/gui/packnest-desktop_${VER}_darwin_arm64.app.zip"
   "$RMBIN" -f "$out"
   # -depth：先 touch 文件再 touch 目录，否则改完子项又把父目录 mtime 刷回当前时间；
   # 按排序后的成员清单打包（zip -@），不依赖文件系统 readdir 顺序。
-  ( cd "$DIST/gui" && find packnest.app -depth -exec touch -t "$SRC_DATE" {} + \
-      && find packnest.app | LC_ALL=C "$SORTBIN" | zip -q -X "$("$BASENAMEBIN" "$out")" -@ )
-  printf '  %-52s %s\n' "$("$BASENAMEBIN" "$out")" "$(du -h "$out" | "$CUTBIN" -f1)"
+  ( cd "$DIST/gui" && "$FINDBIN" packnest.app -depth -exec "$TOUCHBIN" -t "$SRC_DATE" {} + \
+      && "$FINDBIN" packnest.app | LC_ALL=C "$SORTBIN" | "$ZIPBIN" -q -X "$("$BASENAMEBIN" "$out")" -@ )
+  printf '  %-52s %s\n' "$("$BASENAMEBIN" "$out")" "$("$DUBIN" -h "$out" | "$CUTBIN" -f1)"
 
   # Windows / Linux：纯 Go，任何一台机器都能交叉编（CGO_ENABLED=0 是项目硬约束）
   for t in windows/amd64 windows/arm64 linux/amd64 linux/arm64; do
@@ -300,19 +308,23 @@ if [ "${build_gui}" = "1" ]; then
     ldf="-s -w"; [ "$os" = windows ] && ldf="-s -w -H windowsgui"
     ( cd cmd/pk-desktop && CGO_ENABLED=0 GOOS=$os GOARCH=$arch \
         go build -trimpath -buildvcs=false -ldflags "$ldf" -o "../../$tmp$ext" . ) || { echo "构建 $os/$arch 失败" >&2; exit 5; }
-    touch -t "$SRC_DATE" "$tmp$ext"
+    "$TOUCHBIN" -t "$SRC_DATE" "$tmp$ext"
     if [ "$os" = windows ]; then
       out="$DIST/gui/packnest-desktop_${VER}_${os}_${arch}.zip"
       "$RMBIN" -f "$out"
-      ( cd "$DIST/gui" && zip -q -X "$("$BASENAMEBIN" "$out")" "pk-desktop.exe" )
+      ( cd "$DIST/gui" && "$ZIPBIN" -q -X "$("$BASENAMEBIN" "$out")" "pk-desktop.exe" )
     else
       out="$DIST/gui/packnest-desktop_${VER}_${os}_${arch}.tar.gz"
       "$RMBIN" -f "$out"
       # gzip -n：不把名字与当前时间写进 gzip 头（tar -czf 会写，重跑一次 hash 就变）
-      tar -cf - -C "$DIST/gui" pk-desktop | gzip -n > "$out"
+      # 不用管道：tar 失败会被 gzip 的 0 掩盖；先落临时 tar 并检查退出码，再 gzip -n。
+      _tgz_tmp="$DIST/gui/.pk-desktop.tar.tmp.$$"
+      "$TARBIN" -cf "$_tgz_tmp" -C "$DIST/gui" pk-desktop || { "$RMBIN" -f "$_tgz_tmp"; echo "tar 打包失败：${out}" >&2; exit 5; }
+      "$GZIPBIN" -n -c "$_tgz_tmp" > "$out" || { "$RMBIN" -f "$_tgz_tmp" "$out"; echo "gzip 打包失败：${out}" >&2; exit 5; }
+      "$RMBIN" -f "$_tgz_tmp"
     fi
     "$RMBIN" -f "$tmp$ext"
-    printf '  %-52s %s\n' "$("$BASENAMEBIN" "$out")" "$(du -h "$out" | "$CUTBIN" -f1)"
+    printf '  %-52s %s\n' "$("$BASENAMEBIN" "$out")" "$("$DUBIN" -h "$out" | "$CUTBIN" -f1)"
   done
 fi
 
@@ -341,7 +353,7 @@ gui_artifacts() {
   # 只算**这一版**的产物：dist/gui 里常留着上一版的 zip，混进 checksums.txt 会让
   # 用户拿清单核对当前产物时对不上（也把旧版本重新"发布"了一次）。
   # sort -u：mac 的 .app.zip 同时匹配 *.app.zip 与 *.zip，不去重会算两遍
-  ls "$DIST/gui"/packnest-desktop_"${VER}"_*.app.zip "$DIST/gui"/packnest-desktop_"${VER}"_*.zip \
+  "$LSBIN" "$DIST/gui"/packnest-desktop_"${VER}"_*.app.zip "$DIST/gui"/packnest-desktop_"${VER}"_*.zip \
      "$DIST/gui"/packnest-desktop_"${VER}"_*.tar.gz 2>/dev/null | "$SORTBIN" -u || true
 }
 # 先列清单再算：--from-dir 进来的 CI 产物与本地构建的产物一视同仁
@@ -353,15 +365,36 @@ _gui_list=$(gui_artifacts)
 #      —— 于是 checksums.txt 看起来"有内容"、签名也有效，但**没有任何产物的哈希**，
 #      用户侧 install-gui.sh 一定报"拿不到 sha256"。2026-11-15 实测就是这么发出去的
 #      （gui-v0.11.0 及更早干脆一个 checksums.txt 都没有）。
-_gui_names=$(printf '%s\n' "$_gui_list" | xargs -n1 "$BASENAMEBIN" | "$SORTBIN" -u)
+_gui_names_raw=$(printf '%s\n' "$_gui_list" | "$XARGSBIN" -n1 "$BASENAMEBIN") \
+  || { echo "计算 GUI 产物文件名失败：xargs/basename 执行失败" >&2; exit 4; }
+_gui_names=$(printf '%s\n' "$_gui_names_raw" | "$SORTBIN" -u) \
+  || { echo "排序 GUI 产物文件名失败：sort 执行失败" >&2; exit 4; }
 [ -n "$_gui_names" ] || { echo "没有 GUI 产物可算校验和（glob 没匹配到）" >&2; exit 4; }
 # shellcheck disable=SC2086
-if c=$(sysbin shasum); then ( cd "$DIST/gui" && "$c" -a 256 $_gui_names ) | "$SORTBIN" -k2 > "$DIST/gui/checksums.txt"
-elif c=$(sysbin sha256sum); then ( cd "$DIST/gui" && "$c" $_gui_names ) | "$SORTBIN" -k2 > "$DIST/gui/checksums.txt"
+_csums=""
+if c=$(sysbin shasum); then
+  _csums=$( cd "$DIST/gui" && "$c" -a 256 $_gui_names ) \
+    || { echo "系统 shasum 执行失败：${DIST}/gui（哈希工具返回非 0）" >&2; exit 4; }
+elif c=$(sysbin sha256sum); then
+  _csums=$( cd "$DIST/gui" && "$c" $_gui_names ) \
+    || { echo "系统 sha256sum 执行失败：${DIST}/gui（哈希工具返回非 0）" >&2; exit 4; }
 else echo "找不到系统 sha256 工具（/usr/bin/shasum 或 /usr/bin/sha256sum）" >&2; exit 4
 fi
-_lines=$("$GREPBIN" -c . "$DIST/gui/checksums.txt" || true)
-_expected=$(printf '%s\n' "$_gui_names" | "$GREPBIN" -c . || true)
+printf '%s\n' "$_csums" | "$SORTBIN" -k2 > "$DIST/gui/checksums.txt" \
+  || { echo "写入 ${DIST}/gui/checksums.txt 失败（sort 返回非 0）" >&2; exit 4; }
+# grep -c 退出码：0/1 是正常计数（1=无行）；2 是文件读/工具失败，不能当 0 行
+_gc=0; _lines=$("$GREPBIN" -c . "$DIST/gui/checksums.txt") || _gc=$?
+case "$_gc" in
+  0) ;;
+  1) _lines=0 ;;
+  *) echo "统计 checksums.txt 行数失败：grep 退出码 ${_gc}" >&2; exit 4 ;;
+esac
+_gc=0; _expected=$(printf '%s\n' "$_gui_names" | "$GREPBIN" -c .) || _gc=$?
+case "$_gc" in
+  0) ;;
+  1) _expected=0 ;;
+  *) echo "统计产物名行数失败：grep 退出码 ${_gc}" >&2; exit 4 ;;
+esac
 [ "$_lines" = "$_expected" ] || {
   echo "校验和行数不对：应有 ${_expected} 行，实际 ${_lines} 行（先看 $DIST/gui/checksums.txt）" >&2
   exit 4
@@ -486,18 +519,21 @@ if command -v gh >/dev/null 2>&1; then
   done
   # 只传**真实存在**的产物：直接写通配符时，某个平台还没构建（例如只在本机打了 mac）
   # 会让整条 gh 命令每次都失败，最后却照样打印"已上传"（0.10.3 就这样丢过 GitHub 附件）。
-  files=$(ls "$DIST/gui/packnest-desktop_${VER}"_*.zip "$DIST/gui/packnest-desktop_${VER}"_*.tar.gz \
-             "$DIST/gui/checksums.txt" "$DIST/gui/checksums.txt.sig" 2>/dev/null || true)
-  [ -n "$files" ] || { echo "没有可上传的 GUI 产物（先构建或 --from-dir）" >&2; exit 4; }
+  set --
+  for f in "$DIST/gui/packnest-desktop_${VER}"*.zip "$DIST/gui/packnest-desktop_${VER}"*.tar.gz \
+           "$DIST/gui/checksums.txt" "$DIST/gui/checksums.txt.sig"; do
+    if [ -f "$f" ]; then set -- "$@" "$f"; fi
+  done
+  [ "$#" -gt 0 ] || { echo "没有可上传的 GUI 产物（先构建或 --from-dir）" >&2; exit 4; }
   n=0
   ok=0
   until [ "$ok" = 1 ]; do
-    if gh release upload "$TAG" --repo "$GH_REPO" --clobber $files; then ok=1; break; fi
+    if gh release upload "$TAG" --repo "$GH_REPO" --clobber "$@"; then ok=1; break; fi
     n=$((n + 1)); [ "$n" -le 5 ] || break
     sleep 8
   done
-  [ "$ok" = 1 ] || { echo "GitHub 上传失败（重试 $n 次）：$files" >&2; exit 5; }
-  printf '%s\n' "$files" | "$SEDBIN" 's|^|  github  |'
+  [ "$ok" = 1 ] || { echo "GitHub 上传失败（重试 $n 次）：$*" >&2; exit 5; }
+  printf '%s\n' "$@" | "$SEDBIN" 's|^|  github  |'
   echo "已上传 GitHub Releases（${TAG}）"
 fi
 

@@ -33,7 +33,8 @@ jobs:
         id: v
         run: |
           # GUI 有独立版本号（cmd/pk-desktop/main.go 的 guiVersion），别拿 scripts/latest（那是 CLI 的）
-          V=$(grep -oE 'guiVersion = "[0-9.]+"' cmd/pk-desktop/main.go | head -1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')
+          V=$(grep -oE 'guiVersion = "[0-9.]+"' cmd/pk-desktop/main.go | head -1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' || true)
+          [ -n "$V" ] || { echo "拿不到 guiVersion"; exit 1; }
           echo "version=$V" >> "$GITHUB_OUTPUT"
           echo "GUI 版本: $V"
 

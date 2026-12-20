@@ -48,14 +48,17 @@ sysbin() {
 }
 
 # 只解析本脚本实际调用的文本工具（固定目录，不经 PATH）；缺任一按校验失败 exit 4（防同名命令劫持改写校验结果）。
-__bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少本脚本需要的文本工具（/usr/bin：awk/sed/cut/head/tr），拒绝继续" >&2; exit 4; }; done; }
+__bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少本脚本需要的文本工具（/usr/bin：awk/sed/cut/head/tr/cat），拒绝继续" >&2; exit 4; }; done; }
 AWKBIN=$(sysbin awk || true); SEDBIN=$(sysbin sed || true); CUTBIN=$(sysbin cut || true)
-HEADBIN=$(sysbin head || true); TRBIN=$(sysbin tr || true)
-__bins "$AWKBIN" "$SEDBIN" "$CUTBIN" "$HEADBIN" "$TRBIN"
+HEADBIN=$(sysbin head || true); TRBIN=$(sysbin tr || true); CATBIN=$(sysbin cat || true)
+__bins "$AWKBIN" "$SEDBIN" "$CUTBIN" "$HEADBIN" "$TRBIN" "$CATBIN"
 # 下载与平台探测也走固定目录（不经 PATH，防同名命令劫持）：curl/uname/mktemp 缺任一 exit 4。
 # curl 与 release-* 脚本同口径；测试钩子 PK_CURL_BIN 仅 PK_TEST=1 时生效（防生产环境变量被劫持，离线覆盖 gitee 探测分支）。
 CURLBIN=$(sysbin curl || true)
-if [ "${PK_TEST:-0}" = "1" ] && [ -n "${PK_CURL_BIN:-}" ]; then CURLBIN="$PK_CURL_BIN"; fi
+if [ "${PK_TEST:-0}" = "1" ] && [ -n "${PK_CURL_BIN:-}" ]; then
+  CURLBIN="$PK_CURL_BIN"
+  echo "提示：PK_TEST=1，使用测试指定的 curl：${CURLBIN}（仅测试钩子）" >&2
+fi
 UNAMBIN=$(sysbin uname || true); MKTEMPBIN=$(sysbin mktemp || true)
 for _p in "$CURLBIN" "$UNAMBIN" "$MKTEMPBIN"; do
   [ -n "$_p" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：curl/uname/mktemp），拒绝继续" >&2; exit 4; }
@@ -142,8 +145,8 @@ if [ -z "$FROM" ]; then
 fi
 
 if [ -z "$VERSION" ] && [ -n "$BASE" ]; then
-  VERSION=$("$CURLBIN" -fsSL --max-time 15 "$BASE/latest" 2>/dev/null | "$TRBIN" -d ' \t\r\n' || true)
-  VERSION=${VERSION#v}
+  VERSION=$("$CURLBIN" -fsSL --max-time 15 "$BASE/latest" 2>/dev/null | "$SEDBIN" 's/^[[:space:]]*//; s/[[:space:]]*$//' || true)
+  case "$VERSION" in v*) VERSION=${VERSION#v} ;; esac
   # --base 是权威源：查不到就当场失败，**绝不**回退到 gitee 的最新版本号
   # （那会拼出该源上不存在的目录 → 下载 404，极难看出原因）。
   [ -n "$VERSION" ] && valid_ver "$VERSION" || {
@@ -157,9 +160,10 @@ if [ -z "$VERSION" ]; then
   _resp=$("$CURLBIN" -fsSL --max-time 15 "https://gitee.com/api/v5/repos/${GITEE_REPO}/releases/latest" 2>/dev/null || true)
   _raw=""
   [ -z "$_resp" ] || _raw=$(printf '%s\n' "$_resp" | "$SEDBIN" -n 's/.*"tag_name":"\([^"]*\)".*/\1/p' | "$HEADBIN" -1 || true)
-  # 远端 tag 只用于报错回显：先只留 [A-Za-z0-9._-] 并截到 40 字节，挡掉控制字符
-  # （ESC 转义注入终端）与换行（在 CI 日志里伪造新行）；合法 vX.Y.Z 不受影响。
-  [ -z "$_raw" ] || _raw=$(printf '%s' "$_raw" | "$TRBIN" -dc 'A-Za-z0-9._-' | "$HEADBIN" -c 40 || true)
+  # 远端 tag 参与版本判定：不再删改原值（内部空白/控制字符原样交给格式闸拒绝），
+  # 另存 _raw_show 仅用于报错回显（只留 [A-Za-z0-9._-] 并截 40 字节，挡控制字符/换行）。
+  _raw_show=""
+  [ -z "$_raw" ] || _raw_show=$(printf '%s' "$_raw" | "$TRBIN" -dc 'A-Za-z0-9._-' | "$HEADBIN" -c 40 || true)
   _why=""
   VERSION=""
   if [ -z "$_resp" ]; then
@@ -172,17 +176,17 @@ if [ -z "$VERSION" ]; then
     # tag 必须形如 vX.Y.Z，与下载 URL 的 v 前缀约定一致。
     case "$_raw" in
       v[0-9]*) VERSION=${_raw#v} ;;
-      *) _why="gitee release tag 不是 vX.Y.Z（实得 ${_raw}）" ;;
+      *) _why="gitee release tag 不是 vX.Y.Z（实得 ${_raw_show}）" ;;
     esac
     if [ -z "$_why" ] && ! valid_ver "$VERSION"; then
       VERSION=""
-      _why="gitee release tag 不是合法 vX.Y.Z（实得 ${_raw}）"
+      _why="gitee release tag 不是合法 vX.Y.Z（实得 ${_raw_show}）"
     fi
   fi
   if [ -z "$VERSION" ]; then
     # gitee API 匿名偶发 401 / 限流：退回仓库里的单一真源文件（发布时由 make release 更新）
     VERSION=$("$CURLBIN" -fsSL --max-time 15 "https://gitee.com/${GITEE_REPO}/raw/main/scripts/latest" 2>/dev/null \
-      | "$TRBIN" -d ' \t\r\n' || true)
+      | "$SEDBIN" 's/^[[:space:]]*//; s/[[:space:]]*$//' || true)
     _latest_err=""
     if [ -n "$VERSION" ]; then
       # 回退源同样是远端数据：报错要回显它，先过一遍字符白名单（合法 X.Y.Z 不变）
@@ -220,7 +224,7 @@ done
 tmp=$("$MKTEMPBIN" -d)
 trap '"$RMBIN" -rf "$tmp"' EXIT
 if ! "$CURLBIN" -fsSL --retry 3 --retry-delay 1 --retry-connrefused --max-time 300 -o "$tmp/pk.tar.gz" "$url"; then
-  cat >&2 <<MSG
+  "$CATBIN" >&2 <<MSG
 下载失败：${url}
   · 重试一次（gitee 国内偶发连接重置）
   · 换网络 / 开代理后再试
@@ -291,7 +295,7 @@ fi
 # 记一笔"自己是怎么装的"，`pk uninstall --all` 才能精确告诉你/替你删掉哪个文件
 ROOT="${PK_ROOT:-$HOME/.packnest}"
 "$MKDIRBIN" -p "$ROOT/state" 2>/dev/null || true
-cat > "$ROOT/state/install.json" <<JSON 2>/dev/null || true
+"$CATBIN" > "$ROOT/state/install.json" <<JSON 2>/dev/null || true
 {"schema":1,"channel":"script","platform":"${os}","version":"${VERSION}","dir":"${DIR}"}
 JSON
 

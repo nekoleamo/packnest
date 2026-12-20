@@ -7,8 +7,10 @@
 # 凭据：GITEE_TOKEN 从环境变量或 ~/.pi/agent/local/secrets.env 读（不打印不入库）。
 # 需要 token 勾选 projects / releases 权限。
 set -eu
-. "$(dirname "$0")/lib/sign.sh"
-. "$(dirname "$0")/lib/secrets.sh"
+# 固定目录工具解析复用 scripts/lib/sign.sh 的共享 sysbin（固定 5 目录，白名单见该文件）
+_sd=${0%/*}; [ "$_sd" = "$0" ] && _sd=.
+. "$_sd/lib/sign.sh"
+. "$_sd/lib/secrets.sh"
 
 # 固定系统目录只认 python3（不回退 python2）；缺任一工具按校验失败 exit 4，不把解析错误压成空串。
 __bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：python3/mktemp/rm/cat/basename/du/cut），拒绝继续" >&2; exit 4; }; done; }
@@ -18,7 +20,10 @@ BASENAMEBIN=$(sysbin basename || true); DUBIN=$(sysbin du || true); CUTBIN=$(sys
 __bins "$PYBIN" "$MKTEMPBIN" "$RMBIN" "$CATBIN" "$BASENAMEBIN" "$DUBIN" "$CUTBIN"
 # 上传/查询都走固定目录 curl；测试钩子 PK_CURL_BIN 仅 PK_TEST=1 时生效（防生产环境变量被劫持），缺工具 exit 4
 CURLBIN=$(sysbin curl || true)
-if [ "${PK_TEST:-0}" = "1" ] && [ -n "${PK_CURL_BIN:-}" ]; then CURLBIN="$PK_CURL_BIN"; fi
+if [ "${PK_TEST:-0}" = "1" ] && [ -n "${PK_CURL_BIN:-}" ]; then
+  CURLBIN="$PK_CURL_BIN"
+  echo "提示：PK_TEST=1，使用测试指定的 curl：${CURLBIN}（仅测试钩子）" >&2
+fi
 [ -n "$CURLBIN" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：curl），拒绝继续" >&2; exit 4; }
 
 valid_ver() { # 与安装脚本 / setup-pk 同口径：纯数字三段 X.Y.Z（拒后缀/元字符）

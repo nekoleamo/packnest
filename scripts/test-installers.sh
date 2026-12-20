@@ -206,7 +206,7 @@ SH
   done
   # 解包器 / 文本工具假工具（恒失败）：只有脚本退回「按 PATH 找工具」时才会命中并让安装/校验失败；
   # 走 sysbin 固定目录时它们不被采信 —— 覆盖各脚本 sysbin 解析的工具全集（下方 parity 守卫防脚本新增工具漏列）。
-  for t in tar unzip awk sed tr cut head sort tail install ln mv mkdir rm curl uname mktemp cat grep basename dirname comm du python3 wc; do
+  for t in tar unzip awk sed tr cut head sort tail install ln mv mkdir rm cp find touch ls du xargs zip gzip git curl uname mktemp cat grep basename dirname comm python3 wc; do
     cat > "$1/$t" <<SH
 #!/bin/sh
 echo "fake $t from PATH (hijack)" >&2
@@ -216,6 +216,17 @@ SH
   done
   chmod +x "$1/ssh-keygen"
 }
+
+# 假 PATH 工具（仅固定目录硬化过的工具）：供 PATH 劫持判别用例（各脚本必须走 sysbin 固定路径，不采信这些假命令）
+RLFAKE="$WORK/release-fakebin"; mkdir -p "$RLFAKE"
+for t in mktemp rm cat awk sed grep sort cut head tail tr wc basename du cp find mkdir touch ls xargs zip tar gzip git; do
+  cat > "$RLFAKE/$t" <<'SH'
+#!/bin/sh
+echo "fake $0 from PATH (hijack)" >&2
+exit 1
+SH
+  chmod +x "$RLFAKE/$t"
+done
 
 # 临时发布密钥 + 对 checksums.txt 的 sshsig（namespace 与发布签名一致）
 "$SSHKEYGEN" -q -t ed25519 -N '' -C "pk-it-$(date +%s)" -f "$WORK/key"
@@ -439,6 +450,11 @@ PY
   expect_in "install.sh PATH 劫持：文本工具仍完成验签" "$WORK/sh.toolbin.log" "sshsig OK"
   expect_in "install.sh PATH 劫持：文本工具仍完成哈希" "$WORK/sh.toolbin.log" "sha256 OK"
   expect_not_in "install.sh PATH 劫持：未执行任何假 PATH 工具" "$WORK/sh.toolbin.log" "from PATH (hijack)"
+  if [ -f "$WORK/root-sh-toolbin/state/install.json" ] && grep -qF "\"version\":\"$VERSION\"" "$WORK/root-sh-toolbin/state/install.json"; then
+    ok "install.sh PATH 劫持：固定目录 cat 写出 install.json（假 cat 不被采信）"
+  else
+    bad "install.sh PATH 劫持：install.json 未写出（cat 可能走了 PATH）"
+  fi
 
   restore
   drop_sig
@@ -735,13 +751,16 @@ done
 say ""
 say "== __bins 缺工具退出码与文档字面同步"
 for entry in \
-  "install.sh|固定系统位置缺少本脚本需要的文本工具（/usr/bin：awk/sed/cut/head/tr）" \
-  "install-gui.sh|固定系统位置缺少本脚本需要的文本工具（/usr/bin：awk/sed/cut/sort/tail/tr）" \
+  "install.sh|固定系统位置缺少本脚本需要的文本工具（/usr/bin：awk/sed/cut/head/tr/cat）" \
+  "install-gui.sh|固定系统位置缺少本脚本需要的文本工具（/usr/bin：awk/sed/cut/sort/tail/tr/cat）" \
   "release-gitee.sh|固定系统位置缺少本脚本需要的工具（/usr/bin：python3/mktemp/rm/cat/basename/du/cut）" \
   "mcp-smoke.sh|固定系统位置缺少本脚本需要的工具（/usr/bin：awk/sed/cut/head/tr/basename/python3/mkdir/rm/mktemp/uname）" \
-  "release-gui.sh|固定系统位置缺少本脚本需要的工具（/usr/bin：sed/grep/sort/cut/head/tail/tr/wc/basename/dirname/python3/mktemp/rm）" \
+  "release-gui.sh|固定系统位置缺少本脚本需要的工具（/usr/bin：sed/grep/sort/cut/head/tail/tr/wc/basename/dirname/python3/mktemp/rm/mkdir/cp/find/touch/ls/du/xargs/zip/tar/gzip）" \
   "release-taps.sh|固定系统位置缺少本脚本需要的文本工具（/usr/bin：awk/sed/grep/sort 等）" \
-  "verify-release.sh|固定系统位置缺少本脚本需要的文本工具（/usr/bin：grep/tr/cat）"; do
+  "verify-release.sh|固定系统位置缺少本脚本需要的文本工具（/usr/bin：grep/tr/cat/sed）" \
+  "gen-manifests.sh|固定系统位置缺少本脚本需要的工具（/usr/bin：cat/awk/mkdir）" \
+  "build-site.sh|固定系统位置缺少本脚本需要的工具（/usr/bin：git/sed/grep/head/rm/mkdir/find/cp/sort/tr）" \
+  "release-github.sh|固定系统位置缺少本脚本需要的工具（/usr/bin：cat/ls/sed）"; do
   s=${entry%%|*}; want=${entry#*|}
   awk '/^__bins\(\)/' "$ROOT/scripts/$s" > "$WORK/bins.sh"
   set +e
@@ -776,7 +795,7 @@ for entry in \
   "release-gitee.sh|固定系统位置缺少本脚本需要的工具（/usr/bin：curl）" \
   "release-gui.sh|固定系统位置缺少本脚本需要的工具（/usr/bin：curl）" \
   "verify-release.sh|固定系统位置缺少本脚本需要的工具（/usr/bin：curl）" \
-  "sign-release.sh|固定系统位置缺少本脚本需要的工具（/usr/bin：cat/tr）" \
+  "sign-release.sh|固定系统位置缺少本脚本需要的工具（/usr/bin：cat/tr/sed）" \
   "lib/secrets.sh|固定系统位置缺少凭据解析需要的工具（/usr/bin：" \
   "lib/sign.sh|固定系统位置缺少本脚本需要的工具（/usr/bin：mktemp/rm/cat）"; do
   s=${entry%%|*}; want=${entry#*|}
@@ -829,6 +848,8 @@ for sf in install.sh install-gui.sh mcp-smoke.sh verify-release.sh; do
   awk '/^sha256_of\(\)/,/^}/' "$ROOT/scripts/$sf" > "$WORK/sha_fn.sh"
   check_sha_fn "$sf"
 done
+awk '/^sha256_of\(\)/,/^}/' "$ROOT/packaging/setup-pk/publish.sh" > "$WORK/sha_fn.sh"
+check_sha_fn "publish.sh"
 awk '/^[[:space:]]*sha256_of\(\)/,/^[[:space:]]*}/' "$ROOT/.github/workflows/smoke.yml" | sed 's/^          //' > "$WORK/sha_fn.sh"
 check_sha_fn "smoke.yml"
 
@@ -882,7 +903,7 @@ if len(vstrip) != 1:
     sys.exit(f"v 前缀闸手抄数变了：期望 1，实得 {len(vstrip)}")
 valid = ["1.2.3", "0.0.0", "10.20.30"]
 # v1.2.3 归 v 前缀闸管（剥 v 后保留），不再塞进格式闸的 invalid 清单
-invalid = ["", "1.2", "1.2.3.4", "1.2.3;x", "1..2", ".1.2", "1.2.", "1.2.3-rc1", "1.2 .3"]
+invalid = ["", "1.2", "1.2.3.4", "1.2.3;x", "1..2", ".1.2", "1.2.", "1.2.3-rc1", "1.2 .3", ".", "..", "1. 2.3"]
 for name, var, body in blocks:
     for sample in valid:
         r = run_block(body, var, sample, 'printf \'%s\' "$' + var + '"')
@@ -905,6 +926,42 @@ else
   bad "workflow 版本格式闸或 v 前缀闸行为不一致/手抄数变了"
 fi
 
+# 管道 SIGPIPE 防护（pipefail 下超长 tag / 多行 grep 不得杀死步骤）
+say ""
+say "== workflow 管道 SIGPIPE 防护（pipefail）"
+if "$PY" - "$ROOT/.github/workflows/smoke.yml" "$ROOT/.github/workflows/gui-build.yml" "$WORK" <<'PY'
+import os, pathlib, subprocess, sys
+smoke, gui, work = sys.argv[1:4]
+lines = pathlib.Path(smoke).read_text(encoding="utf-8").splitlines()
+cand = [l.strip() for l in lines if l.strip().startswith('raw_show=')]
+if len(cand) != 1:
+    sys.exit(f"smoke.yml 应只有 1 行 raw_show 赋值，实得 {len(cand)}")
+script = ("set -euo pipefail\n"
+          "raw=$(head -c 200000 /dev/zero | tr '\\0' a)\n"
+          + cand[0] + "\nprintf '%s' \"$raw_show\"\n")
+r = subprocess.run(["bash", "-c", script], capture_output=True, text=True)
+if r.returncode != 0 or len(r.stdout) != 40 or set(r.stdout) != {"a"}:
+    sys.exit(f"smoke.yml raw_show 超长 tag 应截 40 字符且不被 SIGPIPE 杀死：rc={r.returncode} len={len(r.stdout)} err={r.stderr[:200]}")
+lines = pathlib.Path(gui).read_text(encoding="utf-8").splitlines()
+cand = [l.strip() for l in lines if l.strip().startswith('V=$(')]
+if len(cand) != 1 or '|| true' not in cand[0]:
+    sys.exit(f"gui-build.yml 版本管道应带 || true：{cand}")
+d = os.path.join(work, "gui-pipe")
+os.makedirs(os.path.join(d, "cmd", "pk-desktop"), exist_ok=True)
+pathlib.Path(d, "cmd", "pk-desktop", "main.go").write_text(
+    ''.join('guiVersion = "1.2.3"\n' for _ in range(20000)), encoding="utf-8")
+r = subprocess.run(["bash", "-c", "set -euo pipefail\n" + cand[0] + "\nprintf '%s' \"$V\""],
+                   cwd=d, capture_output=True, text=True)
+if r.returncode != 0 or r.stdout != "1.2.3":
+    sys.exit(f"gui-build.yml 版本管道 pipefail 下应成功：rc={r.returncode} out={r.stdout!r} err={r.stderr[:200]}")
+print("OK")
+PY
+then
+  ok "smoke raw_show / gui-build 版本管道在 pipefail 下超长/多行输入不崩（|| true 生效）"
+else
+  bad "workflow 管道 SIGPIPE 防护失败"
+fi
+
 # 各 sh 脚本的 valid_ver 副本（11 份手抄）必须与 workflow 闸同一样本集判定一致（防两套实现漂移）
 say ""
 say "== 各 sh 脚本 valid_ver 副本交叉等价"
@@ -915,7 +972,7 @@ scripts = ["build-site.sh", "gen-manifests.sh", "install-gui.sh", "install.sh", 
            "release-gitee.sh", "release-github.sh", "release-gui.sh", "release-taps.sh",
            "sign-release.sh", "verify-release.sh"]
 valid = ["1.2.3", "0.0.0", "10.20.30"]
-invalid = ["", "1.2", "1.2.3.4", "1.2.3;x", "1..2", ".1.2", "1.2.", "v1.2.3", "1.2.3-rc1", "1.2 .3", "../1.2.3"]
+invalid = ["", "1.2", "1.2.3.4", "1.2.3;x", "1..2", ".1.2", "1.2.", "v1.2.3", "1.2.3-rc1", "1.2 .3", "1. 2.3", "../1.2.3", ".", ".."]
 for s in scripts:
     lines = (root / s).read_text(encoding="utf-8").splitlines()
     i = next((k for k, l in enumerate(lines) if re.match(r"^valid_ver\(\)\s*\{", l)), None)
@@ -1061,24 +1118,31 @@ if "inputs.version" in down or "INPUT_VERSION" in down:
     sys.exit("下游仍在重读原始 inputs.version/INPUT_VERSION")
 if down.count("steps.paths.outputs.version") < 4:
     sys.exit(f"下游引用 outputs.version 不足：{down.count('steps.paths.outputs.version')}")
-i = next(i for i, l in enumerate(lines) if l.strip() == "id: paths")
-j = next(j for j in range(i, len(lines)) if lines[j].strip() == "run: |")
-indent = len(lines[j]) - len(lines[j].lstrip())
-out = []
-for l in lines[j+1:]:
-    if l.strip() and (len(l) - len(l.lstrip())) <= indent:
-        break
-    out.append(l[indent+2:] if len(l) >= indent+2 else "")
+def block_after(marker):
+    i = next(i for i, l in enumerate(lines) if l.strip() == marker)
+    j = next(j for j in range(i, len(lines)) if lines[j].strip() == "run: |")
+    indent = len(lines[j]) - len(lines[j].lstrip())
+    out = []
+    for l in lines[j+1:]:
+        if l.strip() and (len(l) - len(l.lstrip())) <= indent:
+            break
+        out.append(l[indent+2:] if len(l) >= indent+2 else "")
+    return "\n".join(out) + "\n"
 gate = os.path.join(work, "action_paths_gate.sh")
-pathlib.Path(gate).write_text("\n".join(out) + "\n", encoding="utf-8")
+pathlib.Path(gate).write_text(block_after("id: paths"), encoding="utf-8")
 gho = os.path.join(work, "action_gh_output")
+rt = os.path.join(work, "rt"); os.makedirs(rt, exist_ok=True)
 env = dict(os.environ, GITHUB_OUTPUT=gho,
-           RUNNER_TOOL_CACHE=os.path.join(work, "rtc"), RUNNER_TEMP=os.path.join(work, "rt"))
+           RUNNER_TOOL_CACHE=os.path.join(work, "rtc"), RUNNER_TEMP=rt)
 for bad in ("1.2", "1.2.3-rc1", "1.2.3;x", ""):
     # 解析步骤脚本用 [[ =~ ]]（bash 语法）：必须用 bash 跑，dash 下会把任意输入都判成 exit 2
     r = subprocess.run(["bash", gate], env=dict(env, INPUT_VERSION=bad), capture_output=True, text=True)
     if r.returncode != 2 or "X.Y.Z" not in (r.stderr + r.stdout):
         sys.exit(f"version={bad!r} 应 exit 2 且报 X.Y.Z：rc={r.returncode} out={r.stderr}{r.stdout}")
+# GITHUB_OUTPUT 注入防线：install-dir 含换行/控制字符必须 exit 2，不得写进输出
+r = subprocess.run(["bash", gate], env=dict(env, INPUT_VERSION="1.2.3", INPUT_DIR="bad\ndir"), capture_output=True, text=True)
+if r.returncode != 2 or "控制字符" not in (r.stderr + r.stdout):
+    sys.exit(f"install-dir 含换行应 exit 2 且报控制字符：rc={r.returncode} out={r.stderr}{r.stdout}")
 pathlib.Path(gho).write_text("", encoding="utf-8")
 r = subprocess.run(["bash", gate], env=dict(env, INPUT_VERSION="v1.2.3"), capture_output=True, text=True)
 if r.returncode != 0:
@@ -1086,12 +1150,146 @@ if r.returncode != 0:
 got = dict(l.split("=", 1) for l in pathlib.Path(gho).read_text(encoding="utf-8").splitlines() if "=" in l)
 if got.get("version") != "1.2.3":
     sys.exit(f"GITHUB_OUTPUT version 不对：{got}")
+# 下载校验步骤：installer-sha256 内部空白不得被 tr -d 洗成合法哈希；不匹配/大小写归一
+fb = os.path.join(work, "act-fakebin"); os.makedirs(fb, exist_ok=True)
+with open(os.path.join(fb, "curl"), "w", encoding="utf-8") as f:
+    f.write("#!/bin/sh\nout=\"\"; while [ $# -gt 0 ]; do case \"$1\" in -o) out=\"$2\"; shift 2;; *) shift;; esac; done; printf 'fake-install\\n' > \"$out\"\n")
+with open(os.path.join(fb, "shasum"), "w", encoding="utf-8") as f:
+    f.write("#!/bin/sh\nprintf '%s  dummy\\n' '" + "a"*64 + "'\n")
+for fn in ("curl", "shasum"):
+    os.chmod(os.path.join(fb, fn), 0o755)
+dl = os.path.join(work, "action_download_check.sh")
+pathlib.Path(dl).write_text(block_after("- name: 下载并校验安装脚本"), encoding="utf-8")
+env_dl = dict(env, PATH=fb + os.pathsep + env.get("PATH", ""), VER="1.2.3")
+r = subprocess.run(["bash", dl], env=dict(env_dl, INPUT_SHA="A"*64), capture_output=True, text=True)
+if r.returncode != 0:
+    sys.exit(f"download 合法 sha（大写归一）应 exit 0：rc={r.returncode} out={r.stderr}{r.stdout}")
+r = subprocess.run(["bash", dl], env=dict(env_dl, INPUT_SHA="a"*32 + " " + "a"*32), capture_output=True, text=True)
+if r.returncode != 4 or "64 位十六进制" not in (r.stderr + r.stdout):
+    sys.exit(f"installer-sha256 含内部空白应 exit 4 且报非法：rc={r.returncode} out={r.stderr}{r.stdout}")
+r = subprocess.run(["bash", dl], env=dict(env_dl, INPUT_SHA="b"*64), capture_output=True, text=True)
+if r.returncode != 4 or "sha256 不符" not in (r.stderr + r.stdout):
+    sys.exit(f"installer-sha256 不匹配应 exit 4：rc={r.returncode} out={r.stderr}{r.stdout}")
+# 安装步骤：含空格 install-dir 不得被拆参；pk --version 多行输出不得注入 GITHUB_OUTPUT
+ist = os.path.join(work, "action_install_step.sh")
+pathlib.Path(ist).write_text(block_after("id: install"), encoding="utf-8")
+installer = os.path.join(rt, "pk-install.sh")
+with open(installer, "w", encoding="utf-8") as f:
+    f.write("#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$RUNNER_TEMP/args.log\"\n")
+bindir = os.path.join(work, "pk bin with spaces"); os.makedirs(bindir, exist_ok=True)
+pk = os.path.join(bindir, "pk")
+def write_pk(body):
+    with open(pk, "w", encoding="utf-8") as f:
+        f.write("#!/bin/sh\n" + body)
+    os.chmod(pk, 0o755)
+write_pk("echo 'packnest v1.2.3 (go1.27.4, linux/amd64)'\n")
+gpath = os.path.join(work, "act_gh_path"); gout = os.path.join(work, "act_gh_output2")
+for p in (gpath, gout): pathlib.Path(p).write_text("", encoding="utf-8")
+env_in = dict(env, GITHUB_PATH=gpath, GITHUB_OUTPUT=gout, VER="1.2.3", BIN=bindir, INPUT_SKIP_VERIFY="true")
+r = subprocess.run(["bash", ist], env=env_in, capture_output=True, text=True)
+if r.returncode != 0:
+    sys.exit(f"安装步骤应 exit 0：rc={r.returncode} out={r.stderr}{r.stdout}")
+args = pathlib.Path(os.path.join(rt, "args.log")).read_text(encoding="utf-8").splitlines()
+if args != ["--version", "1.2.3", "--dir", bindir, "--skip-verify"]:
+    sys.exit(f"含空格 install-dir 参数被拆分/顺序不对：{args}")
+if pathlib.Path(gpath).read_text(encoding="utf-8").splitlines() != [bindir]:
+    sys.exit("GITHUB_PATH 未单行写入含空格 BIN")
+if pathlib.Path(gout).read_text(encoding="utf-8").splitlines() != ["version=1.2.3"]:
+    sys.exit(f"GITHUB_OUTPUT version 不对：{pathlib.Path(gout).read_text(encoding='utf-8')!r}")
+write_pk("printf 'packnest v1.2.3 (go)\\nversion=evil\\n'\n")
+pathlib.Path(gout).write_text("", encoding="utf-8")
+r = subprocess.run(["bash", ist], env=env_in, capture_output=True, text=True)
+if r.returncode == 0 or "version=evil" in pathlib.Path(gout).read_text(encoding="utf-8") or "多行" not in (r.stderr + r.stdout):
+    sys.exit(f"pk --version 多行输出应拒绝且不得注入 GITHUB_OUTPUT：rc={r.returncode} out={r.stderr}{r.stdout} gout={pathlib.Path(gout).read_text(encoding='utf-8')!r}")
 print("OK")
 PY
 then
-  ok "setup-pk action.yml 下游统一用 outputs.version；非法 version exit 2 且报 X.Y.Z"
+  ok "setup-pk action.yml 下游统一用 outputs.version；版本/installer-sha256/含空格 install-dir/GITHUB_OUTPUT 注入均有回归"
 else
-  bad "setup-pk action.yml 校验/下游引用不对"
+  bad "setup-pk action.yml 校验/参数拼接/输出注入回归失败"
+fi
+
+# .github/actions/setup-pk/action.yml：latest trim-only / GITHUB_OUTPUT/PATH 注入 / pk --version --json 多行过滤
+say ""
+say "== .github/actions/setup-pk/action.yml 输出注入与版本解析"
+if "$PY" - "$ROOT/.github/actions/setup-pk/action.yml" "$WORK" <<'PY'
+import os, pathlib, subprocess, sys
+path, work = sys.argv[1], sys.argv[2]
+lines = pathlib.Path(path).read_text(encoding="utf-8").splitlines()
+def block_after(marker):
+    i = next(i for i, l in enumerate(lines) if l.strip() == marker)
+    j = next(j for j in range(i, len(lines)) if lines[j].strip() == "run: |")
+    indent = len(lines[j]) - len(lines[j].lstrip())
+    out = []
+    for l in lines[j+1:]:
+        if l.strip() and (len(l) - len(l.lstrip())) <= indent:
+            break
+        out.append(l[indent+2:] if len(l) >= indent+2 else "")
+    return "\n".join(out) + "\n"
+repo = os.path.join(work, "gha-repo")
+act = os.path.join(repo, ".github", "actions", "setup-pk")
+os.makedirs(os.path.join(repo, "scripts"), exist_ok=True)
+os.makedirs(act, exist_ok=True)
+paths = os.path.join(work, "gha_paths.sh")
+pathlib.Path(paths).write_text(block_after("id: paths"), encoding="utf-8")
+latest = os.path.join(repo, "scripts", "latest")
+gho = os.path.join(work, "gha_out"); ghe = os.path.join(work, "gha_env")
+rt = os.path.join(work, "gha_rt"); os.makedirs(rt, exist_ok=True)
+env = dict(os.environ, GITHUB_ACTION_PATH=act, GITHUB_OUTPUT=gho, GITHUB_ENV=ghe,
+           RUNNER_TEMP=rt, RUNNER_TOOL_CACHE=os.path.join(work, "rtc"))
+# latest 含内部空白不得被删字符洗成合法版本
+pathlib.Path(latest).write_text("1. 2.3\n", encoding="utf-8")
+r = subprocess.run(["bash", paths], env=env, capture_output=True, text=True)
+if r.returncode != 2 or "X.Y.Z" not in (r.stderr + r.stdout):
+    sys.exit(f"setup-pk latest 含内部空白应 exit 2 且报 X.Y.Z：rc={r.returncode} out={r.stderr}{r.stdout}")
+pathlib.Path(latest).write_text("1.2.3\n", encoding="utf-8")
+pathlib.Path(gho).write_text("", encoding="utf-8"); pathlib.Path(ghe).write_text("", encoding="utf-8")
+r = subprocess.run(["bash", paths], env=env, capture_output=True, text=True)
+if r.returncode != 0 or "version=1.2.3" not in pathlib.Path(gho).read_text(encoding="utf-8"):
+    sys.exit(f"setup-pk latest trim 正向失败：rc={r.returncode} out={r.stderr}{r.stdout} gho={pathlib.Path(gho).read_text(encoding='utf-8')!r}")
+# install-dir / PK_ROOT 含换行：不得写入 GITHUB_OUTPUT/GITHUB_ENV
+r = subprocess.run(["bash", paths], env=dict(env, INPUT_VERSION="1.2.3", INPUT_DIR="bad\ndir"), capture_output=True, text=True)
+if r.returncode != 2 or "控制字符" not in (r.stderr + r.stdout):
+    sys.exit(f"setup-pk install-dir 含换行应 exit 2：rc={r.returncode} out={r.stderr}{r.stdout}")
+r = subprocess.run(["bash", paths], env=dict(env, INPUT_VERSION="1.2.3", PK_ROOT="bad\nroot"), capture_output=True, text=True)
+if r.returncode != 2 or "控制字符" not in (r.stderr + r.stdout):
+    sys.exit(f"setup-pk PK_ROOT 含换行应 exit 2：rc={r.returncode} out={r.stderr}{r.stdout}")
+# install 步骤：BIN_DIR 注入拒绝 + pk --version --json 多行/非法版本不得写入 GITHUB_OUTPUT
+inst = os.path.join(work, "gha_install.sh")
+pathlib.Path(inst).write_text(block_after("id: install"), encoding="utf-8")
+installer = os.path.join(repo, "scripts", "install.sh")
+pathlib.Path(installer).write_text("#!/bin/sh\nexit 0\n", encoding="utf-8"); os.chmod(installer, 0o755)
+bindir = os.path.join(work, "gha bin spaces"); os.makedirs(bindir, exist_ok=True)
+pk = os.path.join(bindir, "pk")
+def write_pk(json_body):
+    body = "#!/bin/sh\ncase \"$*\" in *--json*) printf '%s' '" + json_body + "' ;; *) echo 'packnest v1.2.3 (go1.27.4, linux/amd64)' ;; esac\n"
+    pathlib.Path(pk).write_text(body, encoding="utf-8"); os.chmod(pk, 0o755)
+gpath = os.path.join(work, "gha_path"); gout = os.path.join(work, "gha_out2")
+for p in (gpath, gout): pathlib.Path(p).write_text("", encoding="utf-8")
+env_i = dict(env, GITHUB_PATH=gpath, GITHUB_OUTPUT=gout, BIN_DIR=bindir, BASE_URL="http://fake",
+             REPO_DIR=repo, INPUT_VERSION="1.2.3")
+r = subprocess.run(["bash", inst], env=dict(env_i, BIN_DIR="bad\ndir"), capture_output=True, text=True)
+if r.returncode != 2 or "控制字符" not in (r.stderr + r.stdout):
+    sys.exit(f"setup-pk BIN_DIR 含换行应 exit 2：rc={r.returncode} out={r.stderr}{r.stdout}")
+write_pk('{"schema":1,"version":"1.2.3"}\n')
+r = subprocess.run(["bash", inst], env=env_i, capture_output=True, text=True)
+if r.returncode != 0 or "version=1.2.3" not in pathlib.Path(gout).read_text(encoding="utf-8"):
+    sys.exit(f"setup-pk install 正向失败：rc={r.returncode} out={r.stderr}{r.stdout} gout={pathlib.Path(gout).read_text(encoding='utf-8')!r}")
+if pathlib.Path(gpath).read_text(encoding="utf-8").splitlines() != [bindir]:
+    sys.exit(f"setup-pk GITHUB_PATH 写入不对：{pathlib.Path(gpath).read_text(encoding='utf-8')!r}")
+# 多行 JSON：sed 抓出多条 version，必须拒绝且不得把伪造行写进 GITHUB_OUTPUT
+write_pk('{"version":"1.2.3"}\n{"version":"evil"}\n')
+pathlib.Path(gout).write_text("", encoding="utf-8")
+r = subprocess.run(["bash", inst], env=env_i, capture_output=True, text=True)
+got = pathlib.Path(gout).read_text(encoding="utf-8")
+if r.returncode == 0 or "evil" in got or ("多行" not in (r.stderr + r.stdout) and "控制字符" not in (r.stderr + r.stdout)):
+    sys.exit(f"setup-pk 多行 version 应拒绝且不注入：rc={r.returncode} out={r.stderr}{r.stdout} gout={got!r}")
+print("OK")
+PY
+then
+  ok ".github/actions/setup-pk：latest 内部空白拒绝、含空格 BIN 正确、多行/换行输出注入均被拦（exit 2/3）"
+else
+  bad ".github/actions/setup-pk action.yml 输出注入/版本解析回归失败"
 fi
 
 # install-gui.sh 的 --base 是权威源：缺 latest 直接 exit 3，绝不回退 gitee 的版本号
@@ -1111,7 +1309,7 @@ expect_in "GUI --base 缺 latest：报读不到 latest" "$WORK/gui.nolatest.log"
 if [ "$WANT_SH" = "1" ]; then
   say ""
   say "== verify-release.sh 清单 * 文件名兼容（file:// 离线 GUI 源）"
-  VRS_VER=$(cat "$ROOT/scripts/latest-gui" | tr -d ' \t\r\n')
+  VRS_VER=$(sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' "$ROOT/scripts/latest-gui")
   VRD="$WORK/vr-dist"; VRGUI="$VRD/gui"; mkdir -p "$VRGUI"
   printf '%s\n' "$VRS_VER" > "$VRGUI/latest"
   "$PY" - "$VRGUI" "$VRS_VER" <<'PY'
@@ -1154,6 +1352,18 @@ PY
   else
     bad "verify-release PK_CURL_BIN 未受 PK_TEST 门禁：exit=${c} out=${out}"
   fi
+  # version 指针含内部空白不得被删字符洗成合法版本：只 trim 后必须 exit 2
+  printf '1. 2.3\n' > "$VRGUI/latest"
+  set +e
+  out=$(DIST="$VRD" sh "$ROOT/scripts/verify-release.sh" --gui --base "file://$VRGUI" --signers "$WORK/vr-signers" 2>&1)
+  c=$?
+  set -e
+  if [ "$c" = 2 ] && printf '%s\n' "$out" | grep -qF "X.Y.Z"; then
+    ok "verify-release：GUI latest 含内部空白拒绝（不删除空白洗成合法版本）"
+  else
+    bad "verify-release GUI latest 内部空白应 exit 2：exit=${c} out=${out}"
+  fi
+  printf '%s\n' "$VRS_VER" > "$VRGUI/latest"
 fi
 
 if [ "$WANT_SH" = "1" ]; then
@@ -1162,7 +1372,7 @@ if [ "$WANT_SH" = "1" ]; then
   unset PK_VERSION || true
 
   # --base latest 内容非 X.Y.Z：install.sh 与 install-gui.sh 都必须 exit 3 且报「不是 X.Y.Z 纯数字三段」
-  for bad in '1.2' '1.2.3;x'; do
+  for bad in '1.2' '1.2.3;x' '1. 2.3' '1.2. 3'; do
     dname=$(printf '%s' "$bad" | tr -c 'A-Za-z0-9' '-')
     BD="$WORK/badlatest-$dname"; mkdir -p "$BD"; printf '%s\n' "$bad" > "$BD/latest"
     c=$(run_sh "badlatest-$dname" --base "file://$BD")
@@ -1254,6 +1464,22 @@ SH
   else
     bad "install.sh gitee 兜底失败应 exit 3：exit=${c} out=${out}"
   fi
+  # 6a) 远端 tag / scripts/latest 内部空白必须拒绝（不能删字符洗成合法版本）
+  gitee_probe '{"tag_name":"v1. 2.3"}' '2.3.4
+' 0
+  if [ "$c" = 0 ] && printf '%s\n' "$out" | grep -qF "不是合法 vX.Y.Z" && printf '%s\n' "$out" | grep -qF "回退 scripts/latest=2.3.4" \
+     && ! printf '%s\n' "$out" | grep -qF "将要安装 packnest 1.2.3"; then
+    ok "install.sh gitee API：tag 含内部空白拒绝（不删除空白洗成合法版本）"
+  else
+    bad "install.sh gitee API tag 含内部空白处理不对：exit=${c} out=${out}"
+  fi
+  gitee_probe '' '1. 2.3
+' 1
+  if [ "$c" = 3 ] && printf '%s\n' "$out" | grep -qF "scripts/latest 内容不是 X.Y.Z"; then
+    ok "install.sh gitee 回退 scripts/latest 含内部空白拒绝（不洗成 1.2.3）"
+  else
+    bad "install.sh gitee scripts/latest 内部空白应拒绝：exit=${c} out=${out}"
+  fi
   # 6b) scripts/latest 带 v 前缀仍等价接受（与 --base latest 同口径）
   gitee_probe '' 'v2.3.4
 ' 1
@@ -1292,14 +1518,15 @@ SH
   expect_in "install-gui.sh 非法 --version：报纯数字三段" "$WORK/gui.badver.log" "纯数字三段"
 
   # build-site.sh：显式 PK_VERSION 走白名单 + sed 转义；非法 latest 回退有告警
-  BS="$WORK/bsite"; mkdir -p "$BS/scripts" "$BS/site" "$BS/cmd/pk-desktop"
+  BS="$WORK/bsite"; mkdir -p "$BS/scripts/lib" "$BS/site" "$BS/cmd/pk-desktop" "$BS/dist"
   cp "$ROOT/scripts/build-site.sh" "$BS/scripts/build-site.sh"
+  cp "$ROOT/scripts/lib/sign.sh" "$BS/scripts/lib/sign.sh"
   printf '__PK_VERSION__ __GUI_VERSION__\n' > "$BS/site/index.html"
   printf '%s\n' "$VERSION" > "$BS/scripts/latest"
   printf 'const guiVersion = "%s"\n' "$VERSION" > "$BS/cmd/pk-desktop/main.go"
   for bad in '1.2' '1.2.3;x' '1.2.3&x'; do
     set +e
-    out=$(PK_VERSION="$bad" sh "$BS/scripts/build-site.sh" 2>&1); c=$?
+    out=$(PATH="$RLFAKE:$PATH" PK_VERSION="$bad" sh "$BS/scripts/build-site.sh" 2>&1); c=$?
     set -e
     if [ "$c" = 2 ] && printf '%s\n' "$out" | grep -qF "PK_VERSION"; then
       ok "build-site.sh PK_VERSION 非法（${bad}）exit 2"
@@ -1308,10 +1535,11 @@ SH
     fi
   done
   set +e
-  out=$(PK_VERSION="v$VERSION" sh "$BS/scripts/build-site.sh" 2>&1); c=$?
+  out=$(PATH="$RLFAKE:$PATH" PK_VERSION="v$VERSION" sh "$BS/scripts/build-site.sh" 2>&1); c=$?
   set -e
-  if [ "$c" = 0 ] && [ "$(cat "$BS/site/dist/index.html" 2>/dev/null)" = "$VERSION $VERSION" ]; then
-    ok "build-site.sh 合法 PK_VERSION（v${VERSION}）注入正确且无 sed 元字符损坏"
+  if [ "$c" = 0 ] && [ "$(cat "$BS/site/dist/index.html" 2>/dev/null)" = "$VERSION $VERSION" ] \
+     && ! printf '%s\n' "$out" | grep -qF "from PATH (hijack)"; then
+    ok "build-site.sh 合法 PK_VERSION（v${VERSION}）注入正确且不采信假 PATH 工具（RLFAKE）"
   else
     bad "build-site.sh 合法 PK_VERSION 注入不对：exit=${c} html=$(cat "$BS/site/dist/index.html" 2>/dev/null) out=${out}"
   fi
@@ -1321,16 +1549,28 @@ SH
   out=$(sh "$BS/scripts/build-site.sh" 2>&1); c=$?
   set -e
   if [ "$c" = 0 ] && printf '%s\n' "$out" | grep -qF "scripts/latest 内容不是 X.Y.Z" && printf '%s\n' "$out" | grep -qF "站点版本落为 dev"; then
-    ok "build-site.sh latest 非法：告警并落为 dev（不静默冒充版本）"
+    ok "build-site.sh latest 非法：告警并落为 dev（不静默冒充 version）"
   else
     bad "build-site.sh latest 非法未告警：exit=${c} out=${out}"
+  fi
+  # scripts/latest / dist/latest 含内部空白不得被删字符洗成合法版本
+  printf '1. 2.3\n' > "$BS/scripts/latest"
+  printf '1.2. 3\n' > "$BS/dist/latest"
+  set +e
+  out=$(sh "$BS/scripts/build-site.sh" 2>&1); c=$?
+  set -e
+  if [ "$c" = 0 ] && printf '%s\n' "$out" | grep -qF "scripts/latest 内容不是 X.Y.Z" \
+     && printf '%s\n' "$out" | grep -qF "dist/latest 内容不是 X.Y.Z" && printf '%s\n' "$out" | grep -qF "站点版本落为 dev"; then
+    ok "build-site.sh latest 含内部空白拒绝（不删除空白洗成 1.2.3）"
+  else
+    bad "build-site.sh latest 内部空白应拒绝：exit=${c} out=${out}"
   fi
 
   # release-gitee.sh
   RGD="$WORK/rg-dist"; mkdir -p "$RGD/v$VERSION"
   printf '%s\n' "$VERSION" > "$RGD/latest"
   : > "$RGD/v$VERSION/checksums.txt"
-  for tagbad in 'v1.2.4' '1.2.3' 'v1.2' 'bad'; do
+  for tagbad in 'v1.2.4' '1.2.3' 'v1.2' 'bad' 'v1..2' 'v.1.2' 'v1.2.' 'v1. 2.3'; do
     set +e
     out=$(cd "$ROOT" && DIST="$RGD" sh scripts/release-gitee.sh --tag "$tagbad" 2>&1); c=$?
     set -e
@@ -1340,7 +1580,7 @@ SH
       bad "release-gitee.sh 非法 --tag（${tagbad}）应 exit 2：exit=${c} out=${out}"
     fi
   done
-  for repobad in 'evil?x/y' 'a/b/c' 'onlyowner' 'bad owner/name'; do
+  for repobad in 'evil?x/y' 'a/b/c' 'onlyowner' 'bad owner/name' '.' '..' './b' 'a/..'; do
     set +e
     out=$(cd "$ROOT" && DIST="$RGD" sh scripts/release-gitee.sh --repo "$repobad" 2>&1); c=$?
     set -e
@@ -1350,19 +1590,21 @@ SH
       bad "release-gitee.sh 非法 --repo（${repobad}）应 exit 2：exit=${c} out=${out}"
     fi
   done
-  printf '1.2.3;x\n' > "$RGD/latest"
-  set +e
-  out=$(cd "$ROOT" && DIST="$RGD" sh scripts/release-gitee.sh 2>&1); c=$?
-  set -e
-  if [ "$c" = 1 ] && printf '%s\n' "$out" | grep -qF "不是合法版本号"; then
-    ok "release-gitee.sh dist/latest 非法版本 exit 1"
-  else
-    bad "release-gitee.sh dist/latest 非法版本应 exit 1：exit=${c} out=${out}"
-  fi
+  for badlatest in '1.2.3;x' '1. 2.3'; do
+    printf '%s\n' "$badlatest" > "$RGD/latest"
+    set +e
+    out=$(cd "$ROOT" && DIST="$RGD" sh scripts/release-gitee.sh 2>&1); c=$?
+    set -e
+    if [ "$c" = 1 ] && printf '%s\n' "$out" | grep -qF "不是合法版本号"; then
+      ok "release-gitee.sh dist/latest 非法版本（${badlatest}）exit 1"
+    else
+      bad "release-gitee.sh dist/latest 非法版本（${badlatest}）应 exit 1：exit=${c} out=${out}"
+    fi
+  done
   printf '%s\n' "$VERSION" > "$RGD/latest"
 
   # release-github.sh
-  for tagbad in 'v1.2.4' '1.2.3' 'bad'; do
+  for tagbad in 'v1.2.4' '1.2.3' 'bad' 'v1..2' 'v.1.2' 'v1.2.' 'v1. 2.3'; do
     set +e
     out=$(cd "$ROOT" && DIST="$RGD" sh scripts/release-github.sh --tag "$tagbad" 2>&1); c=$?
     set -e
@@ -1372,27 +1614,31 @@ SH
       bad "release-github.sh 非法 --tag（${tagbad}）应 exit 2：exit=${c} out=${out}"
     fi
   done
-  set +e
-  out=$(cd "$ROOT" && DIST="$RGD" sh scripts/release-github.sh --repo 'a/b/c' 2>&1); c=$?
-  set -e
-  if [ "$c" = 2 ] && printf '%s\n' "$out" | grep -qF -- "--repo"; then
-    ok "release-github.sh 非法 --repo exit 2"
-  else
-    bad "release-github.sh 非法 --repo 应 exit 2：exit=${c} out=${out}"
-  fi
-  printf '1.2.3;x\n' > "$RGD/latest"
-  set +e
-  out=$(cd "$ROOT" && DIST="$RGD" sh scripts/release-github.sh 2>&1); c=$?
-  set -e
-  if [ "$c" = 1 ] && printf '%s\n' "$out" | grep -qF "不是合法版本号"; then
-    ok "release-github.sh dist/latest 非法版本 exit 1"
-  else
-    bad "release-github.sh dist/latest 非法版本应 exit 1：exit=${c} out=${out}"
-  fi
+  for repobad in 'a/b/c' 'evil?x/y' 'onlyowner' 'bad owner/name' '.' '..' './b' 'a/..'; do
+    set +e
+    out=$(cd "$ROOT" && DIST="$RGD" sh scripts/release-github.sh --repo "$repobad" 2>&1); c=$?
+    set -e
+    if [ "$c" = 2 ] && printf '%s\n' "$out" | grep -qF -- "--repo"; then
+      ok "release-github.sh 非法 --repo（${repobad}）exit 2"
+    else
+      bad "release-github.sh 非法 --repo（${repobad}）应 exit 2：exit=${c} out=${out}"
+    fi
+  done
+  for badlatest in '1.2.3;x' '1. 2.3'; do
+    printf '%s\n' "$badlatest" > "$RGD/latest"
+    set +e
+    out=$(cd "$ROOT" && DIST="$RGD" sh scripts/release-github.sh 2>&1); c=$?
+    set -e
+    if [ "$c" = 1 ] && printf '%s\n' "$out" | grep -qF "不是合法版本号"; then
+      ok "release-github.sh dist/latest 非法版本（${badlatest}）exit 1"
+    else
+      bad "release-github.sh dist/latest 非法版本（${badlatest}）应 exit 1：exit=${c} out=${out}"
+    fi
+  done
   printf '%s\n' "$VERSION" > "$RGD/latest"
 
   # verify-release.sh：--version / --tag / --base 白名单
-  for vbad in '1.2' '1.2.3;x' '../x'; do
+  for vbad in '1.2' '1.2.3;x' '../x' '1..2' '.1.2' '1.2.' '1. 2.3' '.' '..'; do
     set +e
     out=$(cd "$ROOT" && sh scripts/verify-release.sh --version "$vbad" 2>&1); c=$?
     set -e
@@ -1441,17 +1687,78 @@ SH
     bad "release-taps.sh 非法 --owner 应 exit 2：exit=${c} out=${out}"
   fi
   # release-taps.sh：dist/latest 内容非法必须 exit 1（不能把非法版本号推给下游）；用临时工作目录里的 dist/latest
-  RTW="$WORK/rt-work"; mkdir -p "$RTW/dist"
+  # PATH 前置假 gh：该用例不得依赖宿主机碰巧装了 gh
+  RTW="$WORK/rt-work"; mkdir -p "$RTW/dist" "$WORK/ghonly"
+  printf '#!/bin/sh\nexit 0\n' > "$WORK/ghonly/gh"; chmod +x "$WORK/ghonly/gh"
   ln -sfn "$ROOT/scripts" "$RTW/scripts"
   printf '1.2.3;x\n' > "$RTW/dist/latest"
   set +e
-  out=$(cd "$RTW" && sh scripts/release-taps.sh --owner okowner 2>&1); c=$?
+  out=$(cd "$RTW" && PATH="$WORK/ghonly:$PATH" sh scripts/release-taps.sh --owner okowner 2>&1); c=$?
   set -e
-  if [ "$c" = 1 ] && printf '%s
-' "$out" | grep -qF "不是合法版本号"; then
-    ok "release-taps.sh dist/latest 非法版本 exit 1"
+  if [ "$c" = 1 ] && printf '%s\n' "$out" | grep -qF "不是合法版本号"; then
+    ok "release-taps.sh dist/latest 非法版本 exit 1（不依赖宿主 gh）"
   else
     bad "release-taps.sh dist/latest 非法版本应 exit 1：exit=${c} out=${out}"
+  fi
+  # 内部空白不得被删字符洗成合法版本
+  printf '1. 2.3\n' > "$RTW/dist/latest"
+  set +e
+  out=$(cd "$RTW" && PATH="$WORK/ghonly:$PATH" sh scripts/release-taps.sh --owner okowner 2>&1); c=$?
+  set -e
+  if [ "$c" = 1 ] && printf '%s\n' "$out" | grep -qF "不是合法版本号"; then
+    ok "release-taps.sh dist/latest 含内部空白拒绝"
+  else
+    bad "release-taps.sh dist/latest 内部空白应 exit 1：exit=${c} out=${out}"
+  fi
+  # 固定目录工具 PATH 劫持（判别性）：dry-run 用 RLFAKE 假 cp/find/mkdir/cat/rm；走 sysbin 才能成功
+  RTH="$WORK/rt-hijack"; mkdir -p "$RTH/dist/v$VERSION" "$RTH/packaging/brew" "$RTH/packaging/scoop" "$RTH/stage"
+  ln -sfn "$ROOT/scripts" "$RTH/scripts"
+  printf '%s\n' "$VERSION" > "$RTH/dist/latest"
+  printf x > "$RTH/stage/packnest"; printf y > "$RTH/stage/pk-mcp"
+  ( cd "$RTH/stage" && tar -czf "$RTH/dist/v$VERSION/packnest_${VERSION}_linux_amd64.tar.gz" packnest pk-mcp )
+  _rth=$("$PY" -c 'print("a"*64)')
+  printf '%s  packnest_%s_linux_amd64.tar.gz\n' "$_rth" "$VERSION" > "$RTH/dist/v$VERSION/checksums.txt"
+  printf 'sha256 "%s"\n' "$_rth" > "$RTH/packaging/brew/packnest.rb"
+  printf '{"version":"%s"}\n' "$VERSION" > "$RTH/packaging/scoop/packnest.json"
+  set +e
+  out=$(cd "$RTH" && PATH="$RLFAKE:$WORK/ghonly:$PATH" sh scripts/release-taps.sh --owner okowner --dry-run 2>&1); c=$?
+  set -e
+  if [ "$c" = 0 ] && printf '%s\n' "$out" | grep -qF "dry-run" && ! printf '%s\n' "$out" | grep -qF "from PATH (hijack)"; then
+    ok "release-taps.sh PATH 劫持：假 cp/find/mkdir/rm 不被采信（dry-run 用固定目录工具）"
+  else
+    bad "release-taps.sh PATH 劫持失败（exit ${c}）：$out"
+  fi
+  # awk/grep 工具失败必须显式报工具错误（不得被 sort 掩盖成「清单不一致」）
+  RT_HELP="$WORK/rt_helpers.sh"
+  awk '/^awk_sorted\(\)/,/^}/' "$ROOT/scripts/release-taps.sh" > "$RT_HELP"
+  awk '/^grep_hashes_sorted\(\)/,/^}/' "$ROOT/scripts/release-taps.sh" >> "$RT_HELP"
+  printf '#!/bin/sh\necho fake-awk-fail >&2\nexit 1\n' > "$WORK/rt-fail-awk"; chmod +x "$WORK/rt-fail-awk"
+  printf '#!/bin/sh\necho fake-grep-fail >&2\nexit 2\n' > "$WORK/rt-fail-grep"; chmod +x "$WORK/rt-fail-grep"
+  printf '#!/bin/sh\nexit 1\n' > "$WORK/rt-nomatch-grep"; chmod +x "$WORK/rt-nomatch-grep"
+  SORT_REAL=$(command -v sort)
+  set +e
+  out=$(AWKBIN="$WORK/rt-fail-awk" SORTBIN="$SORT_REAL" GREPBIN="$(command -v grep)" sh -c '. "$1"; awk_sorted "x" /dev/null' _ "$RT_HELP" 2>&1); c=$?
+  set -e
+  if [ "$c" = 4 ] && printf '%s\n' "$out" | grep -qF "awk 读取" && ! printf '%s\n' "$out" | grep -qF "清单与"; then
+    ok "release-taps awk_sorted：awk 失败返回 4 并报工具错误（不误报清单不一致）"
+  else
+    bad "release-taps awk_sorted 失败归类不对（exit ${c}）：$out"
+  fi
+  set +e
+  out=$(AWKBIN="$(command -v awk)" SORTBIN="$SORT_REAL" GREPBIN="$WORK/rt-fail-grep" sh -c '. "$1"; grep_hashes_sorted "测试" /dev/null' _ "$RT_HELP" 2>&1); c=$?
+  set -e
+  if [ "$c" = 4 ] && printf '%s\n' "$out" | grep -qF "grep 执行失败"; then
+    ok "release-taps grep_hashes_sorted：grep 退出码 2 显式报工具失败"
+  else
+    bad "release-taps grep_hashes_sorted 退出码 2 处理不对（exit ${c}）：$out"
+  fi
+  set +e
+  out=$(AWKBIN="$(command -v awk)" SORTBIN="$SORT_REAL" GREPBIN="$WORK/rt-nomatch-grep" sh -c '. "$1"; grep_hashes_sorted "测试" /dev/null' _ "$RT_HELP" 2>&1); c=$?
+  set -e
+  if [ "$c" = 0 ] && [ -z "$out" ]; then
+    ok "release-taps grep_hashes_sorted：grep 退出码 1（无匹配）当空集合"
+  else
+    bad "release-taps grep_hashes_sorted 退出码 1 处理不对（exit ${c} out=${out}）"
   fi
 
   # mcp-smoke.sh：PK_VERSION 白名单 + 半套环境变量文案
@@ -1466,6 +1773,16 @@ SH
   else
     bad "mcp-smoke.sh 非法 PK_VERSION 应 exit 2：exit=${c} out=${out}"
   fi
+  printf '1. 2.3\n' > "$MS/scripts/latest"
+  set +e
+  out=$(cd "$MS" && env -u PK_VERSION sh scripts/mcp-smoke.sh 2>&1); c=$?
+  set -e
+  if [ "$c" = 2 ] && printf '%s\n' "$out" | grep -qF "不是纯数字三段"; then
+    ok "mcp-smoke.sh scripts/latest 含内部空白拒绝（不删除空白洗成 1.2.3）"
+  else
+    bad "mcp-smoke.sh scripts/latest 内部空白应 exit 2：exit=${c} out=${out}"
+  fi
+  printf '%s\n' "$VERSION" > "$MS/scripts/latest"
   set +e
   out=$(cd "$MS" && env -u PK_BIN PK_MCP_BIN=/bin/true PK_VERSION="$VERSION" sh scripts/mcp-smoke.sh 2>&1); c=$?
   set -e
@@ -1525,8 +1842,19 @@ SH
   else
     bad "publish.sh --version v1.2.3 应剥 v 前缀后接受：exit=${c} out=${out}"
   fi
+  # dry-run 不得依赖宿主机装没装 gh/git：PATH 只留 dirname，显式 --version/--sha256 必须成功
+  PD="$WORK/publish-minpath"; mkdir -p "$PD"; ln -sf "$(command -v dirname)" "$PD/dirname"
+  set +e
+  out=$(env PATH="$PD" /bin/sh "$ROOT/packaging/setup-pk/publish.sh" --version v1.2.3 --sha256 "$ok64" --dry-run 2>&1); c=$?
+  set -e
+  if [ "$c" = 0 ] && printf '%s\n' "$out" | grep -qF "版本 v1.2.3"; then
+    ok "publish.sh dry-run 不依赖宿主 gh/git（最小 PATH 下仍成功）"
+  else
+    bad "publish.sh dry-run 依赖了 gh/git：exit=${c} out=${out}"
+  fi
   badsha64=$(printf 'z%.0s' 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63 64)
-  for bads in 'deadbeef' "$badsha64"; do
+  spsha64=$("$PY" -c 'print("a" * 32 + " " + "a" * 32)')
+  for bads in 'deadbeef' "$badsha64" "$spsha64"; do
     set +e
     out=$(sh "$ROOT/packaging/setup-pk/publish.sh" --sha256 "$bads" 2>&1); c=$?
     set -e
@@ -1553,30 +1881,33 @@ for p in windows_amd64 windows_arm64; do
 done
 printf '%s  *packnest-desktop_%s_windows_amd64.zip\n' "$h2" "$VERSION" > "$GM/dist/gui/checksums.txt"
 set +e
-out=$( cd "$GM" && DIST="$GM/dist" sh "$ROOT/scripts/gen-manifests.sh" 2>&1 )
+out=$( cd "$GM" && PATH="$RLFAKE:$PATH" DIST="$GM/dist" sh "$ROOT/scripts/gen-manifests.sh" 2>&1 )
 c=$?
 set -e
 if [ "$c" = "0" ] && grep -qF "$h1" "$GM/packaging/brew/packnest.rb" && grep -qF "$h2" "$GM/packaging/scoop/packnest-desktop.json" \
+   && ! printf '%s\n' "$out" | grep -qF "from PATH (hijack)" \
    && "$PY" -c 'import json,sys; json.load(open(sys.argv[1])); json.load(open(sys.argv[2]))' "$GM/packaging/scoop/packnest.json" "$GM/packaging/scoop/packnest-desktop.json"; then
-  ok "gen-manifests：带 * 前缀的 CLI/GUI 清单解析正确且 JSON 合法"
+  ok "gen-manifests：带 * 前缀的 CLI/GUI 清单解析正确、JSON 合法且不采信假 PATH 工具（RLFAKE）"
 else
-  bad "gen-manifests 清单 * 前缀/JSON 校验失败（exit ${c}）：$out"
+  bad "gen-manifests 清单 * 前缀/JSON/PATH 劫持校验失败（exit ${c}）：$out"
 fi
 if grep -qF '"64bit"' "$GM/packaging/scoop/packnest-desktop.json" && ! grep -qF '"arm64"' "$GM/packaging/scoop/packnest-desktop.json"; then
   ok "gen-manifests：GUI 清单只含 amd64 条目时只生成 64bit 段"
 else
   bad "gen-manifests：GUI 清单只含 amd64 时不应生成 arm64 段"
 fi
-printf '%s\n' '1.2.3;x' > "$GM/dist/latest"
-set +e
-out=$( cd "$GM" && DIST="$GM/dist" sh "$ROOT/scripts/gen-manifests.sh" 2>&1 )
-c=$?
-set -e
-if [ "$c" != "0" ] && printf '%s\n' "$out" | grep -qF "不是合法版本号"; then
-  ok "gen-manifests：非法版本号拒绝"
-else
-  bad "gen-manifests 非法版本号应拒绝：exit=$c out=$out"
-fi
+for badlatest in '1.2.3;x' '1. 2.3'; do
+  printf '%s\n' "$badlatest" > "$GM/dist/latest"
+  set +e
+  out=$( cd "$GM" && DIST="$GM/dist" sh "$ROOT/scripts/gen-manifests.sh" 2>&1 )
+  c=$?
+  set -e
+  if [ "$c" != "0" ] && printf '%s\n' "$out" | grep -qF "不是合法版本号"; then
+    ok "gen-manifests：非法版本号（${badlatest}）拒绝"
+  else
+    bad "gen-manifests 非法版本号（${badlatest}）应拒绝：exit=$c out=$out"
+  fi
+done
 # 63 位非法 sha256 必须拒绝（valid_sha 分支回归）
 GM_BAD="$WORK/genm-badsha"; mkdir -p "$GM_BAD/dist/v$VERSION" "$GM_BAD/packaging/brew" "$GM_BAD/packaging/scoop"
 printf '%s\n' "$VERSION" > "$GM_BAD/dist/latest"
@@ -1602,7 +1933,7 @@ fi
 say ""
 say "== sign-release.sh 版本白名单"
 SRD="$WORK/sign-dist"; mkdir -p "$SRD"
-for vbad in '1.2.3;x' '1.2' '../1.2.3'; do
+for vbad in '1.2.3;x' '1.2' '../1.2.3' '1. 2.3'; do
   set +e
   out=$(cd "$ROOT" && DIST="$SRD" PK_VERSION="$vbad" sh scripts/sign-release.sh 2>&1); c=$?
   set -e
@@ -1612,25 +1943,16 @@ for vbad in '1.2.3;x' '1.2' '../1.2.3'; do
     bad "sign-release.sh 非法 PK_VERSION（${vbad}）应 exit 2：exit=${c} out=${out}"
   fi
 done
-printf '1.2.3;x\n' > "$SRD/latest"
-set +e
-out=$(cd "$ROOT" && DIST="$SRD" sh scripts/sign-release.sh 2>&1); c=$?
-set -e
-if [ "$c" = 2 ] && printf '%s\n' "$out" | grep -qF "X.Y.Z"; then
-  ok "sign-release.sh dist/latest 非法版本 exit 2"
-else
-  bad "sign-release.sh dist/latest 非法版本应 exit 2：exit=${c} out=${out}"
-fi
-
-# 假 PATH 工具（仅固定目录硬化过的工具）：供 secrets/sign-release/sign.sh 与 release-* 用例判别是否回退 PATH
-RLFAKE="$WORK/release-fakebin"; mkdir -p "$RLFAKE"
-for t in mktemp rm cat awk sed grep sort cut head tail tr wc basename du; do
-  cat > "$RLFAKE/$t" <<'SH'
-#!/bin/sh
-echo "fake $0 from PATH (hijack)" >&2
-exit 1
-SH
-  chmod +x "$RLFAKE/$t"
+for badlatest in '1.2.3;x' '1. 2.3'; do
+  printf '%s\n' "$badlatest" > "$SRD/latest"
+  set +e
+  out=$(cd "$ROOT" && DIST="$SRD" sh scripts/sign-release.sh 2>&1); c=$?
+  set -e
+  if [ "$c" = 2 ] && printf '%s\n' "$out" | grep -qF "X.Y.Z"; then
+    ok "sign-release.sh dist/latest 非法版本（${badlatest}）exit 2"
+  else
+    bad "sign-release.sh dist/latest 非法版本（${badlatest}）应 exit 2：exit=${c} out=${out}"
+  fi
 done
 
 # sign-release.sh 读 dist/latest 走固定目录 cat/tr（PATH 上的假 cat/tr 不得被采信）
@@ -1686,7 +2008,7 @@ fi
 say ""
 say "== release-gui.sh 路径规范化"
 # 版本白名单：非法 --version 必须在任何构建/写指针之前 exit 2
-for vbad in '1.2' '1.2.3;x' '../1.2.3'; do
+for vbad in '1.2' '1.2.3;x' '../1.2.3' '1..2' '.1.2' '1.2.' '1. 2.3' '.' '..'; do
   set +e
   out=$(cd "$ROOT" && sh scripts/release-gui.sh --version "$vbad" --dry-run 2>&1); c=$?
   set -e
@@ -1716,6 +2038,46 @@ else
     ok "release-gui：符号链接别名与 DIST/gui 视为同一目录（跳过拷贝，不删产物）"
   else
     bad "release-gui 路径规范化不对（exit ${c}）：$(tail -2 "$WORK/rg.alias.log" | tr '\n' ' ')"
+  fi
+  # PATH 劫持（判别性）：from-dir 拷贝/打包链路走 RLFAKE 假 cp/ls/xargs 等；只有全走固定目录工具才能成功
+  RG_SRC="$WORK/rg-src"; mkdir -p "$RG_SRC"
+  for f in "darwin_arm64.app.zip" "windows_amd64.zip" "windows_arm64.zip" "linux_amd64.tar.gz" "linux_arm64.tar.gz"; do
+    printf 'fake-gui-src-%s\n' "$f" > "$RG_SRC/packnest-desktop_${RG_VER}_${f}"
+  done
+  set +e
+  ( cd "$ROOT" && PATH="$RLFAKE:$PATH" PK_SIGNING_KEY= DIST="$RG_DIST" sh scripts/release-gui.sh --version "$RG_VER" --from-dir "$RG_SRC" --dry-run ) \
+    > "$WORK/rg.hijack.log" 2>&1
+  c=$?
+  set -e
+  if [ "$c" = "0" ] && grep -qF "已生成" "$WORK/rg.hijack.log" && ! grep -qF "from PATH (hijack)" "$WORK/rg.hijack.log"; then
+    ok "release-gui PATH 劫持：假 cp/ls/xargs/sort 等不被采信（from-dir+校验链路走固定目录工具）"
+  else
+    bad "release-gui PATH 劫持失败（exit ${c}）：$(tail -4 "$WORK/rg.hijack.log" | tr '\n' ' ')"
+  fi
+  # 哈希工具执行失败不得被管道末端 sort 掩盖成「校验和行数不对」（解错误信息误导）
+  RGSH="$WORK/rg-fake-shasum"
+  printf '#!/bin/sh\nexit 1\n' > "$RGSH"; chmod +x "$RGSH"
+  RGF="$WORK/rg-fail-script.sh"
+  "$PY" - "$ROOT/scripts/release-gui.sh" "$RGF" "$RGSH" <<'PY'
+import sys
+src, dst, fake = sys.argv[1], sys.argv[2], sys.argv[3]
+txt = open(src, encoding='utf-8').read()
+old = '. scripts/lib/sign.sh'
+if old not in txt:
+    sys.exit('release-gui.sh 找不到 sign.sh source 行，无法注入失败哈希工具')
+override = ('sysbin() { if [ "$1" = shasum ]; then printf "%s\\n" "FAKE_SHASUM"; return 0; fi; '
+            'for d in /usr/bin /bin /sbin /usr/sbin /c/Windows/System32/OpenSSH; do '
+            '[ -x "$d/$1" ] && { printf "%s\\n" "$d/$1"; return 0; }; done; return 1; }').replace('FAKE_SHASUM', fake)
+txt = txt.replace(old, old + '\n' + override, 1)
+open(dst, 'w', encoding='utf-8').write(txt)
+PY
+  set +e
+  out=$(cd "$ROOT" && PK_SIGNING_KEY= DIST="$RG_DIST" sh "$RGF" --version "$RG_VER" --from-dir "$RG_SRC" --dry-run 2>&1); c=$?
+  set -e
+  if [ "$c" = 4 ] && printf '%s\n' "$out" | grep -qF "系统 shasum 执行失败" && ! printf '%s\n' "$out" | grep -qF "校验和行数不对"; then
+    ok "release-gui checksum 生成：shasum 失败显式报工具执行失败（不被 sort 掩盖成行数不对）"
+  else
+    bad "release-gui shasum 失败归类不对（exit ${c}）：$out"
   fi
   # build_gui=1 分支（DIST 指到临时相对目录）：.app 应被搬到 $DIST/gui，仓库 dist/gui/packnest.app 清走
   # （仅 macOS arm64 跑：要走 build-macos.sh 的 cgo 构建）

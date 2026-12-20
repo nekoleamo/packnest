@@ -11,25 +11,28 @@
 # 的产物（tar/gzip 会写入 mtime，同一版本重建一次 sha256 就变），结果 brew install 报
 # "reports different checksum"。发布后立刻对一遍，能在用户踩到之前发现。
 set -eu
-cd "$(dirname "$0")/.."
+_sd=${0%/*}; [ "$_sd" = "$0" ] && _sd=.
+cd "$_sd/.."
 # 固定目录工具解析复用 scripts/lib/sign.sh 的共享 sysbin（固定 5 目录，白名单见该文件）
 . scripts/lib/sign.sh
 
 DIST="${DIST:-dist}"
 # 只解析本脚本实际调用的文本工具（共享 sysbin：固定目录，不经 PATH）；缺任一按校验失败 exit 4（防同名命令劫持改写校验结果）。
-__bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少本脚本需要的文本工具（/usr/bin：grep/tr/cat），拒绝继续" >&2; exit 4; }; done; }
-GREPBIN=$(sysbin grep || true); TRBIN=$(sysbin tr || true); CATBIN=$(sysbin cat || true)
-__bins "$GREPBIN" "$TRBIN" "$CATBIN"
+__bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少本脚本需要的文本工具（/usr/bin：grep/tr/cat/sed），拒绝继续" >&2; exit 4; }; done; }
+GREPBIN=$(sysbin grep || true); TRBIN=$(sysbin tr || true); CATBIN=$(sysbin cat || true); SEDBIN=$(sysbin sed || true)
+__bins "$GREPBIN" "$TRBIN" "$CATBIN" "$SEDBIN"
 # 拉取 .sig / 产物也走固定目录 curl；测试钩子 PK_CURL_BIN 仅 PK_TEST=1 时生效（防生产环境变量被劫持），PATH 劫持不影响核对输入
 CURLBIN=$(sysbin curl || true)
-if [ "${PK_TEST:-0}" = "1" ] && [ -n "${PK_CURL_BIN:-}" ]; then CURLBIN="$PK_CURL_BIN"; fi
+if [ "${PK_TEST:-0}" = "1" ] && [ -n "${PK_CURL_BIN:-}" ]; then
+  CURLBIN="$PK_CURL_BIN"
+  echo "提示：PK_TEST=1，使用测试指定的 curl：${CURLBIN}（仅测试钩子）" >&2
+fi
 [ -n "$CURLBIN" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：curl），拒绝继续" >&2; exit 4; }
 MKTEMPBIN=$(sysbin mktemp || true); RMBIN=$(sysbin rm || true)
 [ -n "$MKTEMPBIN" ] && [ -n "$RMBIN" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：mktemp/rm），拒绝继续" >&2; exit 4; }
 GITEE_REPO="${PK_GITEE_REPO:-null_593_5354/packnest}"
-# 验签信任根默认内置；测试钩子 PK_SIGNERS_FILE 仅 PK_TEST=1 时生效，生产用显式 --signers 参数指定
+# 验签信任根默认内置；生产核对禁止环境变量替换信任根（测试可用显式 --signers 参数）
 SIGNERS="internal/verify/keys/allowed_signers"
-if [ "${PK_TEST:-0}" = "1" ] && [ -n "${PK_SIGNERS_FILE:-}" ]; then SIGNERS="$PK_SIGNERS_FILE"; fi
 GUI=0
 VER=""
 BASE=""
@@ -61,11 +64,11 @@ fi
 
 if [ "$GUI" = "1" ]; then
   # GUI 与 CLI 版本解耦（CLI 1.7.0 时 GUI 可能是 0.10.x），产物挂在独立的 gui-v<版本> tag
-  [ -n "$VER" ] || VER=$("$CATBIN" "$DIST/gui/latest" 2>/dev/null | "$TRBIN" -d ' \t\r\n' || true)
-  VER=${VER#v}
+  [ -n "$VER" ] || VER=$("$CATBIN" "$DIST/gui/latest" 2>/dev/null | "$SEDBIN" 's/^[[:space:]]*//; s/[[:space:]]*$//' || true)
+  case "$VER" in v*) VER=${VER#v} ;; esac
   SUMS="$DIST/gui/checksums.txt"
 else
-  VER="${VER:-$("$CATBIN" "$DIST/latest" 2>/dev/null | "$TRBIN" -d ' \t\r\n' || true)}"
+  VER="${VER:-$("$CATBIN" "$DIST/latest" 2>/dev/null | "$SEDBIN" 's/^[[:space:]]*//; s/[[:space:]]*$//' || true)}"
   SUMS="$DIST/v$VER/checksums.txt"
 fi
 # 拿不到版本就停：GUI 路径**不要**回退到 CLI 的 dist/latest（那是 CLI 版本，会去核对一个不存在的 gui-v<CLI版本>）
@@ -166,6 +169,7 @@ check_members() { # $1=文件名 $2=本地路径
 }
 
 fail=0
+echo "核对签名信任根：${SIGNERS}"
 if [ "$GUI" = "1" ]; then
   printf '核对 GUI %s 的已发布产物：%s\n' "$TAG" "$BASE"
 else
@@ -233,7 +237,7 @@ done < "$SUMS"
 # 指针过期时用户会拿到"指向不存在的 tag"或旧版本 —— 0.14.0 的指针就这样在库里存了两周。
 if [ "$GUI" = "0" ]; then
   if [ -f scripts/latest ]; then
-    pinned=$("$TRBIN" -d ' \t\r\n' < scripts/latest)
+    pinned=$("$SEDBIN" 's/^[[:space:]]*//; s/[[:space:]]*$//' < scripts/latest)
     if [ "$pinned" != "$VER" ]; then
       echo "scripts/latest = ${pinned}，但发布版本是 ${VER}（安装脚本的兜底版本源过期）" >&2
       fail=1
@@ -244,7 +248,7 @@ if [ "$GUI" = "0" ]; then
   fi
 else
   if [ -f scripts/latest-gui ]; then
-    pinned=$("$TRBIN" -d ' \t\r\n' < scripts/latest-gui)
+    pinned=$("$SEDBIN" 's/^[[:space:]]*//; s/[[:space:]]*$//' < scripts/latest-gui)
     if [ "$pinned" != "$VER" ]; then
       echo "scripts/latest-gui = ${pinned}，但核对的是 ${VER}（GUI 自更新只读它，指针过期等于装到旧版）" >&2
       fail=1

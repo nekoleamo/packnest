@@ -2,8 +2,14 @@
 # 从 dist/v<版本>/checksums.txt 生成 brew / scoop 两份渠道清单（不含任何机密）。
 # 有 GUI 产物时（dist/gui/checksums.txt）再生成 GUI 的 scoop 清单（packnest-desktop.json）。
 set -eu
+# 固定目录工具解析复用 scripts/lib/sign.sh 的共享 sysbin（固定 5 目录，不经 PATH，防同名命令劫持）
+_sd=${0%/*}; [ "$_sd" = "$0" ] && _sd=.
+. "$_sd/lib/sign.sh"
+__bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：cat/awk/mkdir），拒绝继续" >&2; exit 4; }; done; }
+CATBIN=$(sysbin cat || true); AWKBIN=$(sysbin awk || true); MKDIRBIN=$(sysbin mkdir || true)
+__bins "$CATBIN" "$AWKBIN" "$MKDIRBIN"
 DIST="${DIST:-dist}"
-VER=$(cat "$DIST/latest")
+VER=$("$CATBIN" "$DIST/latest")
 valid_ver() { # 与安装脚本 / setup-pk 同口径：纯数字三段 X.Y.Z
   case "$1" in ''|*[!0-9.]*|.*|*.|*..*) return 1 ;; esac
   case "$1" in *.*.*) ;; *) return 1 ;; esac
@@ -19,7 +25,7 @@ SUMS="$DIR/checksums.txt"
 # 清单字段只允许受控字符：版本收紧为 X.Y.Z、sha256 为 64 位小写 hex；
 # 同时剥掉 sha256sum -b 二进制模式的 `*文件名` 前缀。REPO 是常量，其余描述为静态文本。
 sha() {
-  _h=$(awk -v f="$1" '{ n=$2; sub(/^\*/, "", n); if (n==f) { print $1; exit } }' "$SUMS")
+  _h=$("$AWKBIN" -v f="$1" '{ n=$2; sub(/^\*/, "", n); if (n==f) { print $1; exit } }' "$SUMS")
   valid_sha "$_h" || { echo "${SUMS} 里缺少或非法：${1} 的 sha256（${_h}）" >&2; return 1; }
   printf '%s\n' "$_h"
 }
@@ -32,8 +38,8 @@ linux_amd=$(sha "packnest_${VER}_linux_amd64.tar.gz")
 win_amd=$(sha "packnest_${VER}_windows_amd64.zip")
 win_arm=$(sha "packnest_${VER}_windows_arm64.zip")
 
-mkdir -p packaging/brew packaging/scoop
-cat > packaging/brew/packnest.rb <<RB
+"$MKDIRBIN" -p packaging/brew packaging/scoop
+"$CATBIN" > packaging/brew/packnest.rb <<RB
 # packnest 的 Homebrew formula（自有 tap：brew install nekoleamo/packnest/packnest）
 #
 # formula 名是 packnest，装出来的命令是 pk（brew 允许两者不同名，先例 ripgrep→rg）。
@@ -85,7 +91,7 @@ RB
 # packnest.json 是未加引号的 heredoc（要展开 $VER/$BASE），体内只放纯 JSON，注释写在 heredoc 之外。
 # checkver 的 (?:^|[^-]) 排除 gui-v*：lookbehind 在 checkver 的 JS 正则里不支持，用 (?:^|[^-]) 保证 v 前面不是连字符。
 # 否则 GUI release 排在 releases 列表前面时，CLI 清单会抢到 GUI 版本（2026-12-06 审查）。
-cat > packaging/scoop/packnest.json <<JSON
+"$CATBIN" > packaging/scoop/packnest.json <<JSON
 {
   "version": "$VER",
   "description": "国内网络开箱可用的多语言运行时安装器（node/pnpm/bun/go/python）",
@@ -120,11 +126,11 @@ JSON
 # 要么在 ARM Windows 上装到一个不存在的 zip（2026-11-15 实测生成出来的清单就是坏的）。
 GUI_SUMS="$DIST/gui/checksums.txt"
 if [ -f "$GUI_SUMS" ]; then
-  gui_ver=$(awk '{ n=$2; sub(/^\*/, "", n); if (n ~ /^packnest-desktop_[0-9]+\.[0-9]+\.[0-9]+_windows_amd64\.zip$/) { sub(/^packnest-desktop_/, "", n); sub(/_windows_amd64\.zip$/, "", n); print n; exit } }' "$GUI_SUMS")
+  gui_ver=$("$AWKBIN" '{ n=$2; sub(/^\*/, "", n); if (n ~ /^packnest-desktop_[0-9]+\.[0-9]+\.[0-9]+_windows_amd64\.zip$/) { sub(/^packnest-desktop_/, "", n); sub(/_windows_amd64\.zip$/, "", n); print n; exit } }' "$GUI_SUMS")
   if [ -n "$gui_ver" ]; then
     valid_ver "$gui_ver" || { echo "${GUI_SUMS} 里的 GUI 版本号非法：${gui_ver}" >&2; exit 1; }
     gui_sha() {
-      _h=$(awk -v f="$1" '{ n=$2; sub(/^\*/, "", n); if (n==f) { print $1; exit } }' "$GUI_SUMS")
+      _h=$("$AWKBIN" -v f="$1" '{ n=$2; sub(/^\*/, "", n); if (n==f) { print $1; exit } }' "$GUI_SUMS")
       [ -n "$_h" ] || return 0
       valid_sha "$_h" || { echo "${GUI_SUMS} 里 ${1} 的 sha256 非法（${_h}）" >&2; return 1; }
       printf '%s\n' "$_h"
@@ -157,7 +163,7 @@ if [ -f "$GUI_SUMS" ]; then
     if [ -z "$arch_json" ]; then
       echo "跳过 GUI 清单：${GUI_SUMS} 里没有任何 windows 产物" >&2
     else
-      cat > packaging/scoop/packnest-desktop.json <<JSON
+      "$CATBIN" > packaging/scoop/packnest-desktop.json <<JSON
 {
   "version": "$gui_ver",
   "description": "packnest 桌面端（GUI；只做 pk 的可视化补充，必须先有 CLI）",

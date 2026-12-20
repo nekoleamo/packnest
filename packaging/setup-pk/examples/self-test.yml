@@ -144,3 +144,69 @@ jobs:
             echo "::error::新 runner + 热缓存不该再下载产物"; grep '"ev":"download"' warm.ndjson; exit 1
           fi
           node -v
+
+  # installer-sha256 门槛：错哈希与内部空白（旧实现 tr -d 会洗成合法）都必须 exit 4
+  sha256-gate-negative:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 提取下载校验步骤并验证错误 installer-sha256 均 exit 4
+        run: |
+          set -eu
+          python3 - <<'PY'
+          import pathlib
+          lines = open('action.yml', encoding='utf-8').read().splitlines()
+          i = next(i for i, l in enumerate(lines) if l.strip() == '- name: 下载并校验安装脚本')
+          j = next(j for j in range(i, len(lines)) if lines[j].strip() == 'run: |')
+          indent = len(lines[j]) - len(lines[j].lstrip())
+          out = []
+          for l in lines[j + 1:]:
+              if l.strip() and (len(l) - len(l.lstrip())) <= indent:
+                  break
+              out.append(l[indent + 2:] if len(l) >= indent + 2 else '')
+          pathlib.Path('/tmp/dl-check.sh').write_text('\n'.join(out) + '\n', encoding='utf-8')
+          PY
+          mkdir -p /tmp/fakebin /tmp/pk-selftest-rt
+          cat > /tmp/fakebin/curl <<'SH'
+          #!/bin/sh
+          out=""; while [ $# -gt 0 ]; do case "$1" in -o) out="$2"; shift 2 ;; *) shift ;; esac; done
+          printf 'fake-install\n' > "$out"
+          SH
+          cat > /tmp/fakebin/shasum <<'SH'
+          #!/bin/sh
+          printf '%s  dummy\n' aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+          SH
+          chmod +x /tmp/fakebin/curl /tmp/fakebin/shasum
+          set +e
+          out=$(PATH="/tmp/fakebin:$PATH" RUNNER_TEMP=/tmp/pk-selftest-rt VER=1.2.3 INPUT_SHA=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb bash /tmp/dl-check.sh 2>&1); rc=$?
+          set -e
+          [ "$rc" = 4 ] || { echo "::error::错误 installer-sha256 应 exit 4，实际 ${rc}"; echo "$out"; exit 1; }
+          set +e
+          out=$(PATH="/tmp/fakebin:$PATH" RUNNER_TEMP=/tmp/pk-selftest-rt VER=1.2.3 INPUT_SHA="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" bash /tmp/dl-check.sh 2>&1); rc=$?
+          set -e
+          [ "$rc" = 4 ] || { echo "::error::installer-sha256 含内部空白应 exit 4，实际 ${rc}"; echo "$out"; exit 1; }
+          echo "installer-sha256 门槛 OK（不匹配 / 含内部空白均 exit 4）"
+
+  # install-dir 带空格：参数不得被拆分，PATH 输出与 pk-version 输出必须正确
+  install-dir-space:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./
+        id: pk
+        with:
+          version: ${{ vars.PK_VERSION }}
+          installer-sha256: ${{ vars.PK_INSTALLER_SHA256 }}
+          install: 'false'
+          install-dir: ${{ runner.temp }}/pk bin with spaces
+      - name: 断言含空格 install-dir 安装成功、PATH 与版本输出正确
+        env:
+          VER: ${{ steps.pk.outputs.pk-version }}
+          DIR: ${{ runner.temp }}/pk bin with spaces
+        run: |
+          set -eu
+          case "$VER" in ''|*[!0-9.]*) echo "::error::pk-version 输出异常：$VER"; exit 1 ;; esac
+          [ -x "$DIR/pk" ] || { echo "::error::含空格安装目录里没有 pk：$DIR"; ls -la "$DIR" 2>/dev/null || true; exit 1; }
+          case ":$PATH:" in *":$DIR:"*) ;; *) echo "::error::PATH 未包含含空格安装目录：$DIR"; exit 1 ;; esac
+          [ "$(command -v pk)" = "$DIR/pk" ] || { echo "::error::PATH 解析到的 pk 不是 $DIR/pk"; command -v pk; exit 1; }
+          pk --version

@@ -1424,7 +1424,7 @@ warn 消失。
 | 签名收口 | 新增 `scripts/lib/sign.sh`：`sign_checksums <dir>` 一个实现（含 `umask 077`、读钥探测、自验），`sign-release.sh` 变薄壳，GUI 复用同一函数 —— 一把密钥、一个发布者 |
 | `release-gui.sh` | 构建/`--from-dir` 之后**统一在本机**生成 `dist/gui/checksums.txt`（mac `.app.zip` + windows `.zip` + linux `.tar.gz`）并签名；CI 只产二进制、不碰私钥；`.sig` 缺失时真发版直接红（dry-run 只提示） |
 | 上传 | `checksums.txt` + `checksums.txt.sig` 与产物一起进 `gui-v*` release（gitee + GitHub 两条路径） |
-| 核对 | `verify-release.sh --gui`：默认对 `gui-v<版本>`，签名不符/缺 `.sig` 都算失败（GUI 强制要求签名）；`PK_SIGNERS_FILE` 可指定公钥文件（离线核对用） |
+| 核对 | `verify-release.sh --gui`：默认对 `gui-v<版本>`，签名不符/缺 `.sig` 都算失败（GUI 强制要求签名）；`--signers <file>` 可指定公钥文件（离线核对用；生产核对不接受环境变量替换信任根，`PK_SIGNERS_FILE` 测试钩子已移出） |
 | 实测 | 假产物 dry-run → 3 条 checksum + sshsig（临时密钥）；`--base file://$PWD/dist/gui` 核对全绿；删 `.sig` → 红；改一字节产物 → 逐条报"不符" |
 
 ### SBOM（批 1）

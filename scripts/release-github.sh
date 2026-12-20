@@ -12,6 +12,12 @@
 #
 # 凭据：`gh` 自己的 keyring（不需要往凭据文件里放 token）。
 set -eu
+# 固定目录工具解析复用 scripts/lib/sign.sh 的共享 sysbin（固定 5 目录，不经 PATH，防同名命令劫持）
+_sd=${0%/*}; [ "$_sd" = "$0" ] && _sd=.
+. "$_sd/lib/sign.sh"
+__bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：cat/ls/sed），拒绝继续" >&2; exit 4; }; done; }
+CATBIN=$(sysbin cat || true); LSBIN=$(sysbin ls || true); SEDBIN=$(sysbin sed || true)
+__bins "$CATBIN" "$LSBIN" "$SEDBIN"
 valid_ver() { # 与安装脚本 / setup-pk 同口径：纯数字三段 X.Y.Z（拒后缀/元字符）
   case "$1" in ''|*[!0-9.]*|.*|*.|*..*) return 1 ;; esac
   case "$1" in *.*.*) ;; *) return 1 ;; esac
@@ -41,7 +47,7 @@ done
 
 valid_repo "$REPO" || { echo "--repo / PK_GH_REPO 必须形如 owner/name：${REPO}" >&2; exit 2; }
 [ -f "$DIST/latest" ] || { echo "先跑 make release" >&2; exit 1; }
-VER=$(cat "$DIST/latest")
+VER=$("$CATBIN" "$DIST/latest")
 valid_ver "$VER" || { echo "$DIST/latest 不是合法版本号（需 X.Y.Z 纯数字三段）：${VER}" >&2; exit 1; }
 [ -n "$TAG" ] || TAG="v$VER"
 case "$TAG" in v[0-9]*) ;; *) echo "--tag 必须是 vX.Y.Z：${TAG}" >&2; exit 2 ;; esac
@@ -52,8 +58,9 @@ DIR="$DIST/v$VER"
 command -v gh >/dev/null 2>&1 || { echo "需要 gh（brew install gh）" >&2; exit 1; }
 
 echo "将发布 ${REPO} ${TAG}（来自 ${DIR}）"
-ls "$DIR"/packnest_* "$DIR/provenance.json" "$DIR/sbom.cdx.json" "$DIR/checksums.txt" \
-   $( [ -f "$DIR/checksums.txt.sig" ] && echo "$DIR/checksums.txt.sig" ) 2>/dev/null | sed 's|^|  |'
+set -- "$DIR"/packnest_* "$DIR/provenance.json" "$DIR/sbom.cdx.json" "$DIR/checksums.txt"
+if [ -f "$DIR/checksums.txt.sig" ]; then set -- "$@" "$DIR/checksums.txt.sig"; fi
+"$LSBIN" "$@" 2>/dev/null | "$SEDBIN" 's|^|  |'
 [ "$DRY" -eq 1 ] && { echo "dry-run：没有上传"; exit 0; }
 
 # release 不存在就建（存在则复用，重复上传用 --clobber 覆盖同名文件）
@@ -63,10 +70,8 @@ if ! gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
 fi
 # 兜底：release 是 draft 时 /releases/latest 看不到它，smoke 会退而装上一个版本（1.3.1 踩过）
 gh release edit "$TAG" --repo "$REPO" --draft=false >/dev/null
-EXTRA=""
-[ -f "$DIR/checksums.txt.sig" ] && EXTRA="$DIR/checksums.txt.sig"
 # provenance.json / sbom.cdx.json 与归档同批上传：checksums.txt 里已经算进它们的 sha256
-# shellcheck disable=SC2086
-gh release upload "$TAG" --repo "$REPO" --clobber \
-  "$DIR"/packnest_* "$DIR/provenance.json" "$DIR/sbom.cdx.json" "$DIR/checksums.txt" $EXTRA
+set -- "$DIR"/packnest_* "$DIR/provenance.json" "$DIR/sbom.cdx.json" "$DIR/checksums.txt"
+if [ -f "$DIR/checksums.txt.sig" ]; then set -- "$@" "$DIR/checksums.txt.sig"; fi
+gh release upload "$TAG" --repo "$REPO" --clobber "$@"
 echo "完成：https://github.com/${REPO}/releases/tag/${TAG}"

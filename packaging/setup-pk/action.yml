@@ -74,12 +74,17 @@ runs:
         INPUT_CACHE_DIR: ${{ inputs.cache-dir }}
       run: |
         set -eu
+        # 写 GITHUB_OUTPUT 前校验单行（拒控制字符/换行，防伪造下游输出项）
+        _chk_line() { case "$2" in *[[:cntrl:]]*) echo "::error::$1 含换行/控制字符，拒绝写入输出"; exit 2 ;; esac; }
         ver="${INPUT_VERSION#v}"
         # 版本号进下载 URL 与缓存 key：纯数字三段白名单（与 .github/actions/setup-pk 同口径），不合规 exit 2
         [[ "$ver" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
           echo "::error::version 必须形如 X.Y.Z（实际：${ver:-空}）" >&2; exit 2; }
         dir="${INPUT_DIR:-$RUNNER_TOOL_CACHE/pk/$ver/bin}"
         cache="${INPUT_CACHE_DIR:-$RUNNER_TEMP/pk-cache}"
+        [ -n "$dir" ] && [ -n "$cache" ] || { echo "::error::bin/cache 不能为空"; exit 2; }
+        _chk_line bin "$dir"
+        _chk_line cache "$cache"
         echo "version=$ver" >> "$GITHUB_OUTPUT"
         echo "bin=$dir"     >> "$GITHUB_OUTPUT"
         echo "cache=$cache" >> "$GITHUB_OUTPUT"
@@ -110,7 +115,12 @@ runs:
         else
           got=$(sha256sum "$out" | cut -d' ' -f1)
         fi
-        want=$(printf '%s' "$INPUT_SHA" | tr '[:upper:]' '[:lower:]' | tr -d ' \t')
+        # 只 trim 首尾空白/换行并转小写；内部空白/非法字符直接拒（不删字符洗白）
+        want=$(printf '%s' "$INPUT_SHA" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' | tr '[:upper:]' '[:lower:]')
+        case "$want" in
+          *[!0-9a-f]*|'') echo "::error::installer-sha256 必须是 64 位十六进制（内部空白/非法字符直接拒）：${want}"; exit 4 ;;
+        esac
+        [ ${#want} -eq 64 ] || { echo "::error::installer-sha256 必须是 64 位十六进制（实得 ${#want} 位）：${want}"; exit 4; }
         if [ "$got" != "$want" ]; then
           echo "::error::install.sh 的 sha256 不符（期望 ${want}，实际 ${got}）；可能来源被换或 version 写错了"
           exit 4
@@ -126,12 +136,24 @@ runs:
         INPUT_SKIP_VERIFY: ${{ inputs.skip-verify }}
       run: |
         set -eu
-        args="--version ${VER} --dir ${BIN}"
-        if [ "$INPUT_SKIP_VERIFY" = "true" ]; then args="$args --skip-verify"; fi
-        # shellcheck disable=SC2086
-        sh "$RUNNER_TEMP/pk-install.sh" $args
+        case "$BIN" in *[[:cntrl:]]*|'') echo "::error::BIN 含换行/控制字符，拒绝写入 GITHUB_PATH"; exit 2 ;; esac
+        set -- --version "$VER" --dir "$BIN"
+        if [ "$INPUT_SKIP_VERIFY" = "true" ]; then set -- "$@" --skip-verify; fi
+        sh "$RUNNER_TEMP/pk-install.sh" "$@"
         echo "$BIN" >> "$GITHUB_PATH"
-        echo "version=$("$BIN/pk" --version)" >> "$GITHUB_OUTPUT"
+        ver_line=$("$BIN/pk" --version)
+        case "$ver_line" in
+          *$'\n'*|*$'\r'*|'') echo "::error::pk --version 输出含多行/控制字符，拒绝写入 GITHUB_OUTPUT"; exit 3 ;;
+        esac
+        if [[ "$ver_line" =~ ^packnest[[:space:]]+v?([0-9]+\.[0-9]+\.[0-9]+)([[:space:]]|$) ]]; then
+          ver="${BASH_REMATCH[1]}"
+        elif [[ "$ver_line" =~ ^v?([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+          ver="${BASH_REMATCH[1]}"
+        else
+          echo "::error::pk --version 输出不是可识别的 X.Y.Z 版本行，拒绝写入 GITHUB_OUTPUT：${ver_line}"
+          exit 3
+        fi
+        echo "version=$ver" >> "$GITHUB_OUTPUT"
 
     - name: 按 pk.toml 装工具链
       if: inputs.install == 'true'

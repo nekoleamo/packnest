@@ -13,7 +13,8 @@
 #
 # 前置：gh 已登录（`gh auth login`，需要 repo + workflow 权限）。
 set -eu
-cd "$(dirname "$0")/../.."
+_sd=${0%/*}; [ "$_sd" = "$0" ] && _sd=.
+cd "$_sd/../.."
 SRC="packaging/setup-pk"
 
 # 固定系统目录工具解析复用 scripts/lib/sign.sh 的共享 sysbin（固定 5 目录，不经 PATH，防同名命令劫持）
@@ -21,8 +22,9 @@ SRC="packaging/setup-pk"
 CURLBIN=$(sysbin curl || true); MKTEMPBIN=$(sysbin mktemp || true); RMBIN=$(sysbin rm || true)
 TRBIN=$(sysbin tr || true); CUTBIN=$(sysbin cut || true); SEDBIN=$(sysbin sed || true)
 GREPBIN=$(sysbin grep || true); SORTBIN=$(sysbin sort || true); TAILBIN=$(sysbin tail || true)
-for _p in "$CURLBIN" "$MKTEMPBIN" "$RMBIN" "$TRBIN" "$CUTBIN" "$SEDBIN" "$GREPBIN" "$SORTBIN" "$TAILBIN"; do
-  [ -n "$_p" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：curl/mktemp/rm/tr/cut/sed/grep/sort/tail），拒绝继续" >&2; exit 4; }
+CPBIN=$(sysbin cp || true); MKDIRBIN=$(sysbin mkdir || true); CATBIN=$(sysbin cat || true)
+for _p in "$CURLBIN" "$MKTEMPBIN" "$RMBIN" "$TRBIN" "$CUTBIN" "$SEDBIN" "$GREPBIN" "$SORTBIN" "$TAILBIN" "$CPBIN" "$MKDIRBIN" "$CATBIN"; do
+  [ -n "$_p" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：curl/mktemp/rm/tr/cut/sed/grep/sort/tail/cp/mkdir/cat），拒绝继续" >&2; exit 4; }
 done
 
 OWNER="${PK_GH_OWNER:-nekoleamo}"
@@ -51,16 +53,24 @@ valid_ver() { # 与安装脚本 / setup-pk 同口径：纯数字三段 X.Y.Z
   return 0
 }
 valid_sha256() { [ ${#1} -eq 64 ] || return 1; case "$1" in *[!0-9a-f]*) return 1 ;; esac; }
-sha256_of() { # $1=文件：输出 64 位 sha256；找不到工具时报「缺工具」而非把它报成值非法
-  if _c=$(sysbin shasum); then "$_c" -a 256 "$1" | "$CUTBIN" -d' ' -f1
-  elif _c=$(sysbin sha256sum); then "$_c" "$1" | "$CUTBIN" -d' ' -f1
-  else echo "找不到系统 sha256 工具（/usr/bin/shasum 或 /usr/bin/sha256sum）；请装 coreutils 或显式传 --sha256" >&2; return 1
+sha256_of() { # $1=文件：输出 64 位 sha256；工具缺失/执行失败/空输出都返回 1 并说明原因（不被管道末端 cut 掩盖）
+  _out=""
+  if _c=$(sysbin shasum); then
+    _out=$("$_c" -a 256 "$1") || { echo "系统 shasum 执行失败：$1（哈希工具返回非 0）" >&2; return 1; }
+  elif _c=$(sysbin sha256sum); then
+    _out=$("$_c" "$1") || { echo "系统 sha256sum 执行失败：$1（哈希工具返回非 0）" >&2; return 1; }
+  else
+    echo "找不到系统 sha256 工具（/usr/bin/shasum 或 /usr/bin/sha256sum）；请装 coreutils 或显式传 --sha256" >&2
+    return 1
   fi
+  _h=$(printf '%s\n' "$_out" | "$CUTBIN" -d' ' -f1) || { echo "解析 sha256 输出失败：$1" >&2; return 1; }
+  [ -n "$_h" ] || { echo "系统 sha256 工具输出为空：$1" >&2; return 1; }
+  printf '%s\n' "$_h"
 }
 
 if [ -n "$SHA256" ]; then
-  SHA256=$(printf '%s' "$SHA256" | "$TRBIN" -d ' \t\r\n' | "$TRBIN" 'A-F' 'a-f')
-  valid_sha256 "$SHA256" || { echo "--sha256 必须是 64 位十六进制：${SHA256}" >&2; exit 2; }
+  SHA256=$(printf '%s' "$SHA256" | "$SEDBIN" 's/^[[:space:]]*//; s/[[:space:]]*$//' | "$TRBIN" 'A-F' 'a-f')
+  valid_sha256 "$SHA256" || { echo "--sha256 必须是 64 位十六进制（内部空白/非法字符直接拒）：${SHA256}" >&2; exit 2; }
 fi
 if [ -n "$VERSION" ]; then
   # 与 install.sh / action.yml / build-site.sh 同口径：v 前缀先剥掉再校验
@@ -68,12 +78,11 @@ if [ -n "$VERSION" ]; then
   valid_ver "$VERSION" || { echo "--version 必须是纯数字三段 X.Y.Z：${VERSION}" >&2; exit 2; }
 fi
 
-command -v gh >/dev/null 2>&1 || { echo "需要 gh（brew install gh）" >&2; exit 1; }
-command -v git >/dev/null 2>&1 || { echo "需要 git" >&2; exit 1; }
-
-# 默认版本：最近一个 v* tag（GUI 的 gui-v* 不算）
-[ -n "$VERSION" ] || VERSION=$(git tag --list 'v[0-9]*' | "$SEDBIN" 's/^v//' | "$GREPBIN" -E '^[0-9]+\.[0-9]+\.[0-9]+$' | "$SORTBIN" -t. -k1,1n -k2,2n -k3,3n | "$TAILBIN" -1)
-[ -n "$VERSION" ] || { echo "拿不到 CLI 版本（先打 tag，或用 --version 指定）" >&2; exit 2; }
+# 默认版本：最近一个 v* tag（GUI 的 gui-v* 不算；仅此时需要 git）
+if [ -z "$VERSION" ]; then
+  command -v git >/dev/null 2>&1 || { echo "需要 git（从 tag 解析版本；或用 --version 指定）" >&2; exit 1; }
+  VERSION=$(git tag --list 'v[0-9]*' | "$SEDBIN" 's/^v//' | "$GREPBIN" -E '^[0-9]+\.[0-9]+\.[0-9]+$' | "$SORTBIN" -t. -k1,1n -k2,2n -k3,3n | "$TAILBIN" -1)
+fi
 case "$VERSION" in v*) VERSION=${VERSION#v} ;; esac
 valid_ver "$VERSION" || { echo "版本必须是纯数字三段 X.Y.Z：${VERSION}" >&2; exit 2; }
 
@@ -90,8 +99,8 @@ if [ -z "$SHA256" ]; then
   SHA256=$(sha256_of "$tmp") || { "$RMBIN" -f "$tmp"; exit 4; }
   "$RMBIN" -f "$tmp"
 fi
-SHA256=$(printf '%s' "$SHA256" | "$TRBIN" -d ' \t\r\n' | "$TRBIN" 'A-F' 'a-f')
-valid_sha256 "$SHA256" || { echo "install.sh sha256 不是 64 位十六进制：${SHA256}" >&2; exit 4; }
+SHA256=$(printf '%s' "$SHA256" | "$SEDBIN" 's/^[[:space:]]*//; s/[[:space:]]*$//' | "$TRBIN" 'A-F' 'a-f')
+valid_sha256 "$SHA256" || { echo "install.sh sha256 不是 64 位十六进制（内部空白/非法字符直接拒）：${SHA256}" >&2; exit 4; }
 echo "版本 v${VERSION} · install.sh sha256 ${SHA256}"
 
 [ -f "$SRC/action.yml" ] || { echo "找不到 $SRC/action.yml" >&2; exit 1; }
@@ -108,6 +117,10 @@ if [ "$DRY" -eq 1 ]; then
   exit 0
 fi
 
+# 真正执行远端发布前才需要gh/git（dry-run 只需本地校验工具）
+command -v gh >/dev/null 2>&1 || { echo "需要 gh（brew install gh）" >&2; exit 1; }
+command -v git >/dev/null 2>&1 || { echo "需要 git" >&2; exit 1; }
+
 # 1) 取/建仓库
 if gh repo view "${OWNER}/${REPO}" >/dev/null 2>&1; then
   echo "仓库 ${OWNER}/${REPO} 已存在，复用"
@@ -120,12 +133,12 @@ fi
 # 2) 只推那四件（用临时工作树，避免把 packnest 整棵树带过去）
 work=$("$MKTEMPBIN" -d)
 trap '"$RMBIN" -rf "$work"' EXIT
-cp "$SRC/action.yml" "$work/action.yml"
-cp "$SRC/README.md" "$work/README.md"
-mkdir -p "$work/.github/workflows" "$work/examples"
-cp "$SRC/examples/self-test.yml" "$work/.github/workflows/self-test.yml"
-cp "$SRC/examples/ci.yml" "$work/examples/ci.yml"
-cat > "$work/.gitignore" <<'EOF'
+"$CPBIN" "$SRC/action.yml" "$work/action.yml"
+"$CPBIN" "$SRC/README.md" "$work/README.md"
+"$MKDIRBIN" -p "$work/.github/workflows" "$work/examples"
+"$CPBIN" "$SRC/examples/self-test.yml" "$work/.github/workflows/self-test.yml"
+"$CPBIN" "$SRC/examples/ci.yml" "$work/examples/ci.yml"
+"$CATBIN" > "$work/.gitignore" <<'EOF'
 # examples/ci.yml 是给人抄的示例；别让 Actions 把它当工作流跑
 EOF
 

@@ -104,8 +104,8 @@ jobs:
           mkdir -p "$tmp/dist/gui"
           printf '%s  packnest-desktop_9.9.9_windows_amd64.zip\n%s  packnest-desktop_9.9.9_windows_arm64.zip\n' "$h" "$h" > "$tmp/dist/gui/checksums.txt"
           ( cd "$tmp" && sh "$GITHUB_WORKSPACE/scripts/gen-manifests.sh" >/dev/null )
-          cli_ver=$(tr -d ' \t\r\n' < scripts/latest)
-          gui_ver=$(tr -d ' \t\r\n' < scripts/latest-gui)
+          cli_ver=$(sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' < scripts/latest)
+          gui_ver=$(sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' < scripts/latest-gui)
           normalize() { sed -E "s/[0-9a-f]{64}/HASH/g; s/9\.9\.9/VERSION/g; s/$cli_ver/VERSION/g; s/$gui_ver/VERSION/g" "$1"; }
           normalize "$tmp/packaging/scoop/packnest.json" > "$tmp/gen.scoop"
           normalize packaging/scoop/packnest.json > "$tmp/repo.scoop"
@@ -166,7 +166,7 @@ jobs:
           set -eu
           [ "$CACHE_HIT" = "false" ] || { echo "冷路径不该命中缓存（cache-hit=${CACHE_HIT}）"; exit 1; }
           pk --version
-          [ "$SETUP_VERSION" = "$(tr -d ' \t\r\n' < scripts/latest)" ] || { echo "版本不符：$SETUP_VERSION"; exit 1; }
+          [ "$SETUP_VERSION" = "$(sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' < scripts/latest)" ] || { echo "版本不符：$SETUP_VERSION"; exit 1; }
           out=$(pk --version); echo "$out"
           case "$out" in "packnest v${SETUP_VERSION} ("*) ;; *) echo "版本不符：$out"; exit 1 ;; esac
           pk --version --json > version.json

@@ -10,7 +10,8 @@
 # 期望版本：PK_VERSION > scripts/latest（发版真源）。
 # 用法：sh scripts/mcp-smoke.sh（或 make 里单独跑）
 set -eu
-cd "$(dirname "$0")/.."
+_sd=${0%/*}; [ "$_sd" = "$0" ] && _sd=.
+cd "$_sd/.."
 # 固定目录工具解析复用 scripts/lib/sign.sh 的共享 sysbin（白名单见该文件）
 . scripts/lib/sign.sh
 
@@ -38,9 +39,9 @@ if [ -n "$VER" ]; then
   VER=${VER#v}
   valid_ver "$VER" || { echo "mcp-smoke: PK_VERSION 必须是纯数字三段 X.Y.Z：${PK_VERSION}" >&2; exit 2; }
 else
-  VER=$("$TRBIN" -d ' \t\r\n' < scripts/latest)
+  VER=$("$SEDBIN" 's/^[[:space:]]*//; s/[[:space:]]*$//' < scripts/latest)
   [ -n "$VER" ] || { echo "mcp-smoke: 拿不到期望版本（scripts/latest 为空）" >&2; exit 2; }
-  valid_ver "$VER" || { echo "mcp-smoke: scripts/latest 不是纯数字三段 X.Y.Z：${VER}" >&2; exit 2; }
+  valid_ver "$VER" || { echo "mcp-smoke: scripts/latest 不是纯数字三段 X.Y.Z（内部空白/非法字符直接拒）：${VER}" >&2; exit 2; }
 fi
 
 os=$("$UNAMBIN" -s | "$TRBIN" 'A-Z' 'a-z')

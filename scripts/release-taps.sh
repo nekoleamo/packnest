@@ -7,14 +7,16 @@
 # 依赖：gh、git；清单由 scripts/gen-manifests.sh 生成（make release 后跑）。
 set -eu
 # 固定目录工具解析复用 scripts/lib/sign.sh 的共享 sysbin（固定 5 目录，白名单见该文件）
-. scripts/lib/sign.sh
+_sd=${0%/*}; [ "$_sd" = "$0" ] && _sd=.
+. "$_sd/lib/sign.sh"
 
 # 只解析本脚本实际调用的文本工具（共享 sysbin：固定目录，不经 PATH）；缺任一按校验失败 exit 4（防同名命令劫持改写校验结果）。
 __bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少本脚本需要的文本工具（/usr/bin：awk/sed/grep/sort 等），拒绝继续" >&2; exit 4; }; done; }
 AWKBIN=$(sysbin awk || true); SEDBIN=$(sysbin sed || true); GREPBIN=$(sysbin grep || true); SORTBIN=$(sysbin sort || true)
 TRBIN=$(sysbin tr || true); COMMBIN=$(sysbin comm || true); WCBIN=$(sysbin wc || true); DIRNAMEBIN=$(sysbin dirname || true)
 MKTEMPBIN=$(sysbin mktemp || true); RMBIN=$(sysbin rm || true); MKDIRBIN=$(sysbin mkdir || true); CATBIN=$(sysbin cat || true)
-__bins "$AWKBIN" "$SEDBIN" "$GREPBIN" "$SORTBIN" "$TRBIN" "$COMMBIN" "$WCBIN" "$DIRNAMEBIN" "$CATBIN" "$MKTEMPBIN" "$RMBIN" "$MKDIRBIN"
+CPBIN=$(sysbin cp || true); FINDBIN=$(sysbin find || true)
+__bins "$AWKBIN" "$SEDBIN" "$GREPBIN" "$SORTBIN" "$TRBIN" "$COMMBIN" "$WCBIN" "$DIRNAMEBIN" "$CATBIN" "$MKTEMPBIN" "$RMBIN" "$MKDIRBIN" "$CPBIN" "$FINDBIN"
 
 OWNER="${PK_GH_OWNER:-}"
 DRY=0
@@ -63,11 +65,29 @@ echo "owner=${OWNER} version=${VER}"
 # 会放过"清单里混进上一次构建的 hash"（0.8.0 就这么把 tap 覆盖成了旧 hash）。
 SUMS="dist/v${VER}/checksums.txt"
 [ -f "$SUMS" ] || { echo "缺 ${SUMS}：先跑 make release && sh scripts/gen-manifests.sh" >&2; exit 1; }
-WANT=$("$AWKBIN" '{print tolower($1)}' "$SUMS" | "$SORTBIN")
+# awk/sort 失败不得被管道末端掩盖成「清单不一致」：先取输出并检查工具退出码。
+awk_sorted() { # $1=awk 程序 $2=文件
+  _as_out=$("$AWKBIN" "$1" "$2") || { echo "awk 读取 ${2} 失败（工具执行错误，不是清单内容不符）" >&2; return 4; }
+  printf '%s\n' "$_as_out" | "$SORTBIN" || { echo "sort 失败（awk_sorted）" >&2; return 4; }
+}
+# grep 取 hash 并排序：仅退出码 1（无匹配）当空集合；退出码 2（读/执行失败）显式报错
+# （不得把工具失败误报成「清单里没有 hash / 推送没生效」）。
+grep_hashes_sorted() { # $1=描述 [$2...=文件]
+  _gh_desc=$1; shift
+  _gh_rc=0
+  _gh_out=$("$GREPBIN" -hoE '[0-9a-f]{64}' "$@") || _gh_rc=$?
+  case "$_gh_rc" in
+    0) ;;
+    1) _gh_out="" ;;
+    *) echo "${_gh_desc}：grep 执行失败（退出码 ${_gh_rc}）" >&2; return 4 ;;
+  esac
+  printf '%s\n' "$_gh_out" | "$SORTBIN" || { echo "${_gh_desc}：sort 失败" >&2; return 4; }
+}
+WANT=$(awk_sorted '{print tolower($1)}' "$SUMS") || exit 4
 # ARCHIVE_FILES 是 checksums.txt 里列出的归档文件名：成员预检按这份清单逐个核对，缺失/改名直接红。
-ARCHIVE_FILES=$("$AWKBIN" '/packnest_[0-9]/ { n=$2; sub(/^\*/, "", n); print n }' "$SUMS" | "$SORTBIN")
-ARCHIVES=$("$AWKBIN" '/packnest_[0-9]/ {print tolower($1)}' "$SUMS" | "$SORTBIN")
-GOT=$("$GREPBIN" -hoE '[0-9a-f]{64}' packaging/brew/packnest.rb packaging/scoop/packnest.json | "$SORTBIN" || true)
+ARCHIVE_FILES=$(awk_sorted '/packnest_[0-9]/ { n=$2; sub(/^\*/, "", n); print n }' "$SUMS") || exit 4
+ARCHIVES=$(awk_sorted '/packnest_[0-9]/ {print tolower($1)}' "$SUMS") || exit 4
+GOT=$(grep_hashes_sorted "读取渠清单 hash 失败" packaging/brew/packnest.rb packaging/scoop/packnest.json) || exit 4
 if [ "$GOT" != "$ARCHIVES" ]; then
   echo "清单与 ${SUMS} 不一致（推上去用户必踩校验失败）：" >&2
   w=$("$MKTEMPBIN"); g=$("$MKTEMPBIN"); a=$("$MKTEMPBIN"); b=$("$MKTEMPBIN")
@@ -134,8 +154,8 @@ GUI_SUMS="dist/gui/checksums.txt"
 if [ -f "$GUI_JSON" ]; then
   [ -f "$GUI_SUMS" ] || { echo "有 GUI 清单但缺 ${GUI_SUMS}（先跑 release-gui.sh）" >&2; exit 1; }
   # scoop 清单只覆盖 windows 产物 → 判据是"子集"：清单里的每个 hash 都必须出现在 checksums.txt 里
-  want_gui=$("$AWKBIN" '{print tolower($1)}' "$GUI_SUMS" | "$SORTBIN")
-  got_gui=$("$GREPBIN" -oE '[0-9a-f]{64}' "$GUI_JSON" | "$SORTBIN" || true)
+  want_gui=$(awk_sorted '{print tolower($1)}' "$GUI_SUMS") || exit 4
+  got_gui=$(grep_hashes_sorted "读取 GUI 清单 hash 失败" "$GUI_JSON") || exit 4
   _w=$("$MKTEMPBIN"); _g=$("$MKTEMPBIN")
   printf '%s\n' "$want_gui" > "$_w"
   printf '%s\n' "$got_gui" > "$_g"
@@ -174,21 +194,27 @@ remote_hashes() { # 读远端两处清单里的 sha256（tap 的 .rb + bucket �
     git clone -q --depth 1 "https://github.com/${OWNER}/$r.git" "$tmp/$r" 2>/dev/null \
       || { "$RMBIN" -rf "$tmp"; return 1; }
   done
-  "$GREPBIN" -hoE '[0-9a-f]{64}' "$tmp/homebrew-packnest/Formula/packnest.rb" \
-    "$tmp/scoop-bucket/bucket/packnest.json" | "$SORTBIN"
+  _rh_rc=0
+  _rh=$(grep_hashes_sorted "回读远端清单 hash 失败" "$tmp/homebrew-packnest/Formula/packnest.rb" "$tmp/scoop-bucket/bucket/packnest.json") || _rh_rc=$?
   "$RMBIN" -rf "$tmp"
+  [ "$_rh_rc" = 0 ] || return "$_rh_rc"
+  printf '%s\n' "$_rh"
 }
 
 verify_pushed_gui() { # GUI 清单单独回读（不与 CLI 的 hash 集合混在一起比较）
   [ -f "$GUI_JSON" ] || return 0
-  want=$("$GREPBIN" -oE '[0-9a-f]{64}' "$GUI_JSON" | "$SORTBIN")
+  want=$(grep_hashes_sorted "读取本地 GUI 清单 hash 失败" "$GUI_JSON") || return 4
   work=$("$MKTEMPBIN" -d)
   i=0
   while [ $i -lt 4 ]; do
     "$RMBIN" -rf "$work/b"
     got=""
     if git clone -q --depth 1 "https://github.com/${OWNER}/scoop-bucket.git" "$work/b" 2>/dev/null; then
-      got=$("$GREPBIN" -oE '[0-9a-f]{64}' "$work/b/bucket/packnest-desktop.json" 2>/dev/null | "$SORTBIN" || true)
+      if [ -f "$work/b/bucket/packnest-desktop.json" ]; then
+        _vg_rc=0
+        got=$(grep_hashes_sorted "回读远端 GUI 清单 hash 失败" "$work/b/bucket/packnest-desktop.json") || _vg_rc=$?
+        if [ "$_vg_rc" = 4 ]; then "$RMBIN" -rf "$work"; return 4; fi
+      fi
     fi
     if [ "$got" = "$want" ]; then
       "$RMBIN" -rf "$work"
@@ -207,7 +233,10 @@ verify_pushed() { # 推完回读：远端 hash 必须与本地**归档**清单�
   # 注意比的是 $ARCHIVES 而不是 ${WANT}：checksums.txt 里还有 provenance/sbom，它们不进渠道清单。
   i=0
   while [ $i -lt 4 ]; do
-    if [ "$(remote_hashes 2>/dev/null | "$SORTBIN")" = "$ARCHIVES" ]; then
+    _vp_rc=0
+    _vp=$(remote_hashes) || _vp_rc=$?
+    if [ "$_vp_rc" = 4 ]; then echo "回读远端清单工具执行失败（grep/sort）" >&2; return 4; fi
+    if [ "$_vp_rc" = 0 ] && [ "$_vp" = "$ARCHIVES" ]; then
       echo "远端核对 OK：tap + bucket 的 hash 与本地清单一致"
       return 0
     fi
@@ -235,7 +264,7 @@ push_dir() { # $1=repo名 $2=本地待推目录
   else
     "$MKDIRBIN" -p "$work/repo" && ( cd "$work/repo" && git init -q )
   fi
-  cp -R "$2"/. "$work/repo"/
+  "$CPBIN" -R "$2"/. "$work/repo"/
   ( cd "$work/repo"
     git add -A
     git -c user.name="packnest release" -c user.email="release@packnest.invalid" \
@@ -254,7 +283,7 @@ push_dir() { # $1=repo名 $2=本地待推目录
 
 # 1) Homebrew tap：仓库名必须是 homebrew-<tap>，formula 放 Formula/
 tap_dir=$("$MKTEMPBIN" -d); "$MKDIRBIN" -p "$tap_dir/Formula"
-cp packaging/brew/packnest.rb "$tap_dir/Formula/packnest.rb"
+"$CPBIN" packaging/brew/packnest.rb "$tap_dir/Formula/packnest.rb"
 "$CATBIN" > "$tap_dir/README.md" <<MD
 # homebrew-packnest
 
@@ -265,9 +294,9 @@ MD
 
 # 2) Scoop bucket：仓库名任意（这里 scoop-bucket），manifest 放 bucket/
 bucket_dir=$("$MKTEMPBIN" -d); "$MKDIRBIN" -p "$bucket_dir/bucket"
-cp packaging/scoop/packnest.json "$bucket_dir/bucket/packnest.json"
+"$CPBIN" packaging/scoop/packnest.json "$bucket_dir/bucket/packnest.json"
 if [ -f packaging/scoop/packnest-desktop.json ]; then
-  cp packaging/scoop/packnest-desktop.json "$bucket_dir/bucket/packnest-desktop.json"
+  "$CPBIN" packaging/scoop/packnest-desktop.json "$bucket_dir/bucket/packnest-desktop.json"
 fi
 "$CATBIN" > "$bucket_dir/README.md" <<MD
 # scoop-bucket
@@ -282,7 +311,7 @@ ensure_repo homebrew-packnest "Homebrew tap"
 ensure_repo scoop-bucket "Scoop bucket"
 if [ "$DRY" -eq 1 ]; then
   echo "dry-run：将要推送的文件"
-  find "$tap_dir" "$bucket_dir" -type f | "$SEDBIN" 's|^|  |'
+  "$FINDBIN" "$tap_dir" "$bucket_dir" -type f | "$SEDBIN" 's|^|  |'
 else
   push_dir homebrew-packnest "$tap_dir"
   push_dir scoop-bucket "$bucket_dir"

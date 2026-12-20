@@ -64,11 +64,15 @@ runs:
         INPUT_DIR: ${{ inputs.install-dir }}
       run: |
         set -eu
+        # 写 GITHUB_OUTPUT / GITHUB_ENV / GITHUB_PATH 前拒含换行/控制字符的值（防伪造下游输出项）
+        _chk_line() { case "$2" in *[[:cntrl:]]*) echo "::error::$1 含换行/控制字符，拒绝写入"; exit 2 ;; esac; }
         repo="$(cd "$GITHUB_ACTION_PATH/../../.." && pwd)"
+        _chk_line repo "$repo"
         echo "repo=$repo" >> "$GITHUB_OUTPUT"
         ver="${INPUT_VERSION#v}"
         if [ -z "$ver" ]; then
-          ver=$(tr -d ' \t\r\n' < "$repo/scripts/latest" 2>/dev/null || true)
+          # 只 trim 首尾空白/换行；内部空白/控制字符原样交给白名单拒掉（不删字符洗白）
+          ver=$(sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' < "$repo/scripts/latest" 2>/dev/null || true)
         fi
         # 版本号进下载 URL 与缓存 key：先白名单（只允许 X.Y.Z），不让 ../ 或空格之类漏进去。
         [[ "$ver" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
@@ -76,10 +80,15 @@ runs:
         }
         root="${PK_ROOT:-$RUNNER_TEMP/pk-root}"
         bin="${INPUT_DIR:-$RUNNER_TEMP/pk-bin}"
+        archives="$root/cache/archives"
+        [ -n "$root" ] && [ -n "$bin" ] || { echo "::error::root/bin 不能为空"; exit 2; }
+        _chk_line root "$root"
+        _chk_line bin "$bin"
+        _chk_line archives "$archives"
         {
           echo "version=$ver"
           echo "root=$root"
-          echo "archives=$root/cache/archives"
+          echo "archives=$archives"
           echo "bin=$bin"
         } >> "$GITHUB_OUTPUT"
         echo "PK_ROOT=$root" >> "$GITHUB_ENV"
@@ -118,6 +127,7 @@ runs:
         REPO_DIR: ${{ steps.paths.outputs.repo }}
       run: |
         set -eu
+        case "$BIN_DIR" in *[[:cntrl:]]*|'') echo "::error::BIN_DIR 含换行/控制字符，拒绝继续"; exit 2 ;; esac
         mkdir -p "$BIN_DIR"
         sh "$REPO_DIR/scripts/install.sh" --base "$BASE_URL" --version "$INPUT_VERSION" --dir "$BIN_DIR"
         echo "$BIN_DIR" >> "$GITHUB_PATH"
@@ -125,4 +135,9 @@ runs:
         "$BIN_DIR/pk" --version
         ver=$("$BIN_DIR/pk" --version --json | sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')
         [ -n "$ver" ] || { echo "::error::pk --version --json 没有可解析的 version"; exit 3; }
+        # 校验单行且为 X.Y.Z，过滤多行/控制字符（防向 GITHUB_OUTPUT 注入额外输出项）
+        case "$ver" in
+          *$'\n'*|*$'\r'*|*[[:cntrl:]]*) echo "::error::pk --version --json 解析结果含多行/控制字符，拒绝写入"; exit 3 ;;
+        esac
+        [[ "$ver" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::pk version 必须是 X.Y.Z（实得 ${ver}）"; exit 3; }
         echo "version=${ver}" >> "$GITHUB_OUTPUT"
