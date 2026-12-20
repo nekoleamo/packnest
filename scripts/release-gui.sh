@@ -14,6 +14,7 @@
 # gitee 的 release API 不返回附件 id，同名附件**删不掉也换不了**；GUI 会频繁重发，
 # 用一个可整体删除重建的 tag 才不会把旧产物留在同一个 release 里。
 set -eu
+_sd=${0%/*}; [ "$_sd" = "$0" ] && _sd=.
 DIST="${DIST:-dist}"
 # 产物可字节复现（与 CLI 侧 make release 同一口径）：归档内文件 mtime 全钉为 SOURCE_DATE，
 # tar 走 `gzip -n`（不写名/时间戳）、zip 用 -X 且按排序后的成员清单打包。同版本重跑两次
@@ -46,7 +47,7 @@ if [ -n "$PRUNE" ]; then
   case "$PRUNE" in 0 | 0*) [ "$PRUNE" = 0 ] || { echo "--prune 不接受前导零：${PRUNE}" >&2; exit 2; } ;; esac
 fi
 # 固定目录工具解析复用 scripts/lib/sign.sh 的共享 sysbin（固定 5 目录，含 Git Bash 的 System32/OpenSSH）
-. scripts/lib/sign.sh
+. "$_sd/lib/sign.sh"
 
 # 只解析本脚本实际调用的文本工具/python（共享 sysbin：固定目录，不经 PATH）；缺任一按校验失败 exit 4。
 # 放在 gui_version 首次调用之前（set -u 下未赋值即失败；曾导致默认发布路径/--prune-only 全挂）。
@@ -60,10 +61,11 @@ LSBIN=$(sysbin ls || true); DUBIN=$(sysbin du || true); XARGSBIN=$(sysbin xargs 
 ZIPBIN=$(sysbin zip || true); TARBIN=$(sysbin tar || true); GZIPBIN=$(sysbin gzip || true)
 __bins "$SEDBIN" "$GREPBIN" "$SORTBIN" "$CUTBIN" "$HEADBIN" "$TAILBIN" "$TRBIN" "$WCBIN" "$BASENAMEBIN" "$DIRNAMEBIN" \
   "$PYBIN" "$MKTEMPBIN" "$RMBIN" "$CPBIN" "$MKDIRBIN" "$FINDBIN" "$TOUCHBIN" "$LSBIN" "$DUBIN" \
-  "$XARGSBIN" "$ZIPBIN" "$TARBIN" "$GZIPBIN"
-# 上传/查询都走固定目录 curl；测试钩子 PK_CURL_BIN 仅 PK_TEST=1 时生效（防生产环境变量被劫持），缺工具 exit 4
+  "$XARGSBIN"
+# 上传/查询都走固定目录 curl；测试钩子 PK_CURL_BIN 需同时满足 PK_TEST=1 且脚本位于仓库检出
+# （同目录存在 test-installers.sh），双因子防生产环境变量单独替换 curl，缺工具 exit 4
 CURLBIN=$(sysbin curl || true)
-if [ "${PK_TEST:-0}" = "1" ] && [ -n "${PK_CURL_BIN:-}" ]; then
+if [ "${PK_TEST:-0}" = "1" ] && [ -n "${PK_CURL_BIN:-}" ] && [ -f "$_sd/test-installers.sh" ]; then
   CURLBIN="$PK_CURL_BIN"
   echo "提示：PK_TEST=1，使用测试指定的 curl：${CURLBIN}（仅测试钩子）" >&2
 fi
@@ -212,10 +214,13 @@ prune_gui() {
 # --prune-only：只要回收旧 release（不构建、不上传、不要求产物存在）
 if [ "$PRUNE_ONLY" = "1" ]; then
   [ -n "$PRUNE" ] || PRUNE=3
-  . "$("$DIRNAMEBIN" "$0")/lib/secrets.sh"
+  . "$_sd/lib/secrets.sh"
   TOKEN_FILE="${PK_SECRETS_FILE:-$HOME/.pi/agent/local/secrets.env}"
   TOKEN="${GITEE_TOKEN:-$(secret_from_file "$TOKEN_FILE" GITEE_TOKEN GITEE_ACCESS_TOKEN)}"
-  [ -n "$TOKEN" ] || { echo "没有 GITEE_TOKEN（${TOKEN_FILE}）" >&2; exit 3; }
+  if [ -z "${GITEE_TOKEN:-}" ] && [ ! -f "$TOKEN_FILE" ]; then
+    echo "凭据文件不存在：${TOKEN_FILE}（或设 GITEE_TOKEN）" >&2; exit 3
+  fi
+  [ -n "$TOKEN" ] || { echo "凭据文件 ${TOKEN_FILE} 里没有 GITEE_TOKEN" >&2; exit 3; }
   check_token "$TOKEN"
   api="https://gitee.com/api/v5/repos/$GITEE_REPO"
   prune_gui "$PRUNE"
@@ -276,6 +281,7 @@ else
   echo "构建 GUI（pk-desktop ${VER}）"
 fi
 if [ "${build_gui}" = "1" ]; then
+  __bins "$ZIPBIN" "$TARBIN" "$GZIPBIN"
   # macOS：只发 Apple Silicon（2026-11-12 拍板：mac intel/amd64 放弃；Intel Mac 自己 make gui-app）
   app="$DIST/gui/packnest.app"
   "$RMBIN" -rf "$app"
@@ -340,7 +346,7 @@ done
 for f in "$DIST/gui/packnest-desktop_${VER}_"*; do
   [ -e "$f" ] || continue
   case "$("$BASENAMEBIN" "$f")" in
-    packnest-desktop_${VER}_darwin_arm64.app.zip|packnest-desktop_${VER}_windows_amd64.zip|packnest-desktop_${VER}_windows_arm64.zip|packnest-desktop_${VER}_linux_amd64.tar.gz|packnest-desktop_${VER}_linux_arm64.tar.gz) ;;
+    packnest-desktop_"${VER}"_darwin_arm64.app.zip|packnest-desktop_"${VER}"_windows_amd64.zip|packnest-desktop_"${VER}"_windows_arm64.zip|packnest-desktop_"${VER}"_linux_amd64.tar.gz|packnest-desktop_"${VER}"_linux_arm64.tar.gz) ;;
     *) echo "GUI 产物目录有多余同版文件：${f}（只允许五份，拒绝上传残件）" >&2; exit 2 ;;
   esac
 done
@@ -373,10 +379,10 @@ _gui_names=$(printf '%s\n' "$_gui_names_raw" | "$SORTBIN" -u) \
 # shellcheck disable=SC2086
 _csums=""
 if c=$(sysbin shasum); then
-  _csums=$( cd "$DIST/gui" && "$c" -a 256 $_gui_names ) \
+  _csums=$( cd "$DIST/gui" && printf '%s\n' "$_gui_names" | "$XARGSBIN" "$c" -a 256 ) \
     || { echo "系统 shasum 执行失败：${DIST}/gui（哈希工具返回非 0）" >&2; exit 4; }
 elif c=$(sysbin sha256sum); then
-  _csums=$( cd "$DIST/gui" && "$c" $_gui_names ) \
+  _csums=$( cd "$DIST/gui" && printf '%s\n' "$_gui_names" | "$XARGSBIN" "$c" ) \
     || { echo "系统 sha256sum 执行失败：${DIST}/gui（哈希工具返回非 0）" >&2; exit 4; }
 else echo "找不到系统 sha256 工具（/usr/bin/shasum 或 /usr/bin/sha256sum）" >&2; exit 4
 fi
@@ -420,10 +426,13 @@ fi
 if [ "$DRY" -eq 1 ]; then echo "dry-run：没有上传"; exit 0; fi
 
 # 上传还是走"本机唯一发布者"：gitee 用 token（凭据文件），GitHub 用 gh
-. "$("$DIRNAMEBIN" "$0")/lib/secrets.sh"
+. "$_sd/lib/secrets.sh"
 TOKEN_FILE="${PK_SECRETS_FILE:-$HOME/.pi/agent/local/secrets.env}"
 TOKEN="${GITEE_TOKEN:-$(secret_from_file "$TOKEN_FILE" GITEE_TOKEN GITEE_ACCESS_TOKEN)}"
-[ -n "$TOKEN" ] || { echo "没有 GITEE_TOKEN（${TOKEN_FILE}）" >&2; exit 3; }
+if [ -z "${GITEE_TOKEN:-}" ] && [ ! -f "$TOKEN_FILE" ]; then
+  echo "凭据文件不存在：${TOKEN_FILE}（或设 GITEE_TOKEN）" >&2; exit 3
+fi
+[ -n "$TOKEN" ] || { echo "凭据文件 ${TOKEN_FILE} 里没有 GITEE_TOKEN" >&2; exit 3; }
 check_token "$TOKEN"
 api="https://gitee.com/api/v5/repos/$GITEE_REPO"
 if [ "$REPUBLISH" = "1" ]; then
@@ -449,7 +458,10 @@ if [ "$REPUBLISH" = "1" ]; then
     esac
   fi
   if command -v gh >/dev/null 2>&1; then
-    gh release delete "$TAG" --repo "$GH_REPO" --yes --cleanup-tag >/dev/null 2>&1 || true
+    if gh release view "$TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
+      gh release delete "$TAG" --repo "$GH_REPO" --yes --cleanup-tag >/dev/null 2>&1 \
+        || { echo "删除旧 GitHub release ${TAG} 失败：拒绝继续 --republish（否则旧附件会残留）" >&2; exit 3; }
+    fi
   fi
 fi
 _rf=$("$MKTEMPBIN")
@@ -511,16 +523,25 @@ done
 if command -v gh >/dev/null 2>&1; then
   # GitHub API 偶尔 EOF：建 release / 上传都重试几次
   n=0
-  until gh release view "$TAG" --repo "$GH_REPO" >/dev/null 2>&1; do
-    n=$((n + 1)); [ "$n" -le 5 ] || break
-    gh release create "$TAG" --repo "$GH_REPO" --title "$TAG" \
-      --notes "packnest GUI ${VER} (requires pk CLI)" >/dev/null 2>&1 && break
+  ok=0
+  _gherr=$("$MKTEMPBIN")
+  while [ "$n" -lt 5 ]; do
+    if gh release view "$TAG" --repo "$GH_REPO" >/dev/null 2>&1; then ok=1; break; fi
+    n=$((n + 1))
+    if gh release create "$TAG" --repo "$GH_REPO" --title "$TAG" \
+      --notes "packnest GUI ${VER} (requires pk CLI)" >/dev/null 2>"$_gherr"; then ok=1; break; fi
     sleep 8
   done
+  if [ "$ok" != 1 ]; then
+    echo "GitHub 建/查 release ${TAG} 失败（重试 ${n} 次，鉴权/网络？）：$("$SEDBIN" -n '1,5p' "$_gherr" 2>/dev/null || true)" >&2
+    "$RMBIN" -f "$_gherr"
+    exit 3
+  fi
+  "$RMBIN" -f "$_gherr"
   # 只传**真实存在**的产物：直接写通配符时，某个平台还没构建（例如只在本机打了 mac）
   # 会让整条 gh 命令每次都失败，最后却照样打印"已上传"（0.10.3 就这样丢过 GitHub 附件）。
   set --
-  for f in "$DIST/gui/packnest-desktop_${VER}"*.zip "$DIST/gui/packnest-desktop_${VER}"*.tar.gz \
+  for f in "$DIST/gui/packnest-desktop_${VER}"_*.zip "$DIST/gui/packnest-desktop_${VER}"_*.tar.gz \
            "$DIST/gui/checksums.txt" "$DIST/gui/checksums.txt.sig"; do
     if [ -f "$f" ]; then set -- "$@" "$f"; fi
   done

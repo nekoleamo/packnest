@@ -51,6 +51,8 @@ on:
       - 'docs/en/troubleshooting.md'
       - 'cmd/pk-desktop/main.go'
       - '.github/workflows/ci.yml'
+      - '.github/actions/setup-pk/action.yml'
+      - '.github/workflows/gui-build.yml'
       - '.github/workflows/smoke.yml'
       - '.github/workflows/script-test.yml'
   pull_request:
@@ -89,6 +91,8 @@ on:
       - 'docs/en/troubleshooting.md'
       - 'cmd/pk-desktop/main.go'
       - '.github/workflows/ci.yml'
+      - '.github/actions/setup-pk/action.yml'
+      - '.github/workflows/gui-build.yml'
       - '.github/workflows/smoke.yml'
       - '.github/workflows/script-test.yml'
   workflow_dispatch:

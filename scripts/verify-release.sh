@@ -141,30 +141,31 @@ sha256_of() { # 输出 64 位 sha256；工具缺失/执行失败/空输出都返
 # 只放行已知非归档条目（provenance.json / sbom.cdx.json / checksums.txt(.sig) / latest）。
 # 返回 0=齐全/非归档放行，否则把原因打在 stdout 供调用方报错。
 check_members() { # $1=文件名 $2=本地路径
-  case "$1" in
+  _cm_name=$1; _cm_path=$2
+  case "$_cm_name" in
     packnest_[0-9]*_*.tar.gz)
-      b=$(sysbin tar) && list=$("$b" -tzf "$2" 2>/dev/null) || { echo "tar 不可用或读不了"; return 1; }
-      want="packnest pk-mcp" ;;
+      b=$(sysbin tar) && list=$("$b" -tzf "$_cm_path" 2>/dev/null) || { echo "tar 不可用或读不了"; return 1; }
+      set -- packnest pk-mcp ;;
     packnest_[0-9]*_*.zip)
-      b=$(sysbin unzip) && list=$("$b" -Z1 "$2" 2>/dev/null) || { echo "unzip 不可用或读不了"; return 1; }
-      want="packnest.exe pk-mcp.exe" ;;
+      b=$(sysbin unzip) && list=$("$b" -Z1 "$_cm_path" 2>/dev/null) || { echo "unzip 不可用或读不了"; return 1; }
+      set -- packnest.exe pk-mcp.exe ;;
     packnest-desktop_*.app.zip)
-      b=$(sysbin unzip) && list=$("$b" -Z1 "$2" 2>/dev/null) || { echo "unzip 不可用或读不了"; return 1; }
+      b=$(sysbin unzip) && list=$("$b" -Z1 "$_cm_path" 2>/dev/null) || { echo "unzip 不可用或读不了"; return 1; }
       for f in packnest.app/Contents/Info.plist packnest.app/Contents/MacOS/pk-desktop; do
         members_have "$f" "$list" || { echo "缺成员 $f"; return 1; }
       done
       return 0 ;;
     packnest-desktop_*.tar.gz)
-      b=$(sysbin tar) && list=$("$b" -tzf "$2" 2>/dev/null) || { echo "tar 不可用或读不了"; return 1; }
-      want="pk-desktop" ;;
+      b=$(sysbin tar) && list=$("$b" -tzf "$_cm_path" 2>/dev/null) || { echo "tar 不可用或读不了"; return 1; }
+      set -- pk-desktop ;;
     packnest-desktop_*.zip)
-      b=$(sysbin unzip) && list=$("$b" -Z1 "$2" 2>/dev/null) || { echo "unzip 不可用或读不了"; return 1; }
-      want="pk-desktop.exe" ;;
+      b=$(sysbin unzip) && list=$("$b" -Z1 "$_cm_path" 2>/dev/null) || { echo "unzip 不可用或读不了"; return 1; }
+      set -- pk-desktop.exe ;;
     *.tar.gz|*.tgz|*.zip) echo "未知归档名，拒绝跳过成员核对"; return 1 ;;
     provenance.json|sbom.cdx.json|checksums.txt|checksums.txt.sig|latest) return 0 ;;
     *) echo "未知产物名，拒绝跳过成员核对"; return 1 ;;
   esac
-  for f in $want; do
+  for f in "$@"; do
     members_have "$f" "$list" || { echo "缺成员 $f"; return 1; }
   done
 }
@@ -179,7 +180,9 @@ fi
 
 # 发布签名：fail-closed —— 缺 .sig、或前提（ssh-keygen / 内置公钥）不满足，一律算核对不通过。
 # （旧版的“跳过 / 兼容期正常”已经删掉：发布核对的意义就是发现缺签与降级。）
-if "$CURLBIN" -fsSL --max-time 60 -o "$tmp/checksums.txt.sig" "$BASE/checksums.txt.sig" 2>/dev/null; then
+_sig_code=0; _sig_rc=0
+_sig_code=$("$CURLBIN" -fsSL --max-time 60 -o "$tmp/checksums.txt.sig" -w '%{http_code}' "$BASE/checksums.txt.sig" 2>/dev/null) || _sig_rc=$?
+if [ "$_sig_rc" = 0 ]; then
   if ! SSHKEY=$(sysbin ssh-keygen); then
     echo "  签名：无法校验（固定系统位置找不到 ssh-keygen，装 OpenSSH 客户端后重跑）" >&2
     fail=1
@@ -197,7 +200,10 @@ if "$CURLBIN" -fsSL --max-time 60 -o "$tmp/checksums.txt.sig" "$BASE/checksums.t
     fail=1
   fi
 else
-  echo "  签名：缺失（${BASE}/checksums.txt.sig 拉不到：每个 release 都必须带 .sig）" >&2
+  case "$_sig_code" in
+    404|410) echo "  签名：缺失（${BASE}/checksums.txt.sig 拉不到：HTTP ${_sig_code}，每个 release 都必须带 .sig）" >&2 ;;
+    *) echo "  签名：拉取失败（${BASE}/checksums.txt.sig 网络/HTTP 错误：curl rc=${_sig_rc}，HTTP ${_sig_code:-000}）" >&2 ;;
+  esac
   fail=1
 fi
 # 验签失败/缺 .sig 直接失败退出：不再继续下载产物（fail-closed，别拿「已下载但没验签」的现场误导人）

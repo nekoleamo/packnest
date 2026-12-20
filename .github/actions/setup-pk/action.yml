@@ -74,9 +74,11 @@ runs:
           # 只 trim 首尾空白/换行；内部空白/控制字符原样交给白名单拒掉（不删字符洗白）
           ver=$(sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' < "$repo/scripts/latest" 2>/dev/null || true)
         fi
+        [ -n "$ver" ] || { echo "::error::version 为空：未传 INPUT_VERSION 且 scripts/latest 缺失或为空"; exit 2; }
+        case "$ver" in *[[:cntrl:]]*) echo "::error::version 含换行/控制字符，拒绝"; exit 2 ;; esac
         # 版本号进下载 URL 与缓存 key：先白名单（只允许 X.Y.Z），不让 ../ 或空格之类漏进去。
         [[ "$ver" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
-          echo "::error::version 必须是 X.Y.Z（只允许数字和点，实得 ${ver}）"; exit 2
+          echo "::error::version 必须是 X.Y.Z（只允许数字和点）"; exit 2
         }
         root="${PK_ROOT:-$RUNNER_TEMP/pk-root}"
         bin="${INPUT_DIR:-$RUNNER_TEMP/pk-bin}"

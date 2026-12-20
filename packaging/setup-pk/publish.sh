@@ -91,8 +91,14 @@ if [ -z "$SHA256" ]; then
   url="https://gitee.com/${GITEE_REPO}/raw/v${VERSION}/scripts/install.sh"
   echo "取 ${url} 的 sha256 …"
   tmp=$("$MKTEMPBIN")
-  if ! "$CURLBIN" -fsSL --max-time 60 -o "$tmp" "$url"; then
-    echo "下载失败：tag v${VERSION} 上可能没有 scripts/install.sh" >&2
+  _dl_code=0; _dl_rc=0
+  _dl_code=$("$CURLBIN" -fsSL --max-time 60 -o "$tmp" -w '%{http_code}' "$url" 2>/dev/null) || _dl_rc=$?
+  if [ "$_dl_rc" != 0 ]; then
+    if [ "$_dl_code" = "404" ] || [ "$_dl_code" = "410" ]; then
+      echo "tag v${VERSION} 上缺 scripts/install.sh（HTTP ${_dl_code}）" >&2
+    else
+      echo "下载 scripts/install.sh 失败（网络/HTTP ${_dl_code:-000}，curl rc=${_dl_rc}），可显式传 --sha256" >&2
+    fi
     "$RMBIN" -f "$tmp"
     exit 3
   fi
@@ -174,5 +180,5 @@ echo "    with:"
 echo "      version: ${VERSION}"
 echo "      installer-sha256: ${SHA256}"
 echo ""
-echo "验收（DoD）：${OWNER}/${REPO} 的 self-test 工作流三个 job（version-gate-negative、cold、warm）跑绿"
+echo "验收（DoD）：${OWNER}/${REPO} 的 self-test 工作流五个 job（version-gate-negative、cold、warm、sha256-gate-negative、install-dir-space）跑绿"
 gh run list --repo "${OWNER}/${REPO}" --limit 3 2>/dev/null || true

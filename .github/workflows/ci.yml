@@ -106,6 +106,16 @@ jobs:
           ( cd "$tmp" && sh "$GITHUB_WORKSPACE/scripts/gen-manifests.sh" >/dev/null )
           cli_ver=$(sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' < scripts/latest)
           gui_ver=$(sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' < scripts/latest-gui)
+          # latest 指针可能被污染：先过 X.Y.Z 白名单再插进 sed 脚本（防命令注入）
+          valid_ver() {
+            case "$1" in ''|*[!0-9.]*|.*|*.|*..*) return 1 ;; esac
+            case "$1" in *.*.*) ;; *) return 1 ;; esac
+            v=${1#*.}; v=${v#*.}
+            case "$v" in ''|*.*) return 1 ;; esac
+            return 0
+          }
+          valid_ver "$cli_ver" || { echo "scripts/latest 不是合法版本号：${cli_ver}"; exit 1; }
+          valid_ver "$gui_ver" || { echo "scripts/latest-gui 不是合法版本号：${gui_ver}"; exit 1; }
           normalize() { sed -E "s/[0-9a-f]{64}/HASH/g; s/9\.9\.9/VERSION/g; s/$cli_ver/VERSION/g; s/$gui_ver/VERSION/g" "$1"; }
           normalize "$tmp/packaging/scoop/packnest.json" > "$tmp/gen.scoop"
           normalize packaging/scoop/packnest.json > "$tmp/repo.scoop"

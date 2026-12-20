@@ -103,6 +103,12 @@ fi
 echo "预检 OK：清单覆盖 checksums.txt 里的全部归档（$(printf '%s\n' "$ARCHIVES" | "$WCBIN" -l | "$TRBIN" -d ' ') 个），且没有多余 hash"
 
 # 纯 shell 逐行精确匹配（不经 PATH grep，防同名命令劫持伪造成员检查结果）。
+require_members() { # $1=归档文件 $2=成员清单 $3...=必需成员
+  _rm_a=$1; _rm_list=$2; shift 2
+  for _rm_f in "$@"; do
+    members_have "$_rm_f" "$_rm_list" || { echo "归档 ${_rm_a} 缺成员 ${_rm_f}（打包漏件，拒绝推清单）" >&2; return 1; }
+  done
+}
 members_have() { # $1=期望成员 $2=成员清单
   printf '%s\n' "$2" | {
     while IFS= read -r _m; do
@@ -133,16 +139,13 @@ while IFS= read -r af; do
     *.zip)
       b=$(sysbin unzip) || { echo "固定系统位置找不到 unzip（/usr/bin/unzip 等），无法核归档成员" >&2; exit 1; }
       members=$("$b" -Z1 "$a") || { echo "读不了归档成员：$a" >&2; exit 1; }
-      want="packnest.exe pk-mcp.exe" ;;
+      require_members "$a" "$members" "packnest.exe" "pk-mcp.exe" || exit 1 ;;
     *.tar.gz)
       b=$(sysbin tar) || { echo "固定系统位置找不到 tar（/usr/bin/tar 等），无法核归档成员" >&2; exit 1; }
       members=$("$b" -tzf "$a") || { echo "读不了归档成员：$a" >&2; exit 1; }
-      want="packnest pk-mcp" ;;
+      require_members "$a" "$members" "packnest" "pk-mcp" || exit 1 ;;
     *) echo "checksums.txt 里有未知归档名：${af}（不跳过成员核对）" >&2; exit 1 ;;
   esac
-  for f in $want; do
-    members_have "$f" "$members" || { echo "归档 $a 缺成员 ${f}（打包漏件，拒绝推清单）" >&2; exit 1; }
-  done
 done <<AF_EOF
 $ARCHIVE_FILES
 AF_EOF
@@ -177,8 +180,8 @@ fi
 # 曾经因为 mac 与 ubuntu 各发一次而出现两套 sha256（见 docs/publishing.md「唯一发布者」）。
 # 经 make publish-manifests 调用时 verify-release 已经跑过，用 PK_SKIP_LIVE_CHECK=1 跳过重复下载。
 if [ "${PK_SKIP_LIVE_CHECK:-}" != "1" ] && [ "$DRY" -eq 0 ]; then
-  sh scripts/verify-release.sh >/dev/null || {
-    echo "线上产物与本地清单不一致（先 make verify-release 看明细）；拒绝推清单" >&2
+  sh scripts/verify-release.sh || {
+    echo "线上核对 verify-release 失败（详见上方输出：可能是签名/网络/版本指针/哈希不一致）；拒绝推清单" >&2
     exit 1
   }
   echo "线上核对 OK：已发布产物的 sha256 与本地清单一致"
@@ -192,7 +195,7 @@ remote_hashes() { # 读远端两处清单里的 sha256（tap 的 .rb + bucket �
   tmp=$("$MKTEMPBIN" -d)
   for r in homebrew-packnest scoop-bucket; do
     git clone -q --depth 1 "https://github.com/${OWNER}/$r.git" "$tmp/$r" 2>/dev/null \
-      || { "$RMBIN" -rf "$tmp"; return 1; }
+      || { "$RMBIN" -rf "$tmp"; return 2; }
   done
   _rh_rc=0
   _rh=$(grep_hashes_sorted "回读远端清单 hash 失败" "$tmp/homebrew-packnest/Formula/packnest.rb" "$tmp/scoop-bucket/bucket/packnest.json") || _rh_rc=$?
@@ -205,62 +208,96 @@ verify_pushed_gui() { # GUI 清单单独回读（不与 CLI 的 hash 集合混�
   [ -f "$GUI_JSON" ] || return 0
   want=$(grep_hashes_sorted "读取本地 GUI 清单 hash 失败" "$GUI_JSON") || return 4
   work=$("$MKTEMPBIN" -d)
-  i=0
-  while [ $i -lt 4 ]; do
+  i=0; cloned=0
+  while [ "$i" -lt 4 ]; do
     "$RMBIN" -rf "$work/b"
     got=""
-    if git clone -q --depth 1 "https://github.com/${OWNER}/scoop-bucket.git" "$work/b" 2>/dev/null; then
+    _vg_clone=0
+    git clone -q --depth 1 "https://github.com/${OWNER}/scoop-bucket.git" "$work/b" 2>/dev/null || _vg_clone=2
+    if [ "$_vg_clone" = 0 ]; then
+      cloned=1
       if [ -f "$work/b/bucket/packnest-desktop.json" ]; then
         _vg_rc=0
         got=$(grep_hashes_sorted "回读远端 GUI 清单 hash 失败" "$work/b/bucket/packnest-desktop.json") || _vg_rc=$?
         if [ "$_vg_rc" = 4 ]; then "$RMBIN" -rf "$work"; return 4; fi
       fi
-    fi
-    if [ "$got" = "$want" ]; then
-      "$RMBIN" -rf "$work"
-      echo "远端核对 OK：bucket 里的 packnest-desktop.json 与本地一致"
-      return 0
+      if [ "$got" = "$want" ]; then
+        "$RMBIN" -rf "$work"
+        echo "远端核对 OK：bucket 里的 packnest-desktop.json 与本地一致"
+        return 0
+      fi
     fi
     i=$((i + 1))
     sleep 5
   done
   "$RMBIN" -rf "$work"
+  if [ "$cloned" = 0 ]; then
+    echo "⚠ 无法 clone 远端仓库 scoop-bucket（网络/权限），未能核对 GUI 清单" >&2
+    return 2
+  fi
   echo "⚠ 远端 GUI 清单与本地不一致（推送没生效，或推的是旧清单）" >&2
   return 1
 }
 
 verify_pushed() { # 推完回读：远端 hash 必须与本地**归档**清单逐条一致（防"推了旧文件"）
   # 注意比的是 $ARCHIVES 而不是 ${WANT}：checksums.txt 里还有 provenance/sbom，它们不进渠道清单。
-  i=0
-  while [ $i -lt 4 ]; do
+  i=0; cloned=0
+  while [ "$i" -lt 4 ]; do
     _vp_rc=0
     _vp=$(remote_hashes) || _vp_rc=$?
     if [ "$_vp_rc" = 4 ]; then echo "回读远端清单工具执行失败（grep/sort）" >&2; return 4; fi
+    if [ "$_vp_rc" = 2 ]; then
+      i=$((i + 1)); sleep 5; continue
+    fi
+    cloned=1
     if [ "$_vp_rc" = 0 ] && [ "$_vp" = "$ARCHIVES" ]; then
       echo "远端核对 OK：tap + bucket 的 hash 与本地清单一致"
       return 0
     fi
     i=$((i + 1)); sleep 5
   done
+  if [ "$cloned" = 0 ]; then
+    echo "⚠ 无法 clone 远端仓库（网络/权限），未能核对清单" >&2
+    return 2
+  fi
   echo "⚠ 远端清单与本地不一致（推送没生效，或推的是旧清单）" >&2
   printf '%s\n' "$ARCHIVES" | "$SEDBIN" 's|^|  本地 |' >&2
   return 1
 }
 
-ensure_repo() { # $1=repo名
-  if gh repo view "${OWNER}/$1" >/dev/null 2>&1; then
-    echo "仓库 ${OWNER}/$1 已存在"
+repo_view_state() { # $1=repo名：0=存在 1=404 3=查询失败（鉴权/网络）
+  _rv_err=$("$MKTEMPBIN")
+  if gh repo view "${OWNER}/$1" >/dev/null 2>"$_rv_err"; then
+    "$RMBIN" -f "$_rv_err"; return 0
+  elif "$GREPBIN" -qiE 'not found|404|could not resolve' "$_rv_err"; then
+    "$RMBIN" -f "$_rv_err"; return 1
   else
-    echo "创建 ${OWNER}/$1"
-    [ "$DRY" -eq 1 ] || gh repo create "${OWNER}/$1" --public \
-      --description "packnest 的 $2" >/dev/null
+    echo "查询仓库 ${OWNER}/$1 失败（鉴权/网络）：$("$CATBIN" "$_rv_err" 2>/dev/null)" >&2
+    "$RMBIN" -f "$_rv_err"; return 3
   fi
+}
+
+ensure_repo() { # $1=repo名
+  _er_rc=0
+  repo_view_state "$1" || _er_rc=$?
+  case "$_er_rc" in
+    0) echo "仓库 ${OWNER}/$1 已存在" ;;
+    3) exit 3 ;;
+    1)
+      echo "创建 ${OWNER}/$1"
+      [ "$DRY" -eq 1 ] || gh repo create "${OWNER}/$1" --public \
+        --description "packnest 的 $2" >/dev/null ;;
+  esac
 }
 
 push_dir() { # $1=repo名 $2=本地待推目录
   work=$("$MKTEMPBIN" -d)
-  if gh repo view "${OWNER}/$1" >/dev/null 2>&1; then
-    git clone -q "https://github.com/${OWNER}/$1.git" "$work/repo"
+  _pd_rc=0
+  repo_view_state "$1" || _pd_rc=$?
+  if [ "$_pd_rc" = 3 ]; then "$RMBIN" -rf "$work"; exit 3; fi
+  if [ "$_pd_rc" = 0 ]; then
+    git clone -q "https://github.com/${OWNER}/$1.git" "$work/repo" \
+      || { echo "无法 clone 远端仓库 ${OWNER}/$1（网络/权限）" >&2; "$RMBIN" -rf "$work"; return 1; }
   else
     "$MKDIRBIN" -p "$work/repo" && ( cd "$work/repo" && git init -q )
   fi

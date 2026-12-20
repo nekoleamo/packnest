@@ -28,6 +28,7 @@ NS="pk-release"
 say() { printf '%s\n' "$*"; }
 ok() { PASS=$((PASS + 1)); say "  ✔ $*"; }
 bad() { FAIL=$((FAIL + 1)); say "  ✘ $*"; }
+contains() { case "$1" in *"$2"*) return 0 ;; *) return 1 ;; esac; }
 
 PASS=0
 FAIL=0
@@ -37,7 +38,12 @@ FAIL=0
 # 只认 python3（>=3.8；不认 python2/裸 python 回退）：缺失或过旧都直接报错 exit 1
 SYS_DIRS="/usr/bin /bin /sbin /usr/sbin /c/Windows/System32/OpenSSH"
 find_sysbin() { # $1=工具名；输出绝对路径，找不到返回 1（Windows 固定目录里的 .exe 也认）
-  for d in $SYS_DIRS; do
+  _rest=$SYS_DIRS
+  while [ -n "$_rest" ]; do
+    case "$_rest" in
+      *" "*) d=${_rest%% *}; _rest=${_rest#* } ;;
+      *) d=$_rest; _rest="" ;;
+    esac
     [ -x "$d/$1" ] && { printf '%s\n' "$d/$1"; return 0; }
     [ -x "$d/$1.exe" ] && { printf '%s\n' "$d/$1.exe"; return 0; }
   done
@@ -233,9 +239,13 @@ done
 make_checksums() {
   # 一份清单覆盖 CLI 归档与 GUI 产物（真实发布里两者分属不同 tag，测试里合并更省事）
   ( cd "$VDIR" &&
-    files=$(ls packnest_*.tar.gz packnest_*.zip packnest-desktop_*.app.zip packnest-desktop_*.zip 2>/dev/null || true)
-    if [ -n "$files" ]; then
-      shasum -a 256 $files 2>/dev/null || sha256sum $files
+    set --
+    for f in packnest_*.tar.gz packnest_*.zip packnest-desktop_*.zip; do
+      [ -f "$f" ] || continue
+      set -- "$@" "$f"
+    done
+    if [ "$#" -gt 0 ]; then
+      shasum -a 256 "$@" 2>/dev/null || sha256sum "$@"
     fi ) | if [ "${STAR_SUMS:-0}" = "1" ]; then awk '{print $1"  *"$2}'; else cat; fi | sort -k2 > "$VDIR/checksums.txt"
   # -Y sign 把签名写到 checksums.txt.sig（就地覆盖）
   rm -f "$VDIR/checksums.txt.sig"
@@ -280,7 +290,7 @@ PORT=$("$PY" -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s
 SERVER_PID=$!
 BASE="http://127.0.0.1:$PORT"
 i=0
-while [ $i -lt 50 ]; do
+while [ "$i" -lt 50 ]; do
   curl -fsS --max-time 2 "$BASE/latest" >/dev/null 2>&1 && break
   i=$((i + 1))
   sleep 0.1
@@ -499,6 +509,16 @@ PY
   unset PK_SKIP_VERIFY
   expect_exit "install.sh PK_SKIP_VERIFY 非法值拒绝" 2 "$c"
   expect_in "install.sh PK_SKIP_VERIFY 非法值：明确报接受值" "$WORK/sh.skipbad.log" "只接受"
+  # 空白口径：sh 侧不裁剪（docs/troubleshooting.md 与 docs/gui.md 同口径）
+  _wsn=0
+  for ws in ' ' ' 1 ' 'maybe '; do
+    _wsn=$((_wsn + 1))
+    export PK_SKIP_VERIFY="$ws"
+    c=$(run_sh "skipws$_wsn")
+    unset PK_SKIP_VERIFY
+    expect_exit "install.sh PK_SKIP_VERIFY 含空白（样本${_wsn}）拒绝" 2 "$c"
+    expect_in "install.sh PK_SKIP_VERIFY 含空白（样本${_wsn}）：明确报接受值" "$WORK/sh.skipws$_wsn.log" "只接受"
+  done
 
   restore
   c=$(run_sh vprefix --version "v$VERSION")
@@ -643,6 +663,15 @@ if [ "$WANT_SH" = "1" ]; then
   unset PK_SKIP_VERIFY
   expect_exit "GUI PK_SKIP_VERIFY 非法值拒绝" 2 "$c"
   expect_in "GUI PK_SKIP_VERIFY 非法值：明确报接受值" "$WORK/gui.skipbad.log" "只接受"
+  _wsn=0
+  for ws in ' ' ' 1 ' 'maybe '; do
+    _wsn=$((_wsn + 1))
+    export PK_SKIP_VERIFY="$ws"
+    c=$(run_gui "skipws$_wsn")
+    unset PK_SKIP_VERIFY
+    expect_exit "GUI PK_SKIP_VERIFY 含空白（样本${_wsn}）拒绝" 2 "$c"
+    expect_in "GUI PK_SKIP_VERIFY 含空白（样本${_wsn}）：明确报接受值" "$WORK/gui.skipws$_wsn.log" "只接受"
+  done
 
   # --dir 守卫（负向表驱动）：空/根/当前目录/含 '..' 段的写法一律 exit 2，且**不得执行 rm -rf**。
   # 每个 bad_dir 都从各自临时 cwd 跑，在 cwd 与父目录的 packnest.app 放 canary，跑完必须还在。
@@ -795,7 +824,7 @@ for entry in \
   "release-gitee.sh|固定系统位置缺少本脚本需要的工具（/usr/bin：curl）" \
   "release-gui.sh|固定系统位置缺少本脚本需要的工具（/usr/bin：curl）" \
   "verify-release.sh|固定系统位置缺少本脚本需要的工具（/usr/bin：curl）" \
-  "sign-release.sh|固定系统位置缺少本脚本需要的工具（/usr/bin：cat/tr/sed）" \
+  "sign-release.sh|固定系统位置缺少本脚本需要的工具（/usr/bin：cat/sed）" \
   "lib/secrets.sh|固定系统位置缺少凭据解析需要的工具（/usr/bin：" \
   "lib/sign.sh|固定系统位置缺少本脚本需要的工具（/usr/bin：mktemp/rm/cat）"; do
   s=${entry%%|*}; want=${entry#*|}
@@ -823,7 +852,7 @@ chmod +x "$WORK/shabin/shasum-fail" "$WORK/shabin/shasum-empty"
 : > "$WORK/sha-target"
 check_sha_fn() { # $1=标签（已抽到 $WORK/sha_fn.sh）
   sf=$1
-  if [ ! -s "$WORK/sha_fn.sh" ] || ! grep -q '^sha256_of()' "$WORK/sha_fn.sh"; then
+  if [ ! -s "$WORK/sha_fn.sh" ] || ! grep -qE '^sha256_of\(\)' "$WORK/sha_fn.sh"; then
     bad "${sf} sha256_of 抽取失败或为空（函数未定义）"
     return
   fi
@@ -1089,6 +1118,7 @@ import re, sys
 text = open(sys.argv[1], encoding="utf-8").read()
 required = {
     ".github/workflows/ci.yml", ".github/workflows/smoke.yml", ".github/workflows/script-test.yml",
+    ".github/actions/setup-pk/action.yml", ".github/workflows/gui-build.yml",
     "cmd/pk/**", "cmd/pk-mcp/**",
     "cmd/pk-desktop/go.mod", "cmd/pk-desktop/go.sum", "cmd/pk-desktop/main.go",
     "cmd/pk-desktop/internal/autostart/**", "cmd/pk-desktop/internal/pkcli/**",
@@ -1176,6 +1206,9 @@ for bad in ("1.2", "1.2.3-rc1", "1.2.3;x", ""):
 r = subprocess.run(["bash", gate], env=dict(env, INPUT_VERSION="1.2.3", INPUT_DIR="bad\ndir"), capture_output=True, text=True)
 if r.returncode != 2 or "控制字符" not in (r.stderr + r.stdout):
     sys.exit(f"install-dir 含换行应 exit 2 且报控制字符：rc={r.returncode} out={r.stderr}{r.stdout}")
+r = subprocess.run(["bash", gate], env=dict(env, INPUT_VERSION="1.2.3", INPUT_CACHE_DIR="bad\ncache"), capture_output=True, text=True)
+if r.returncode != 2 or "控制字符" not in (r.stderr + r.stdout):
+    sys.exit(f"INPUT_CACHE_DIR 含换行应 exit 2 且报控制字符：rc={r.returncode} out={r.stderr}{r.stdout}")
 pathlib.Path(gho).write_text("", encoding="utf-8")
 r = subprocess.run(["bash", gate], env=dict(env, INPUT_VERSION="v1.2.3"), capture_output=True, text=True)
 if r.returncode != 0:
@@ -1229,17 +1262,85 @@ if pathlib.Path(gpath).read_text(encoding="utf-8").splitlines() != [bindir]:
     sys.exit("GITHUB_PATH 未单行写入含空格 BIN")
 if pathlib.Path(gout).read_text(encoding="utf-8").splitlines() != ["version=1.2.3"]:
     sys.exit(f"GITHUB_OUTPUT version 不对：{pathlib.Path(gout).read_text(encoding='utf-8')!r}")
+# skip-verify=false 时不得透传 --skip-verify
+pathlib.Path(rt, "args.log").write_text("", encoding="utf-8")
+r = subprocess.run(["bash", ist], env=dict(env_in, INPUT_SKIP_VERIFY="false"), capture_output=True, text=True)
+args = pathlib.Path(os.path.join(rt, "args.log")).read_text(encoding="utf-8").splitlines()
+if r.returncode != 0 or args != ["--version", "1.2.3", "--dir", bindir]:
+    sys.exit(f"INPUT_SKIP_VERIFY=false 不应带 --skip-verify：rc={r.returncode} args={args} out={r.stderr}{r.stdout}")
 write_pk("printf 'packnest v1.2.3 (go)\\nversion=evil\\n'\n")
 pathlib.Path(gout).write_text("", encoding="utf-8")
 r = subprocess.run(["bash", ist], env=env_in, capture_output=True, text=True)
 if r.returncode == 0 or "version=evil" in pathlib.Path(gout).read_text(encoding="utf-8") or "多行" not in (r.stderr + r.stdout):
     sys.exit(f"pk --version 多行输出应拒绝且不得注入 GITHUB_OUTPUT：rc={r.returncode} out={r.stderr}{r.stdout} gout={pathlib.Path(gout).read_text(encoding='utf-8')!r}")
+# 空输出/裸 vX.Y.Z/不可识别版本行分支
+write_pk("echo v1.2.3\n")
+pathlib.Path(gout).write_text("", encoding="utf-8")
+r = subprocess.run(["bash", ist], env=env_in, capture_output=True, text=True)
+if r.returncode != 0 or "version=1.2.3" not in pathlib.Path(gout).read_text(encoding="utf-8"):
+    sys.exit(f"pk --version 裸 v1.2.3 分支失败：rc={r.returncode} gout={pathlib.Path(gout).read_text(encoding='utf-8')!r}")
+write_pk("echo not-a-version\n")
+pathlib.Path(gout).write_text("", encoding="utf-8")
+r = subprocess.run(["bash", ist], env=env_in, capture_output=True, text=True)
+if r.returncode != 3 or "X.Y.Z" not in (r.stderr + r.stdout) or pathlib.Path(gout).read_text(encoding="utf-8") != "":
+    sys.exit(f"pk --version 不可识别应 exit 3 且不写输出：rc={r.returncode} out={r.stderr}{r.stdout}")
+write_pk(":\n")
+pathlib.Path(gout).write_text("", encoding="utf-8")
+r = subprocess.run(["bash", ist], env=env_in, capture_output=True, text=True)
+if r.returncode != 3 or "没有输出" not in (r.stderr + r.stdout):
+    sys.exit(f"pk --version 空输出应单独报没有输出：rc={r.returncode} out={r.stderr}{r.stdout}")
+# 按 pk.toml 装工具链步骤：pk.lock -> --frozen / 仅 pk.toml -> 无参数 / 都无 -> 跳过提示
+tchain = os.path.join(work, "action_toolchain_step.sh")
+pathlib.Path(tchain).write_text(block_after("- name: 按 pk.toml 装工具链"), encoding="utf-8")
+fb2 = os.path.join(work, "act-fakebin2"); os.makedirs(fb2, exist_ok=True)
+pklog = os.path.join(work, "tchain_args.log")
+with open(os.path.join(fb2, "pk"), "w", encoding="utf-8") as f:
+    f.write("#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$PKLOG\"\n")
+os.chmod(os.path.join(fb2, "pk"), 0o755)
+tc = os.path.join(work, "toolchain-cwd"); os.makedirs(tc, exist_ok=True)
+env_tc = dict(env, PATH=fb2 + os.pathsep + env.get("PATH", ""), PKLOG=pklog)
+pathlib.Path(tc, "pk.lock").write_text("", encoding="utf-8")
+pathlib.Path(tc, "pk.toml").write_text("", encoding="utf-8")
+r = subprocess.run(["bash", tchain], env=env_tc, cwd=tc, capture_output=True, text=True)
+if r.returncode != 0 or pathlib.Path(pklog).read_text(encoding="utf-8").splitlines() != ["install --frozen"]:
+    sys.exit(f"pk.lock 应走 pk install --frozen：rc={r.returncode} out={r.stderr}{r.stdout}")
+os.remove(os.path.join(tc, "pk.lock")); pathlib.Path(pklog).write_text("", encoding="utf-8")
+r = subprocess.run(["bash", tchain], env=env_tc, cwd=tc, capture_output=True, text=True)
+if r.returncode != 0 or pathlib.Path(pklog).read_text(encoding="utf-8").splitlines() != ["install"]:
+    sys.exit(f"仅 pk.toml 应走 pk install：rc={r.returncode} out={r.stderr}{r.stdout}")
+os.remove(os.path.join(tc, "pk.toml")); pathlib.Path(pklog).write_text("", encoding="utf-8")
+r = subprocess.run(["bash", tchain], env=env_tc, cwd=tc, capture_output=True, text=True)
+if r.returncode != 0 or "跳过" not in (r.stderr + r.stdout) or pathlib.Path(pklog).read_text(encoding="utf-8") != "":
+    sys.exit(f"无 pk.toml/pk.lock 应跳过：rc={r.returncode} out={r.stderr}{r.stdout}")
 print("OK")
 PY
 then
   ok "setup-pk action.yml 下游统一用 outputs.version；版本/installer-sha256/含空格 install-dir/GITHUB_OUTPUT 注入均有回归"
 else
   bad "setup-pk action.yml 校验/参数拼接/输出注入回归失败"
+fi
+if "$PY" - "$ROOT/packaging/setup-pk/examples/self-test.yml" "$ROOT/packaging/setup-pk/publish.sh" <<'PY'
+import pathlib, re, sys
+ym = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
+pub = pathlib.Path(sys.argv[2]).read_text(encoding="utf-8")
+m = re.search(r"^jobs:\n(.*?)(?=^\S|\Z)", ym, re.S | re.M)
+if not m:
+    sys.exit("self-test.yml 找不到 jobs 块")
+jobs = re.findall(r"^  ([A-Za-z0-9_-]+):\s*$", m.group(1), re.M)
+want = {"version-gate-negative", "cold", "warm", "sha256-gate-negative", "install-dir-space"}
+if set(jobs) != want:
+    sys.exit(f"self-test.yml job 集合不符：{sorted(jobs)}")
+for j in sorted(want):
+    if j not in pub:
+        sys.exit(f"publish.sh 的 DoD 文案漏列 job：{j}")
+if "五个 job" not in pub:
+    sys.exit("publish.sh DoD 未写五个 job")
+print("OK")
+PY
+then
+  ok "publish.sh DoD 与 self-test.yml 五个 job 名称一致"
+else
+  bad "publish.sh DoD / self-test.yml job 列表漂移"
 fi
 
 # .github/actions/setup-pk/action.yml：latest trim-only / GITHUB_OUTPUT/PATH 注入 / pk --version --json 多行过滤
@@ -1275,6 +1376,14 @@ pathlib.Path(latest).write_text("1. 2.3\n", encoding="utf-8")
 r = subprocess.run(["bash", paths], env=env, capture_output=True, text=True)
 if r.returncode != 2 or "X.Y.Z" not in (r.stderr + r.stdout):
     sys.exit(f"setup-pk latest 含内部空白应 exit 2 且报 X.Y.Z：rc={r.returncode} out={r.stderr}{r.stdout}")
+pathlib.Path(latest).write_text("", encoding="utf-8")
+r = subprocess.run(["bash", paths], env=dict(env, INPUT_VERSION=""), capture_output=True, text=True)
+if r.returncode != 2 or "scripts/latest 缺失或为空" not in (r.stderr + r.stdout):
+    sys.exit(f"setup-pk 空 latest 应单独报 missing/empty：rc={r.returncode} out={r.stderr}{r.stdout}")
+pathlib.Path(latest).write_text("1.2.3\nevil\n", encoding="utf-8")
+r = subprocess.run(["bash", paths], env=dict(env, INPUT_VERSION=""), capture_output=True, text=True)
+if r.returncode != 2 or "控制字符" not in (r.stderr + r.stdout) or "evil" in (r.stderr + r.stdout):
+    sys.exit(f"setup-pk version 含换行应拒绝且不回显原值：rc={r.returncode} out={r.stderr}{r.stdout}")
 pathlib.Path(latest).write_text("1.2.3\n", encoding="utf-8")
 pathlib.Path(gho).write_text("", encoding="utf-8"); pathlib.Path(ghe).write_text("", encoding="utf-8")
 r = subprocess.run(["bash", paths], env=env, capture_output=True, text=True)
@@ -1317,6 +1426,15 @@ r = subprocess.run(["bash", inst], env=env_i, capture_output=True, text=True)
 got = pathlib.Path(gout).read_text(encoding="utf-8")
 if r.returncode == 0 or "evil" in got or ("多行" not in (r.stderr + r.stdout) and "控制字符" not in (r.stderr + r.stdout)):
     sys.exit(f"setup-pk 多行 version 应拒绝且不注入：rc={r.returncode} out={r.stderr}{r.stdout} gout={got!r}")
+# 空/非 X.Y.Z 单行 JSON 分支
+write_pk('{}\n'); pathlib.Path(gout).write_text("", encoding="utf-8")
+r = subprocess.run(["bash", inst], env=env_i, capture_output=True, text=True)
+if r.returncode != 3 or "没有可解析的 version" not in (r.stderr + r.stdout) or pathlib.Path(gout).read_text(encoding="utf-8") != "":
+    sys.exit(f"空 version JSON 应 exit 3 且报没有可解析的 version：rc={r.returncode} out={r.stderr}{r.stdout}")
+write_pk('{"version":"1.2"}\n'); pathlib.Path(gout).write_text("", encoding="utf-8")
+r = subprocess.run(["bash", inst], env=env_i, capture_output=True, text=True)
+if r.returncode != 3 or "X.Y.Z" not in (r.stderr + r.stdout) or pathlib.Path(gout).read_text(encoding="utf-8") != "":
+    sys.exit(f"非 X.Y.Z version JSON 应 exit 3：rc={r.returncode} out={r.stderr}{r.stdout} gout={pathlib.Path(gout).read_text(encoding='utf-8')!r}")
 print("OK")
 PY
 then
@@ -1439,6 +1557,27 @@ PY
     bad "verify-release GUI latest 内部空白应 exit 2：exit=${c} out=${out}"
   fi
   printf '%s\n' "$VRS_VER" > "$VRGUI/latest"
+  # .sig 拉取失败要区分 404（缺发布物）与网络/HTTP 错误，不能一律报「缺失」
+  printf '#!/bin/sh\nprintf "404"\nexit 22\n' > "$WORK/vr-curl-404"; chmod +x "$WORK/vr-curl-404"
+  printf '#!/bin/sh\nprintf "000"\nexit 7\n' > "$WORK/vr-curl-net"; chmod +x "$WORK/vr-curl-net"
+  set +e
+  out=$(DIST="$VRD" PK_TEST=1 PK_CURL_BIN="$WORK/vr-curl-404" sh "$ROOT/scripts/verify-release.sh" --gui --base "http://127.0.0.1:1" --signers "$WORK/vr-signers" 2>&1)
+  c=$?
+  set -e
+  if [ "$c" = 1 ] && printf '%s\n' "$out" | grep -qF "签名：缺失"; then
+    ok "verify-release：.sig HTTP 404 报「签名：缺失」"
+  else
+    bad "verify-release .sig 404 归类不对：exit=${c} out=${out}"
+  fi
+  set +e
+  out=$(DIST="$VRD" PK_TEST=1 PK_CURL_BIN="$WORK/vr-curl-net" sh "$ROOT/scripts/verify-release.sh" --gui --base "http://127.0.0.1:1" --signers "$WORK/vr-signers" 2>&1)
+  c=$?
+  set -e
+  if [ "$c" = 1 ] && printf '%s\n' "$out" | grep -qF "签名：拉取失败" && ! printf '%s\n' "$out" | grep -qF "签名：缺失"; then
+    ok "verify-release：.sig 网络失败单独报「拉取失败」，不误报缺失"
+  else
+    bad "verify-release .sig 网络失败归类不对：exit=${c} out=${out}"
+  fi
 fi
 
 if [ "$WANT_SH" = "1" ]; then
@@ -1862,6 +2001,40 @@ SH
   else
     bad "release-taps grep_hashes_sorted 退出码 1 处理不对（exit ${c} out=${out}）"
   fi
+  # clone 失败要独立报「无法 clone 远端仓库（网络/权限）」，不得混同「清单不一致」
+  RT_CLONE="$WORK/rt_clone_helpers.sh"
+  : > "$RT_CLONE"
+  for fn in grep_hashes_sorted remote_hashes verify_pushed_gui verify_pushed; do
+    awk "/^${fn}\(\)/,/^}/" "$ROOT/scripts/release-taps.sh" >> "$RT_CLONE"
+  done
+  printf '%s\n' "$_rth" > "$WORK/rt-gui.json"
+  set +e
+  out=$(OWNER=okowner GUI_JSON="$WORK/rt-gui.json" ARCHIVES="$_rth" MKTEMPBIN="$(command -v mktemp)" RMBIN="$(command -v rm)" GREPBIN="$(command -v grep)" SORTBIN="$(command -v sort)" SEDBIN="$(command -v sed)" \
+    sh -c 'sleep() { :; }; git() { return 1; }; . "$1"; remote_hashes' _ "$RT_CLONE" 2>&1); c=$?
+  set -e
+  if [ "$c" = 2 ]; then
+    ok "release-taps remote_hashes：clone 失败返回独立码 2"
+  else
+    bad "release-taps remote_hashes clone 失败应返回 2（实际 ${c}）：${out}"
+  fi
+  set +e
+  out=$(OWNER=okowner GUI_JSON="$WORK/rt-gui.json" ARCHIVES="$_rth" MKTEMPBIN="$(command -v mktemp)" RMBIN="$(command -v rm)" GREPBIN="$(command -v grep)" SORTBIN="$(command -v sort)" SEDBIN="$(command -v sed)" \
+    sh -c 'sleep() { :; }; git() { return 1; }; . "$1"; verify_pushed' _ "$RT_CLONE" 2>&1); c=$?
+  set -e
+  if [ "$c" = 2 ] && contains "$out" "无法 clone 远端仓库" && ! contains "$out" "清单与本地不一致"; then
+    ok "release-taps verify_pushed：clone 失败单独报无法 clone（不误报清单不一致）"
+  else
+    bad "release-taps verify_pushed clone 失败分类不对（exit ${c}）：${out}"
+  fi
+  set +e
+  out=$(OWNER=okowner GUI_JSON="$WORK/rt-gui.json" ARCHIVES="$_rth" MKTEMPBIN="$(command -v mktemp)" RMBIN="$(command -v rm)" GREPBIN="$(command -v grep)" SORTBIN="$(command -v sort)" SEDBIN="$(command -v sed)" \
+    sh -c 'sleep() { :; }; git() { return 1; }; . "$1"; verify_pushed_gui' _ "$RT_CLONE" 2>&1); c=$?
+  set -e
+  if [ "$c" = 2 ] && contains "$out" "无法 clone 远端仓库" && ! contains "$out" "清单与本地不一致"; then
+    ok "release-taps verify_pushed_gui：clone 失败单独报无法 clone（不误报清单不一致）"
+  else
+    bad "release-taps verify_pushed_gui clone 失败分类不对（exit ${c}）：${out}"
+  fi
 
   # mcp-smoke.sh：PK_VERSION 白名单 + 半套环境变量文案
   MS="$WORK/mcp-smoke-repo"; mkdir -p "$MS/scripts/lib"
@@ -2120,7 +2293,7 @@ for vbad in '1.2' '1.2.3;x' '../1.2.3' '1..2' '.1.2' '1.2.' '1. 2.3' '.' '..'; d
     bad "release-gui.sh 非法 --version（${vbad}）应 exit 2：exit=${c} out=${out}"
   fi
 done
-RG_VER=$(sed -n 's/^[[:space:]]*const[[:space:]]*guiVersion[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "$ROOT/cmd/pk-desktop/main.go" | head -1)
+RG_VER=$(awk -F'"' '/^[[:space:]]*const[[:space:]]*guiVersion[[:space:]]*=/{print $2; exit}' "$ROOT/cmd/pk-desktop/main.go")
 if [ -z "$RG_VER" ]; then
   bad "release-gui 路径用例：拿不到 cmd/pk-desktop/main.go 的 guiVersion"
 else
@@ -2159,12 +2332,14 @@ else
   # 哈希工具执行失败不得被管道末端 sort 掩盖成「校验和行数不对」（解错误信息误导）
   RGSH="$WORK/rg-fake-shasum"
   printf '#!/bin/sh\nexit 1\n' > "$RGSH"; chmod +x "$RGSH"
-  RGF="$WORK/rg-fail-script.sh"
+  RGDIR="$WORK/rg-fail-repo/scripts"; mkdir -p "$RGDIR/lib"
+  cp "$ROOT/scripts/lib/sign.sh" "$RGDIR/lib/"
+  RGF="$RGDIR/release-gui.sh"
   "$PY" - "$ROOT/scripts/release-gui.sh" "$RGF" "$RGSH" <<'PY'
 import sys
 src, dst, fake = sys.argv[1], sys.argv[2], sys.argv[3]
 txt = open(src, encoding='utf-8').read()
-old = '. scripts/lib/sign.sh'
+old = '. "$_sd/lib/sign.sh"'
 if old not in txt:
     sys.exit('release-gui.sh 找不到 sign.sh source 行，无法注入失败哈希工具')
 override = ('sysbin() { if [ "$1" = shasum ]; then printf "%s\\n" "FAKE_SHASUM"; return 0; fi; '
@@ -2265,7 +2440,7 @@ set +e
 out=$(PATH="$RLFAKE:$PATH" CURLBIN="$WORK/fakecurl/curl" FAKE_CURL_MODE=delete500 PYBIN="$PY" HEADBIN=head MKTEMPBIN="$(command -v mktemp)" RMBIN="$(command -v rm)" api=http://fake TOKEN=t TAG=gui-v9.9.9 GH_REPO=o/r DRY=0 sh -c '. "$1"; prune_gui 1' _ "$WORK/rg_prune.sh" 2>&1)
 c=$?
 set -e
-if [ "$c" = "3" ] && ! printf '%s' "$out" | grep -q "已删" && ! printf '%s' "$out" | grep -q "完成" && ! printf '%s' "$out" | grep -qF "SECRET_SENTINEL"; then
+if [ "$c" = "3" ] && ! contains "$out" "已删" && ! contains "$out" "完成" && ! contains "$out" "SECRET_SENTINEL"; then
   ok "release-gui prune_gui：DELETE 500 exit 3、不打印已删/完成、不回显响应体"
 else
   bad "release-gui prune_gui DELETE 500 处理不对：exit=${c} out=${out}"
@@ -2275,7 +2450,7 @@ set +e
 out=$(PATH="$RLFAKE:$PATH" CURLBIN="$WORK/fakecurl/curl" FAKE_CURL_MODE=list500 PYBIN="$PY" HEADBIN="$(command -v head)" MKTEMPBIN="$(command -v mktemp)" RMBIN="$(command -v rm)" api=http://fake TOKEN=t TAG=gui-v9.9.9 GH_REPO=o/r DRY=0 sh -c '. "$1"; prune_gui 1' _ "$WORK/rg_prune.sh" 2>&1)
 c=$?
 set -e
-if [ "$c" = "3" ] && ! printf '%s' "$out" | grep -q "不需要回收" && ! printf '%s' "$out" | grep -qF "SECRET_SENTINEL"; then
+if [ "$c" = "3" ] && ! contains "$out" "不需要回收" && ! contains "$out" "SECRET_SENTINEL"; then
   ok "release-gui prune_gui：列 release HTTP 500 exit 3（不当作不需要回收、不回显响应体）"
 else
   bad "release-gui prune_gui 列 release 500 处理不对：exit=${c} out=${out}"
@@ -2293,8 +2468,9 @@ for mode in post500 postbadjson; do
     sh "$ROOT/scripts/release-gitee.sh" 2>&1)
   c=$?
   set -e
-  if [ "$c" = "3" ] && ! printf '%s' "$out" | grep -q "完成：" && printf '%s' "$out" | grep -qE "HTTP 500|解析失败" \
-     && ! printf '%s' "$out" | grep -qF "SECRET_SENTINEL"; then
+  if [ "$c" = "3" ] && ! contains "$out" "完成：" \
+     && { contains "$out" "HTTP 500" || contains "$out" "解析失败"; } \
+     && ! contains "$out" "SECRET_SENTINEL"; then
     ok "release-gitee ${mode}：exit 3、明确报错、不打印完成、不回显响应体"
   else
     bad "release-gitee ${mode} 处理不对：exit=${c} out=${out}"
@@ -2339,12 +2515,16 @@ if [ -n "$RG_VER" ]; then
     printf 'fake-gui-%s\n' "$f" > "$RG_SD/gui/packnest-desktop_${RG_VER}_${f}"
   done
   for mode_extra in query republish; do
-    extra=""; [ "$mode_extra" = republish ] && extra="--republish"
     set +e
-    # shellcheck disable=SC2086
-    out=$(cd "$ROOT" && PATH="$RLFAKE:$PATH" PK_TEST=1 PK_CURL_BIN="$WORK/fakecurl/curl" FAKE_CURL_MODE=get500 PK_SIGNING_KEY="$WORK/key" \
-      DIST="$RG_SD" GITEE_TOKEN=dummy PK_SECRETS_FILE="$WORK/nonexistent" \
-      sh scripts/release-gui.sh --version "$RG_VER" --from-dir "$RG_SD/gui" $extra 2>&1)
+    if [ "$mode_extra" = republish ]; then
+      out=$(cd "$ROOT" && PATH="$RLFAKE:$PATH" PK_TEST=1 PK_CURL_BIN="$WORK/fakecurl/curl" FAKE_CURL_MODE=get500 PK_SIGNING_KEY="$WORK/key" \
+        DIST="$RG_SD" GITEE_TOKEN=dummy PK_SECRETS_FILE="$WORK/nonexistent" \
+        sh scripts/release-gui.sh --version "$RG_VER" --from-dir "$RG_SD/gui" --republish 2>&1)
+    else
+      out=$(cd "$ROOT" && PATH="$RLFAKE:$PATH" PK_TEST=1 PK_CURL_BIN="$WORK/fakecurl/curl" FAKE_CURL_MODE=get500 PK_SIGNING_KEY="$WORK/key" \
+        DIST="$RG_SD" GITEE_TOKEN=dummy PK_SECRETS_FILE="$WORK/nonexistent" \
+        sh scripts/release-gui.sh --version "$RG_VER" --from-dir "$RG_SD/gui" 2>&1)
+    fi
     c=$?
     set -e
     if [ "$c" = "3" ] && printf '%s' "$out" | grep -qF "HTTP 500" && ! printf '%s' "$out" | grep -qF "SECRET_SENTINEL"; then
@@ -2353,6 +2533,51 @@ if [ -n "$RG_VER" ]; then
       bad "release-gui ${mode_extra} 查询失败处理不对：exit=${c} out=${out}"
     fi
   done
+  # PK_CURL_BIN 门禁负例：不带 PK_TEST=1 时忽略测试钩子
+  set +e
+  out=$(cd "$ROOT" && PK_CURL_BIN="$WORK/fakecurl/curl" DIST="$RG_SD" sh scripts/release-gui.sh --version "$RG_VER" --from-dir "$RG_SD/gui" --dry-run 2>&1); c=$?
+  set -e
+  if [ "$c" = 0 ] && ! contains "$out" "使用测试指定的 curl"; then
+    ok "release-gui：无 PK_TEST=1 时 PK_CURL_BIN 被忽略（无测试钩子提示）"
+  else
+    bad "release-gui PK_CURL_BIN 未受 PK_TEST 门禁：exit=${c} out=${out}"
+  fi
+  set +e
+  out=$(cd "$ROOT" && PK_TEST=1 PK_CURL_BIN="$WORK/fakecurl/curl" DIST="$RG_SD" sh scripts/release-gui.sh --version "$RG_VER" --from-dir "$RG_SD/gui" --dry-run 2>&1); c=$?
+  set -e
+  if [ "$c" = 0 ] && contains "$out" "使用测试指定的 curl"; then
+    ok "release-gui：PK_TEST=1 且仓库检出时 PK_CURL_BIN 生效（测试钩子提示）"
+  else
+    bad "release-gui PK_CURL_BIN 正例未生效：exit=${c} out=${out}"
+  fi
+  # GitHub 上传文件集回归：只传 _<VER>_* 五件套，相邻版本残件不得被宽 glob 带出去
+  RG_UP="$WORK/rg-upload-dist"; mkdir -p "$RG_UP/gui" "$WORK/rg-ghbin"
+  for f in "darwin_arm64.app.zip" "windows_amd64.zip" "windows_arm64.zip" "linux_amd64.tar.gz" "linux_arm64.tar.gz"; do
+    printf 'upload-%s\n' "$f" > "$RG_UP/gui/packnest-desktop_${RG_VER}_${f}"
+  done
+  printf 'stale\n' > "$RG_UP/gui/packnest-desktop_${RG_VER}0_windows_amd64.zip"
+  cat > "$WORK/rg-ghbin/gh" <<'SH'
+#!/bin/sh
+printf '%s\n' "$*" >> "$FAKE_GH_LOG"
+exit 0
+SH
+  chmod +x "$WORK/rg-ghbin/gh"
+  : > "$WORK/rg-gh.log"
+  cp "$ROOT/scripts/latest-gui" "$WORK/rg-latest-gui.save"
+  set +e
+  out=$(cd "$ROOT" && PATH="$WORK/rg-ghbin:$PATH" PK_TEST=1 PK_CURL_BIN="$WORK/fakecurl/curl" FAKE_CURL_MODE=ok \
+    PK_SIGNING_KEY="$WORK/key" FAKE_GH_LOG="$WORK/rg-gh.log" DIST="$RG_UP" \
+    GITEE_TOKEN=dummy PK_SECRETS_FILE="$WORK/nonexistent" \
+    sh scripts/release-gui.sh --version "$RG_VER" --from-dir "$RG_UP/gui" 2>&1); c=$?
+  cp "$WORK/rg-latest-gui.save" "$ROOT/scripts/latest-gui"
+  set -e
+  _ghlog=$(cat "$WORK/rg-gh.log" 2>/dev/null || true)
+  if [ "$c" = 0 ] && contains "$_ghlog" "packnest-desktop_${RG_VER}_windows_amd64.zip" \
+     && ! contains "$_ghlog" "packnest-desktop_${RG_VER}0_windows_amd64.zip"; then
+    ok "release-gui GitHub 上传只含 _<VER>_* 五件套（相邻版本残件不泄漏）"
+  else
+    bad "release-gui 上传对象不净或流程失败（exit ${c}）：${out} ghlog=${_ghlog}"
+  fi
 fi
 
 # ─────────────────────────── install.ps1（pwsh）

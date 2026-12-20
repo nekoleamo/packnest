@@ -19,9 +19,9 @@ valid_ver() { # 与安装脚本 / setup-pk 同口径：纯数字三段 X.Y.Z（�
   case "$_vv" in ''|*.*) return 1 ;; esac
   return 0
 }
-CATBIN=$(sysbin cat || true); TRBIN=$(sysbin tr || true); SEDBIN=$(sysbin sed || true)
-[ -n "$CATBIN" ] && [ -n "$TRBIN" ] && [ -n "$SEDBIN" ] || {
-  echo "固定系统位置缺少本脚本需要的工具（/usr/bin：cat/tr/sed），拒绝继续" >&2; exit 4; }
+CATBIN=$(sysbin cat || true); SEDBIN=$(sysbin sed || true)
+[ -n "$CATBIN" ] && [ -n "$SEDBIN" ] || {
+  echo "固定系统位置缺少本脚本需要的工具（/usr/bin：cat/sed），拒绝继续" >&2; exit 4; }
 VER="${PK_VERSION:-$("$CATBIN" "$DIST/latest" 2>/dev/null | "$SEDBIN" 's/^[[:space:]]*//; s/[[:space:]]*$//' || true)}"
 [ -n "$VER" ] || { echo "拿不到版本号（先 make release，或用 PK_VERSION=vX.Y.Z）" >&2; exit 1; }
 VER=${VER#v}
