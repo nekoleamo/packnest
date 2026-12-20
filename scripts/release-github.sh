@@ -64,9 +64,18 @@ if [ -f "$DIR/checksums.txt.sig" ]; then set -- "$@" "$DIR/checksums.txt.sig"; f
 [ "$DRY" -eq 1 ] && { echo "dry-run：没有上传"; exit 0; }
 
 # release 不存在就建（存在则复用，重复上传用 --clobber 覆盖同名文件）
-if ! gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
-  gh release create "$TAG" --repo "$REPO" --title "$TAG" \
-    --notes "packnest ${VER}（6 平台产物 + provenance.json + sbom.cdx.json + checksums.txt；海外主源，国内请用 gitee）" >/dev/null
+# gh release view 非 0 不只代表不存在（可能鉴权/网络失败）：只有明确 404/not found 才建，其余报错退出
+if ! _gh_err=$(gh release view "$TAG" --repo "$REPO" 2>&1); then
+  case "$_gh_err" in
+    *"release not found"*|*"Release not found"*|*"Not Found"*|*"HTTP 404"*|*"not found"*)
+      gh release create "$TAG" --repo "$REPO" --title "$TAG" \
+        --notes "packnest ${VER}（6 平台产物 + provenance.json + sbom.cdx.json + checksums.txt；海外主源，国内请用 gitee）" >/dev/null
+      ;;
+    *)
+      echo "查询 GitHub release ${TAG} 失败（可能鉴权/网络错误，不是 release 不存在）：${_gh_err}" >&2
+      exit 3
+      ;;
+  esac
 fi
 # 兜底：release 是 draft 时 /releases/latest 看不到它，smoke 会退而装上一个版本（1.3.1 踩过）
 gh release edit "$TAG" --repo "$REPO" --draft=false >/dev/null

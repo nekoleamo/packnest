@@ -55,10 +55,21 @@ AWKBIN=$(sysbin awk || true); SEDBIN=$(sysbin sed || true); CUTBIN=$(sysbin cut 
 HEADBIN=$(sysbin head || true); TRBIN=$(sysbin tr || true); CATBIN=$(sysbin cat || true)
 __bins "$AWKBIN" "$SEDBIN" "$CUTBIN" "$HEADBIN" "$TRBIN" "$CATBIN"
 # 下载与平台探测也走固定目录（不经 PATH，防同名命令劫持）：curl/uname/mktemp 缺任一 exit 4。
-# curl 与 release-* 脚本同口径；测试钩子 PK_CURL_BIN 需同时满足 PK_TEST=1 且脚本位于仓库检出
-# （同目录有 test-installers.sh，curl|sh 单文件没有），双因子防环境变量单独替换固定目录 curl。
+# curl 与 release-* 脚本同口径；测试钩子 PK_CURL_BIN 需三因子同时满足：PK_TEST=1、
+# 以路径形式调用（curl|sh 时 $0 不含 / 直接禁用）、脚本同目录存在运行时测试哨兵
+# .pk-test-curl-hook（仅 test-installers.sh 在跑测试时创建，内容固定，正常仓库检出不存在）。
 CURLBIN=$(sysbin curl || true)
-if [ "${PK_TEST:-0}" = "1" ] && [ -n "${PK_CURL_BIN:-}" ] && [ -f "$_sd/test-installers.sh" ]; then
+_hook_ok=0
+case "$0" in
+  */*)
+    if [ "${PK_TEST:-0}" = "1" ] && [ -n "${PK_CURL_BIN:-}" ] && [ -f "$_sd/.pk-test-curl-hook" ]; then
+      while IFS= read -r _hl || [ -n "$_hl" ]; do
+        [ "$_hl" = "pk-test-curl-hook-v1" ] && { _hook_ok=1; break; }
+      done < "$_sd/.pk-test-curl-hook"
+    fi
+    ;;
+esac
+if [ "$_hook_ok" = 1 ]; then
   CURLBIN="$PK_CURL_BIN"
   echo "提示：PK_TEST=1，使用测试指定的 curl：${CURLBIN}（仅测试钩子）" >&2
 fi

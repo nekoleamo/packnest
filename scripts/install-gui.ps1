@@ -169,8 +169,12 @@ try {
 
     $sigTmp = Join-Path $tmp.FullName 'checksums.txt.sig'
     $haveSig = $false
-    try { Download-File -url "$sumsUrl.sig" -out $sigTmp -rounds 1; $haveSig = $true } catch { $haveSig = $false }
+    $sigDlErr = $null
+    try { Download-File -url "$sumsUrl.sig" -out $sigTmp -rounds 1; $haveSig = $true } catch { $haveSig = $false; $sigDlErr = $_.Exception.Message }
     if (-not $haveSig) {
+      if ($sigDlErr -and ($sigDlErr -notmatch '(404|410|NotFound|Not Found)')) {
+        throw "Failed to download release signature $sumsUrl.sig (network/HTTP error: $sigDlErr); re-run with `$env:PK_SKIP_VERIFY=1 or -SkipVerify only if you trust the source."
+      }
       throw "Missing release signature $sumsUrl.sig (fail-closed; re-run with `$env:PK_SKIP_VERIFY=1 or -SkipVerify only if you trust the source)."
     }
     $ssh = Find-SshKeygen

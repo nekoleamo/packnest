@@ -12,6 +12,8 @@
 # "reports different checksum"。发布后立刻对一遍，能在用户踩到之前发现。
 set -eu
 _sd=${0%/*}; [ "$_sd" = "$0" ] && _sd=.
+_hook=""
+case "$0" in */*) _sd_abs=$(cd "$_sd" 2>/dev/null && pwd); [ -f "$_sd_abs/.pk-test-curl-hook" ] && _hook="$_sd_abs/.pk-test-curl-hook" ;; esac
 cd "$_sd/.."
 # 固定目录工具解析复用 scripts/lib/sign.sh 的共享 sysbin（固定 5 目录，白名单见该文件）
 . scripts/lib/sign.sh
@@ -21,10 +23,17 @@ DIST="${DIST:-dist}"
 __bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少本脚本需要的文本工具（/usr/bin：grep/tr/cat/sed），拒绝继续" >&2; exit 4; }; done; }
 GREPBIN=$(sysbin grep || true); TRBIN=$(sysbin tr || true); CATBIN=$(sysbin cat || true); SEDBIN=$(sysbin sed || true)
 __bins "$GREPBIN" "$TRBIN" "$CATBIN" "$SEDBIN"
-# 拉取 .sig / 产物也走固定目录 curl；测试钩子 PK_CURL_BIN 需同时满足 PK_TEST=1 且脚本位于仓库检出
-# （cwd 已 cd 到仓库根，scripts/test-installers.sh 存在），双因子防环境变量单独替换 curl；PATH 劫持不影响核对输入
+# 拉取 .sig / 产物也走固定目录 curl；测试钩子 PK_CURL_BIN 需三因子同时满足：PK_TEST=1、
+# 以路径形式调用（非 stdin 管道）、脚本目录存在运行时测试哨兵 .pk-test-curl-hook
+# （仅 test-installers.sh 在跑测试时创建，内容固定，正常仓库检出不存在）；PATH 劫持不影响核对输入
 CURLBIN=$(sysbin curl || true)
-if [ "${PK_TEST:-0}" = "1" ] && [ -n "${PK_CURL_BIN:-}" ] && [ -f scripts/test-installers.sh ]; then
+_hook_ok=0
+if [ "${PK_TEST:-0}" = "1" ] && [ -n "${PK_CURL_BIN:-}" ] && [ -n "$_hook" ]; then
+  while IFS= read -r _hl || [ -n "$_hl" ]; do
+    [ "$_hl" = "pk-test-curl-hook-v1" ] && { _hook_ok=1; break; }
+  done < "$_hook"
+fi
+if [ "$_hook_ok" = 1 ]; then
   CURLBIN="$PK_CURL_BIN"
   echo "提示：PK_TEST=1，使用测试指定的 curl：${CURLBIN}（仅测试钩子）" >&2
 fi
@@ -186,8 +195,14 @@ if [ "$_sig_rc" = 0 ]; then
   if ! SSHKEY=$(sysbin ssh-keygen); then
     echo "  签名：无法校验（固定系统位置找不到 ssh-keygen，装 OpenSSH 客户端后重跑）" >&2
     fail=1
-  elif [ ! -f "$SIGNERS" ]; then
+  elif [ ! -e "$SIGNERS" ]; then
     echo "  签名：无法校验（签名信任根文件不存在：${SIGNERS}）" >&2
+    fail=1
+  elif [ ! -f "$SIGNERS" ]; then
+    echo "  签名：无法校验（签名信任根路径不是普通文件：${SIGNERS}）" >&2
+    fail=1
+  elif [ ! -r "$SIGNERS" ]; then
+    echo "  签名：无法校验（签名信任根文件不可读：${SIGNERS}）" >&2
     fail=1
   elif ! file_contains "$SIGNERS" ssh-ed25519; then
     echo "  签名：无法校验（${SIGNERS} 里没有 ssh-ed25519 公钥）" >&2

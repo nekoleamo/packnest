@@ -100,11 +100,18 @@ SRV="$WORK/srv"
 VDIR="$SRV/v$VERSION"
 mkdir -p "$VDIR"
 
+# 运行时测试哨兵：PK_CURL_BIN 钩子仅在 PK_TEST=1 + 路径调用 + 同目录存在此文件（内容锚）时生效；
+# 正常仓库检出没有它，仅本脚本运行期间创建、退出清理，防仅控环境变量替换固定目录 curl。
+HOOK_FILE="$ROOT/scripts/.pk-test-curl-hook"
+printf '%s\n' 'pk-test-curl-hook-v1' > "$HOOK_FILE"
+
 SERVER_PID=""
+BADSIG_PID=""
 stop_server() {
   if [ -n "$SERVER_PID" ]; then kill "$SERVER_PID" 2>/dev/null || true; wait "$SERVER_PID" 2>/dev/null || true; fi
+  if [ -n "$BADSIG_PID" ]; then kill "$BADSIG_PID" 2>/dev/null || true; wait "$BADSIG_PID" 2>/dev/null || true; fi
 }
-cleanup() { stop_server; rm -rf "$WORK"; }
+cleanup() { stop_server; rm -f "$HOOK_FILE"; rm -rf "$WORK"; }
 trap cleanup EXIT INT TERM
 
 # ── 假产物：内容由代码造（不存二进制）；`packnest --version` 会被 install.sh 调用
@@ -298,6 +305,30 @@ done
 curl -fsS --max-time 2 "$BASE/latest" >/dev/null 2>&1 || {
   say "✘ 本地静态源起不来（${BASE}）"; cat "$WORK/server.log" >&2; exit 1
 }
+# .sig 返回 500 的静态源（仅 ps1 侧用于区分下载失败与缺签名）
+BADSIG_BASE=""
+if [ "$WANT_PS1" = "1" ]; then
+  cat > "$WORK/badsig_server.py" <<'PY'
+import http.server, os, sys
+os.chdir(sys.argv[1])
+class H(http.server.SimpleHTTPRequestHandler):
+    def do_GET(self):
+        if self.path.endswith('/checksums.txt.sig'):
+            self.send_response(500); self.end_headers(); self.wfile.write(b'boom'); return
+        super().do_GET()
+    def log_message(self, *a): pass
+http.server.ThreadingHTTPServer(('127.0.0.1', int(sys.argv[2])), H).serve_forever()
+PY
+  BPORT=$("$PY" -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')
+  "$PY" "$WORK/badsig_server.py" "$SRV" "$BPORT" >/dev/null 2>&1 &
+  BADSIG_PID=$!
+  BADSIG_BASE="http://127.0.0.1:$BPORT"
+  i=0
+  while [ "$i" -lt 50 ]; do
+    curl -fsS --max-time 2 "$BADSIG_BASE/v$VERSION/checksums.txt" >/dev/null 2>&1 && break
+    i=$((i + 1)); sleep 0.1
+  done
+fi
 
 # 现场复位 + 三种篡改
 #
@@ -1122,6 +1153,7 @@ required = {
     "cmd/pk/**", "cmd/pk-mcp/**",
     "cmd/pk-desktop/go.mod", "cmd/pk-desktop/go.sum", "cmd/pk-desktop/main.go",
     "cmd/pk-desktop/internal/autostart/**", "cmd/pk-desktop/internal/pkcli/**",
+    "cmd/pk-desktop/internal/update/**",
     "go.mod", "go.sum", "internal/**",
     "docs/troubleshooting.md", "docs/en/troubleshooting.md",
     "packaging/setup-pk/action.yml", "packaging/setup-pk/publish.sh",
@@ -1523,13 +1555,37 @@ PY
   else
     bad "verify-release --signers 无公钥报错不对：exit=${c} out=${out}"
   fi
-  # 双因子：PK_TEST=1 且仓库检出（scripts/test-installers.sh 存在）时 PK_CURL_BIN 才生效
+  # 目录/不可读文件不得误报成「文件不存在」
+  set +e
+  out=$(DIST="$VRD" sh "$ROOT/scripts/verify-release.sh" --gui --base "file://$VRGUI" --signers "$WORK" 2>&1)
+  c=$?
+  set -e
+  if [ "$c" = 1 ] && printf '%s\n' "$out" | grep -qF "不是普通文件" && ! printf '%s\n' "$out" | grep -qF "文件不存在"; then
+    ok "verify-release：--signers 为目录时报「不是普通文件」（不误报不存在）"
+  else
+    bad "verify-release --signers 目录报错不对：exit=${c} out=${out}"
+  fi
+  printf 'release@packnest.dev ssh-ed25519 x\n' > "$WORK/vr-signers-unreadable"
+  chmod 000 "$WORK/vr-signers-unreadable"
+  if [ ! -r "$WORK/vr-signers-unreadable" ]; then
+    set +e
+    out=$(DIST="$VRD" sh "$ROOT/scripts/verify-release.sh" --gui --base "file://$VRGUI" --signers "$WORK/vr-signers-unreadable" 2>&1)
+    c=$?
+    set -e
+    if [ "$c" = 1 ] && printf '%s\n' "$out" | grep -qF "不可读" && ! printf '%s\n' "$out" | grep -qF "文件不存在"; then
+      ok "verify-release：--signers 不可读时报「不可读」（不误报不存在）"
+    else
+      bad "verify-release --signers 不可读报错不对：exit=${c} out=${out}"
+    fi
+  fi
+  chmod 644 "$WORK/vr-signers-unreadable"
+  # 双因子：PK_TEST=1 且仓库检出且有运行时哨兵时 PK_CURL_BIN 才生效
   set +e
   out=$(DIST="$VRD" PK_TEST=1 PK_CURL_BIN="$(find_sysbin curl)" sh "$ROOT/scripts/verify-release.sh" --gui --base "file://$VRGUI" --signers "$WORK/vr-signers" 2>&1)
   c=$?
   set -e
   if [ "$c" = 0 ] && printf '%s\n' "$out" | grep -qF "使用测试指定的 curl"; then
-    ok "verify-release：PK_TEST=1 且仓库检出时 PK_CURL_BIN 生效"
+    ok "verify-release：PK_TEST=1 且存在运行时哨兵时 PK_CURL_BIN 生效"
   else
     bad "verify-release PK_CURL_BIN 正例未生效：exit=${c} out=${out}"
   fi
@@ -1541,9 +1597,26 @@ PY
   c=$?
   set -e
   if [ "$c" = 2 ] && ! printf '%s\n' "$out" | grep -qF "使用测试指定的 curl"; then
-    ok "verify-release：PK_TEST=1 但非仓库检出（无 test-installers.sh）时 PK_CURL_BIN 被忽略"
+    ok "verify-release：PK_TEST=1 但脚本目录无运行时哨兵时 PK_CURL_BIN 被忽略"
   else
-    bad "verify-release PK_CURL_BIN 第二因子未生效：exit=${c} out=${out}"
+    bad "verify-release PK_CURL_BIN 哨兵门禁未生效：exit=${c} out=${out}"
+  fi
+  # 与同族脚本口径统一：第二因子看 $_sd（脚本自身目录），不看 cwd 的 scripts/test-installers.sh
+  mv "$HOOK_FILE" "$HOOK_FILE.off"
+  VRC2="$WORK/vr-cwdmarker"; mkdir -p "$VRC2/scripts" "$VRC2/scripts/lib"
+  cp "$ROOT/scripts/verify-release.sh" "$VRC2/scripts/"
+  cp "$ROOT/scripts/lib/sign.sh" "$VRC2/scripts/lib/"
+  cp "$ROOT/scripts/test-installers.sh" "$VRC2/scripts/"
+  cp "$ROOT/scripts/latest-gui" "$VRC2/scripts/"
+  set +e
+  out=$(cd "$VRC2" && DIST="$VRD" PK_TEST=1 PK_CURL_BIN="$WORK/nonexistent-curl" sh scripts/verify-release.sh --gui --base "file://$VRGUI" --signers "$WORK/vr-signers" 2>&1)
+  c=$?
+  set -e
+  mv "$HOOK_FILE.off" "$HOOK_FILE"
+  if [ "$c" = 0 ] && ! printf '%s\n' "$out" | grep -qF "使用测试指定的 curl"; then
+    ok "verify-release：cwd 有 scripts/test-installers.sh 但无运行时哨兵时不启用 PK_CURL_BIN"
+  else
+    bad "verify-release 第二因子仍可被 cwd 满足：exit=${c} out=${out}"
   fi
   # version 指针含内部空白不得被删字符洗成合法版本：只 trim 后必须 exit 2
   printf '1. 2.3\n' > "$VRGUI/latest"
@@ -1741,9 +1814,35 @@ SH
   set -e
   if [ "$c" = 0 ] && printf '%s\n' "$out" | grep -qF "将要安装 packnest 1.2.3（" \
      && ! printf '%s\n' "$out" | grep -qF "使用测试指定的 curl"; then
-    ok "install.sh：PK_TEST=1 但非仓库检出（无 test-installers.sh）时 PK_CURL_BIN 被忽略"
+    ok "install.sh：PK_TEST=1 但非仓库检出（无哨兵）时 PK_CURL_BIN 被忽略"
   else
     bad "install.sh PK_CURL_BIN 第二因子未生效：exit=${c} out=${out}"
+  fi
+  # 新门禁：仓库检出且哨兵存在时，curl|sh（$0 为 sh，不含 /）仍必须禁用钩子
+  set +e
+  out=$(cd "$ROOT/scripts" && PK_TEST=1 PK_CURL_BIN="$GC/curl" PK_ROOT="$WORK/root-gitee" \
+    sh -s -- --base "file://$WORK/base-nokt" --dry-run < "$ROOT/scripts/install.sh" 2>&1)
+  c=$?
+  set -e
+  if [ "$c" = 0 ] && printf '%s\n' "$out" | grep -qF "将要安装 packnest 1.2.3（" \
+     && ! printf '%s\n' "$out" | grep -qF "使用测试指定的 curl"; then
+    ok "install.sh：curl|sh（$0 无斜杠）时 PK_CURL_BIN 被禁用（即使 cwd 有哨兵）"
+  else
+    bad "install.sh curl|sh 仍启用 PK_CURL_BIN：exit=${c} out=${out}"
+  fi
+  # 仓库检出但无运行时哨兵：PK_TEST=1 也不得启用（哨兵仅测试运行期存在）
+  mv "$HOOK_FILE" "$HOOK_FILE.off"
+  set +e
+  out=$(PK_TEST=1 PK_CURL_BIN="$WORK/nonexistent-curl" PK_ROOT="$WORK/root-gitee" \
+    sh "$ROOT/scripts/install.sh" --base "file://$WORK/base-nokt" --dry-run 2>&1)
+  c=$?
+  set -e
+  mv "$HOOK_FILE.off" "$HOOK_FILE"
+  if [ "$c" = 0 ] && printf '%s\n' "$out" | grep -qF "将要安装 packnest 1.2.3（" \
+     && ! printf '%s\n' "$out" | grep -qF "使用测试指定的 curl"; then
+    ok "install.sh：仓库检出无运行时哨兵时 PK_TEST=1 也不启用 PK_CURL_BIN"
+  else
+    bad "install.sh 运行时哨兵门禁未生效：exit=${c} out=${out}"
   fi
   mkdir -p "$WORK/sh-nolatest"
   c=$(run_sh shnolatest --base "file://$WORK/sh-nolatest")
@@ -1877,6 +1976,32 @@ SH
     fi
   done
   printf '%s\n' "$VERSION" > "$RGD/latest"
+  # gh release view 鉴权/网络失败不得被当成 release 不存在而误入 create
+  for f in "packnest_${VERSION}_darwin_arm64.tar.gz" provenance.json sbom.cdx.json; do
+    printf 'x\n' > "$RGD/v$VERSION/$f"
+  done
+  GHF="$WORK/rg-ghfake"; mkdir -p "$GHF"
+  cat > "$GHF/gh" <<'SH'
+#!/bin/sh
+printf '%s\n' "$*" >> "$FAKE_GH_LOG"
+case "$1" in
+  release) case "$2" in
+    view) echo 'HTTP 401: Bad credentials' >&2; exit 1 ;;
+    create) echo 'should not create' >&2; exit 99 ;;
+  esac ;;
+esac
+exit 0
+SH
+  chmod +x "$GHF/gh"
+  : > "$WORK/rg-ghfake.log"
+  set +e
+  out=$(cd "$ROOT" && PATH="$GHF:$PATH" DIST="$RGD" FAKE_GH_LOG="$WORK/rg-ghfake.log" sh scripts/release-github.sh 2>&1); c=$?
+  set -e
+  if [ "$c" != "0" ] && printf '%s\n' "$out" | grep -qF "鉴权/网络" && ! grep -qF "release create" "$WORK/rg-ghfake.log"; then
+    ok "release-github：gh release view 鉴权/网络失败报错退出，不误入 create"
+  else
+    bad "release-github gh release view 失败归类不对：exit=${c} out=${out} ghlog=$(cat "$WORK/rg-ghfake.log" 2>/dev/null || true)"
+  fi
 
   # verify-release.sh：--version / --tag / --base 白名单
   for vbad in '1.2' '1.2.3;x' '../x' '1..2' '.1.2' '1.2.' '1. 2.3' '.' '..'; do
@@ -2491,7 +2616,7 @@ out=$(DIST="$GD" PK_TEST=1 PK_CURL_BIN="$WORK/fakecurl/curl" sh "$ROOT/scripts/r
 c=$?
 set -e
 if [ "$c" = 0 ] && printf '%s\n' "$out" | grep -qF "使用测试指定的 curl"; then
-  ok "release-gitee：PK_TEST=1 且仓库检出时 PK_CURL_BIN 生效（钩子提示）"
+  ok "release-gitee：PK_TEST=1 且存在运行时哨兵时 PK_CURL_BIN 生效（钩子提示）"
 else
   bad "release-gitee PK_CURL_BIN 正例未生效：exit=${c} out=${out}"
 fi
@@ -2503,9 +2628,21 @@ out=$(DIST="$GD" PK_TEST=1 PK_CURL_BIN="$WORK/fakecurl/curl" sh "$RG_NOM/scripts
 c=$?
 set -e
 if [ "$c" = 0 ] && ! printf '%s\n' "$out" | grep -qF "使用测试指定的 curl"; then
-  ok "release-gitee：PK_TEST=1 但非仓库检出（无 test-installers.sh）时 PK_CURL_BIN 被忽略"
+  ok "release-gitee：PK_TEST=1 但脚本目录无运行时哨兵时 PK_CURL_BIN 被忽略"
 else
-  bad "release-gitee PK_CURL_BIN 第二因子未生效：exit=${c} out=${out}"
+  bad "release-gitee PK_CURL_BIN 哨兵门禁未生效：exit=${c} out=${out}"
+fi
+# 正常仓库检出（有 test-installers.sh）但无运行时哨兵：PK_TEST=1 不得退化为单因子
+mv "$HOOK_FILE" "$HOOK_FILE.off"
+set +e
+out=$(DIST="$GD" PK_TEST=1 PK_CURL_BIN="$WORK/nonexistent-curl" sh "$ROOT/scripts/release-gitee.sh" --dry-run 2>&1)
+c=$?
+set -e
+mv "$HOOK_FILE.off" "$HOOK_FILE"
+if [ "$c" = 0 ] && ! printf '%s\n' "$out" | grep -qF "使用测试指定的 curl"; then
+  ok "release-gitee：仓库检出无哨兵时 PK_TEST=1 也不启用 PK_CURL_BIN"
+else
+  bad "release-gitee 仓库检出无哨兵仍启用钩子：exit=${c} out=${out}"
 fi
 
 # release-gui：查询/重建 release 的 HTTP 500 路径也不外泄响应体（哨兵串）
@@ -2546,9 +2683,19 @@ if [ -n "$RG_VER" ]; then
   out=$(cd "$ROOT" && PK_TEST=1 PK_CURL_BIN="$WORK/fakecurl/curl" DIST="$RG_SD" sh scripts/release-gui.sh --version "$RG_VER" --from-dir "$RG_SD/gui" --dry-run 2>&1); c=$?
   set -e
   if [ "$c" = 0 ] && contains "$out" "使用测试指定的 curl"; then
-    ok "release-gui：PK_TEST=1 且仓库检出时 PK_CURL_BIN 生效（测试钩子提示）"
+    ok "release-gui：PK_TEST=1 且存在运行时哨兵时 PK_CURL_BIN 生效（测试钩子提示）"
   else
     bad "release-gui PK_CURL_BIN 正例未生效：exit=${c} out=${out}"
+  fi
+  mv "$HOOK_FILE" "$HOOK_FILE.off"
+  set +e
+  out=$(cd "$ROOT" && PK_TEST=1 PK_CURL_BIN="$WORK/nonexistent-curl" DIST="$RG_SD" sh scripts/release-gui.sh --version "$RG_VER" --from-dir "$RG_SD/gui" --dry-run 2>&1); c=$?
+  set -e
+  mv "$HOOK_FILE.off" "$HOOK_FILE"
+  if [ "$c" = 0 ] && ! contains "$out" "使用测试指定的 curl"; then
+    ok "release-gui：仓库检出无运行时哨兵时 PK_TEST=1 也不启用 PK_CURL_BIN"
+  else
+    bad "release-gui 仓库检出无哨兵仍启用钩子：exit=${c} out=${out}"
   fi
   # GitHub 上传文件集回归：只传 _<VER>_* 五件套，相邻版本残件不得被宽 glob 带出去
   RG_UP="$WORK/rg-upload-dist"; mkdir -p "$RG_UP/gui" "$WORK/rg-ghbin"
@@ -2615,7 +2762,7 @@ run_ps_gui() { # $1=名字 [$2...=额外参数]
   set +e
   PROCESSOR_ARCHITECTURE="${PS_ARCH:-AMD64}" SystemRoot="${PS_SYSROOT:-${SystemRoot:-}}" PATH="${PS_PATH_PREFIX:-}$PATH" PK_ROOT="$(W "$WORK/root-psgui-$name")" \
     pwsh -NoProfile -NonInteractive -File "$(W "$WORK/install-gui-it.ps1")" \
-    -Base "$BASE/v$VERSION" -Version "$VERSION" -Dir "$(W "$WORK/gui-ps-$name")" "$@" \
+    -Base "${PS_GUI_BASE:-$BASE/v$VERSION}" -Version "$VERSION" -Dir "$(W "$WORK/gui-ps-$name")" "$@" \
     > "$WORK/psgui.$name.log" 2>&1
   code=$?
   set -e
@@ -2708,6 +2855,13 @@ if [ "$WANT_PS1" = "1" ]; then
   if [ -f "$WORK/bin-ps-nosigskip/pk.exe" ]; then ok "缺 .sig + -SkipVerify：pk.exe 落地"; else bad "缺 .sig + -SkipVerify：-Dir 里没有 pk.exe"; fi
   if [ "$ON_WINDOWS" = "1" ]; then expect_exit "缺 .sig + -SkipVerify 放行" 0 "$c"; fi
 
+  # .sig 下载 500 ≠ 404：必须报下载失败，不得误报 Missing release signature
+  restore
+  c=$(run_ps_baseonly badsig "$BADSIG_BASE")
+  expect_in "ps1 .sig HTTP 500：报 Failed to download" "$WORK/ps.badsig.log" "Failed to download release signature"
+  expect_not_in "ps1 .sig HTTP 500：不误报 Missing release signature" "$WORK/ps.badsig.log" "Missing release signature"
+  if [ "$c" = "0" ]; then bad "ps1 .sig HTTP 500 应失败"; else ok "ps1 .sig HTTP 500 拒绝安装（exit ${c}）"; fi
+
   # PATH 劫持（判别性）：清单被改（只有 sshsig 能抓）+ PATH 最前假 ssh-keygen（恒成功；
   # 同时给 .bat/.cmd 让 Windows 的 Get-Command/PATHEXT 真能命中）。若 Find-SshKeygen 退化回查 PATH，
   # 验签会「通过」且哈希匹配（清单里产物哈希未变）→ 安装成功 exit 0；加固生效时退出非 0 且报签名失败。
@@ -2795,6 +2949,20 @@ if [ "$WANT_PS1" = "1" ]; then
   expect_in "ps1 PK_SKIP_VERIFY=true：照装不校验" "$WORK/ps.skiptrue.log" "Installed:" "SHA256 mismatch"
   expect_in "ps1 PK_SKIP_VERIFY=true：显式警告已跳过校验" "$WORK/ps.skiptrue.log" "verification skipped"
   if [ -f "$WORK/bin-ps-skiptrue/pk.exe" ]; then ok "ps1 PK_SKIP_VERIFY=true：pk.exe 落地"; else bad "ps1 PK_SKIP_VERIFY=true：-Dir 里没有 pk.exe"; fi
+  # 空白归一：" 1 " → 开启跳过；" " → 等同空（走正常校验）
+  restore
+  swap_artifact
+  export PK_SKIP_VERIFY=' 1 '
+  c=$(run_ps skipws1)
+  unset PK_SKIP_VERIFY
+  expect_in "ps1 PK_SKIP_VERIFY=' 1 '：照装不校验" "$WORK/ps.skipws1.log" "Installed:" "SHA256 mismatch"
+  expect_in "ps1 PK_SKIP_VERIFY=' 1 '：显式警告已跳过校验" "$WORK/ps.skipws1.log" "verification skipped"
+  restore
+  export PK_SKIP_VERIFY=' '
+  c=$(run_ps skipwsempty)
+  unset PK_SKIP_VERIFY
+  expect_in "ps1 PK_SKIP_VERIFY=' '：走正常校验" "$WORK/ps.skipwsempty.log" "verify: sha256 OK"
+  expect_not_in "ps1 PK_SKIP_VERIFY=' '：不当作开启跳过" "$WORK/ps.skipwsempty.log" "verification skipped"
   restore
   swap_artifact
   export PK_SKIP_VERIFY=maybe
@@ -2871,6 +3039,14 @@ if [ "$WANT_PS1" = "1" ]; then
   if [ "$c" = "0" ]; then bad "GUI ps1 缺 .sig：应该失败"; else ok "GUI ps1 缺 .sig 拒绝安装（exit ${c}）"; fi
   expect_in "GUI ps1 缺 .sig：错误文案含字面 \$env:PK_SKIP_VERIFY" "$WORK/psgui.nosig.log" '$env:PK_SKIP_VERIFY'
 
+  # .sig 下载 500 ≠ 404：必须报下载失败，不得误报 Missing release signature
+  restore
+  PS_GUI_BASE="$BADSIG_BASE/v$VERSION" c=$(run_ps_gui badsig)
+  PS_GUI_BASE=
+  expect_in "GUI ps1 .sig HTTP 500：报 Failed to download" "$WORK/psgui.badsig.log" "Failed to download release signature"
+  expect_not_in "GUI ps1 .sig HTTP 500：不误报 Missing release signature" "$WORK/psgui.badsig.log" "Missing release signature"
+  if [ "$c" = "0" ]; then bad "GUI ps1 .sig HTTP 500 应失败"; else ok "GUI ps1 .sig HTTP 500 拒绝安装（exit ${c}）"; fi
+
   restore_star
   c=$(run_ps_gui star)
   expect_in "GUI ps1 清单 * 文件名兼容：哈希通过" "$WORK/psgui.star.log" "verify: sha256 OK"
@@ -2931,6 +3107,20 @@ if [ "$WANT_PS1" = "1" ]; then
   unset PK_SKIP_VERIFY
   expect_in "GUI ps1 PK_SKIP_VERIFY=true：照装" "$WORK/psgui.skiptrue.log" "Installed:" "SHA256 mismatch"
   expect_in "GUI ps1 PK_SKIP_VERIFY=true：显式警告已跳过校验" "$WORK/psgui.skiptrue.log" "verification skipped"
+  # 空白归一：" 1 " → 开启跳过；" " → 等同空（走正常校验）
+  restore
+  swap_gui
+  export PK_SKIP_VERIFY=' 1 '
+  c=$(run_ps_gui skipws1)
+  unset PK_SKIP_VERIFY
+  expect_in "GUI ps1 PK_SKIP_VERIFY=' 1 '：照装" "$WORK/psgui.skipws1.log" "Installed:" "SHA256 mismatch"
+  expect_in "GUI ps1 PK_SKIP_VERIFY=' 1 '：显式警告已跳过校验" "$WORK/psgui.skipws1.log" "verification skipped"
+  restore
+  export PK_SKIP_VERIFY=' '
+  c=$(run_ps_gui skipwsempty)
+  unset PK_SKIP_VERIFY
+  expect_in "GUI ps1 PK_SKIP_VERIFY=' '：走正常校验" "$WORK/psgui.skipwsempty.log" "verify: sha256 OK"
+  expect_not_in "GUI ps1 PK_SKIP_VERIFY=' '：不当作开启跳过" "$WORK/psgui.skipwsempty.log" "verification skipped"
   restore
   swap_gui
   export PK_SKIP_VERIFY=maybe

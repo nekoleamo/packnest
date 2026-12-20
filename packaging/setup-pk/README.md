@@ -110,9 +110,10 @@ gh variable set PK_INSTALLER_SHA256 --repo nekoleamo/setup-pk \
 git tag -a v1 -m "setup-packnest v1" && git push -q origin v1
 ```
 
-**验收（DoD，已达成 2026-11-14）**：`nekoleamo/setup-pk` 的 `self-test` 两个 job 全绿 ——
-`cold` 断言 `cache-hit=false` 且真的出现 `download` 事件；`warm` 断言 `cache-hit=true`，
-删掉工具树后重装出 `cache` 事件且**没有** `download`。
+**验收（DoD，已达成 2026-11-14；2026-12-21 订正为现有五个 job）**：`nekoleamo/setup-pk` 的 `self-test` 五个 job 全绿 ——
+`version-gate-negative` 非法 version 在解析步骤 exit 2 且报错含 `X.Y.Z`；`cold` 断言 `cache-hit=false` 且
+真的出现 `download` 事件；`warm` 断言 `cache-hit=true`，删掉工具树与 `state/` 后重装出 `cache` 事件且**没有** `download`；
+`sha256-gate-negative` 错误/含内部空白的 `installer-sha256` exit 4；`install-dir-space` 验证含空格安装目录。
 
 两处测试自身的坑（踩过，别重犯）：
 1. 冷路径要 `install: 'false'` 自己跑 `pk install --json`，否则 action 已经装完，事件里只有 resolve；

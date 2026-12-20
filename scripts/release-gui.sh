@@ -62,10 +62,21 @@ ZIPBIN=$(sysbin zip || true); TARBIN=$(sysbin tar || true); GZIPBIN=$(sysbin gzi
 __bins "$SEDBIN" "$GREPBIN" "$SORTBIN" "$CUTBIN" "$HEADBIN" "$TAILBIN" "$TRBIN" "$WCBIN" "$BASENAMEBIN" "$DIRNAMEBIN" \
   "$PYBIN" "$MKTEMPBIN" "$RMBIN" "$CPBIN" "$MKDIRBIN" "$FINDBIN" "$TOUCHBIN" "$LSBIN" "$DUBIN" \
   "$XARGSBIN"
-# 上传/查询都走固定目录 curl；测试钩子 PK_CURL_BIN 需同时满足 PK_TEST=1 且脚本位于仓库检出
-# （同目录存在 test-installers.sh），双因子防生产环境变量单独替换 curl，缺工具 exit 4
+# 上传/查询都走固定目录 curl；测试钩子 PK_CURL_BIN 需三因子同时满足：PK_TEST=1、
+# 以路径形式调用（非 stdin 管道）、脚本同目录存在运行时测试哨兵 .pk-test-curl-hook
+# （仅 test-installers.sh 在跑测试时创建，内容固定，正常仓库检出不存在），双因子防生产环境变量单独替换 curl，缺工具 exit 4
 CURLBIN=$(sysbin curl || true)
-if [ "${PK_TEST:-0}" = "1" ] && [ -n "${PK_CURL_BIN:-}" ] && [ -f "$_sd/test-installers.sh" ]; then
+_hook_ok=0
+case "$0" in
+  */*)
+    if [ "${PK_TEST:-0}" = "1" ] && [ -n "${PK_CURL_BIN:-}" ] && [ -f "$_sd/.pk-test-curl-hook" ]; then
+      while IFS= read -r _hl || [ -n "$_hl" ]; do
+        [ "$_hl" = "pk-test-curl-hook-v1" ] && { _hook_ok=1; break; }
+      done < "$_sd/.pk-test-curl-hook"
+    fi
+    ;;
+esac
+if [ "$_hook_ok" = 1 ]; then
   CURLBIN="$PK_CURL_BIN"
   echo "提示：PK_TEST=1，使用测试指定的 curl：${CURLBIN}（仅测试钩子）" >&2
 fi

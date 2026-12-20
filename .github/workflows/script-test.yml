@@ -1,6 +1,6 @@
 # 安装脚本集成测试（完善路线 §E8b）：install.sh / install.ps1 / install-gui.sh / install-gui.ps1 的全部关键路径
 #
-# 为什么单独一个 workflow：这两条脚本是**用户第一行命令**，却一直在门禁之外
+# 为什么单独一个 workflow：这些脚本是**用户第一行命令**，却一直在门禁之外
 # （make check 只测 Go）。改了 install.sh 的校验顺序、或发布物少了个 .sig，
 # 门禁全绿也照样让所有人装不上。这里把四个脚本各自的全套关键路径离线跑一遍：
 #  CLI（install.sh / install.ps1）：正常 / 产物被改 / 清单被改 / 签名被改 / 缺 .sig / --skip-verify /
@@ -42,6 +42,7 @@ on:
       - 'cmd/pk-desktop/go.sum'
       - 'cmd/pk-desktop/internal/autostart/**'
       - 'cmd/pk-desktop/internal/pkcli/**'
+      - 'cmd/pk-desktop/internal/update/**'
       - 'go.mod'
       - 'go.sum'
       - 'packaging/setup-pk/action.yml'
@@ -82,6 +83,7 @@ on:
       - 'cmd/pk-desktop/go.sum'
       - 'cmd/pk-desktop/internal/autostart/**'
       - 'cmd/pk-desktop/internal/pkcli/**'
+      - 'cmd/pk-desktop/internal/update/**'
       - 'go.mod'
       - 'go.sum'
       - 'packaging/setup-pk/action.yml'
