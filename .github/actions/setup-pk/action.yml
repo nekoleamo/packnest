@@ -5,8 +5,11 @@ branding:
   icon: package
   color: purple
 
-# 与独立仓库 nekoleamo/setup-pk 的 composite action 同源，这里收进本仓供
-# `uses: nekoleamo/packnest/.github/actions/setup-pk@v<版本>` 直接引用（也可以 `./.github/actions/setup-pk`）。
+# 本文件是 `uses: nekoleamo/packnest/.github/actions/setup-pk@v<版本>`（及 `./.github/actions/setup-pk`）的**唯一真源**：
+# 只装 pk CLI 并按 inputs 缓存归档目录（版本白名单 X.Y.Z 在下方 paths 步骤强制）。
+# 注意：`packaging/setup-pk/action.yml` 是发布到独立仓库 `nekoleamo/setup-pk` 的**另一套已分叉动作**
+# （action 名 setup-packnest、额外按 pk.toml 装工具链、inputs/outputs 契约不同），不是本文件的副本；
+# 两者各自维护、互不覆盖，改任一份前先确认要影响的是哪个用途。
 # 设计要点：
 # 1. 安装走本仓 scripts/install.sh（按 tag 取 + 内部做 sha256/签名校验），不自己拼下载逻辑；
 # 2. 缓存挂在 PK_ROOT/cache/archives（归档目录）：台账/shim/锁每次重算，缓存只装可复用的归档；

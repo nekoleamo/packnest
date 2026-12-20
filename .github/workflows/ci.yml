@@ -10,7 +10,7 @@
 #   setup-pk-cold —— E7 自测：`.github/actions/setup-pk` 冷路径（缓存未命中）装出可执行的 pk
 #   setup-pk-warm —— E7 自测：同 key 复跑命中缓存（cache-hit=true）仍能装出可执行的 pk，
 #                    并验证“缓存里的归档被篡改时 pk 必须拒装”（缓存投毒回归网）
-#   mcp-smoke     —— pk-mcp 协议冒烟（make check 没含它：要 jq）；缺 jq 显式红，不静默跳过
+#   mcp-smoke     —— pk-mcp 协议冒烟（make check 没含它：需固定目录 /usr/bin/python3；缺工具 exit 4，不静默跳过）
 name: ci
 
 on:
@@ -75,7 +75,9 @@ jobs:
           awk '/^  test do/,/^  end/' "$tmp/packaging/brew/packnest.rb" > "$tmp/gen.block"
           awk '/^  test do/,/^  end/' packaging/brew/packnest.rb > "$tmp/repo.block"
           diff -u "$tmp/repo.block" "$tmp/gen.block"
+          # JSON 断言带闭合引号（1.10.0 不会前缀命中 1.10.01）；--version 断言带 Regexp.escape + 右边界 " ("
           grep -qF 'assert_match "\"version\":\"#{Regexp.escape(version)}\"", out' packaging/brew/packnest.rb
+          grep -qF 'assert_match "packnest v#{Regexp.escape(version)} \\(", shell_output("#{bin}/pk --version")' packaging/brew/packnest.rb
           # scoop 清单（CLI + GUI desktop）同样纳入模板回归：归一版本号/64 位假 hash 后与仓库文件 diff
           mkdir -p "$tmp/dist/gui"
           printf '%s  packnest-desktop_9.9.9_windows_amd64.zip\n%s  packnest-desktop_9.9.9_windows_arm64.zip\n' "$h" "$h" > "$tmp/dist/gui/checksums.txt"
@@ -144,7 +146,7 @@ jobs:
           pk --version
           [ "$SETUP_VERSION" = "$(tr -d ' \t\r\n' < scripts/latest)" ] || { echo "版本不符：$SETUP_VERSION"; exit 1; }
           out=$(pk --version); echo "$out"
-          case "$out" in "packnest v${SETUP_VERSION}"*) ;; *) echo "版本不符：$out"; exit 1 ;; esac
+          case "$out" in "packnest v${SETUP_VERSION} ("*) ;; *) echo "版本不符：$out"; exit 1 ;; esac
           pk --version --json > version.json
           grep -q '"schema": 1' version.json
           # 装一个真实运行时：归档落到 PK_ROOT/cache/archives，job 收尾时由 actions/cache 存下
@@ -193,7 +195,7 @@ jobs:
           set -eu
           [ "$CACHE_HIT" = "true" ] || { echo "热路径没命中缓存（cache-hit=${CACHE_HIT}）"; exit 1; }
           out=$(pk --version); echo "$out"
-          case "$out" in "packnest v${SETUP_VERSION}"*) ;; *) echo "版本不符：$out"; exit 1 ;; esac
+          case "$out" in "packnest v${SETUP_VERSION} ("*) ;; *) echo "版本不符：$out"; exit 1 ;; esac
           [ -n "$(ls -A "$PK_ROOT/cache/archives" 2>/dev/null || true)" ] || { echo "命中缓存但 archives 是空的"; exit 1; }
       - name: 缓存投毒回归：篡改缓存归档 → 离线必拒、在线重验换回真归档
         run: |
@@ -237,7 +239,7 @@ jobs:
         with:
           go-version: '1.26'
           cache: true
-      # Makefile 的 check 14 项不含它（依赖 jq）；缺 jq 会直接 exit 1，不静默跳过。
+      # Makefile 的 check 14 项不含它（需固定目录 /usr/bin/python3）；缺工具 exit 4，不静默跳过。
       # 本 job 没有 dist/v<ver> 归档，scripts/mcp-smoke.sh 会用源码现编跑协议断言（测协议行为、
       # 不测打包）：官方归档的完整断言（验签/解包/pk-mcp/版本）由 smoke.yml 6 平台与本地
       # `make mcp-smoke`（有 dist 时）覆盖。

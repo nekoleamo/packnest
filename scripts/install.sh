@@ -52,6 +52,14 @@ AWKBIN=$(sysbin awk || true); SEDBIN=$(sysbin sed || true); CUTBIN=$(sysbin cut 
 HEADBIN=$(sysbin head || true); TRBIN=$(sysbin tr || true)
 __bins "$AWKBIN" "$SEDBIN" "$CUTBIN" "$HEADBIN" "$TRBIN"
 
+valid_ver() { # 与 ps1 / setup-pk 同口径：纯数字三段 X.Y.Z（逐段非空、只含 0-9），拒后缀/元字符
+  case "$1" in ''|*[!0-9.]*|.*|*.|*..*) return 1 ;; esac
+  case "$1" in *.*.*) ;; *) return 1 ;; esac
+  _vv=${1#*.}; _vv=${_vv#*.}
+  case "$_vv" in ''|*.*) return 1 ;; esac
+  return 0
+}
+
 sha256_of() { # 输出 64 位 sha256；工具缺失/执行失败/空输出都返回 1 并说明原因（不再被管道末端 cut 掩盖）
   _out=""
   if c=$(sysbin shasum); then
@@ -113,8 +121,8 @@ if [ -z "$VERSION" ] && [ -n "$BASE" ]; then
   VERSION=${VERSION#v}
   # --base 是权威源：查不到就当场失败，**绝不**回退到 gitee 的最新版本号
   # （那会拼出该源上不存在的目录 → 下载 404，极难看出原因）。
-  [ -n "$VERSION" ] || {
-    echo "读不到 ${BASE}/latest；请用 --version 指定版本（--base 是权威源，不会回退到 gitee）" >&2
+  [ -n "$VERSION" ] && valid_ver "$VERSION" || {
+    echo "读不到 ${BASE}/latest（缺失或不是 X.Y.Z 纯数字三段，退出码 3）；请用 --version 指定版本（--base 是权威源，不会回退到 gitee）" >&2
     exit 3
   }
 fi
@@ -125,16 +133,15 @@ if [ -z "$VERSION" ]; then
     | "$SEDBIN" -n 's/.*"tag_name":"\([^"]*\)".*/\1/p' | "$HEADBIN" -1 || true)
   # releases/latest 会指到 GUI 的独立 tag（gui-vX.Y.Z）：那不是 CLI 的产物，直接不认
   # （2026-11-13 实测踩到：发完 gui-v0.10.4 后一行安装拼出了 vgui-v0.10.4 的 URL，404）。
-  case "$VERSION" in
-    v[0-9]*.[0-9]*.[0-9]*) : ;;
-    *) VERSION="" ;;
-  esac
+  case "$VERSION" in v*) VERSION=${VERSION#v} ;; esac
+  valid_ver "$VERSION" || VERSION=""
   if [ -z "$VERSION" ]; then
     # gitee API 匿名偶发 401 / 限流：退回仓库里的单一真源文件（发布时由 make release 更新）
     VERSION=$(curl -fsSL --max-time 15 "https://gitee.com/${GITEE_REPO}/raw/main/scripts/latest" 2>/dev/null \
       | "$TRBIN" -d ' \t\r\n' || true)
+    case "$VERSION" in v*) VERSION=${VERSION#v} ;; esac
   fi
-  VERSION=${VERSION#v}
+  valid_ver "$VERSION" || VERSION=""
   [ -n "$VERSION" ] || { echo "拿不到最新版本；请用 --version 指定，或 --base 指向自托管源" >&2; exit 3; }
 fi
 

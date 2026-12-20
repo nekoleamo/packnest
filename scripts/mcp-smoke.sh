@@ -16,7 +16,7 @@ cd "$(dirname "$0")/.."
 
 # 只解析本脚本实际调用的文本工具/python/落盘工具（共享 sysbin：固定 5 目录，不经 PATH）；缺任一按校验失败 exit 4。
 # JSON 断言用固定目录 python3，不再依赖 PATH 上的 jq（被劫持的 jq 可让冒烟全绿）。
-__bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：awk/sed/cut/head/tr/python3/mkdir/rm），拒绝继续" >&2; exit 4; }; done; }
+__bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：awk/sed/cut/head/tr/basename/python3/mkdir/rm），拒绝继续" >&2; exit 4; }; done; }
 AWKBIN=$(sysbin awk || true); SEDBIN=$(sysbin sed || true); CUTBIN=$(sysbin cut || true)
 HEADBIN=$(sysbin head || true); TRBIN=$(sysbin tr || true); BASENAMEBIN=$(sysbin basename || true)
 PYBIN=$(sysbin python3 || true); MKDIRBIN=$(sysbin mkdir || true); RMBIN=$(sysbin rm || true)

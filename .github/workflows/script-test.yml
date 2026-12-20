@@ -23,6 +23,11 @@ on:
       - 'scripts/install-gui.ps1'
       - 'scripts/mcp-smoke.sh'
       - 'scripts/test-installers.sh'
+      - 'scripts/release-gui.sh'
+      - 'scripts/release-taps.sh'
+      - 'scripts/verify-release.sh'
+      - 'scripts/gen-manifests.sh'
+      - 'scripts/lib/sign.sh'
       - '.github/workflows/script-test.yml'
   pull_request:
     paths:
@@ -32,6 +37,11 @@ on:
       - 'scripts/install-gui.ps1'
       - 'scripts/mcp-smoke.sh'
       - 'scripts/test-installers.sh'
+      - 'scripts/release-gui.sh'
+      - 'scripts/release-taps.sh'
+      - 'scripts/verify-release.sh'
+      - 'scripts/gen-manifests.sh'
+      - 'scripts/lib/sign.sh'
       - '.github/workflows/script-test.yml'
   workflow_dispatch:
 

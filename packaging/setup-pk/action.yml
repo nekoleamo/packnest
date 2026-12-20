@@ -5,6 +5,9 @@ branding:
   icon: package
   color: purple
 
+# 与 `.github/actions/setup-pk/action.yml`（本仓 CI 自用的 setup-pk：只装 CLI + 缓存归档）**已分叉**：
+# 本文件是发布到独立仓库 `nekoleamo/setup-pk` 的 setup-packnest（另按 pk.toml 装项目工具链，inputs/outputs 不同），
+# 两者各自维护，非同一副本；版本白名单 X.Y.Z 两份都强制（不合规 exit 2）。
 # 设计要点（为什么长这样）
 #
 # 1. **只用 sh + bash**，Windows runner 也走 Git Bash：pk 本身是单二进制，无需运行时。
@@ -72,6 +75,9 @@ runs:
       run: |
         set -eu
         ver="${INPUT_VERSION#v}"
+        # 版本号进下载 URL 与缓存 key：纯数字三段白名单（与 .github/actions/setup-pk 同口径），不合规 exit 2
+        [[ "$ver" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
+          echo "::error::version 必须形如 X.Y.Z（实际：${ver:-空}）" >&2; exit 2; }
         dir="${INPUT_DIR:-$RUNNER_TOOL_CACHE/pk/$ver/bin}"
         cache="${INPUT_CACHE_DIR:-$RUNNER_TEMP/pk-cache}"
         echo "version=$ver" >> "$GITHUB_OUTPUT"

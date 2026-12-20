@@ -38,7 +38,7 @@ command -v gh >/dev/null 2>&1 || { echo "需要 gh（brew install gh）" >&2; ex
 command -v git >/dev/null 2>&1 || { echo "需要 git" >&2; exit 1; }
 
 # 默认版本：最近一个 v* tag（GUI 的 gui-v* 不算）
-[ -n "$VERSION" ] || VERSION=$(git tag --list 'v[0-9]*' | sed 's/^v//' | sort -t. -k1,1n -k2,2n -k3,3n | tail -1)
+[ -n "$VERSION" ] || VERSION=$(git tag --list 'v[0-9]*' | sed 's/^v//' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -t. -k1,1n -k2,2n -k3,3n | tail -1)
 [ -n "$VERSION" ] || { echo "拿不到 CLI 版本（先打 tag，或用 --version 指定）" >&2; exit 2; }
 
 # sha256 默认现算：pin 的是**那个 tag 上的** install.sh，而不是工作树里的

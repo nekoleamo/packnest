@@ -45,6 +45,14 @@ AWKBIN=$(sysbin awk || true); SEDBIN=$(sysbin sed || true); CUTBIN=$(sysbin cut 
 SORTBIN=$(sysbin sort || true); TAILBIN=$(sysbin tail || true); TRBIN=$(sysbin tr || true)
 __bins "$AWKBIN" "$SEDBIN" "$CUTBIN" "$SORTBIN" "$TAILBIN" "$TRBIN"
 
+valid_ver() { # 与 ps1 / setup-pk 同口径：纯数字三段 X.Y.Z（逐段非空、只含 0-9），拒后缀/元字符
+  case "$1" in ''|*[!0-9.]*|.*|*.|*..*) return 1 ;; esac
+  case "$1" in *.*.*) ;; *) return 1 ;; esac
+  _vv=${1#*.}; _vv=${_vv#*.}
+  case "$_vv" in ''|*.*) return 1 ;; esac
+  return 0
+}
+
 sha256_of() { # 输出 64 位 sha256；工具缺失/执行失败/空输出都返回 1 并说明原因（不再被管道末端 cut 掩盖）
   _out=""
   if c=$(sysbin shasum); then
@@ -111,10 +119,10 @@ if [ -z "$VER" ]; then
     # --base 是权威源（与 install.sh 同口径）：先问它要 latest；查不到当场 exit 3，**绝不**回退 gitee 的版本号
     #（否则拼出该源上不存在的目录 → 下载 404）。gitee 的 gui-v* 列表只在没给 --base 时才问。
     VER=$(curl -fsSL --max-time 15 "${BASE%/}/latest" 2>/dev/null | "$TRBIN" -d ' \t\r\nv' || true)
-    [ -n "$VER" ] || { echo "读不到 ${BASE%/}/latest（退出码 3）；请用 --version 指定版本（--base 是权威源，不会回退到 gitee）" >&2; exit 3; }
+    [ -n "$VER" ] && valid_ver "$VER" || { echo "读不到 ${BASE%/}/latest（缺失或不是 X.Y.Z 纯数字三段，退出码 3）；请用 --version 指定版本（--base 是权威源，不会回退到 gitee）" >&2; exit 3; }
   else
     VER=$(curl -fsSL --max-time 20 "https://gitee.com/api/v5/repos/${GITEE_REPO}/releases?per_page=50&page=1" 2>/dev/null \
-      | "$TRBIN" ',' '\n' | "$SEDBIN" -n 's/.*"tag_name":"gui-v\([0-9][0-9.]*\)".*/\1/p' | "$SORTBIN" -t. -k1,1n -k2,2n -k3,3n | "$TAILBIN" -1 || true)
+      | "$TRBIN" ',' '\n' | "$SEDBIN" -n 's/.*"tag_name":"gui-v\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)".*/\1/p' | "$SORTBIN" -t. -k1,1n -k2,2n -k3,3n | "$TAILBIN" -1 || true)
     [ -n "$VER" ] || { echo "拿不到 GUI 版本；用 --version 指定，或 --base 指向一个含 latest 的目录" >&2; exit 3; }
   fi
 fi

@@ -5,6 +5,16 @@
 #   前导 export / 键与等号之间空格 / 值两侧引号 / Windows CRLF / 行首缩进。
 # 只输出值；找不到输出空串。**从不把整文件内容带出去。**
 
+# 固定目录工具解析（调用方已加载 scripts/lib/sign.sh 时复用其 sysbin；否则自带同口径实现）
+if ! command -v sysbin >/dev/null 2>&1; then
+  sysbin() {
+    for d in /usr/bin /bin /sbin /usr/sbin /c/Windows/System32/OpenSSH; do
+      [ -x "$d/$1" ] && { printf '%s\n' "$d/$1"; return 0; }
+    done
+    return 1
+  }
+fi
+
 # secret_from_file FILE KEY1 [KEY2 ...]
 secret_from_file() {
   _file="$1"; shift
@@ -51,7 +61,9 @@ secret_diagnose() {
 # 用途：账号是 auth-and-writes 且 token 没勾 Bypass 2FA 时，发布仍可全自动。
 totp_code() {
   [ -n "$1" ] || return 0
-  python3 - "$1" <<'PY' 2>/dev/null
+  _py=$(sysbin python3 || true)
+  [ -n "$_py" ] || { echo "totp_code 需要固定系统目录里的 python3（/usr/bin/python3 等）" >&2; return 1; }
+  "$_py" - "$1" <<'PY'
 import base64, hashlib, hmac, struct, sys, time
 secret = sys.argv[1].strip().replace(' ', '')
 pad = '=' * (-len(secret) % 8)

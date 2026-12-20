@@ -12,7 +12,7 @@
 #   sh scripts/test-installers.sh            # 按当前平台自动选（macOS/Linux 跑 sh 全套，Windows 跑 ps1 全套）
 #   PK_FORCE_SH=1 / PK_FORCE_PS1=1           # 强制只跑某一边（默认按 uname 判断）
 #
-# 依赖：sh、tar、curl、ssh-keygen（OpenSSH 8.2+ 支持 -Y sign）、python3/python（起 http.server 并造 zip）。
+# 依赖：sh、tar、curl、ssh-keygen（OpenSSH 8.2+ 支持 -Y sign）、python3（>=3.8；起 http.server 并造 zip）。
 # 缺任一依赖直接 exit 1（不再跳过整轮假绿：没有它测不了签名这一半）。
 #
 # 注意：install.ps1 成功后会把自己追加进**用户 PATH**（脚本设计如此）。CI 是短命机无所谓，
@@ -34,7 +34,7 @@ FAIL=0
 
 # 前置检查：缺什么就直接说清楚，别跑出"看起来通过"的假结果。
 # 验签工具按安装脚本同款固定目录解析（不经 PATH 找；白名单不含用户可写前缀）；
-# python 在 Windows 的 Git Bash 里通常只有 python.exe（没有 python3）：两条路径都认
+# 只认 python3（>=3.8；不认 python2/裸 python 回退）：缺失或过旧都直接报错 exit 1
 SYS_DIRS="/usr/bin /bin /sbin /usr/sbin /c/Windows/System32/OpenSSH"
 find_sysbin() { # $1=工具名；输出绝对路径，找不到返回 1（Windows 固定目录里的 .exe 也认）
   for d in $SYS_DIRS; do
@@ -44,17 +44,21 @@ find_sysbin() { # $1=工具名；输出绝对路径，找不到返回 1（Window
   return 1
 }
 SSHKEYGEN=$(find_sysbin ssh-keygen || true)
-PY=$(command -v python3 || command -v python || true)
+PY=$(command -v python3 || true)
 MISSING=""
 for bin in curl tar; do
   command -v "$bin" >/dev/null 2>&1 || MISSING="$MISSING $bin"
 done
 [ -n "$SSHKEYGEN" ] || MISSING="$MISSING ssh-keygen(固定目录 /usr/bin 等)"
-[ -n "$PY" ] || MISSING="$MISSING python"
+[ -n "$PY" ] || MISSING="$MISSING python3(>=3.8)"
 if [ -n "$MISSING" ]; then
   say "✘ 缺必需依赖:${MISSING}（验签与本地源都要它们；不再静默 exit 0 假绿）"
   exit 1
 fi
+"$PY" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 8) else 1)' || {
+  say "✘ 需要 python3 >= 3.8（当前：$("$PY" -V 2>&1 || true)）"
+  exit 1
+}
 
 OS=$(uname -s | tr '[:upper:]' '[:lower:]')
 ARCH=$(uname -m)
@@ -197,7 +201,7 @@ SH
   done
   # 解包器 / 文本工具假工具（恒失败）：只有脚本退回「按 PATH 找工具」时才会命中并让安装/校验失败；
   # 走 sysbin 固定目录时它们不被采信 —— 判别 tar/unzip 与 awk/sed/tr 解析是否回归。
-  for t in tar unzip awk sed tr install ln mv mkdir rm; do
+  for t in tar unzip awk sed tr cut head sort tail install ln mv mkdir rm; do
     cat > "$1/$t" <<SH
 #!/bin/sh
 echo "fake $t from PATH (hijack)" >&2
@@ -205,7 +209,7 @@ exit 1
 SH
   done
   chmod +x "$1/ssh-keygen" "$1/shasum" "$1/sha256sum" "$1/tar" "$1/unzip" "$1/awk" "$1/sed" "$1/tr" \
-    "$1/install" "$1/ln" "$1/mv" "$1/mkdir" "$1/rm"
+    "$1/cut" "$1/head" "$1/sort" "$1/tail" "$1/install" "$1/ln" "$1/mv" "$1/mkdir" "$1/rm"
 }
 
 # 临时发布密钥 + 对 checksums.txt 的 sshsig（namespace 与发布签名一致）
@@ -629,7 +633,7 @@ done
 # __bins 缺必需文本工具必须 fail-closed exit 4（所有带 __bins 的脚本同口径）
 say ""
 say "== __bins 缺工具退出码"
-for s in install.sh install-gui.sh release-taps.sh verify-release.sh; do
+for s in install.sh install-gui.sh release-gitee.sh mcp-smoke.sh release-gui.sh release-taps.sh verify-release.sh; do
   awk '/^__bins\(\)/' "$ROOT/scripts/$s" > "$WORK/bins.sh"
   set +e
   sh -c '. "$1"; __bins ""' _ "$WORK/bins.sh" >/dev/null 2>&1
@@ -721,6 +725,90 @@ else
     rm -rf "$ROOT/$RG_BUILD"
   fi
 fi
+
+# ── HTTP 错误不吞（release-gui / release-gitee）+ 解析失败显式报错（假 curl 夹具）──
+say ""
+say "== 发布脚本 HTTP 错误 / 解析失败判别（假 curl）"
+mkdir -p "$WORK/fakecurl"
+cat > "$WORK/fakecurl/curl" <<'SH'
+#!/bin/sh
+out=""; w=""; method=GET; url=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -o) out="$2"; shift 2 ;;
+    -w) w="$2"; shift 2 ;;
+    -X) method="$2"; shift 2 ;;
+    -H|-d|-F|--data-urlencode|--max-time|--retry|--retry-delay|--retry-connrefused|-u|-A) shift 2 ;;
+    -*) shift ;;
+    http://*|https://*|file://*) url="$1"; shift ;;
+    *) shift ;;
+  esac
+done
+mode="${FAKE_CURL_MODE:-ok}"
+code=200; body=""
+case "$mode" in
+  delete500) code=500; body='{"message":"boom"}' ;;
+  post500) code=500; body='{"message":"boom"}' ;;
+  postbadjson) code=200; body='not-json' ;;
+  list500) code=500; body='{"message":"boom"}' ;;
+  *)
+    case "$method:$url" in
+      GET:*releases\?*) body='[{"tag_name":"gui-v1.0.0","id":1},{"tag_name":"gui-v1.0.1","id":2},{"tag_name":"gui-v1.0.2","id":3}]' ;;
+      *) body='{"id":42,"assets":[]}' ;;
+    esac
+    ;;
+esac
+if [ -n "$out" ] && [ "$out" != "/dev/null" ]; then printf '%s' "$body" > "$out"; fi
+if [ -n "$w" ]; then
+  printf '%s' "$w" | sed "s/%{http_code}/$code/g"
+elif [ -z "$out" ]; then
+  printf '%s' "$body"
+fi
+exit 0
+SH
+chmod +x "$WORK/fakecurl/curl"
+
+# release-gui prune_gui：DELETE 返回 500 必须非 0 退出、不打印「已删」、不假装成功
+awk '/^gui_release_list\(\)/,/^}/' "$ROOT/scripts/release-gui.sh" > "$WORK/rg_prune.sh"
+awk '/^prune_gui\(\)/,/^}/' "$ROOT/scripts/release-gui.sh" >> "$WORK/rg_prune.sh"
+set +e
+out=$(PATH="$WORK/fakecurl:$PATH" FAKE_CURL_MODE=delete500 PYBIN="$PY" HEADBIN=head api=http://fake TOKEN=t TAG=gui-v9.9.9 GH_REPO=o/r DRY=0 sh -c '. "$1"; prune_gui 1' _ "$WORK/rg_prune.sh" 2>&1)
+c=$?
+set -e
+if [ "$c" = "3" ] && ! printf '%s' "$out" | grep -q "已删" && ! printf '%s' "$out" | grep -q "完成"; then
+  ok "release-gui prune_gui：DELETE 500 exit 3 且不打印已删/完成"
+else
+  bad "release-gui prune_gui DELETE 500 处理不对：exit=${c} out=${out}"
+fi
+# 列 release HTTP 500 也不得继续当「不需要回收」
+set +e
+out=$(PATH="$WORK/fakecurl:$PATH" FAKE_CURL_MODE=list500 PYBIN="$PY" HEADBIN="$(command -v head)" api=http://fake TOKEN=t TAG=gui-v9.9.9 GH_REPO=o/r DRY=0 sh -c '. "$1"; prune_gui 1' _ "$WORK/rg_prune.sh" 2>&1)
+c=$?
+set -e
+if [ "$c" = "3" ] && ! printf '%s' "$out" | grep -q "不需要回收"; then
+  ok "release-gui prune_gui：列 release HTTP 500 exit 3（不当作不需要回收）"
+else
+  bad "release-gui prune_gui 列 release 500 处理不对：exit=${c} out=${out}"
+fi
+
+# release-gitee：POST 500 / 200 非 JSON 都必须 exit 3、不打印「完成」、解析失败给出明确报错
+GD="$WORK/gitee-dist"
+mkdir -p "$GD/v$VERSION"
+printf '%s\n' "$VERSION" > "$GD/latest"
+printf 'x\n' > "$GD/v$VERSION/checksums.txt"
+printf 'x\n' > "$GD/v$VERSION/packnest_${VERSION}_darwin_arm64.tar.gz"
+for mode in post500 postbadjson; do
+  set +e
+  out=$(PATH="$WORK/fakecurl:$PATH" FAKE_CURL_MODE="$mode" DIST="$GD" GITEE_TOKEN=dummy PK_SECRETS_FILE="$WORK/nonexistent" \
+    sh "$ROOT/scripts/release-gitee.sh" 2>&1)
+  c=$?
+  set -e
+  if [ "$c" = "3" ] && ! printf '%s' "$out" | grep -q "完成：" && printf '%s' "$out" | grep -qE "HTTP 500|解析失败"; then
+    ok "release-gitee ${mode}：exit 3、明确报错、不打印完成"
+  else
+    bad "release-gitee ${mode} 处理不对：exit=${c} out=${out}"
+  fi
+done
 
 # ─────────────────────────── install.ps1（pwsh）
 W() { # Git Bash 路径 → Windows 路径（pwsh 不认 /tmp/...）

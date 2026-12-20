@@ -17,7 +17,16 @@ VER="${PK_VERSION:-}"
 if [ -z "$VER" ]; then
   # 只认 vX.Y.Z 形式的 tag：不用 --always（它会退化成短 SHA，`635c593` 这种还会被下面的数字匹配误当成版本号），
   # --match 同时把 gui-v* 这类别的 tag 排除在外。
-  VER=$(git describe --tags --match 'v[0-9]*' --abbrev=0 2>/dev/null | sed 's/^v//')
+  _tag=$(git describe --tags --match 'v[0-9]*' --abbrev=0 2>/dev/null | sed 's/^v//' || true)
+  # 严格三段数字校验（拒 rc/后缀/元字符）；不合格当没有 tag，回退 scripts/latest → dist/latest → dev
+  case "$_tag" in
+    ''|*[!0-9.]*|.*|*.|*..*) _tag="" ;;
+    *)
+      _t2=${_tag#*.}; _t2=${_t2#*.}
+      case "$_tag" in *.*.*) ;; *) _tag="" ;; esac
+      case "$_t2" in ''|*.*) _tag="" ;; esac ;;
+  esac
+  VER="$_tag"
 fi
 if [ -z "$VER" ]; then
   VER=$(tr -d ' \t\r\n' < scripts/latest 2>/dev/null || true)

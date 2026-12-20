@@ -45,8 +45,16 @@ jobs:
           # 以"线上最新 release"为准：用 scripts/latest 会在"刚发完版但还没推 scripts/latest"时
           # 装到上一个版本（2026-11-12 连踩两次），所以先查 GitHub Releases，查不到才回退仓库文件。
           v="$(gh api "repos/${{ github.repository }}/releases/latest" -q .tag_name 2>/dev/null || true)"
-          # releases/latest 会指到 GUI 的独立 tag（gui-vX.Y.Z）——那不是 CLI 产物，不认
-          case "$v" in v[0-9]*.[0-9]*.[0-9]*) v="$(printf '%s' "$v" | sed 's/^v//')" ;; *) v="" ;; esac
+          # 严格只认 vX.Y.Z 三段纯数字：gui-v* 等别的 tag、带后缀/元字符的异常值一律视为无 release 回退 scripts/latest
+          v="${v#v}"
+          v_ok=0
+          case "$v" in
+            ''|*[!0-9.]*|.*|*.|*..*) v_ok=1 ;;
+            *) v1=${v#*.}; v2=${v1#*.}
+               case "$v" in *.*.*) ;; *) v_ok=1 ;; esac
+               case "$v2" in ''|*.*) v_ok=1 ;; esac ;;
+          esac
+          [ "$v_ok" = 0 ] || v=""
           if [ -z "$v" ]; then
             v="$(tr -d ' \t\r\n' < scripts/latest)"
             echo "::warning::线上没有 release，回退 scripts/latest=$v"
@@ -147,7 +155,7 @@ jobs:
           ext=""; [ "${{ matrix.os }}" = windows ] && ext=".exe"
           pk="$RUNNER_TEMP/bin/packnest$ext"
           ver=$("$pk" --version); echo "$ver"
-          case "$ver" in "packnest v${V}"*) ;; *) echo "版本输出与 release ${V} 不符：$ver"; exit 1 ;; esac
+          case "$ver" in "packnest v${V} ("*) ;; *) echo "版本输出与 release ${V} 不符：$ver"; exit 1 ;; esac
           # pk-mcp 随归档发布：必须同目录可执行，initialize 回 serverInfo.name=pk-mcp 且 version 匹配该 release
           mcp="$RUNNER_TEMP/bin/pk-mcp$ext"
           [ -x "$mcp" ] || { echo "归档里缺可执行的 pk-mcp$ext"; exit 1; }
@@ -190,6 +198,7 @@ jobs:
         shell: pwsh
         env:
           PK_ROOT: ${{ runner.temp }}/pkroot-cmd
+          V: ${{ steps.ver.outputs.v }}
         run: |
           # 为什么单独一步：上面那步走的是 git-bash，而 git-bash 不认 .cmd shim，
           # 所以 %PK_ROOT%\bin 里的 pk.cmd / packnest.cmd / node.cmd 从来没被真 PowerShell 跑过
@@ -199,9 +208,10 @@ jobs:
           & $pk install node@22
           if ($LASTEXITCODE -ne 0) { throw "install 退出码 $LASTEXITCODE" }
           $bin = Join-Path $env:PK_ROOT 'bin'
+          $want = '^packnest v' + [regex]::Escape($env:V) + ' \('
           foreach ($name in 'pk', 'packnest') {
             $out = & "$bin\$name.cmd" --version
-            if ("$out" -notmatch 'packnest v') { throw "$name.cmd --version 输出异常: $out" }
+            if ("$out" -notmatch $want) { throw "$name.cmd --version 输出与 release $($env:V) 不符: $out" }
             Write-Host "$name.cmd --version -> $out"
           }
           # 工具自己的 shim：node/npm/npx 都是 .cmd 包装（内容 = @ECHO off + 引号目标 + %*）

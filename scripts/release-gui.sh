@@ -49,7 +49,7 @@ __bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少�
 SEDBIN=$(sysbin sed || true); GREPBIN=$(sysbin grep || true); SORTBIN=$(sysbin sort || true)
 CUTBIN=$(sysbin cut || true); HEADBIN=$(sysbin head || true); TAILBIN=$(sysbin tail || true); TRBIN=$(sysbin tr || true)
 WCBIN=$(sysbin wc || true); BASENAMEBIN=$(sysbin basename || true); DIRNAMEBIN=$(sysbin dirname || true)
-PYBIN=$(sysbin python3 || sysbin python || true)
+PYBIN=$(sysbin python3 || true)
 __bins "$SEDBIN" "$GREPBIN" "$SORTBIN" "$CUTBIN" "$HEADBIN" "$TAILBIN" "$TRBIN" "$WCBIN" "$BASENAMEBIN" "$DIRNAMEBIN" "$PYBIN"
 # GUI 自己的版本（与 CLI 解耦，见 cmd/pk-desktop/main.go:30-32：guiVersion 是编译期常量，
 # 没有 ldflags 覆盖）。为什么不再回退到 $DIST/latest（2026-12-14 审查，high）：
@@ -69,6 +69,26 @@ if [ -z "$VER" ]; then
 fi
 [ -n "$TAG" ] || TAG="gui-v$VER"
 
+
+# json_py <文件> <id|assets>：严格解析 gitee JSON（解析失败必须非 0 并说明原因，不压成空串）。
+json_py() {
+  "$PYBIN" -c '
+import json, sys
+path, mode = sys.argv[1], sys.argv[2]
+try:
+    d = json.load(open(path, encoding="utf-8"))
+except Exception as e:
+    print(f"JSON 解析失败：{e}", file=sys.stderr)
+    raise SystemExit(1)
+if not isinstance(d, dict):
+    print("JSON 顶层不是对象", file=sys.stderr)
+    raise SystemExit(1)
+if mode == "id":
+    print(d.get("id") or "")
+else:
+    print("\n".join(a.get("name", "") for a in d.get("assets", [])))
+' "$1" "$2"
+}
 
 # gui_release_list 读 stdin 的 gitee releases JSON，输出 `tag id`（按版本升序）。
 # 抽成独立函数是为了能离线测：喂一段 fixture JSON 就能验证"删哪几个"。
@@ -102,12 +122,19 @@ for tag, rid in sorted(rows, key=lambda r: key(r[0])):
 prune_gui() {
   keep="$1"
   echo "回收旧 GUI release（保留最近 ${keep} 个，最新那个永远保留）"
-  # 凭据走 Authorization 头（不放 URL 查询串，避免进访问日志/错误输出）；curl -f 遇 HTTP 错误即失败
-  if ! list=$(curl -fsSL --max-time 30 -H "Authorization: token $TOKEN" "$api/releases?per_page=100&page=1" | gui_release_list); then
-    echo "  列 release 失败（${list:-无输出}）：无法回收旧 GUI 版本，按失败退出（不假装回收成功）" >&2; return 1
+  # 凭据走 Authorization 头（不放 URL 查询串，避免进访问日志/错误输出）；HTTP 码必须 2xx
+  _rf=$(mktemp)
+  code=$(curl -sS -o "$_rf" -w '%{http_code}' --max-time 30 -H "Authorization: token $TOKEN" "$api/releases?per_page=100&page=1") || code=000
+  case "$code" in
+    2[0-9][0-9]) ;;
+    *) echo "  列 release 失败（HTTP ${code}）：$("$HEADBIN" -c 200 "$_rf" 2>/dev/null)" >&2; rm -f "$_rf"; return 3 ;;
+  esac
+  if ! list=$(gui_release_list < "$_rf"); then
+    rm -f "$_rf"; echo "  列 release 失败（${list:-解析失败}）：无法回收旧 GUI 版本，按失败退出（不假装回收成功）" >&2; return 3
   fi
+  rm -f "$_rf"
   case "$list" in
-    ERR*|'') echo "  列 release 失败（${list:-空}）：无法回收旧 GUI 版本，按失败退出（不假装回收成功）" >&2; return 1 ;;
+    ERR*|'') echo "  列 release 失败（${list:-空}）：无法回收旧 GUI 版本，按失败退出（不假装回收成功）" >&2; return 3 ;;
   esac
   total=$(printf '%s\n' "$list" | "$SEDBIN" '/^$/d' | "$WCBIN" -l | "$TRBIN" -d ' ')
   echo "  线上 gui-v* release：${total} 个"
@@ -124,8 +151,11 @@ prune_gui() {
       printf '  dry-run：会删 %s（gitee id=%s）\n' "$tag" "$rid"
       continue
     fi
-    code=$(curl -s -o /dev/null -w '%{http_code}' -X DELETE -H "Authorization: token $TOKEN" "$api/releases/$rid")
-    printf '  已删 %s（gitee id=%s）→ %s\n' "$tag" "$rid" "$code"
+    code=$(curl -sS -o /dev/null -w '%{http_code}' -X DELETE -H "Authorization: token $TOKEN" "$api/releases/$rid") || code=000
+    case "$code" in
+      2[0-9][0-9]) printf '  已删 %s（gitee id=%s）→ %s\n' "$tag" "$rid" "$code" ;;
+      *) printf '  ⚠ 删除 %s 失败（gitee HTTP %s），拒绝假装成功\n' "$tag" "$code" >&2; return 3 ;;
+    esac
     if command -v gh >/dev/null 2>&1 && gh release view "$tag" --repo "$GH_REPO" >/dev/null 2>&1; then
       if gh release delete "$tag" --repo "$GH_REPO" --yes >/dev/null 2>&1; then
         printf '  已删 %s（github）\n' "$tag"
@@ -304,8 +334,7 @@ _expected=$(printf '%s\n' "$_gui_names" | "$GREPBIN" -c . || true)
 if [ "$DRY" -eq 1 ]; then
   echo "dry-run：不写 $DIST/gui/latest 与 scripts/latest-gui（版本指针只由真发版更新）"
 else
-  printf '%s\n' "$VER" > "$DIST/gui/latest"   # verify-release --gui / gen-manifests 靠它取版本
-  printf '%s\n' "$VER" > scripts/latest-gui  # GUI 版本的单一真源（GUI 的"检查更新"读它；记得提交）
+  echo "版本指针留到全部上传成功后再写（失败不更新 scripts/latest-gui）"
 fi
 echo "已生成 $DIST/gui/checksums.txt（${_lines} 个产物）"
 
@@ -329,42 +358,67 @@ api="https://gitee.com/api/v5/repos/$GITEE_REPO"
 if [ "$REPUBLISH" = "1" ]; then
   # gitee 的附件删不掉、也换不掉：要"重新构建后整套重传"只能删整条 release 再建。
   # 不这么做就会出现"产物是上一批、checksums.txt 是新的"——校验必然对不上（0.12.2 实测踩到）。
-  old=$(curl -s "$api/releases/tags/$TAG" | "$PYBIN" -c 'import sys,json
-try: print((json.load(sys.stdin) or {}).get("id") or "")
-except Exception: print("")')
+  _rf=$(mktemp)
+  code=$(curl -sS -o "$_rf" -w '%{http_code}' --max-time 30 -H "Authorization: token $TOKEN" "$api/releases/tags/$TAG") || code=000
+  old=""
+  case "$code" in
+    2[0-9][0-9])
+      old=$(json_py "$_rf" id) || { echo "  解析旧 release JSON 失败（HTTP ${code}）：$("$HEADBIN" -c 200 "$_rf" 2>/dev/null)" >&2; rm -f "$_rf"; exit 3; }
+      ;;
+    404) ;;
+    *) echo "  查询旧 release 失败（HTTP ${code}）：$("$HEADBIN" -c 200 "$_rf" 2>/dev/null)" >&2; rm -f "$_rf"; exit 3 ;;
+  esac
+  rm -f "$_rf"
   if [ -n "$old" ]; then
     echo "  --republish: delete gitee release ${TAG} (id=${old})"
-    curl -s -o /dev/null -X DELETE -H "Authorization: token $TOKEN" "$api/releases/$old"
+    code=$(curl -sS -o /dev/null -w '%{http_code}' -X DELETE -H "Authorization: token $TOKEN" "$api/releases/$old") || code=000
+    case "$code" in
+      2[0-9][0-9]) echo "  已删旧 gitee release ${TAG}（id=${old}）→ ${code}" ;;
+      *) echo "  删除旧 gitee release ${TAG} 失败（HTTP ${code}）：拒绝继续 --republish（否则会复用旧 release）" >&2; exit 3 ;;
+    esac
   fi
   if command -v gh >/dev/null 2>&1; then
     gh release delete "$TAG" --repo "$GH_REPO" --yes --cleanup-tag >/dev/null 2>&1 || true
   fi
 fi
-rel_id=$(curl -s "$api/releases/tags/$TAG" | "$PYBIN" -c 'import sys,json
-try: print((json.load(sys.stdin) or {}).get("id") or "")
-except Exception: print("")' 2>/dev/null || true)
+_rf=$(mktemp)
+code=$(curl -sS -o "$_rf" -w '%{http_code}' --max-time 30 -H "Authorization: token $TOKEN" "$api/releases/tags/$TAG") || code=000
+rel_id=""
+case "$code" in
+  2[0-9][0-9])
+    rel_id=$(json_py "$_rf" id) || { echo "  解析 gitee release JSON 失败（HTTP ${code}）：$("$HEADBIN" -c 200 "$_rf" 2>/dev/null)" >&2; rm -f "$_rf"; exit 3; }
+    ;;
+  404) ;;
+  *) echo "  查询 gitee release $TAG 失败（HTTP ${code}）：$("$HEADBIN" -c 200 "$_rf" 2>/dev/null)" >&2; rm -f "$_rf"; exit 3 ;;
+esac
+rm -f "$_rf"
 if [ -z "$rel_id" ]; then
   # 不存在就建：GUI 单独一个 release，之后要整体重发可以先删掉它（API 支持删 release）
-  code=$(curl -s -o /tmp/gitee-gui-rel.json -w '%{http_code}' -X POST "$api/releases" \
+  _rf=$(mktemp)
+  code=$(curl -sS -o "$_rf" -w '%{http_code}' --max-time 30 -X POST "$api/releases" \
     --data-urlencode "access_token=$TOKEN" --data-urlencode "tag_name=$TAG" \
     --data-urlencode "name=$TAG" --data-urlencode "body=packnest GUI ${VER} (requires pk CLI)" \
-    --data-urlencode "target_commitish=main")
-  rel_id=$("$PYBIN" -c 'import json
-try: print((json.load(open("/tmp/gitee-gui-rel.json")) or {}).get("id") or "")
-except Exception: print("")' 2>/dev/null || true)
+    --data-urlencode "target_commitish=main") || code=000
+  case "$code" in
+    2[0-9][0-9]) ;;
+    *) echo "  建 gitee release $TAG 失败（HTTP ${code}）：$("$HEADBIN" -c 300 "$_rf" 2>/dev/null)" >&2; rm -f "$_rf"; exit 3 ;;
+  esac
+  rel_id=$(json_py "$_rf" id) || { echo "  解析建 release 响应失败（HTTP ${code}）：$("$HEADBIN" -c 200 "$_rf" 2>/dev/null)" >&2; rm -f "$_rf"; exit 3; }
+  rm -f "$_rf"
   echo "  建 GUI release $TAG → $code (id=$rel_id)"
-  rm -f /tmp/gitee-gui-rel.json
 fi
 [ -n "$rel_id" ] || { echo "gitee 上建/找 release $TAG 失败（token 权限？）" >&2; exit 3; }
 # gitee 的 release API 不提供附件 id（只有名字 + URL），**删不掉**已上传的附件：
 # 所以上传前先查一遍，同名直接跳过，避免同名重复累积。
-existing=$(curl -s "$api/releases/tags/$TAG" | "$PYBIN" -c '
-import sys, json
-try:
-    d = json.load(sys.stdin)
-except Exception:
-    print(""); raise SystemExit
-print("\n".join(a.get("name","") for a in d.get("assets", [])))')
+_rf=$(mktemp)
+code=$(curl -sS -o "$_rf" -w '%{http_code}' --max-time 30 -H "Authorization: token $TOKEN" "$api/releases/tags/$TAG") || code=000
+case "$code" in
+  2[0-9][0-9]) ;;
+  *) echo "  查询已上传附件失败（HTTP ${code}）：$("$HEADBIN" -c 200 "$_rf" 2>/dev/null)" >&2; rm -f "$_rf"; exit 3 ;;
+esac
+existing=$(json_py "$_rf" assets) || { echo "  解析附件列表失败（HTTP ${code}）：$("$HEADBIN" -c 200 "$_rf" 2>/dev/null)" >&2; rm -f "$_rf"; exit 3; }
+rm -f "$_rf"
+upload_fail=0
 for f in "$DIST/gui/packnest-desktop_${VER}"_*.zip "$DIST/gui/packnest-desktop_${VER}"_*.tar.gz \
          "$DIST/gui/checksums.txt" "$DIST/gui/checksums.txt.sig"; do
   [ -f "$f" ] || continue
@@ -372,11 +426,17 @@ for f in "$DIST/gui/packnest-desktop_${VER}"_*.zip "$DIST/gui/packnest-desktop_$
     printf '  gitee  %-46s 已存在，跳过\n' "$("$BASENAMEBIN" "$f")"
     continue
   fi
-  code=$(curl -s -o /tmp/gitee-gui.json -w '%{http_code}' -X POST "$api/releases/$rel_id/attach_files" \
-    -F "access_token=$TOKEN" -F "file=@$f")
+  _rf=$(mktemp)
+  code=$(curl -sS -o "$_rf" -w '%{http_code}' --max-time 300 -X POST "$api/releases/$rel_id/attach_files" \
+    -F "access_token=$TOKEN" -F "file=@$f") || code=000
   printf '  gitee  %-46s %s\n' "$("$BASENAMEBIN" "$f")" "$code"
+  case "$code" in
+    2[0-9][0-9]) ;;
+    *) echo "  上传失败：$("$BASENAMEBIN" "$f")（HTTP ${code}）：$("$HEADBIN" -c 300 "$_rf" 2>/dev/null)" >&2; upload_fail=1 ;;
+  esac
+  rm -f "$_rf"
 done
-rm -f /tmp/gitee-gui.json
+[ "$upload_fail" = 0 ] || { echo "有附件上传失败：发布未完成（拒绝打印完成）" >&2; exit 3; }
 if command -v gh >/dev/null 2>&1; then
   # GitHub API 偶尔 EOF：建 release / 上传都重试几次
   n=0
@@ -402,6 +462,10 @@ if command -v gh >/dev/null 2>&1; then
   printf '%s\n' "$files" | "$SEDBIN" 's|^|  github  |'
   echo "已上传 GitHub Releases（${TAG}）"
 fi
+
+# 版本指针：只有本机构建/拷贝并全部上传成功后才写（上面任一失败已 exit 非 0）
+printf '%s\n' "$VER" > "$DIST/gui/latest"   # verify-release --gui / gen-manifests 靠它取版本
+printf '%s\n' "$VER" > scripts/latest-gui  # GUI 版本的单一真源（GUI 的"检查更新"读它；记得提交）
 
 if [ -n "$PRUNE" ] && [ "$PRUNE_ONLY" != "1" ]; then
   prune_gui "$PRUNE"
