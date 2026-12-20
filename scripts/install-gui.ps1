@@ -49,12 +49,25 @@ if (-not $pk) {
   throw 'Install the CLI first: iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.ps1 -UseB | iex'
 }
 
+# Get-Text 把任意响应体转成去空白的字符串（与 install.ps1 同实现）：
+# 无扩展名的 latest 在 python http.server 下 Content-Type 是 application/octet-stream，
+# Invoke-WebRequest 的 .Content 会是 byte[]，直接 .Trim() 抛异常被 catch 后就会错误回退 gitee。
+function Get-Text {
+  param([Parameter(Mandatory)][string]$url, [int]$timeout = 15)
+  $resp = Invoke-WebRequest -Uri $url -TimeoutSec $timeout -UseBasicParsing
+  $raw = $resp.Content
+  if ($raw -is [byte[]]) { $raw = [Text.Encoding]::UTF8.GetString($raw) }
+  return ([string]$raw).Trim()
+}
+
 function Get-GuiVersion {
   if ($Base) {
+    # -Base 是权威源（与 install.ps1 同口径）：读不到 latest 直接失败，绝不回退 gitee。
     try {
-      $v = (Invoke-WebRequest -Uri "$($Base.TrimEnd('/'))/latest" -TimeoutSec 15 -UseBasicParsing).Content.Trim()
+      $v = Get-Text -url "$($Base.TrimEnd('/'))/latest"
       if ($v) { return $v.TrimStart('v') }
     } catch { }
+    throw "Cannot read $($Base.TrimEnd('/'))/latest; pass -Version explicitly (a -Base source is authoritative, gitee is never used as a fallback)."
   }
   # gitee 的 releases/latest 指向 CLI 的 v*，GUI 是 gui-v*，只能自己挑最大的
   try {
@@ -141,17 +154,17 @@ try {
       Download-File -url $sumsUrl -out $sumsTmp -rounds 2
       Get-Content -Raw $sumsTmp
     } catch { '' }
-    if (-not $sums) { throw "Cannot fetch $sumsUrl; re-run with $env:PK_SKIP_VERIFY=1 (or -SkipVerify when running the script directly) only if you trust the source." }
+    if (-not $sums) { throw "Cannot fetch $sumsUrl; re-run with `$env:PK_SKIP_VERIFY=1 (or -SkipVerify when running the script directly) only if you trust the source." }
 
     $sigTmp = Join-Path $tmp.FullName 'checksums.txt.sig'
     $haveSig = $false
     try { Download-File -url "$sumsUrl.sig" -out $sigTmp -rounds 1; $haveSig = $true } catch { $haveSig = $false }
     if (-not $haveSig) {
-      throw "Missing release signature $sumsUrl.sig (fail-closed; re-run with $env:PK_SKIP_VERIFY=1 or -SkipVerify only if you trust the source)."
+      throw "Missing release signature $sumsUrl.sig (fail-closed; re-run with `$env:PK_SKIP_VERIFY=1 or -SkipVerify only if you trust the source)."
     }
     $ssh = Find-SshKeygen
     if (-not $ssh -or -not $AllowedSigners) {
-      throw "Release signature $sumsUrl.sig present but cannot be verified (no ssh-keygen or no built-in key); fail-closed -- install the OpenSSH Client, or re-run with $env:PK_SKIP_VERIFY=1 or -SkipVerify only if you trust the source."
+      throw "Release signature $sumsUrl.sig present but cannot be verified (no ssh-keygen or no built-in key); fail-closed -- install the OpenSSH Client, or re-run with `$env:PK_SKIP_VERIFY=1 or -SkipVerify only if you trust the source."
     }
     $signersTmp = Join-Path $tmp.FullName 'allowed_signers'
     $sumsFile = Join-Path $tmp.FullName 'checksums.txt'
@@ -176,14 +189,18 @@ try {
     $want = $null
     foreach ($line in ($sums -split "`n")) {
       $f = $line.Trim() -split '\s+'
-      if ($f.Count -ge 2 -and $f[1] -eq $file) { $want = $f[0]; break }
+      if ($f.Count -lt 2) { continue }
+      $fn = $f[$f.Count - 1].TrimStart('*')   # sha256sum -b 二进制模式的 `*文件名`
+      if ($fn -eq $file) { $want = $f[0]; break }
     }
-    if (-not $want) { throw "No sha256 for $file in $sumsUrl. Re-run with $env:PK_SKIP_VERIFY=1 or -SkipVerify only if you trust the source." }
+    if (-not $want) { throw "No sha256 for $file in $sumsUrl. Re-run with `$env:PK_SKIP_VERIFY=1 or -SkipVerify only if you trust the source." }
     $got = (Get-FileHash -Path $zip -Algorithm SHA256).Hash
     if ($got -ne $want.ToUpper()) {
       throw "SHA256 mismatch (expected $want, got $got). The artifact may be tampered with or truncated."
     }
     Write-Host '  verify: sha256 OK (checksums.txt)'
+  } else {
+    Write-Host 'WARNING: signature and sha256 verification skipped (-SkipVerify / PK_SKIP_VERIFY=1); install only from a trusted source.'
   }
 
   $extract = Join-Path $tmp.FullName 'unz'

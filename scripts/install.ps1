@@ -201,7 +201,7 @@ try {
       Get-Content -Raw $sumsTmp
     } catch { $null }
     if (-not $sums) {
-      throw "Cannot fetch $sumsUrl (network down or this version has no checksums.txt); re-run with $env:PK_SKIP_VERIFY=1 (or -SkipVerify when running the script directly) only if you trust the source."
+      throw "Cannot fetch $sumsUrl (network down or this version has no checksums.txt); re-run with `$env:PK_SKIP_VERIFY=1 (or -SkipVerify when running the script directly) only if you trust the source."
     }
 
     # (1) 签名：默认 fail-closed —— 缺 .sig 或前提（ssh-keygen / 内置公钥）不满足就拒绝安装，
@@ -211,11 +211,11 @@ try {
     $haveSig = $false
     try { Download-File -url $sigUrl -out $sigTmp -rounds 1; $haveSig = $true } catch { $haveSig = $false }
     if (-not $haveSig) {
-      throw "Missing release signature $sigUrl (fail-closed; re-run with $env:PK_SKIP_VERIFY=1 or -SkipVerify only if you trust the source)."
+      throw "Missing release signature $sigUrl (fail-closed; re-run with `$env:PK_SKIP_VERIFY=1 or -SkipVerify only if you trust the source)."
     }
     $ssh = Find-SshKeygen
     if (-not $ssh -or -not $AllowedSigners) {
-      throw "Release signature $sigUrl present but cannot be verified (no ssh-keygen or no built-in key); fail-closed -- install the OpenSSH Client, or re-run with $env:PK_SKIP_VERIFY=1 or -SkipVerify only if you trust the source."
+      throw "Release signature $sigUrl present but cannot be verified (no ssh-keygen or no built-in key); fail-closed -- install the OpenSSH Client, or re-run with `$env:PK_SKIP_VERIFY=1 or -SkipVerify only if you trust the source."
     }
     $signersTmp = Join-Path $tmp.FullName 'allowed_signers'
     $sumsFile = Join-Path $tmp.FullName 'checksums.txt'
@@ -249,13 +249,15 @@ try {
       if ($fn -eq "${name}.zip") { $want = $f[0]; break }
     }
     if (-not $want) {
-      throw "No sha256 for ${name}.zip in $sumsUrl. Re-run with $env:PK_SKIP_VERIFY=1 or -SkipVerify only if you trust the source."
+      throw "No sha256 for ${name}.zip in $sumsUrl. Re-run with `$env:PK_SKIP_VERIFY=1 or -SkipVerify only if you trust the source."
     }
     $got = (Get-FileHash -Path $zip -Algorithm SHA256).Hash
     if ($got -ne $want.ToUpper()) {
       throw "SHA256 mismatch (expected $want, got $got). The artifact may be tampered with or truncated."
     }
     Write-Host '  verify: sha256 OK (checksums.txt)'
+  } else {
+    Write-Host 'WARNING: signature and sha256 verification skipped (-SkipVerify / PK_SKIP_VERIFY=1); install only from a trusted source.'
   }
 
   # 解到独立子目录：zip 里的 packnest.exe 不能和 pk.zip 混在一层，

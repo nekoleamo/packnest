@@ -87,6 +87,20 @@ file_contains() { # $1=文件 $2=子串
   return 1
 }
 
+sha256_of() { # 输出 64 位 sha256；工具缺失/执行失败/空输出都返回 1 并说明原因（可单测）
+  _out=""
+  if c=$(sysbin shasum); then
+    _out=$("$c" -a 256 "$1") || { echo "sha256 工具执行失败：$1（shasum 返回非 0）" >&2; return 1; }
+  elif c=$(sysbin sha256sum); then
+    _out=$("$c" "$1") || { echo "sha256 工具执行失败：$1（sha256sum 返回非 0）" >&2; return 1; }
+  else echo "找不到系统 sha256 工具（/usr/bin/shasum 或 /usr/bin/sha256sum）" >&2; return 1
+  fi
+  _h=${_out%% *}
+  _h=${_h#\\}
+  [ -n "$_h" ] || { echo "sha256 工具输出为空：$1" >&2; return 1; }
+  printf '%s\n' "$_h"
+}
+
 # check_members：清单里的发布归档必须核成员；改名/未知归档一律判不通过（不再静默跳过）；
 # 只放行已知非归档条目（provenance.json / sbom.cdx.json / checksums.txt(.sig) / latest）。
 # 返回 0=齐全/非归档放行，否则把原因打在 stdout 供调用方报错。
@@ -154,6 +168,7 @@ fi
 
 while read -r want file; do
   [ -n "${file:-}" ] || continue
+  file=${file#\*}   # sha256sum -b 二进制模式的 `*文件名` 前缀
   # 文件名锚定白名单：拒绝路径穿越（斜杠/..）、隐藏文件与非 [A-Za-z0-9._-] 字符，再拼进 $tmp 落盘
   case "$file" in
     */*|.*|*[!A-Za-z0-9._-]*) echo "  非法产物名（拒绝拼路径）：${file}" >&2; fail=1; continue ;;
@@ -162,10 +177,10 @@ while read -r want file; do
   if ! curl -fsSL --max-time 300 -o "$tmp/$file" "$BASE/$file"; then
     echo "下载失败"; fail=1; continue
   fi
-  if c=$(sysbin shasum); then got=$("$c" -a 256 "$tmp/$file" 2>/dev/null) || got=""
-  elif c=$(sysbin sha256sum); then got=$("$c" "$tmp/$file") || got=""
-  else echo "找不到系统 sha256 工具（/usr/bin/shasum 或 /usr/bin/sha256sum）"; fail=1; continue; fi
-  got=${got%% *}
+  if ! got=$(sha256_of "$tmp/$file"); then
+    echo "sha256 工具执行失败/输出为空"
+    fail=1; continue
+  fi
   if [ "$got" = "$want" ]; then
     if miss=$(check_members "$file" "$tmp/$file"); then
       echo "OK"

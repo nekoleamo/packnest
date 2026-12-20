@@ -366,7 +366,7 @@ var tools = []toolSpec{
 			"shell":      map[string]any{"type": "string", "enum": []string{"bash", "zsh", "sh", "posix", "powershell", "pwsh", "ps"}, "description": "shell dialect (--shell; aliases pwsh/ps/posix, case-insensitive, empty = default)"},
 			"write":      pb("write managed block into shell rc (--write)"),
 			"unset":      pb("remove managed block from rc (--unset)"),
-			"completion": map[string]any{"type": "string", "enum": []string{"bash", "zsh", "powershell"}, "description": "print completion script (--completion)"},
+			"completion": map[string]any{"type": "string", "enum": []string{"bash", "zsh", "powershell"}, "description": "print completion script (--completion; supported: bash/zsh/powershell)"},
 			"rc":         ps("which rc file to edit (--rc)"), "project": pb("print project-level env from pk.toml/pk.lock (--project)"),
 		}),
 		boolFlags: []string{"write", "--write", "unset", "--unset", "project", "--project"},

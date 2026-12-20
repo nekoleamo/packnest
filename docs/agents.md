@@ -1,7 +1,8 @@
 # Agent 接入指南（pk）
 
-> 给 AI agent（pi / Claude / Cursor 等）的 **pk 视角口径**：什么时候调哪条命令、退出码怎么读、
-> `--json` 里哪些字段稳定。机器契约的完整定义见 [json-schema.md](json-schema.md)（`schema: 1` 冻结）。
+> 给 AI agent（pi / Claude / Cursor 等）的 **pk 视角口径**：什么时候调哪条命令、
+> 退出码怎么读、`--json` 里哪些字段稳定。机器契约的完整定义见
+> [json-schema.md](json-schema.md)（`schema: 1` 冻结）。
 > 本文件与 [docs/en/agents.md](en/agents.md) 同步维护。
 
 ## 硬约定
@@ -9,8 +10,9 @@
 1. **一律带 `--json`**：这是 GUI 与脚本的唯一机器契约（`schema: 1`，字段只增不改）。
 2. **先看退出码**，再看 `--json` 输出；不要对中文人读文案做字符串匹配
    （事件里的 `msg` 与失败对象的 `error.msg` 只是尽力而为的人话）。
-3. **不要交互**：`uninstall` / `uninstall --all` 这类破坏性命令在非交互下没有 `--yes` 会直接退出 1；
-   确认过用户意图后带 `--yes`，先跑 `--dry-run` 的命令先用 `--dry-run`。
+3. **不要交互**：`uninstall` / `uninstall --all` 这类破坏性命令在非交互下没有 `--yes`
+   会直接退出 1；确认过用户意图后带 `--yes`，
+   先跑 `--dry-run` 的命令先用 `--dry-run`。
 4. **需要断网时加 `--offline`**：缓存命中时安装是 0 网络。
 5. **命令行 10 个命令固定**：`install` / `uninstall` / `use` / `list` / `which` / `mirror` / `doctor` / `env` / `gc` / `upgrade`。
    不要发明其它命令；等价能力都在这些命令的开关里。
@@ -66,8 +68,9 @@
 
 ## install 的 NDJSON：按 `tool` 分组还原
 
-`pk install --json` 每行一个独立 JSON 对象，`ev` 是判别字段；多工具并行安装时组间可以交错，
-**每行都带 `tool`**，按 `tool` 分组即可还原单工具事件流：
+`pk install --json` 每行一个独立 JSON 对象，`ev` 是判别字段；
+多工具并行安装时组间可以交错，**每行都带 `tool`**，
+按 `tool` 分组即可还原单工具事件流：
 
 ```json
 {"ev":"resolve","tool":"node","version":"22.23.4"}
@@ -120,10 +123,13 @@ pk gc --keep 2 --json       # 每个工具保留最新 2 个版本，其余零�
 ## 与 MCP 的关系
 
 仓库自带 `cmd/pk-mcp`（零第三方依赖的 stdio JSON-RPC MCP server）：把 10 个命令映射成
-`pk_install` / `pk_uninstall` / `pk_use` / `pk_list` / `pk_which` / `pk_mirror` / `pk_doctor` /
-`pk_env` / `pk_gc` / `pk_upgrade` 十个 tool，内部仍是子进程调用 `pk --json`。
-MCP 的参数面是 CLI 的**子集**：每个 tool 用 `inputSchema` 声明自己的字段，校验类型/必填/枚举（枚举收 CLI 合法别名、
-大小写不敏感、空串按缺省；CLI 入口对 shell/action/completion 统一转小写），位置参数不许以 `-` 开头（防旗标注入）；不合法输入一律回 JSON-RPC
-`invalid params` (-32602)，不会把值静默塞进 CLI 参数。没在 schema 里声明的开关请直接用 CLI。
+`pk_install` / `pk_uninstall` / `pk_use` / `pk_list` / `pk_which` / `pk_mirror` /
+`pk_doctor` / `pk_env` / `pk_gc` / `pk_upgrade` 十个 tool，内部仍是子进程调用 `pk --json`。
+MCP 的参数面是 CLI 的**子集**：每个 tool 用 `inputSchema` 声明自己的字段，
+校验类型/必填/枚举（枚举收 CLI 合法别名、
+大小写不敏感、空串按缺省；CLI 入口对 shell/action/completion 统一转小写），
+位置参数不许以 `-` 开头（防旗标注入）；不合法输入一律回 JSON-RPC
+`invalid params` (-32602)，不会把值静默塞进 CLI 参数。
+没在 schema 里声明的开关请直接用 CLI。
 v1.10.0 起发布归档与安装脚本会同时装好 `pk-mcp`（与 `pk` 同目录），`pk upgrade --self` 一并换新。
 不确定直接用 shell 还是 MCP 时，先看该 tool 的 `inputSchema` 有没有你要的参数，否则按宿主环境选 shell。

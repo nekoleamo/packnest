@@ -164,7 +164,7 @@ var codeTable = map[string]codeText{
 	"store.lock_acquire":     {zh: "取全局锁失败: %v", en: "cannot acquire the global lock: %v"},
 
 	// ── internal/env：rc 文件与注册表 ──
-	"env.shell_unsupported": {zh: "不支持的 shell %q（支持 bash/zsh/sh/powershell）", en: "unsupported shell %q (supported: bash/zsh/sh/powershell)"},
+	"env.shell_unsupported": {zh: "不支持的 shell %q（支持 bash/zsh/powershell）", en: "unsupported shell %q (supported: bash/zsh/powershell)"},
 	"env.read":              {zh: "读取 %q 失败: %v", en: "cannot read %q: %v"},
 	"env.backup":            {zh: "备份 %q 失败: %v", en: "cannot back up %q: %v"},
 	"env.mkdir":             {zh: "创建目录 %q 失败: %v", en: "cannot create directory %q: %v"},

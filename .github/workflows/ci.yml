@@ -42,12 +42,34 @@ jobs:
           # 与 cmd/pk-desktop/go.mod 对齐：make check 含 gui-test（在 GUI 模块跑 go test）
           go-version: '1.27.3'
           cache: true
-      - name: Go 工具链版本门禁（GUI go.mod 与各 workflow go-version 对齐）
+      - name: Go 工具链版本门禁（各 workflow setup-go 逐块对齐 go.mod）
         run: |
           set -eu
-          want=$(awk '$1=="go"{print $2; exit}' cmd/pk-desktop/go.mod)
-          for f in .github/workflows/ci.yml .github/workflows/gui-build.yml .github/workflows/smoke.yml; do
-            grep -qF "go-version: '$want'" "$f" || { echo "$f 未对齐 GUI go.mod go $want"; exit 1; }
+          root=$(awk '$1=="go"{print $2; exit}' go.mod)
+          gui=$(awk '$1=="go"{print $2; exit}' cmd/pk-desktop/go.mod)
+          files=$(find .github/workflows -name '*.yml' | sort)
+          for f in $files; do
+            # 只取 setup-go 选项行，并逐块记录 job 名 + go-version（不拿整文件首个匹配代替）
+            lines=$(awk '
+              /^  [A-Za-z0-9_-]+:[[:space:]]*$/ { job=$1; sub(/:$/, "", job) }
+              /^[[:space:]]+go-version:/ {
+                v=$0
+                sub(/^[[:space:]]+go-version:[[:space:]]*/, "", v)
+                gsub(/["\047[:space:]]/, "", v)
+                print job "\t" v
+              }' "$f")
+            setup_n=$(grep -cE '^[[:space:]]*-?[[:space:]]*uses:[[:space:]]+actions/setup-go' "$f" || true)
+            ver_n=$(printf '%s\n' "$lines" | grep -c . || true)
+            [ "${setup_n:-0}" = "${ver_n:-0}" ] || { echo "${f}：setup-go 块数(${setup_n:-0})与 go-version 行数(${ver_n:-0})不一致"; exit 1; }
+            printf '%s\n' "$lines" | while IFS="$(printf '\t')" read -r job v; do
+              [ -n "$job" ] || continue
+              case "$f:$job" in
+                .github/workflows/ci.yml:check|.github/workflows/ci.yml:gui-contract|.github/workflows/gui-build.yml:build|.github/workflows/smoke.yml:gui-contract|.github/workflows/script-test.yml:installers-ps1) want="$gui" ;;
+                .github/workflows/ci.yml:mcp-smoke) want="$root" ;;
+                *) echo "${f}：job ${job} 的 setup-go 未登记期望 go.mod 版本"; exit 1 ;;
+              esac
+              [ "$v" = "$want" ] || { echo "${f}：job ${job} 的 go-version=${v}，应为 ${want}"; exit 1; }
+            done
           done
       - name: make check（14 项门禁）
         run: make check

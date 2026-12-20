@@ -439,9 +439,9 @@ Full list in [troubleshooting.md](troubleshooting.md); the most common ones:
 | Symptom | Fix |
 |---|---|
 | `node` command missing after install | `pk env --write && source ~/.zshrc`; confirm with `pk which node` |
-| `network failed: no index source available` (Chinese: 网络失败: 索引全部不可用) | `pk mirror probe`; `pk mirror use cn`; check `HTTPS_PROXY` |
-| `checksum failed: cannot get ... checksum` | use `PK_MIRROR_<TOOL>_CHECKSUM` on an intranet; `--insecure` if you trust the source |
-| `checksum failed: sources disagree` | the error names which source agrees with the artifact; `--insecure` after confirmation (also happens if upstream re-released) |
+| `every version index for <tool> is unavailable` (Chinese: `<tool> 的版本索引全部不可用`) | `pk mirror probe`; `pk mirror use cn`; check `HTTPS_PROXY` |
+| `verification failed: no checksum source for <tool> is reachable` (Chinese: `校验失败: 拿不到 <tool> 的校验和（所有源都不可用）`) | use `PK_MIRROR_<TOOL>_CHECKSUM` on an intranet; `--insecure` if you trust the source |
+| `verification failed: checksum sources disagree for <tool>` (Chinese: `校验失败: <tool> 的校验和源之间不一致（…）`) | the error names which source agrees with the artifact; `--insecure` after confirmation (also happens if upstream re-released) |
 | `--frozen` reports a mismatch | run `pk use --lock` or `pk install` locally to refresh the lock and commit it |
 | `another pk is running` | wait for it to finish; if nothing is running, remove `~/.packnest/state/lock` |
 | total rollback | `rm -rf ~/.packnest` — back to "never installed" |

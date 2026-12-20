@@ -745,9 +745,9 @@ fi
 | 现象 | 处置 |
 |---|---|
 | 装完 `node` 命令不存在 | `pk env --write && source ~/.zshrc`；`pk which node` 确认 |
-| `网络失败: 索引全部不可用` | `pk mirror probe`；`pk mirror use cn`；检查 `HTTPS_PROXY` |
-| `校验失败: 拿不到…校验和` | 内网用 `PK_MIRROR_<TOOL>_CHECKSUM`；确认可信后 `--insecure` |
-| `校验失败: 校验和源之间不一致` | 报错会写明"产物与哪个源一致"；确认后 `--insecure`（上游重发过产物也会这样） |
+| `<tool> 的版本索引全部不可用` | `pk mirror probe`；`pk mirror use cn`；检查 `HTTPS_PROXY` |
+| `校验失败: 拿不到 <tool> 的校验和（所有源都不可用）` | 内网用 `PK_MIRROR_<TOOL>_CHECKSUM`；确认可信后 `--insecure` |
+| `校验失败: <tool> 的校验和源之间不一致（…）` | 报错会写明"产物与哪个源一致"；确认后 `--insecure`（上游重发过产物也会这样） |
 | `--frozen` 报不一致 | 本地跑 `pk use --lock` 或 `pk install` 更新锁并提交 |
 | `另一个 pk 正在运行` | 等它结束；确认无残留可删 `~/.packnest/state/lock` |
 | 想彻底回滚 | `rm -rf ~/.packnest` —— 回到"没装过" |

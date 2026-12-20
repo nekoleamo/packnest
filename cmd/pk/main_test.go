@@ -295,16 +295,20 @@ func TestEnv(t *testing.T) {
 	if code != 0 || !strings.Contains(out, "export PATH=") || !strings.Contains(out, "npm_config_registry") {
 		t.Fatalf("env = %d %q", code, out)
 	}
-	code, out, _ = execCLI(t, "--root", root, "env", "--shell", "powershell")
-	if code != 0 || !strings.Contains(out, "$env:PATH") {
-		t.Fatalf("env --shell powershell = %d %q", code, out)
+	for _, sh := range []struct{ name, want string }{
+		{"bash", "export PATH="}, {"zsh", "export PATH="}, {"sh", "export PATH="}, {"powershell", "$env:PATH"},
+	} {
+		code, out, _ = execCLI(t, "--root", root, "env", "--shell", sh.name)
+		if code != 0 || !strings.Contains(out, sh.want) {
+			t.Fatalf("env --shell %s = %d %q", sh.name, code, out)
+		}
 	}
 	code, out, _ = execCLI(t, "--root", root, "--json", "env")
 	if code != 0 || !strings.Contains(out, `"script_hint"`) {
 		t.Fatalf("env --json = %d %q", code, out)
 	}
-	if code, _, errOut := execCLI(t, "--root", root, "env", "--shell", "fish"); code != 2 || !strings.Contains(errOut, "不支持的 shell") {
-		t.Fatalf("未知 shell 应退出 2 并给人类文案，得到 %d err=%q", code, errOut)
+	if code, _, errOut := execCLI(t, "--root", root, "env", "--shell", "fish"); code != 2 || !strings.Contains(errOut, "不支持的 shell") || !strings.Contains(errOut, "bash/zsh/powershell") {
+		t.Fatalf("未知 shell 应退出 2 并给人类文案（含受支持列表），得到 %d err=%q", code, errOut)
 	}
 	if code, out, _ := execCLI(t, "--root", root, "--json", "env", "--shell", "fish"); code != 2 {
 		t.Fatalf("未知 shell --json 应退出 2，得到 %d %q", code, out)
@@ -312,10 +316,11 @@ func TestEnv(t *testing.T) {
 		var doc struct {
 			Error struct {
 				Code string `json:"code"`
+				Exit int    `json:"exit"`
 			} `json:"error"`
 		}
-		if err := json.Unmarshal([]byte(out), &doc); err != nil || doc.Error.Code != "env.shell_unsupported" {
-			t.Fatalf("未知 shell --json 应回 error.code=env.shell_unsupported，得到 %q（%v）", out, err)
+		if err := json.Unmarshal([]byte(out), &doc); err != nil || doc.Error.Code != "env.shell_unsupported" || doc.Error.Exit != 2 {
+			t.Fatalf("未知 shell --json 应回 error.code=env.shell_unsupported / exit=2，得到 %q（%v）", out, err)
 		}
 	}
 	// env --write：写 rc 的托管块（幂等），--unset 删掉
@@ -787,6 +792,17 @@ func TestWriteCompletion(t *testing.T) {
 	code = run([]string{"env", "--completion", " ZSH "}, &out, &bytes.Buffer{})
 	if code != 0 || !strings.Contains(out.String(), "compdef _packnest") {
 		t.Fatalf("pk env --completion ' ZSH ' = %d\n%s", code, out.String())
+	}
+	out.Reset()
+	code = run([]string{"env", "--completion", "powershell"}, &out, &bytes.Buffer{})
+	if code != 0 || !strings.Contains(out.String(), "Register-ArgumentCompleter") {
+		t.Fatalf("pk env --completion powershell = %d\n%s", code, out.String())
+	}
+	out.Reset()
+	var errBuf bytes.Buffer
+	code = run([]string{"env", "--completion", "sh"}, &out, &errBuf)
+	if code != 2 || !strings.Contains(errBuf.String(), "不支持的 shell") || !strings.Contains(errBuf.String(), "bash/zsh/powershell") {
+		t.Fatalf("pk env --completion sh 应退出 2 并报不支持（补全仅 bash/zsh/powershell），得到 %d err=%q", code, errBuf.String())
 	}
 }
 

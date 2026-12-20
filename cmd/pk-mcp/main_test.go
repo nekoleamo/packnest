@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strconv"
@@ -16,36 +18,99 @@ import (
 	"time"
 )
 
+// TestMain：测试二进制自身也充当假 pk（复制/硬链到 pk-stub-* 名字后由 server 作为 PK_BIN 执行），
+// 这样 stubs 在 Windows / Linux / macOS 都能直接跑（不依赖 /bin/sh）。
+func TestMain(m *testing.M) {
+	if base := filepath.Base(os.Args[0]); strings.HasPrefix(base, "pk-stub-") {
+		os.Exit(runPKStub(base))
+	}
+	os.Exit(m.Run())
+}
+
+func runPKStub(base string) int {
+	base = strings.TrimSuffix(base, ".exe")
+	args := os.Args[1:]
+	if base == "pk-stub-bad" {
+		fmt.Println(`{"schema":2,"version":"9.9.9"}`)
+		return 0
+	}
+	if len(args) > 0 && args[0] == "--version" {
+		fmt.Println(`{"schema":1,"name":"packnest","version":"9.9.9"}`)
+		return 0
+	}
+	if len(args) > 1 {
+		switch args[1] {
+		case "fail3":
+			fmt.Println(`{"schema":1,"error":{"exit":3,"msg":"network"}}`)
+			fmt.Fprintln(os.Stderr, "network down")
+			return 3
+		case "fail4":
+			fmt.Println(`{"schema":1,"error":{"exit":4,"msg":"verify"}}`)
+			fmt.Fprintln(os.Stderr, "checksum mismatch")
+			return 4
+		case "fail5":
+			fmt.Println(`{"schema":1,"error":{"exit":5,"msg":"locked"}}`)
+			fmt.Fprintln(os.Stderr, "lock busy")
+			return 5
+		}
+	}
+	joined := strings.Join(args, " ")
+	if mode := strings.TrimPrefix(base, "pk-stub-slow-"); mode != base {
+		if len(args) > 1 && args[0] == "install" && args[1] == "slow" {
+			if pf := os.Getenv("PK_TEST_PIDFILE"); pf != "" {
+				_ = os.WriteFile(pf, []byte(strconv.Itoa(os.Getpid())), 0o644)
+			}
+			fmt.Println(`{"ev":"resolve","tool":"slow"}`)
+			if sec, err := strconv.ParseFloat(mode, 64); err == nil && sec > 0 {
+				time.Sleep(time.Duration(sec * float64(time.Second)))
+			}
+			fmt.Println(`{"ev":"done","tool":"slow"}`)
+			return 0
+		}
+		fmt.Printf(`{"schema":1,"args":"%s"}`+"\n", joined)
+		return 0
+	}
+	if len(args) > 0 && args[0] == "install" {
+		fmt.Println(`{"ev":"resolve","tool":"node","version":"22.23.4"}`)
+		fmt.Printf(`{"ev":"done","tool":"node","version":"22.23.4","path":"%s"}`+"\n", joined)
+		return 0
+	}
+	if len(args) > 0 && args[0] == "list" {
+		fmt.Printf("{\n  \"schema\": 1,\n  \"tools\": [],\n  \"args\": \"%s\"\n}\n", joined)
+		return 0
+	}
+	fmt.Printf(`{"schema":1,"args":"%s"}`+"\n", joined)
+	return 0
+}
+
+func stubBin(t *testing.T, mode string) string {
+	t.Helper()
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	name := "pk-stub-" + mode
+	if runtime.GOOS == "windows" {
+		name += ".exe"
+	}
+	p := filepath.Join(t.TempDir(), name)
+	if err := os.Link(exe, p); err != nil {
+		data, rerr := os.ReadFile(exe)
+		if rerr != nil {
+			t.Fatal(rerr)
+		}
+		if werr := os.WriteFile(p, data, 0o755); werr != nil {
+			t.Fatal(werr)
+		}
+	}
+	return p
+}
+
 // writeStub 造一个假 pk：--version 握手 + install 发两条 NDJSON 事件 + 其它命令回显 argv，
 // fail3/fail4/fail5 分别以对应退出码失败（验证 tool 错误透传）。
 func writeStub(t *testing.T) string {
 	t.Helper()
-	script := `#!/bin/sh
-if [ "$1" = "--version" ]; then
-  printf '%s\n' '{"schema":1,"name":"packnest","version":"9.9.9"}'
-  exit 0
-fi
-case "$2" in
-  fail3) echo '{"schema":1,"error":{"exit":3,"msg":"network"}}'; echo 'network down' >&2; exit 3;;
-  fail4) echo '{"schema":1,"error":{"exit":4,"msg":"verify"}}'; echo 'checksum mismatch' >&2; exit 4;;
-  fail5) echo '{"schema":1,"error":{"exit":5,"msg":"locked"}}'; echo 'lock busy' >&2; exit 5;;
-esac
-if [ "$1" = "install" ]; then
-  echo '{"ev":"resolve","tool":"node","version":"22.23.4"}'
-  printf '{"ev":"done","tool":"node","version":"22.23.4","path":"%s"}\n' "$*"
-  exit 0
-fi
-if [ "$1" = "list" ]; then
-  printf '{\n  "schema": 1,\n  "tools": [],\n  "args": "%s"\n}\n' "$*"
-  exit 0
-fi
-printf '{"schema":1,"args":"%s"}\n' "$*"
-`
-	p := filepath.Join(t.TempDir(), "pk")
-	if err := os.WriteFile(p, []byte(script), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	return p
+	return stubBin(t, "std")
 }
 
 func newStubServer(t *testing.T, stub string) (*Server, *syncBuffer) {
@@ -117,8 +182,27 @@ func itoa(n int) string {
 	return string(b)
 }
 
-// processAlive 判断进程是否还在（仅非 Windows 的取消断言用；跨平台可编译，Windows 分支不调用）。
+// processAlive 判断进程是否还在（三平台都可执行）：
+// Windows 用 tasklist 查 PID（CSV 精确解析；查询失败时保守按“仍存活”让测试显式失败，不假绿）；
+// Unix 用 Signal(0)。
 func processAlive(pid int) bool {
+	if runtime.GOOS == "windows" {
+		out, err := exec.Command("tasklist", "/FI", "PID eq "+strconv.Itoa(pid), "/FO", "CSV", "/NH").Output()
+		if err != nil {
+			return true
+		}
+		s := string(out)
+		if strings.TrimSpace(s) == "" || strings.Contains(s, "INFO:") {
+			return false
+		}
+		for _, line := range strings.Split(s, "\n") {
+			parts := strings.Split(strings.TrimSpace(line), ",")
+			if len(parts) >= 2 && strings.Trim(strings.TrimSpace(parts[1]), "\"") == strconv.Itoa(pid) {
+				return true
+			}
+		}
+		return false
+	}
 	p, err := os.FindProcess(pid)
 	if err != nil {
 		return false
@@ -416,6 +500,7 @@ func TestToolArgvMapping(t *testing.T) {
 		{"pk_doctor", `{"globals":true,"fix":true}`, "doctor --globals --fix --json"},
 		{"pk_env", `{"shell":"bash","write":true}`, "env --write --shell bash --json"},
 		// enum 收 CLI 全部合法别名，空串按缺省（--shell 不下发），大小写不敏感（同 env.ParseShell）
+		{"pk_env", `{"shell":"sh"}`, "env --shell sh --json"},
 		{"pk_env", `{"shell":"zsh"}`, "env --shell zsh --json"},
 		{"pk_env", `{"shell":"posix"}`, "env --shell posix --json"},
 		{"pk_env", `{"shell":"pwsh"}`, "env --shell pwsh --json"},
@@ -424,6 +509,7 @@ func TestToolArgvMapping(t *testing.T) {
 		{"pk_env", `{"shell":""}`, "env --json"},
 		{"pk_env", `{"completion":"zsh"}`, "env --completion zsh --json"},
 		{"pk_env", `{"completion":"ZSH"}`, "env --completion ZSH --json"}, // completion 同口径
+		{"pk_env", `{"completion":"powershell"}`, "env --completion powershell --json"},
 		{"pk_gc", `{"dry_run":true,"cache_max":"20G","keep":2}`, "gc --dry-run --cache-max 20G --keep 2 --json"},
 		{"pk_upgrade", `{"tools":["node"],"dry_run":true,"offline":true}`, "upgrade node --dry-run --offline --json"},
 	}
@@ -459,10 +545,7 @@ func TestMissingPkAndBadHandshake(t *testing.T) {
 		t.Fatalf("want initialize error, got %v", lines)
 	}
 	// schema 不是 1 的 pk 视为版本错配，握手失败。
-	bad := filepath.Join(t.TempDir(), "pk")
-	if err := os.WriteFile(bad, []byte("#!/bin/sh\necho '{\"schema\":2,\"version\":\"9.9.9\"}'\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	bad := stubBin(t, "bad")
 	buf.Reset()
 	s2 := newServer(context.Background(), func(k string) string { return bad }, &buf)
 	_ = s2.serve(strings.NewReader(request(1, "initialize", `{}`) + "\n"))
@@ -572,25 +655,7 @@ func (x *session) send(t *testing.T, line string) {
 // 睡 sleepSec 秒后再吐事件，用来验证"长 install 期间 ping 秒回"与"cancelled 立刻杀子进程"。
 func writeSlowStub(t *testing.T, sleepSec string) string {
 	t.Helper()
-	script := `#!/bin/sh
-if [ "$1" = "--version" ]; then
-  printf '%s\n' '{"schema":1,"name":"packnest","version":"9.9.9"}'
-  exit 0
-fi
-if [ "$1" = "install" ] && [ "$2" = "slow" ]; then
-  [ -n "${PK_TEST_PIDFILE:-}" ] && echo $$ > "$PK_TEST_PIDFILE"
-  echo '{"ev":"resolve","tool":"slow"}'
-  sleep ` + sleepSec + `
-  echo '{"ev":"done","tool":"slow"}'
-  exit 0
-fi
-printf '{"schema":1,"args":"%s"}\n' "$*"
-`
-	p := filepath.Join(t.TempDir(), "pk")
-	if err := os.WriteFile(p, []byte(script), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	return p
+	return stubBin(t, "slow-"+sleepSec)
 }
 
 func TestPingResponsiveDuringLongToolCall(t *testing.T) {
@@ -668,14 +733,12 @@ func TestCancelledKillsSubprocessAndStopsProgress(t *testing.T) {
 	if code := int(tNum(t, errObj["code"], "error.code")); code != codeRequestCancelled {
 		t.Errorf("取消错误码 = %d, want %d", code, codeRequestCancelled)
 	}
-	if runtime.GOOS != "windows" {
-		deadline := time.Now().Add(time.Second)
-		for processAlive(pid) {
-			if time.Now().After(deadline) {
-				t.Fatalf("取消后 pk 子进程 %d 仍活着", pid)
-			}
-			time.Sleep(10 * time.Millisecond)
+	deadline := time.Now().Add(time.Second)
+	for processAlive(pid) {
+		if time.Now().After(deadline) {
+			t.Fatalf("取消后 pk 子进程 %d 仍活着", pid)
 		}
+		time.Sleep(10 * time.Millisecond)
 	}
 
 	// 取消后服务照常：后续请求不挂死。
@@ -802,14 +865,12 @@ func TestEOFStdinCancelsInflightCall(t *testing.T) {
 	if d := time.Since(start); d > 1500*time.Millisecond {
 		t.Fatalf("stdin EOF 后 serve 耗时 %v（在跑调用没被取消，subprocess 陪着跑满 5s？）", d)
 	}
-	if runtime.GOOS != "windows" {
-		deadline := time.Now().Add(time.Second)
-		for processAlive(pid) {
-			if time.Now().After(deadline) {
-				t.Fatalf("EOF 后 pk 子进程 %d 仍活着", pid)
-			}
-			time.Sleep(10 * time.Millisecond)
+	deadline := time.Now().Add(time.Second)
+	for processAlive(pid) {
+		if time.Now().After(deadline) {
+			t.Fatalf("EOF 后 pk 子进程 %d 仍活着", pid)
 		}
+		time.Sleep(10 * time.Millisecond)
 	}
 }
 
@@ -825,8 +886,8 @@ func TestToolsCallConcurrencyBounded(t *testing.T) {
 	x.send(t, callToolReq(2, "pk_install", `{"tools":["slow"]}`, ""))
 	x.buf.waitID(t, 1, 3*time.Second)
 	x.buf.waitID(t, 2, 3*time.Second)
-	if d := time.Since(start); d < 700*time.Millisecond {
-		t.Fatalf("并发未被限流：两个 0.4s 调用总耗时 %v（应 ≥ 700ms：0.4s×2 串行，留 100ms 调度容差）", d)
+	if d := time.Since(start); d < 800*time.Millisecond {
+		t.Fatalf("并发未被限流：两个 0.4s 调用总耗时 %v（应 ≥ 800ms：0.4s×2 串行）", d)
 	}
 	x.finish(t)
 }
@@ -891,6 +952,8 @@ func TestToolArgMappingNegative(t *testing.T) {
 		{"pk_mirror", `{"action":"nope"}`},  // 枚举外
 		{"pk_env", `{"shell":"fish"}`},      // shell 枚举外
 		{"pk_env", `{"completion":"fish"}`}, // completion 枚举外
+		{"pk_env", `{"completion":"sh"}`},   // completion 不支持 sh（仅 bash/zsh/powershell，与 present 同口径）
+		{"pk_env", `{"completion":"SH"}`},   // 大小写归一后同样拒绝
 		{"pk_env", `{"shell":["bash"]}`},    // 类型错
 		{"pk_gc", `{"keep":"3"}`},           // 整数参数传字符串
 		{"pk_doctor", `{"bogus":true}`},     // 未知参数
@@ -934,14 +997,12 @@ func TestEOFStdinCancelsNotificationCall(t *testing.T) {
 	if d := time.Since(start); d > 1500*time.Millisecond {
 		t.Fatalf("EOF 后 serve 耗时 %v（无 id 调用没被取消？）", d)
 	}
-	if runtime.GOOS != "windows" {
-		deadline := time.Now().Add(time.Second)
-		for processAlive(pid) {
-			if time.Now().After(deadline) {
-				t.Fatalf("EOF 后 pk 子进程 %d 仍活着", pid)
-			}
-			time.Sleep(10 * time.Millisecond)
+	deadline := time.Now().Add(time.Second)
+	for processAlive(pid) {
+		if time.Now().After(deadline) {
+			t.Fatalf("EOF 后 pk 子进程 %d 仍活着", pid)
 		}
+		time.Sleep(10 * time.Millisecond)
 	}
 }
 

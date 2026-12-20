@@ -89,6 +89,17 @@ while [ $# -gt 0 ]; do
   esac
 done
 
+# --version / --dir 进 URL 与 install.json 之前先收紧：版本只允许 X.Y.Z；
+# DIR 拒绝引号/反斜杠/换行（否则 heredoc 写出的 install.json 可被注入破坏）。
+if [ -n "$VERSION" ]; then
+  case "$VERSION" in v*) VERSION=${VERSION#v} ;; esac
+  valid_ver "$VERSION" || { echo "--version 必须是纯数字三段 X.Y.Z：${VERSION}" >&2; exit 2; }
+fi
+case "$DIR" in
+  *'"'*|*'\'*|*'
+'*) echo "--dir 不能含双引号/反斜杠/换行（会破坏 install.json）: ${DIR}" >&2; exit 2 ;;
+esac
+
 case "$FROM" in
   ""|gitee|base) ;;
   npm)
@@ -222,6 +233,12 @@ if [ "$SKIP_VERIFY" -eq 0 ]; then
   [ "$want" = "$got" ] || {
     echo "sha256 校验失败：期望 ${want}，实际 ${got}（产物可能被篡改或损坏）" >&2; exit 4; }
   echo "  校验：sha256 OK（checksums.txt）"
+else
+  if [ "${PK_SKIP_VERIFY:-0}" = "1" ]; then
+    echo "警告：完整性校验已被环境变量 PK_SKIP_VERIFY 关闭（跳过签名与 sha256 校验，不再校验任何完整性）" >&2
+  else
+    echo "警告：已跳过签名与 sha256 校验（--skip-verify），不再校验任何完整性" >&2
+  fi
 fi
 "$TARBIN" -xzf "$tmp/pk.tar.gz" -C "$tmp"
 "$MKDIRBIN" -p "$DIR"

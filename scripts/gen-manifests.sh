@@ -4,12 +4,33 @@
 set -eu
 DIST="${DIST:-dist}"
 VER=$(cat "$DIST/latest")
+valid_ver() { # 与安装脚本 / setup-pk 同口径：纯数字三段 X.Y.Z
+  case "$1" in ''|*[!0-9.]*|.*|*.|*..*) return 1 ;; esac
+  case "$1" in *.*.*) ;; *) return 1 ;; esac
+  _vv=${1#*.}; _vv=${_vv#*.}
+  case "$_vv" in ''|*.*) return 1 ;; esac
+  return 0
+}
+valid_sha() { [ ${#1} -eq 64 ] || return 1; case "$1" in *[!0-9a-f]*) return 1 ;; esac; }
+valid_ver "$VER" || { echo "$DIST/latest 不是合法版本号（需 X.Y.Z）：$VER" >&2; exit 1; }
 DIR="$DIST/v$VER"
 SUMS="$DIR/checksums.txt"
 [ -f "$SUMS" ] || { echo "先跑 make release" >&2; exit 1; }
-sha() { awk -v f="$1" '$2==f {print $1}' "$SUMS"; }
+# 清单字段只允许受控字符：版本收紧为 X.Y.Z、sha256 为 64 位小写 hex；
+# 同时剥掉 sha256sum -b 二进制模式的 `*文件名` 前缀。REPO 是常量，其余描述为静态文本。
+sha() {
+  _h=$(awk -v f="$1" '{ n=$2; sub(/^\*/, "", n); if (n==f) { print $1; exit } }' "$SUMS")
+  valid_sha "$_h" || { echo "${SUMS} 里缺少或非法：${1} 的 sha256（${_h}）" >&2; return 1; }
+  printf '%s\n' "$_h"
+}
 REPO="null_593_5354/packnest"
 BASE="https://gitee.com/$REPO/releases/download/v$VER"
+darwin_arm=$(sha "packnest_${VER}_darwin_arm64.tar.gz")
+darwin_amd=$(sha "packnest_${VER}_darwin_amd64.tar.gz")
+linux_arm=$(sha "packnest_${VER}_linux_arm64.tar.gz")
+linux_amd=$(sha "packnest_${VER}_linux_amd64.tar.gz")
+win_amd=$(sha "packnest_${VER}_windows_amd64.zip")
+win_arm=$(sha "packnest_${VER}_windows_arm64.zip")
 
 mkdir -p packaging/brew packaging/scoop
 cat > packaging/brew/packnest.rb <<RB
@@ -26,22 +47,22 @@ class Packnest < Formula
   on_macos do
     on_arm do
       url "$BASE/packnest_${VER}_darwin_arm64.tar.gz"
-      sha256 "$(sha "packnest_${VER}_darwin_arm64.tar.gz")"
+      sha256 "$darwin_arm"
     end
     on_intel do
       url "$BASE/packnest_${VER}_darwin_amd64.tar.gz"
-      sha256 "$(sha "packnest_${VER}_darwin_amd64.tar.gz")"
+      sha256 "$darwin_amd"
     end
   end
 
   on_linux do
     on_arm do
       url "$BASE/packnest_${VER}_linux_arm64.tar.gz"
-      sha256 "$(sha "packnest_${VER}_linux_arm64.tar.gz")"
+      sha256 "$linux_arm"
     end
     on_intel do
       url "$BASE/packnest_${VER}_linux_amd64.tar.gz"
-      sha256 "$(sha "packnest_${VER}_linux_amd64.tar.gz")"
+      sha256 "$linux_amd"
     end
   end
 
@@ -73,11 +94,11 @@ cat > packaging/scoop/packnest.json <<JSON
   "architecture": {
     "64bit": {
       "url": "$BASE/packnest_${VER}_windows_amd64.zip",
-      "hash": "$(sha "packnest_${VER}_windows_amd64.zip")"
+      "hash": "$win_amd"
     },
     "arm64": {
       "url": "$BASE/packnest_${VER}_windows_arm64.zip",
-      "hash": "$(sha "packnest_${VER}_windows_arm64.zip")"
+      "hash": "$win_arm"
     }
   },
   "bin": [["packnest.exe", "pk"], "packnest.exe", ["pk-mcp.exe", "pk-mcp"]],
@@ -99,9 +120,15 @@ JSON
 # 要么在 ARM Windows 上装到一个不存在的 zip（2026-11-15 实测生成出来的清单就是坏的）。
 GUI_SUMS="$DIST/gui/checksums.txt"
 if [ -f "$GUI_SUMS" ]; then
-  gui_ver=$(awk '{print $2}' "$GUI_SUMS" | sed -n 's/^packnest-desktop_\([0-9][0-9.]*\)_windows_amd64\.zip$/\1/p' | head -1)
+  gui_ver=$(awk '{ n=$2; sub(/^\*/, "", n); if (n ~ /^packnest-desktop_[0-9]+\.[0-9]+\.[0-9]+_windows_amd64\.zip$/) { sub(/^packnest-desktop_/, "", n); sub(/_windows_amd64\.zip$/, "", n); print n; exit } }' "$GUI_SUMS")
   if [ -n "$gui_ver" ]; then
-    gui_sha() { awk -v f="$1" '$2==f {print $1}' "$GUI_SUMS"; }
+    valid_ver "$gui_ver" || { echo "${GUI_SUMS} 里的 GUI 版本号非法：${gui_ver}" >&2; exit 1; }
+    gui_sha() {
+      _h=$(awk -v f="$1" '{ n=$2; sub(/^\*/, "", n); if (n==f) { print $1; exit } }' "$GUI_SUMS")
+      [ -n "$_h" ] || return 0
+      valid_sha "$_h" || { echo "${GUI_SUMS} 里 ${1} 的 sha256 非法（${_h}）" >&2; return 1; }
+      printf '%s\n' "$_h"
+    }
     GUI_BASE="https://gitee.com/$REPO/releases/download/gui-v$gui_ver"
     win64="packnest-desktop_${gui_ver}_windows_amd64.zip"
     winarm="packnest-desktop_${gui_ver}_windows_arm64.zip"

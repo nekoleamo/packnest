@@ -106,19 +106,28 @@ jobs:
           "$SSHKEY" -Y verify -f "$RUNNER_TEMP/allowed_signers" -I "$signer" -n "$ns" -s "$RUNNER_TEMP/checksums.txt.sig" < "$RUNNER_TEMP/checksums.txt" >/dev/null 2>&1 \
             || { echo "release signature verification failed"; exit 4; }
           echo "sshsig OK"
-          want=$("$AWK" -v f="$name" '$2==f {print $1; exit}' "$RUNNER_TEMP/checksums.txt")
+          # 哈希工具失败/空输出必须显式报错，不能被管道末端吞掉后误报成 sha256 不符
+          sha256_of() { # 输出 64 位 sha256；工具缺失/执行失败/空输出都返回 1
+            _out=""
+            if [ -n "$SHA256SUM" ]; then
+              _out=$("$SHA256SUM" "$1") || { echo "哈希工具执行失败：$1（sha256sum 返回非 0）" >&2; return 1; }
+            elif [ -n "$SHASUM" ]; then
+              _out=$("$SHASUM" -a 256 "$1") || { echo "哈希工具执行失败：$1（shasum 返回非 0）" >&2; return 1; }
+            else echo "no fixed-path sha256 tool (sha256sum / shasum): cannot verify release artifact" >&2; return 1
+            fi
+            # git-bash 二进制模式会在哈希前加 `\`、文件名前加 `*`：只取哈希并去前导反斜杠
+            _h=${_out%% *}
+            _h=${_h#\\}
+            [ -n "$_h" ] || { echo "哈希工具输出为空：$1" >&2; return 1; }
+            printf '%s\n' "$_h"
+          }
+          want=$("$AWK" -v f="$name" '{ n=$2; sub(/^\*/, "", n); if (n==f) { print $1; exit } }' "$RUNNER_TEMP/checksums.txt")
           SHA256SUM=$(sysbin sha256sum || true)
           SHASUM=$(sysbin shasum || true)
-          if [ -n "$SHA256SUM" ]; then
-            # git-bash 的 sha256sum 会在哈希前加 `\`（binary 标记），用 shell 去反斜杠再比
-            got=$("$SHA256SUM" "$RUNNER_TEMP/$name" | "$AWK" '{print $1}')
-            got=${got//\\/}
-          elif [ -n "$SHASUM" ]; then
-            got=$("$SHASUM" -a 256 "$RUNNER_TEMP/$name")
-            got=${got%% *}
-          else
+          if [ -z "$SHA256SUM" ] && [ -z "$SHASUM" ]; then
             echo "no fixed-path sha256 tool (sha256sum / shasum): cannot verify release artifact"; exit 4
           fi
+          got=$(sha256_of "$RUNNER_TEMP/$name") || { echo "哈希工具执行失败/输出为空，拒绝继续"; exit 4; }
           [ -n "$want" ] && [ "$want" = "$got" ] || { echo "sha256 不符（want=${want} got=${got}）"; exit 4; }
           mkdir -p "$RUNNER_TEMP/bin"
           if [ "$OS" = windows ]; then

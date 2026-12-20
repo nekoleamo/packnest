@@ -220,7 +220,7 @@ make_checksums() {
     files=$(ls packnest_*.tar.gz packnest_*.zip packnest-desktop_*.app.zip packnest-desktop_*.zip 2>/dev/null || true)
     if [ -n "$files" ]; then
       shasum -a 256 $files 2>/dev/null || sha256sum $files
-    fi ) | sort -k2 > "$VDIR/checksums.txt"
+    fi ) | if [ "${STAR_SUMS:-0}" = "1" ]; then awk '{print $1"  *"$2}'; else cat; fi | sort -k2 > "$VDIR/checksums.txt"
   # -Y sign 把签名写到 checksums.txt.sig（就地覆盖）
   rm -f "$VDIR/checksums.txt.sig"
   "$SSHKEYGEN" -Y sign -f "$WORK/key" -n "$NS" "$VDIR/checksums.txt" >/dev/null 2>&1
@@ -269,6 +269,7 @@ curl -fsS --max-time 2 "$BASE/latest" >/dev/null 2>&1 || {
 # 而 GNU tar 对"尾部垃圾"是硬错误（bsdtar 只是警告）—— 2026-11-15 实测：Linux CI 上
 # nosig 用例报 exit 2（tar 的退出码），macOS 本地全绿。
 restore() { make_artifacts; make_gui_artifacts; make_checksums; }
+restore_star() { restore; STAR_SUMS=1; make_checksums; STAR_SUMS=0; }
 tamper_artifact() { # 产物被改（清单与签名仍是真的）→ 只能被 sha256 抓到
   # 追加垃圾字节：校验发生在解压之前，所以"校验必须失败"这类用例不受 tar 差异影响。
   printf 'x' >> "$VDIR/packnest_${VERSION}_${OS}_${ARCH}.tar.gz"
@@ -352,6 +353,22 @@ if [ "$WANT_SH" = "1" ]; then
   else
     bad "正常安装：--dir 里没有可执行的 pk-mcp（或输出不对）"
   fi
+  if "$PY" - "$WORK/root-sh-normal/state/install.json" "$VERSION" "$WORK/bin-sh-normal" "$OS" <<'PY'
+import json, sys
+p, ver, dir_, os_ = sys.argv[1:5]
+try:
+    d = json.load(open(p, encoding="utf-8"))
+except Exception as e:
+    sys.exit("install.json 不是合法 JSON: %s" % e)
+if d.get("schema") != 1 or d.get("channel") != "script" or d.get("version") != ver or d.get("dir") != dir_ or d.get("platform") != os_:
+    sys.exit("install.json 字段不符: %r" % d)
+PY
+  then ok "正常安装：install.json 是合法 JSON 且字段与参数一致"; else bad "正常安装：install.json 非法或字段不符"; fi
+
+  restore_star
+  c=$(run_sh star)
+  expect_exit "install.sh 清单 * 文件名（二进制模式）兼容" 0 "$c"
+  expect_in "install.sh 清单 * 文件名：sha256 通过" "$WORK/sh.star.log" "sha256 OK"
 
   restore
   tamper_artifact
@@ -417,6 +434,7 @@ if [ "$WANT_SH" = "1" ]; then
   c=$(run_sh nosigskip --skip-verify)
   expect_exit "缺 .sig + --skip-verify 放行" 0 "$c"
   expect_in "缺 .sig + --skip-verify：照装" "$WORK/sh.nosigskip.log" "装好了"
+  expect_in "缺 .sig + --skip-verify：显式打校验跳过警告" "$WORK/sh.nosigskip.log" "已跳过"
   if [ -x "$WORK/bin-sh-nosigskip/pk" ]; then ok "缺 .sig + --skip-verify：pk 落地"; else bad "缺 .sig + --skip-verify：-Dir 里没有 pk"; fi
 
   restore
@@ -424,18 +442,31 @@ if [ "$WANT_SH" = "1" ]; then
   c=$(run_sh skip --skip-verify)
   expect_exit "--skip-verify 放行被改产物" 0 "$c"
   expect_in "--skip-verify：不做校验" "$WORK/sh.skip.log" "装好了" "sha256 校验失败"
+  expect_in "--skip-verify：显式警告已跳过校验" "$WORK/sh.skip.log" "已跳过"
 
   export PK_SKIP_VERIFY=1
   c=$(run_sh skipenv)
   unset PK_SKIP_VERIFY
   expect_exit "PK_SKIP_VERIFY=1 放行被改产物" 0 "$c"
   expect_in "PK_SKIP_VERIFY=1：照装不校验" "$WORK/sh.skipenv.log" "装好了" "sha256 校验失败"
+  expect_in "PK_SKIP_VERIFY=1：显式提示环境变量关闭校验" "$WORK/sh.skipenv.log" "完整性校验已被环境变量"
 
   make_artifacts_old
   make_checksums
   c=$(run_sh legacy)
   expect_exit "旧归档（无 pk-mcp）兼容安装" 0 "$c"
   if [ -x "$WORK/bin-sh-legacy/pk" ] && [ ! -e "$WORK/bin-sh-legacy/pk-mcp" ]; then ok "旧归档：pk 照常落地、不造 pk-mcp"; else bad "旧归档兼容安装不对"; fi
+
+  set +e
+  PK_ROOT="$WORK/root-sh-badver" sh "$WORK/install-it.sh" --base "$BASE" --version '1.2.3;x' --dir "$WORK/bin-sh-badver" > "$WORK/sh.badver.log" 2>&1
+  c=$?
+  PK_ROOT="$WORK/root-sh-baddir" sh "$WORK/install-it.sh" --base "$BASE" --version "$VERSION" --dir "$WORK/bad\"dir" > "$WORK/sh.baddir.log" 2>&1
+  cdir=$?
+  set -e
+  expect_exit "install.sh 非法 --version 拒绝" 2 "$c"
+  expect_in "install.sh 非法 --version：报纯数字三段要求" "$WORK/sh.badver.log" "纯数字三段"
+  expect_exit "install.sh --dir 含引号拒绝" 2 "$cdir"
+  expect_in "install.sh --dir 含引号：防止破坏 install.json" "$WORK/sh.baddir.log" "install.json"
 fi
 
 # ─────────────────────────── install-gui.sh（GUI，mac arm64）
@@ -462,6 +493,11 @@ if [ "$WANT_SH" = "1" ]; then
   expect_in "GUI：哈希通过" "$WORK/gui.normal.log" "sha256 OK"
   if [ -d "$WORK/gui-normal/packnest.app" ]; then ok "GUI：解压到 --dir"; else bad "GUI：--dir 里没有 packnest.app"; fi
   expect_in "GUI：首启提示" "$WORK/gui.normal.log" "仍要打开"
+
+  restore_star
+  c=$(run_gui star)
+  expect_exit "GUI 清单 * 文件名（二进制模式）兼容" 0 "$c"
+  expect_in "GUI 清单 * 文件名：sha256 通过" "$WORK/gui.star.log" "sha256 OK"
 
   # 没有 CLI 时必须拒绝（GUI 只是 pk 的可视化壳）。uname 垫片仍要在（模拟 Darwin/arm64），
   # 但 fakebin 里没有 pk：单独放一个只含 uname 的目录。
@@ -502,6 +538,7 @@ if [ "$WANT_SH" = "1" ]; then
   c=$(run_gui nosigskip --skip-verify)
   expect_exit "GUI 缺 .sig + --skip-verify 放行" 0 "$c"
   expect_in "GUI 缺 .sig + --skip-verify：照装" "$WORK/gui.nosigskip.log" "装好了"
+  expect_in "GUI 缺 .sig + --skip-verify：显式打校验跳过警告" "$WORK/gui.nosigskip.log" "已跳过"
   if [ -d "$WORK/gui-nosigskip/packnest.app" ]; then ok "GUI 缺 .sig + --skip-verify：packnest.app 落地"; else bad "GUI 缺 .sig + --skip-verify：--dir 里没有 packnest.app"; fi
 
   restore
@@ -509,12 +546,14 @@ if [ "$WANT_SH" = "1" ]; then
   c=$(run_gui skip --skip-verify)
   expect_exit "GUI --skip-verify 放行" 0 "$c"
   expect_in "GUI --skip-verify：照装" "$WORK/gui.skip.log" "装好了" "sha256 校验失败"
+  expect_in "GUI --skip-verify：显式警告已跳过校验" "$WORK/gui.skip.log" "已跳过"
 
   export PK_SKIP_VERIFY=1
   c=$(run_gui skipenv)
   unset PK_SKIP_VERIFY
   expect_exit "GUI PK_SKIP_VERIFY=1 放行被改产物" 0 "$c"
   expect_in "GUI PK_SKIP_VERIFY=1：照装" "$WORK/gui.skipenv.log" "装好了" "sha256 校验失败"
+  expect_in "GUI PK_SKIP_VERIFY=1：显式提示环境变量关闭校验" "$WORK/gui.skipenv.log" "完整性校验已被环境变量"
   if [ -d "$WORK/gui-skipenv/packnest.app" ]; then ok "GUI PK_SKIP_VERIFY=1：packnest.app 落地"; else bad "GUI PK_SKIP_VERIFY=1：--dir 里没有 packnest.app"; fi
 
   # --dir 守卫（负向表驱动）：空/根/当前目录/含 '..' 段的写法一律 exit 2，且**不得执行 rm -rf**。
@@ -650,11 +689,15 @@ printf '#!/bin/sh\nexit 1\n' > "$WORK/shabin/shasum-fail"
 printf '#!/bin/sh\n:\n' > "$WORK/shabin/shasum-empty"
 chmod +x "$WORK/shabin/shasum-fail" "$WORK/shabin/shasum-empty"
 : > "$WORK/sha-target"
-for sf in install.sh install-gui.sh mcp-smoke.sh; do
-  awk '/^sha256_of\(\)/,/^}/' "$ROOT/scripts/$sf" > "$WORK/sha_fn.sh"
+check_sha_fn() { # $1=标签（已抽到 $WORK/sha_fn.sh）
+  sf=$1
+  if [ ! -s "$WORK/sha_fn.sh" ] || ! grep -q '^sha256_of()' "$WORK/sha_fn.sh"; then
+    bad "${sf} sha256_of 抽取失败或为空（函数未定义）"
+    return
+  fi
   for mode in fail empty; do
     set +e
-    out=$(FAKE_SHASUM="$WORK/shabin/shasum-$mode" CUTBIN=/usr/bin/cut sh -c '
+    out=$(FAKE_SHASUM="$WORK/shabin/shasum-$mode" SHA256SUM="$WORK/shabin/shasum-$mode" SHASUM="" CUTBIN=/usr/bin/cut sh -c '
       sysbin() { if [ "$1" = shasum ]; then printf "%s\n" "$FAKE_SHASUM"; else return 1; fi; }
       . "$1"
       sha256_of "$2"
@@ -668,7 +711,13 @@ for sf in install.sh install-gui.sh mcp-smoke.sh; do
       bad "${sf} sha256_of 工具${mode} 报错不对：exit=${c} out=${out} err=$(cat "$WORK/sha.$sf.$mode.err")"
     fi
   done
+}
+for sf in install.sh install-gui.sh mcp-smoke.sh verify-release.sh; do
+  awk '/^sha256_of\(\)/,/^}/' "$ROOT/scripts/$sf" > "$WORK/sha_fn.sh"
+  check_sha_fn "$sf"
 done
+awk '/^[[:space:]]*sha256_of\(\)/,/^[[:space:]]*}/' "$ROOT/.github/workflows/smoke.yml" | sed 's/^          //' > "$WORK/sha_fn.sh"
+check_sha_fn "smoke.yml"
 
 # install-gui.sh 的 --base 是权威源：缺 latest 直接 exit 3，绝不回退 gitee 的版本号
 say ""
@@ -682,6 +731,71 @@ c=$?
 set -e
 expect_exit "GUI --base 缺 latest 拒绝" 3 "$c"
 expect_in "GUI --base 缺 latest：报读不到 latest" "$WORK/gui.nolatest.log" "读不到"
+
+# verify-release.sh：sums 二进制模式（*文件名）+ file:// 离线 GUI 源完整核对（签名/哈希/成员/版本指针）
+if [ "$WANT_SH" = "1" ]; then
+  say ""
+  say "== verify-release.sh 清单 * 文件名兼容（file:// 离线 GUI 源）"
+  VRS_VER=$(cat "$ROOT/scripts/latest-gui" | tr -d ' \t\r\n')
+  VRD="$WORK/vr-dist"; VRGUI="$VRD/gui"; mkdir -p "$VRGUI"
+  printf '%s\n' "$VRS_VER" > "$VRGUI/latest"
+  "$PY" - "$VRGUI" "$VRS_VER" <<'PY'
+import os, sys, zipfile
+d, ver = sys.argv[1], sys.argv[2]
+name = os.path.join(d, f"packnest-desktop_{ver}_darwin_arm64.app.zip")
+with zipfile.ZipFile(name, "w", zipfile.ZIP_STORED) as z:
+    z.writestr("packnest.app/Contents/Info.plist", "<plist>fake</plist>")
+    z.writestr("packnest.app/Contents/MacOS/pk-desktop", "#!/bin/sh\n")
+PY
+  ( cd "$VRGUI" && { shasum -a 256 "packnest-desktop_${VRS_VER}_darwin_arm64.app.zip" 2>/dev/null || sha256sum "packnest-desktop_${VRS_VER}_darwin_arm64.app.zip"; } ) | awk '{print $1"  *"$2}' > "$VRGUI/checksums.txt"
+  rm -f "$VRGUI/checksums.txt.sig"
+  "$SSHKEYGEN" -Y sign -f "$WORK/key" -n "$NS" "$VRGUI/checksums.txt" >/dev/null 2>&1
+  printf '%s\n' "$ALLOWED" > "$WORK/vr-signers"
+  set +e
+  out=$(DIST="$VRD" PK_SIGNERS_FILE="$WORK/vr-signers" sh "$ROOT/scripts/verify-release.sh" --gui --base "file://$VRGUI" 2>&1)
+  c=$?
+  set -e
+  if [ "$c" = "0" ] && printf '%s\n' "$out" | grep -qF "全部一致"; then
+    ok "verify-release.sh：清单带 * 前缀仍能剥星号并完成 sha256/成员/签名核对"
+  else
+    bad "verify-release.sh 清单 * 前缀核对失败（exit ${c}）：${out}"
+  fi
+fi
+
+# gen-manifests：清单带 * 前缀解析 + 版本/哈希白名单 + 生成的 JSON 合法
+say ""
+say "== gen-manifests 清单 * 前缀 / 版本与哈希白名单"
+GM="$WORK/genm"; mkdir -p "$GM/dist/v$VERSION" "$GM/dist/gui" "$GM/packaging/brew" "$GM/packaging/scoop"
+printf '%s\n' "$VERSION" > "$GM/dist/latest"
+h1=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+h2=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+for p in darwin_arm64 darwin_amd64 linux_arm64 linux_amd64; do
+  printf '%s  *packnest_%s_%s.tar.gz\n' "$h1" "$VERSION" "$p" >> "$GM/dist/v$VERSION/checksums.txt"
+done
+for p in windows_amd64 windows_arm64; do
+  printf '%s  *packnest_%s_%s.zip\n' "$h1" "$VERSION" "$p" >> "$GM/dist/v$VERSION/checksums.txt"
+done
+printf '%s  *packnest-desktop_%s_windows_amd64.zip\n' "$h2" "$VERSION" > "$GM/dist/gui/checksums.txt"
+set +e
+out=$( cd "$GM" && DIST="$GM/dist" sh "$ROOT/scripts/gen-manifests.sh" 2>&1 )
+c=$?
+set -e
+if [ "$c" = "0" ] && grep -qF "$h1" "$GM/packaging/brew/packnest.rb" && grep -qF "$h2" "$GM/packaging/scoop/packnest-desktop.json" \
+   && "$PY" -c 'import json,sys; json.load(open(sys.argv[1])); json.load(open(sys.argv[2]))' "$GM/packaging/scoop/packnest.json" "$GM/packaging/scoop/packnest-desktop.json"; then
+  ok "gen-manifests：带 * 前缀的 CLI/GUI 清单解析正确且 JSON 合法"
+else
+  bad "gen-manifests 清单 * 前缀/JSON 校验失败（exit ${c}）：$out"
+fi
+printf '%s\n' '1.2.3;x' > "$GM/dist/latest"
+set +e
+out=$( cd "$GM" && DIST="$GM/dist" sh "$ROOT/scripts/gen-manifests.sh" 2>&1 )
+c=$?
+set -e
+if [ "$c" != "0" ] && printf '%s\n' "$out" | grep -qF "不是合法版本号"; then
+  ok "gen-manifests：非法版本号拒绝"
+else
+  bad "gen-manifests 非法版本号应拒绝：exit=$c out=$out"
+fi
 
 # ── release-gui.sh 路径规范化（符号链接别名 / 归一分支，纯离线）──
 say ""
@@ -839,6 +953,25 @@ run_ps_gui() { # $1=名字 [$2...=额外参数]
   set -e
   printf '%s' "$code"
 }
+run_ps_gui_baseonly() { # $1=名字 $2=baseURL（不传 -Version，验证 latest 读取 / 权威源）
+  name=$1; gbase=$2
+  set +e
+  PROCESSOR_ARCHITECTURE="${PS_ARCH:-AMD64}" SystemRoot="${PS_SYSROOT:-${SystemRoot:-}}" PATH="${PS_PATH_PREFIX:-}$PATH" PK_ROOT="$(W "$WORK/root-psgui-$name")" \
+    pwsh -NoProfile -NonInteractive -File "$(W "$WORK/install-gui-it.ps1")" \
+    -Base "$gbase" -Dir "$(W "$WORK/gui-ps-$name")" \
+    > "$WORK/psgui.$name.log" 2>&1
+  code=$?
+  set -e
+  printf '%s' "$code"
+}
+make_gui_base() { # GUI -Base 根目录静态源：无扩展名 latest（http.server 下发 byte[]）+ 根目录 zip/checksums/.sig
+  GB="$SRV/guibase"; mkdir -p "$GB"
+  printf '%s\n' "$VERSION" > "$GB/latest"
+  cp "$VDIR/packnest-desktop_${VERSION}_windows_amd64.zip" "$GB/"
+  ( cd "$GB" && { shasum -a 256 "packnest-desktop_${VERSION}_windows_amd64.zip" 2>/dev/null || sha256sum "packnest-desktop_${VERSION}_windows_amd64.zip"; } ) > "$GB/checksums.txt"
+  rm -f "$GB/checksums.txt.sig"
+  "$SSHKEYGEN" -Y sign -f "$WORK/key" -n "$NS" "$GB/checksums.txt" >/dev/null 2>&1
+}
 
 if [ "$WANT_PS1" = "1" ]; then
   say ""
@@ -879,13 +1012,20 @@ if [ "$WANT_PS1" = "1" ]; then
   if [ "$c" = "0" ]; then bad "签名被改一字节：应该失败，实际 exit 0"; else ok "签名被改一字节（exit ${c}）"; fi
   expect_in "签名被改：报签名失败" "$WORK/ps.sig.log" "Signature verification failed"
 
+  restore_star
+  c=$(run_ps star)
+  expect_in "ps1 清单 * 文件名（二进制模式）兼容：哈希通过" "$WORK/ps.star.log" "verify: sha256 OK"
+  if [ -f "$WORK/bin-ps-star/pk.exe" ]; then ok "ps1 清单 * 文件名：pk.exe 落地"; else bad "ps1 清单 * 文件名：pk.exe 未落地"; fi
+
   restore
   drop_sig
   c=$(run_ps nosig)
   expect_in "缺 .sig：fail-closed 报缺签名" "$WORK/ps.nosig.log" "Missing release signature"
+  expect_in "缺 .sig：错误文案含字面 \$env:PK_SKIP_VERIFY" "$WORK/ps.nosig.log" '$env:PK_SKIP_VERIFY'
   if [ "$c" = "0" ]; then bad "缺 .sig：应失败，实际 exit 0"; else ok "缺 .sig 拒绝安装（exit ${c}）"; fi
   c=$(run_ps nosigskip -SkipVerify)
   expect_in "缺 .sig + -SkipVerify：照装" "$WORK/ps.nosigskip.log" "Installed:"
+  expect_in "缺 .sig + -SkipVerify：显式警告已跳过校验" "$WORK/ps.nosigskip.log" "verification skipped"
   if [ -f "$WORK/bin-ps-nosigskip/pk.exe" ]; then ok "缺 .sig + -SkipVerify：pk.exe 落地"; else bad "缺 .sig + -SkipVerify：-Dir 里没有 pk.exe"; fi
   if [ "$ON_WINDOWS" = "1" ]; then expect_exit "缺 .sig + -SkipVerify 放行" 0 "$c"; fi
 
@@ -949,12 +1089,14 @@ if [ "$WANT_PS1" = "1" ]; then
   swap_artifact
   c=$(run_ps skip -SkipVerify)
   expect_in "-SkipVerify：照装不校验" "$WORK/ps.skip.log" "Installed:" "SHA256 mismatch"
+  expect_in "-SkipVerify：显式警告已跳过校验" "$WORK/ps.skip.log" "verification skipped"
   if [ "$ON_WINDOWS" = "1" ]; then expect_exit "-SkipVerify 放行被改产物" 0 "$c"; fi
 
   export PK_SKIP_VERIFY=1
   c=$(run_ps skipenv)
   unset PK_SKIP_VERIFY
   expect_in "PK_SKIP_VERIFY=1：照装不校验" "$WORK/ps.skipenv.log" "Installed:" "SHA256 mismatch"
+  expect_in "PK_SKIP_VERIFY=1：显式警告已跳过校验" "$WORK/ps.skipenv.log" "verification skipped"
   if [ -f "$WORK/bin-ps-skipenv/pk.exe" ]; then ok "PK_SKIP_VERIFY=1：pk.exe 落地"; else bad "PK_SKIP_VERIFY=1：-Dir 里没有 pk.exe"; fi
   if [ "$ON_WINDOWS" = "1" ]; then expect_exit "PK_SKIP_VERIFY=1 放行被改产物" 0 "$c"; fi
 
@@ -992,6 +1134,26 @@ if [ "$WANT_PS1" = "1" ]; then
   c=$(run_ps_gui nosig)
   expect_in "GUI ps1 缺 .sig：fail-closed 报缺签名" "$WORK/psgui.nosig.log" "Missing release signature"
   if [ "$c" = "0" ]; then bad "GUI ps1 缺 .sig：应该失败"; else ok "GUI ps1 缺 .sig 拒绝安装（exit ${c}）"; fi
+  expect_in "GUI ps1 缺 .sig：错误文案含字面 \$env:PK_SKIP_VERIFY" "$WORK/psgui.nosig.log" '$env:PK_SKIP_VERIFY'
+
+  restore_star
+  c=$(run_ps_gui star)
+  expect_in "GUI ps1 清单 * 文件名兼容：哈希通过" "$WORK/psgui.star.log" "verify: sha256 OK"
+  if [ -f "$WORK/gui-ps-star/pk-desktop.exe" ]; then ok "GUI ps1 清单 * 文件名：pk-desktop.exe 落地"; else bad "GUI ps1 清单 * 文件名：pk-desktop.exe 未落地"; fi
+
+  restore
+  make_gui_base
+  c=$(run_ps_gui_baseonly baseonly "$BASE/guibase")
+  expect_in "GUI ps1 -Base 仅给 latest（无扩展名 byte[]）：读到版本" "$WORK/psgui.baseonly.log" "Installing packnest desktop ${VERSION}"
+  expect_in "GUI ps1 -Base 仅给 latest：验签与哈希通过" "$WORK/psgui.baseonly.log" "verify: sha256 OK"
+  if [ -f "$WORK/gui-ps-baseonly/pk-desktop.exe" ]; then ok "GUI ps1 -Base 仅给 latest：pk-desktop.exe 落地"; else bad "GUI ps1 -Base 仅给 latest：pk-desktop.exe 未落地"; fi
+  mkdir -p "$SRV/nolatest"
+  c=$(run_ps_gui_baseonly nolatest "$BASE/nolatest")
+  expect_in "GUI ps1 -Base 缺 latest：报 Cannot read" "$WORK/psgui.nolatest.log" "Cannot read"
+  expect_in "GUI ps1 -Base 缺 latest：提示显式 -Version" "$WORK/psgui.nolatest.log" "pass -Version explicitly"
+  expect_not_in "GUI ps1 -Base 缺 latest：不回退 gitee API" "$WORK/psgui.nolatest.log" "gitee.com/api/v5"
+  if [ "$c" = "0" ]; then bad "GUI ps1 -Base 缺 latest 应失败，实际 exit 0"; else ok "GUI ps1 -Base 缺 latest 拒绝（exit ${c}）"; fi
+  if [ -f "$WORK/gui-ps-nolatest/pk-desktop.exe" ]; then bad "GUI ps1 -Base 缺 latest：不该落地产物"; else ok "GUI ps1 -Base 缺 latest：无产物落地"; fi
 
   restore
   tamper_manifest
@@ -1018,12 +1180,14 @@ if [ "$WANT_PS1" = "1" ]; then
   swap_gui
   c=$(run_ps_gui skip -SkipVerify)
   expect_in "GUI ps1 -SkipVerify：照装" "$WORK/psgui.skip.log" "Installed:" "SHA256 mismatch"
+  expect_in "GUI ps1 -SkipVerify：显式警告已跳过校验" "$WORK/psgui.skip.log" "verification skipped"
   if [ -f "$WORK/gui-ps-skip/pk-desktop.exe" ]; then ok "GUI ps1 -SkipVerify：pk-desktop.exe 落地"; else bad "GUI ps1 -SkipVerify：-Dir 里没有 pk-desktop.exe"; fi
 
   export PK_SKIP_VERIFY=1
   c=$(run_ps_gui skipenv)
   unset PK_SKIP_VERIFY
   expect_in "GUI ps1 PK_SKIP_VERIFY=1：照装" "$WORK/psgui.skipenv.log" "Installed:" "SHA256 mismatch"
+  expect_in "GUI ps1 PK_SKIP_VERIFY=1：显式警告已跳过校验" "$WORK/psgui.skipenv.log" "verification skipped"
   if [ -f "$WORK/gui-ps-skipenv/pk-desktop.exe" ]; then ok "GUI ps1 PK_SKIP_VERIFY=1：pk-desktop.exe 落地"; else bad "GUI ps1 PK_SKIP_VERIFY=1：-Dir 里没有 pk-desktop.exe"; fi
 
   # 架构分支：ARM64 取 windows_arm64.zip；未知值抛错

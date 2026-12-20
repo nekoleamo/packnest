@@ -126,6 +126,7 @@ if [ -z "$VER" ]; then
     [ -n "$VER" ] || { echo "拿不到 GUI 版本；用 --version 指定，或 --base 指向一个含 latest 的目录" >&2; exit 3; }
   fi
 fi
+valid_ver "$VER" || { echo "--version 必须是纯数字三段 X.Y.Z：${VER}" >&2; exit 2; }
 
 name="packnest-desktop_${VER}_${os}_${arch}"
 file="${name}.app.zip"
@@ -188,8 +189,8 @@ if [ "$SKIP_VERIFY" -eq 0 ]; then
     exit 4
   fi
   echo "  校验：sshsig OK（发布签名）"
-  # ② 再比产物 sha256
-  want=$(printf '%s\n' "$sums" | "$AWKBIN" -v f="$file" '$2==f {print $1; exit}')
+  # ② 再比产物 sha256（sha256sum -b 的二进制模式会在文件名前加 `*`，剥掉再比）
+  want=$(printf '%s\n' "$sums" | "$AWKBIN" -v f="$file" '{ n=$2; sub(/^\*/, "", n); if (n==f) { print $1; exit } }')
   # sha256_of 缺工具时已向 stderr 说明原因：直接退出 4，不把「工具缺失」误报成「清单缺条目」
   got=$(sha256_of "$tmp/gui.zip") || exit 4
   [ -n "$got" ] || { echo "拿不到 ${file} 的 sha256（哈希工具执行失败）" >&2; exit 4; }
@@ -202,6 +203,12 @@ if [ "$SKIP_VERIFY" -eq 0 ]; then
     exit 4
   }
   echo "  校验：sha256 OK（checksums.txt）"
+else
+  if [ "${PK_SKIP_VERIFY:-0}" = "1" ]; then
+    echo "警告：完整性校验已被环境变量 PK_SKIP_VERIFY 关闭（跳过签名与 sha256 校验，不再校验任何完整性）" >&2
+  else
+    echo "警告：已跳过签名与 sha256 校验（--skip-verify），不再校验任何完整性" >&2
+  fi
 fi
 
 # 解压到临时目录再整体搬过去：避免覆盖到一半留下半个 .app

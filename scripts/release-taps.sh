@@ -142,6 +142,8 @@ if [ "${PK_SKIP_LIVE_CHECK:-}" != "1" ] && [ "$DRY" -eq 0 ]; then
     exit 1
   }
   echo "线上核对 OK：已发布产物的 sha256 与本地清单一致"
+elif [ "${PK_SKIP_LIVE_CHECK:-}" = "1" ] && [ "$DRY" -eq 0 ]; then
+  echo "提示：PK_SKIP_LIVE_CHECK=1 → 已跳过线上核对（仅用于 make publish-manifests 在 verify-release 已校验后的重复下载场景）"
 fi
 
 # 读远端清单用 git 而不是 raw.githubusercontent：raw 有几十秒到几分钟的 CDN 缓存，

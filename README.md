@@ -39,9 +39,9 @@ curl -fsSL https://你的域名/install.sh | sh -s -- --base https://你的域�
 海外用户可直接从 GitHub Releases 取同一批产物（sha256 与 gitee 完全一致）：
 `curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.sh | sh -s -- --base https://github.com/nekoleamo/packnest/releases/download`
 
-安装脚本开关：`--from gitee|base` · `--base URL` · `--version` · `--dir` · `--skip-verify` · `--dry-run`
+安装脚本开关：`--from gitee|base` · `--base URL` · `--repo owner/name` · `--version` · `--dir` · `--skip-verify` · `--dry-run`
 （`--mirror cn|default` 保留兼容，两者现在都走 gitee）。下载后**先验 `checksums.txt.sig`（sshsig）再比 sha256**，
-对不上退出码 4。PowerShell 版参数名换成 `-Base` / `-Version` / `-Dir` / `-SkipVerify` / `-DryRun`。
+对不上退出码 4。PowerShell 版参数名换成 `-Base` / `-Repo owner/name` / `-Version` / `-Dir` / `-SkipVerify` / `-DryRun` / `-Mirror default|cn`（-Mirror 已退化为 gitee）。
 
 `--base` / `-Base` 是**权威源**：自托管源上要放一个 `latest`（一行版本号）或显式给 `--version`，
 否则脚本会直接报错而不是"回退到 gitee 的最新版本号"（那会拼出该源上不存在的目录，表现为下载 404）。
@@ -57,7 +57,7 @@ GUI（`pk-desktop`，当前 **1.0.1**，原生界面）只是 CLI 的可视化�
 
 | 平台 | 方式 | 命令 / 文件 | 校验 |
 |---|---|---|---|
-| **macOS**（arm64） | 脚本一行（推荐） | `curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.sh \| sh`<br>可选 `--version` / `--dir`（默认 `~/Applications`）/ `--dry-run` / `--skip-verify` | 先验 `checksums.txt.sig`（sshsig）再比 sha256（默认 fail-closed：缺 `.sig`/缺 `ssh-keygen`/缺公钥拒绝安装，仅显式 `--skip-verify` 或设 `PK_SKIP_VERIFY=1` 放行；`iwr | iex` 一行式只能用 `PK_SKIP_VERIFY=1`） |
+| **macOS**（arm64） | 脚本一行（推荐） | `curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.sh \| sh`<br>可选 `--base URL`（权威源）/ `--repo owner/name` / `--version` / `--dir`（默认 `~/Applications`）/ `--dry-run` / `--skip-verify` | 先验 `checksums.txt.sig`（sshsig）再比 sha256（默认 fail-closed：缺 `.sig`/缺 `ssh-keygen`/缺公钥拒绝安装，仅显式 `--skip-verify` 或设 `PK_SKIP_VERIFY=1` 放行；`iwr | iex` 一行式只能用 `PK_SKIP_VERIFY=1`） |
 | | 手动 | `packnest-desktop_<版本>_darwin_arm64.app.zip` → 解压 → `open packnest.app` | 自己对清单 |
 | **Windows**（amd64 / **arm64**） | PowerShell 一行（推荐） | `iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.ps1 -UseB \| iex` | 同 macOS（sshsig + sha256；默认 fail-closed） |
 | | Scoop | `scoop bucket add nekoleamo https://github.com/nekoleamo/scoop-bucket`<br>`scoop install packnest-desktop`（`depends: packnest`，会先装 CLI） | 清单里的 sha256 |

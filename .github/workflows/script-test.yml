@@ -28,6 +28,9 @@ on:
       - 'scripts/verify-release.sh'
       - 'scripts/gen-manifests.sh'
       - 'scripts/lib/sign.sh'
+      - 'scripts/release-gitee.sh'
+      - 'scripts/lib/secrets.sh'
+      - 'cmd/pk-desktop/main.go'
       - '.github/workflows/script-test.yml'
   pull_request:
     paths:
@@ -42,6 +45,9 @@ on:
       - 'scripts/verify-release.sh'
       - 'scripts/gen-manifests.sh'
       - 'scripts/lib/sign.sh'
+      - 'scripts/release-gitee.sh'
+      - 'scripts/lib/secrets.sh'
+      - 'cmd/pk-desktop/main.go'
       - '.github/workflows/script-test.yml'
   workflow_dispatch:
 
@@ -75,6 +81,21 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v4
+      # Windows 侧 Go 单测：Windows 专用文件（固定目录解析/文件锁/taskkill/MCP 取消/自启）在 Linux 上只编译不执行，
+      # 这里用与 GUI go.mod 对齐的工具链真跑一遍（GOOS=windows 的 vet 不能代替运行时行为）。
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.3'
+          cache: true
+          cache-dependency-path: |
+            go.sum
+            cmd/pk-desktop/go.sum
+      - name: Windows 侧 Go 单测（env/store/pk-mcp/autostart）
+        env:
+          GOTOOLCHAIN: local
+        run: |
+          CGO_ENABLED=0 go test ./internal/env/... ./internal/store/... ./cmd/pk-mcp/...
+          (cd cmd/pk-desktop && CGO_ENABLED=0 go test ./internal/autostart/...)
       # ssh-keygen 是 fail-closed 验签硬依赖：与被测脚本同口径，按**固定系统目录表**解析（不用 command -v 猜），
       # 固定表里都没有就直接判红（不再容忍跳过验签断言的降级通过）；命中 OpenSSH 目录时补进 PATH 供夹具生成用。
       - name: 确认固定系统目录里有 ssh-keygen
