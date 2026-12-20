@@ -13,6 +13,9 @@ set -eu
 __bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：python3），拒绝继续" >&2; exit 4; }; done; }
 PYBIN=$(sysbin python3 || true)
 __bins "$PYBIN"
+# 上传/查询都走固定目录 curl（测试可用 PK_CURL_BIN 显式覆盖），缺工具 exit 4
+CURLBIN="${PK_CURL_BIN:-$(sysbin curl || true)}"
+[ -n "$CURLBIN" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：curl），拒绝继续" >&2; exit 4; }
 
 valid_ver() { # 与安装脚本 / setup-pk 同口径：纯数字三段 X.Y.Z（拒后缀/元字符）
   case "$1" in ''|*[!0-9.]*|.*|*.|*..*) return 1 ;; esac
@@ -73,7 +76,7 @@ resp=$(mktemp)
 trap 'rm -f "$resp"' EXIT
 
 # 1) 建 release（已存在则复用）：捕获 HTTP 状态与响应体，解析失败不压成空串
-code=$(curl -sS -o "$resp" -w '%{http_code}' --max-time 60 -X POST "$api/releases" \
+code=$("$CURLBIN" -sS -o "$resp" -w '%{http_code}' --max-time 60 -X POST "$api/releases" \
   -d "access_token=$TOKEN" -d "tag_name=$TAG" -d "name=$TAG" \
   --data-urlencode "body=packnest ${VERSION}（6 平台产物 + provenance.json + sbom.cdx.json + checksums.txt）" -d "target_commitish=main") || code=000
 rel_id=""
@@ -96,7 +99,7 @@ print((d or {}).get("id") or "")' "$resp") || { print_api_err "建 release 响�
     print_api_err "建 release 失败" "$code"; exit 3 ;;
 esac
 if [ -z "$rel_id" ]; then
-  code=$(curl -sS -o "$resp" -w '%{http_code}' --max-time 60 "$api/releases/tags/$TAG") || code=000
+  code=$("$CURLBIN" -sS -o "$resp" -w '%{http_code}' --max-time 60 "$api/releases/tags/$TAG") || code=000
   case "$code" in
     2[0-9][0-9])
       rel_id=$("$PYBIN" -c 'import json, sys
@@ -119,7 +122,7 @@ upload_fail=0
 for f in "$VER_DIR"/packnest_* "$VER_DIR"/provenance.json "$VER_DIR"/sbom.cdx.json \
          "$VER_DIR"/checksums.txt "$VER_DIR"/checksums.txt.sig; do
   [ -f "$f" ] || continue
-  code=$(curl -sS -o "$resp" -w '%{http_code}' --max-time 600 -X POST "$api/releases/$rel_id/attach_files" \
+  code=$("$CURLBIN" -sS -o "$resp" -w '%{http_code}' --max-time 600 -X POST "$api/releases/$rel_id/attach_files" \
     -F "access_token=$TOKEN" -F "file=@$f") || code=000
   printf '  %-46s %s\n' "$(basename "$f")" "$code"
   case "$code" in

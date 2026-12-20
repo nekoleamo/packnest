@@ -32,6 +32,17 @@ on:
       - 'scripts/lib/sign.sh'
       - 'scripts/release-gitee.sh'
       - 'scripts/lib/secrets.sh'
+      - 'scripts/latest'
+      - 'scripts/latest-gui'
+      - 'internal/**'
+      - 'cmd/pk/**'
+      - 'cmd/pk-mcp/**'
+      - 'cmd/pk-desktop/go.mod'
+      - 'cmd/pk-desktop/go.sum'
+      - 'cmd/pk-desktop/internal/autostart/**'
+      - 'cmd/pk-desktop/internal/pkcli/**'
+      - 'go.mod'
+      - 'go.sum'
       - 'packaging/setup-pk/action.yml'
       - 'packaging/setup-pk/publish.sh'
       - 'packaging/setup-pk/examples/self-test.yml'
@@ -58,6 +69,17 @@ on:
       - 'scripts/lib/sign.sh'
       - 'scripts/release-gitee.sh'
       - 'scripts/lib/secrets.sh'
+      - 'scripts/latest'
+      - 'scripts/latest-gui'
+      - 'internal/**'
+      - 'cmd/pk/**'
+      - 'cmd/pk-mcp/**'
+      - 'cmd/pk-desktop/go.mod'
+      - 'cmd/pk-desktop/go.sum'
+      - 'cmd/pk-desktop/internal/autostart/**'
+      - 'cmd/pk-desktop/internal/pkcli/**'
+      - 'go.mod'
+      - 'go.sum'
       - 'packaging/setup-pk/action.yml'
       - 'packaging/setup-pk/publish.sh'
       - 'packaging/setup-pk/examples/self-test.yml'
@@ -108,12 +130,12 @@ jobs:
           cache-dependency-path: |
             go.sum
             cmd/pk-desktop/go.sum
-      - name: Windows 侧 Go 单测（env/store/pk-mcp/autostart）
+      - name: Windows 侧 Go 单测（env/store/pk-mcp/autostart/pk/pkcli）
         env:
           GOTOOLCHAIN: local
         run: |
-          CGO_ENABLED=0 go test ./internal/env/... ./internal/store/... ./cmd/pk-mcp/...
-          (cd cmd/pk-desktop && CGO_ENABLED=0 go test ./internal/autostart/...)
+          CGO_ENABLED=0 go test ./internal/env/... ./internal/store/... ./cmd/pk-mcp/... ./cmd/pk/...
+          (cd cmd/pk-desktop && CGO_ENABLED=0 go test ./internal/autostart/... ./internal/pkcli/...)
       # ssh-keygen 是 fail-closed 验签硬依赖：与被测脚本同口径，按**固定系统目录表**解析（不用 command -v 猜），
       # 固定表里都没有就直接判红（不再容忍跳过验签断言的降级通过）；命中 OpenSSH 目录时补进 PATH 供夹具生成用。
       - name: 确认固定系统目录里有 ssh-keygen

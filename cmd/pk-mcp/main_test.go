@@ -182,12 +182,37 @@ func itoa(n int) string {
 	return string(b)
 }
 
+// trustedWindowsRoot：与 internal/env.TrustedWindowsRoot 同口径（盘符锚定绝对路径，拒 UNC 与 '..'）。
+// 测试在所有平台上编译，不能直接引用只带 windows 构建标签的实现，这里镜像一份。
+func trustedWindowsRoot(root string) bool {
+	if len(root) < 3 || root[1] != ':' || (root[2] != '\\' && root[2] != '/') {
+		return false
+	}
+	c := root[0]
+	if !(('A' <= c && c <= 'Z') || ('a' <= c && c <= 'z')) || strings.Contains(root, "..") {
+		return false
+	}
+	return true
+}
+
+// tasklistPath：Windows 只认系统目录的 tasklist.exe（与 proc_windows.go 的 taskkill 同口径，不经 PATH 查）。
+func tasklistPath() string {
+	p := `C:\Windows\System32\tasklist.exe`
+	if root := os.Getenv("SystemRoot"); trustedWindowsRoot(root) {
+		cand := filepath.Join(root, "System32", "tasklist.exe")
+		if st, err := os.Stat(cand); err == nil && !st.IsDir() {
+			p = cand
+		}
+	}
+	return p
+}
+
 // processAlive 判断进程是否还在（三平台都可执行）：
-// Windows 用 tasklist 查 PID（CSV 精确解析；查询失败时保守按“仍存活”让测试显式失败，不假绿）；
+// Windows 用固定系统路径的 tasklist 查 PID（CSV 精确解析；查询失败时保守按“仍存活”让测试显式失败，不假绿）；
 // Unix 用 Signal(0)。
 func processAlive(pid int) bool {
 	if runtime.GOOS == "windows" {
-		out, err := exec.Command("tasklist", "/FI", "PID eq "+strconv.Itoa(pid), "/FO", "CSV", "/NH").Output()
+		out, err := exec.Command(tasklistPath(), "/FI", "PID eq "+strconv.Itoa(pid), "/FO", "CSV", "/NH").Output()
 		if err != nil {
 			return true
 		}

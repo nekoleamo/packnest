@@ -54,6 +54,16 @@ CUTBIN=$(sysbin cut || true); HEADBIN=$(sysbin head || true); TAILBIN=$(sysbin t
 WCBIN=$(sysbin wc || true); BASENAMEBIN=$(sysbin basename || true); DIRNAMEBIN=$(sysbin dirname || true)
 PYBIN=$(sysbin python3 || true)
 __bins "$SEDBIN" "$GREPBIN" "$SORTBIN" "$CUTBIN" "$HEADBIN" "$TAILBIN" "$TRBIN" "$WCBIN" "$BASENAMEBIN" "$DIRNAMEBIN" "$PYBIN"
+# 上传/查询都走固定目录 curl（测试可用 PK_CURL_BIN 显式覆盖）：PATH 劫持不能拿到 token，缺工具 exit 4
+CURLBIN="${PK_CURL_BIN:-$(sysbin curl || true)}"
+[ -n "$CURLBIN" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：curl），拒绝继续" >&2; exit 4; }
+valid_ver() { # 与安装脚本 / setup-pk 同口径：纯数字三段 X.Y.Z（拒后缀/元字符）
+  case "$1" in ''|*[!0-9.]*|.*|*.|*..*) return 1 ;; esac
+  case "$1" in *.*.*) ;; *) return 1 ;; esac
+  _vv=${1#*.}; _vv=${_vv#*.}
+  case "$_vv" in ''|*.*) return 1 ;; esac
+  return 0
+}
 # GUI 自己的版本（与 CLI 解耦，见 cmd/pk-desktop/main.go:30-32：guiVersion 是编译期常量，
 # 没有 ldflags 覆盖）。为什么不再回退到 $DIST/latest（2026-12-14 审查，high）：
 # 那是 Makefile 写的 **CLI** 版本（当时 1.9.2），会被原样写进 scripts/latest-gui，
@@ -70,6 +80,7 @@ if [ -z "$VER" ]; then
     exit 2
   }
 fi
+valid_ver "$VER" || { echo "--version / guiVersion 必须是纯数字三段 X.Y.Z：${VER}" >&2; exit 2; }
 [ -n "$TAG" ] || TAG="gui-v$VER"
 
 
@@ -132,7 +143,7 @@ prune_gui() {
   echo "回收旧 GUI release（保留最近 ${keep} 个，最新那个永远保留）"
   # 凭据走 Authorization 头（不放 URL 查询串，避免进访问日志/错误输出）；HTTP 码必须 2xx
   _rf=$(mktemp)
-  code=$(curl -sS -o "$_rf" -w '%{http_code}' --max-time 30 -H "Authorization: token $TOKEN" "$api/releases?per_page=100&page=1") || code=000
+  code=$("$CURLBIN" -sS -o "$_rf" -w '%{http_code}' --max-time 30 -H "Authorization: token $TOKEN" "$api/releases?per_page=100&page=1") || code=000
   case "$code" in
     2[0-9][0-9]) ;;
     *) print_api_err "列 release 失败" "$code"; rm -f "$_rf"; return 3 ;;
@@ -159,7 +170,7 @@ prune_gui() {
       printf '  dry-run：会删 %s（gitee id=%s）\n' "$tag" "$rid"
       continue
     fi
-    code=$(curl -sS -o /dev/null -w '%{http_code}' -X DELETE -H "Authorization: token $TOKEN" "$api/releases/$rid") || code=000
+    code=$("$CURLBIN" -sS -o /dev/null -w '%{http_code}' -X DELETE -H "Authorization: token $TOKEN" "$api/releases/$rid") || code=000
     case "$code" in
       2[0-9][0-9]) printf '  已删 %s（gitee id=%s）→ %s\n' "$tag" "$rid" "$code" ;;
       *) printf '  ⚠ 删除 %s 失败（gitee HTTP %s），拒绝假装成功\n' "$tag" "$code" >&2; return 3 ;;
@@ -367,7 +378,7 @@ if [ "$REPUBLISH" = "1" ]; then
   # gitee 的附件删不掉、也换不掉：要"重新构建后整套重传"只能删整条 release 再建。
   # 不这么做就会出现"产物是上一批、checksums.txt 是新的"——校验必然对不上（0.12.2 实测踩到）。
   _rf=$(mktemp)
-  code=$(curl -sS -o "$_rf" -w '%{http_code}' --max-time 30 -H "Authorization: token $TOKEN" "$api/releases/tags/$TAG") || code=000
+  code=$("$CURLBIN" -sS -o "$_rf" -w '%{http_code}' --max-time 30 -H "Authorization: token $TOKEN" "$api/releases/tags/$TAG") || code=000
   old=""
   case "$code" in
     2[0-9][0-9])
@@ -379,7 +390,7 @@ if [ "$REPUBLISH" = "1" ]; then
   rm -f "$_rf"
   if [ -n "$old" ]; then
     echo "  --republish: delete gitee release ${TAG} (id=${old})"
-    code=$(curl -sS -o /dev/null -w '%{http_code}' -X DELETE -H "Authorization: token $TOKEN" "$api/releases/$old") || code=000
+    code=$("$CURLBIN" -sS -o /dev/null -w '%{http_code}' -X DELETE -H "Authorization: token $TOKEN" "$api/releases/$old") || code=000
     case "$code" in
       2[0-9][0-9]) echo "  已删旧 gitee release ${TAG}（id=${old}）→ ${code}" ;;
       *) echo "  删除旧 gitee release ${TAG} 失败（HTTP ${code}）：拒绝继续 --republish（否则会复用旧 release）" >&2; exit 3 ;;
@@ -390,7 +401,7 @@ if [ "$REPUBLISH" = "1" ]; then
   fi
 fi
 _rf=$(mktemp)
-code=$(curl -sS -o "$_rf" -w '%{http_code}' --max-time 30 -H "Authorization: token $TOKEN" "$api/releases/tags/$TAG") || code=000
+code=$("$CURLBIN" -sS -o "$_rf" -w '%{http_code}' --max-time 30 -H "Authorization: token $TOKEN" "$api/releases/tags/$TAG") || code=000
 rel_id=""
 case "$code" in
   2[0-9][0-9])
@@ -403,7 +414,7 @@ rm -f "$_rf"
 if [ -z "$rel_id" ]; then
   # 不存在就建：GUI 单独一个 release，之后要整体重发可以先删掉它（API 支持删 release）
   _rf=$(mktemp)
-  code=$(curl -sS -o "$_rf" -w '%{http_code}' --max-time 30 -X POST "$api/releases" \
+  code=$("$CURLBIN" -sS -o "$_rf" -w '%{http_code}' --max-time 30 -X POST "$api/releases" \
     --data-urlencode "access_token=$TOKEN" --data-urlencode "tag_name=$TAG" \
     --data-urlencode "name=$TAG" --data-urlencode "body=packnest GUI ${VER} (requires pk CLI)" \
     --data-urlencode "target_commitish=main") || code=000
@@ -419,7 +430,7 @@ fi
 # gitee 的 release API 不提供附件 id（只有名字 + URL），**删不掉**已上传的附件：
 # 所以上传前先查一遍，同名直接跳过，避免同名重复累积。
 _rf=$(mktemp)
-code=$(curl -sS -o "$_rf" -w '%{http_code}' --max-time 30 -H "Authorization: token $TOKEN" "$api/releases/tags/$TAG") || code=000
+code=$("$CURLBIN" -sS -o "$_rf" -w '%{http_code}' --max-time 30 -H "Authorization: token $TOKEN" "$api/releases/tags/$TAG") || code=000
 case "$code" in
   2[0-9][0-9]) ;;
   *) print_api_err "查询已上传附件失败" "$code"; rm -f "$_rf"; exit 3 ;;
@@ -435,7 +446,7 @@ for f in "$DIST/gui/packnest-desktop_${VER}"_*.zip "$DIST/gui/packnest-desktop_$
     continue
   fi
   _rf=$(mktemp)
-  code=$(curl -sS -o "$_rf" -w '%{http_code}' --max-time 300 -X POST "$api/releases/$rel_id/attach_files" \
+  code=$("$CURLBIN" -sS -o "$_rf" -w '%{http_code}' --max-time 300 -X POST "$api/releases/$rel_id/attach_files" \
     -F "access_token=$TOKEN" -F "file=@$f") || code=000
   printf '  gitee  %-46s %s\n' "$("$BASENAMEBIN" "$f")" "$code"
   case "$code" in

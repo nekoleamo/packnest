@@ -9,7 +9,7 @@ import (
 )
 
 // TestWriteCompletion：三种 shell 都要能出脚本且含命令名；大小写/首尾空白归一后输出须与小写原版逐字节一致；
-// 不支持的 shell（含大写写法）报 env.shell_unsupported 错误码。
+// 不支持的 shell（含大写写法）报 env.shell_unsupported 错误码（文案同时列出 --shell 与 --completion 的受支持列表）。
 func TestWriteCompletion(t *testing.T) {
 	canon := map[string]string{}
 	for _, shell := range []string{"bash", "zsh", "powershell"} {
@@ -34,6 +34,7 @@ func TestWriteCompletion(t *testing.T) {
 		}
 	}
 	// completion 只支持 bash/zsh/powershell 三种模板：sh / posix 虽可作 --shell，但补全必须报不支持。
+	// （与 env --shell 共用 env.shell_unsupported，文案已在 codes.go 区分两种受支持列表。）
 	for _, bad := range []string{"fish", "FISH", " Tcsh ", "sh", "SH", "posix"} {
 		err := WriteCompletion(&bytes.Buffer{}, bad)
 		ce, ok := coded.Of(err)

@@ -20,6 +20,11 @@ DIST="${DIST:-dist}"
 __bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少本脚本需要的文本工具（/usr/bin：grep/tr），拒绝继续" >&2; exit 4; }; done; }
 GREPBIN=$(sysbin grep || true); TRBIN=$(sysbin tr || true)
 __bins "$GREPBIN" "$TRBIN"
+# 拉取 .sig / 产物也走固定目录 curl（测试可用 PK_CURL_BIN 显式覆盖），PATH 劫持不影响核对输入
+CURLBIN="${PK_CURL_BIN:-$(sysbin curl || true)}"
+[ -n "$CURLBIN" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：curl），拒绝继续" >&2; exit 4; }
+MKTEMPBIN=$(sysbin mktemp || true); RMBIN=$(sysbin rm || true)
+[ -n "$MKTEMPBIN" ] && [ -n "$RMBIN" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：mktemp/rm），拒绝继续" >&2; exit 4; }
 GITEE_REPO="${PK_GITEE_REPO:-null_593_5354/packnest}"
 SIGNERS="${PK_SIGNERS_FILE:-internal/verify/keys/allowed_signers}"
 GUI=0
@@ -90,8 +95,8 @@ fi
   exit 1
 }
 
-tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
+tmp=$("$MKTEMPBIN" -d)
+trap '"$RMBIN" -rf "$tmp"' EXIT
 
 # 纯 shell 逐行精确匹配/包含（不经 PATH grep，防同名命令劫持改写门禁判定）。
 members_have() { # $1=期望成员 $2=成员清单
@@ -165,7 +170,7 @@ fi
 
 # 发布签名：fail-closed —— 缺 .sig、或前提（ssh-keygen / 内置公钥）不满足，一律算核对不通过。
 # （旧版的“跳过 / 兼容期正常”已经删掉：发布核对的意义就是发现缺签与降级。）
-if curl -fsSL --max-time 60 -o "$tmp/checksums.txt.sig" "$BASE/checksums.txt.sig" 2>/dev/null; then
+if "$CURLBIN" -fsSL --max-time 60 -o "$tmp/checksums.txt.sig" "$BASE/checksums.txt.sig" 2>/dev/null; then
   if ! SSHKEY=$(sysbin ssh-keygen); then
     echo "  签名：无法校验（固定系统位置找不到 ssh-keygen，装 OpenSSH 客户端后重跑）" >&2
     fail=1
@@ -197,7 +202,7 @@ while read -r want file; do
     */*|.*|*[!A-Za-z0-9._-]*) echo "  非法产物名（拒绝拼路径）：${file}" >&2; fail=1; continue ;;
   esac
   printf '  %-46s ' "$file"
-  if ! curl -fsSL --max-time 300 -o "$tmp/$file" "$BASE/$file"; then
+  if ! "$CURLBIN" -fsSL --max-time 300 -o "$tmp/$file" "$BASE/$file"; then
     echo "下载失败"; fail=1; continue
   fi
   if ! got=$(sha256_of "$tmp/$file"); then

@@ -44,7 +44,7 @@ func removeSelf(exe, goos string) (bool, string) {
 	}
 
 	// cmd.exe 走固定系统路径（不经 PATH 搜索）：%SystemRoot%\System32\cmd.exe，
-	// SystemRoot 缺失、非盘符锚定绝对路径或文件不在时回退 C:\Windows\System32\cmd.exe。
+	// SystemRoot 缺失、含 '..' 段、非盘符锚定绝对路径或文件不在时回退 C:\Windows\System32\cmd.exe。
 	cmdExe := `C:\Windows\System32\cmd.exe`
 	// SystemRoot 信任边界统一走 internal/env.TrustedWindowsRoot（与 ps1 门禁同口径）
 	if root := os.Getenv("SystemRoot"); env.TrustedWindowsRoot(root) {

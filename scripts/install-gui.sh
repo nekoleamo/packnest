@@ -19,7 +19,8 @@ BASE="${PK_GUI_BASE:-}"
 VERSION=""
 DIR="${HOME}/Applications"
 GITEE_REPO="${PK_GITEE_REPO:-null_593_5354/packnest}"
-SKIP_VERIFY="${PK_SKIP_VERIFY:-0}"
+SKIP_VERIFY=0
+SKIP_FROM_ENV=0
 DRY_RUN=0
 
 # 发布签名公钥（与 pk 内置、install.sh、install.ps1 同源；`make keys` 会核对这几处）
@@ -44,6 +45,17 @@ __bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少�
 AWKBIN=$(sysbin awk || true); SEDBIN=$(sysbin sed || true); CUTBIN=$(sysbin cut || true)
 SORTBIN=$(sysbin sort || true); TAILBIN=$(sysbin tail || true); TRBIN=$(sysbin tr || true)
 __bins "$AWKBIN" "$SEDBIN" "$CUTBIN" "$SORTBIN" "$TAILBIN" "$TRBIN"
+# 下载与平台探测也走固定目录（不经 PATH，防同名命令劫持）：curl/uname/mktemp 缺任一 exit 4。
+CURLBIN=$(sysbin curl || true); UNAMBIN=$(sysbin uname || true); MKTEMPBIN=$(sysbin mktemp || true)
+for _p in "$CURLBIN" "$UNAMBIN" "$MKTEMPBIN"; do
+  [ -n "$_p" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：curl/uname/mktemp），拒绝继续" >&2; exit 4; }
+done
+# PK_SKIP_VERIFY 归一：1/true/yes 开，0/false/no/空 关，其它值 fail-closed（不落进数值比较）
+case "$(printf '%s' "${PK_SKIP_VERIFY:-}" | "$TRBIN" '[:upper:]' '[:lower:]')" in
+  ''|0|false|no) SKIP_VERIFY=0; SKIP_FROM_ENV=0 ;;
+  1|true|yes) SKIP_VERIFY=1; SKIP_FROM_ENV=1 ;;
+  *) echo "PK_SKIP_VERIFY 只接受 1/true/yes 或 0/false/no（实得 ${PK_SKIP_VERIFY}），拒绝继续" >&2; exit 2 ;;
+esac
 
 valid_ver() { # 与 ps1 / setup-pk 同口径：纯数字三段 X.Y.Z（逐段非空、只含 0-9），拒后缀/元字符
   case "$1" in ''|*[!0-9.]*|.*|*.|*..*) return 1 ;; esac
@@ -92,12 +104,12 @@ case "/$DIR/" in
   */../*) echo "--dir 不许含 '..' 路径段：'${DIR}'" >&2; exit 2 ;;
 esac
 
-os=$(uname -s | "$TRBIN" '[:upper:]' '[:lower:]')
+os=$("$UNAMBIN" -s | "$TRBIN" '[:upper:]' '[:lower:]')
 case "$os" in
   darwin) ;;
   *) echo "GUI 安装脚本只做 macOS；Windows 用 install-gui.ps1，Linux 用 make gui 或解压 tar.gz" >&2; exit 2 ;;
 esac
-arch=$(uname -m)
+arch=$("$UNAMBIN" -m)
 case "$arch" in
   arm64) ;;
   x86_64) echo "只有 Apple Silicon（arm64）产物；Intel Mac 需自己 make gui-app" >&2; exit 2 ;;
@@ -118,10 +130,10 @@ if [ -z "$VER" ]; then
   if [ -n "$BASE" ]; then
     # --base 是权威源（与 install.sh 同口径）：先问它要 latest；查不到当场 exit 3，**绝不**回退 gitee 的版本号
     #（否则拼出该源上不存在的目录 → 下载 404）。gitee 的 gui-v* 列表只在没给 --base 时才问。
-    VER=$(curl -fsSL --max-time 15 "${BASE%/}/latest" 2>/dev/null | "$TRBIN" -d ' \t\r\nv' || true)
+    VER=$("$CURLBIN" -fsSL --max-time 15 "${BASE%/}/latest" 2>/dev/null | "$TRBIN" -d ' \t\r\nv' || true)
     [ -n "$VER" ] && valid_ver "$VER" || { echo "读不到 ${BASE%/}/latest（缺失或不是 X.Y.Z 纯数字三段，退出码 3）；请用 --version 指定版本（--base 是权威源，不会回退到 gitee）" >&2; exit 3; }
   else
-    VER=$(curl -fsSL --max-time 20 "https://gitee.com/api/v5/repos/${GITEE_REPO}/releases?per_page=50&page=1" 2>/dev/null \
+    VER=$("$CURLBIN" -fsSL --max-time 20 "https://gitee.com/api/v5/repos/${GITEE_REPO}/releases?per_page=50&page=1" 2>/dev/null \
       | "$TRBIN" ',' '\n' | "$SEDBIN" -n 's/.*"tag_name":"gui-v\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)".*/\1/p' | "$SORTBIN" -t. -k1,1n -k2,2n -k3,3n | "$TAILBIN" -1 || true)
     [ -n "$VER" ] || { echo "拿不到 GUI 版本；用 --version 指定，或 --base 指向一个含 latest 的目录" >&2; exit 3; }
   fi
@@ -149,9 +161,9 @@ RMBIN=$(sysbin rm || true); MVBIN=$(sysbin mv || true)
 for _p in "$UNZIP" "$MKDIRBIN" "$RMBIN" "$MVBIN"; do
   [ -n "$_p" ] || { echo "固定系统位置缺少解包/落盘工具（unzip/mkdir/rm/mv），无法安装（/usr/bin）" >&2; exit 4; }
 done
-tmp=$(mktemp -d)
+tmp=$("$MKTEMPBIN" -d)
 trap '"$RMBIN" -rf "$tmp"' EXIT
-if ! curl -fsSL --retry 3 --retry-delay 1 --retry-connrefused --max-time 600 -o "$tmp/gui.zip" "$url"; then
+if ! "$CURLBIN" -fsSL --retry 3 --retry-delay 1 --retry-connrefused --max-time 600 -o "$tmp/gui.zip" "$url"; then
   cat >&2 <<MSG
 下载失败：${url}
   · 重试一次（gitee 国内偶发连接重置）
@@ -161,14 +173,14 @@ MSG
 fi
 
 if [ "$SKIP_VERIFY" -eq 0 ]; then
-  sums=$(curl -fsSL --retry 2 --retry-connrefused --max-time 60 "$sums_url" 2>/dev/null || true)
+  sums=$("$CURLBIN" -fsSL --retry 2 --retry-connrefused --max-time 60 "$sums_url" 2>/dev/null || true)
   if [ -z "$sums" ]; then
     echo "拿不到校验清单 ${sums_url}（该版本没有清单？）；确认来源可信后可加 --skip-verify" >&2
     exit 4
   fi
   # ① 先验清单的 sshsig：镜像站换不了清单，也就换不掉产物。
   # 默认 fail-closed：缺 .sig 或前提（ssh-keygen / 内置公钥）不满足就拒绝安装。
-  sig=$(curl -fsSL --retry 2 --retry-connrefused --max-time 60 "${sums_url}.sig" 2>/dev/null || true)
+  sig=$("$CURLBIN" -fsSL --retry 2 --retry-connrefused --max-time 60 "${sums_url}.sig" 2>/dev/null || true)
   if [ -z "$sig" ]; then
     echo "缺少发布签名 ${sums_url}.sig：默认 fail-closed 拒绝安装（该版本未签名，或 .sig 下载失败）" >&2
     echo "  确认来源可信后可显式加 --skip-verify 或设 PK_SKIP_VERIFY=1（跳过签名与 sha256 校验，不再校验任何完整性）" >&2
@@ -204,7 +216,7 @@ if [ "$SKIP_VERIFY" -eq 0 ]; then
   }
   echo "  校验：sha256 OK（checksums.txt）"
 else
-  if [ "${PK_SKIP_VERIFY:-0}" = "1" ]; then
+  if [ "$SKIP_FROM_ENV" = 1 ]; then
     echo "警告：完整性校验已被环境变量 PK_SKIP_VERIFY 关闭（跳过签名与 sha256 校验，不再校验任何完整性）" >&2
   else
     echo "警告：已跳过签名与 sha256 校验（--skip-verify），不再校验任何完整性" >&2

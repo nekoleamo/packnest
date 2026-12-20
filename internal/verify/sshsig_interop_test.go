@@ -19,15 +19,12 @@ import (
 //
 //     go test -tags sigtest -run TestSSHSIGInterop ./internal/verify/
 //
-// findSshKeygen：先查安装脚本同款固定系统路径，再回落 PATH（固定路径有工具时不被静默跳过）。
+// findSshKeygen：只查安装脚本同款固定系统路径，不经 PATH 回落（与 apply.go 的 sshKeygenPaths 同口径）。
 func findSshKeygen() string {
 	for _, p := range []string{`C:\Windows\System32\OpenSSH\ssh-keygen.exe`, "/usr/bin/ssh-keygen", "/bin/ssh-keygen"} {
 		if st, err := os.Stat(p); err == nil && !st.IsDir() {
 			return p
 		}
-	}
-	if p, err := exec.LookPath("ssh-keygen"); err == nil {
-		return p
 	}
 	return ""
 }
@@ -35,7 +32,7 @@ func findSshKeygen() string {
 func TestSSHSIGInterop(t *testing.T) {
 	sshKeygen := findSshKeygen()
 	if sshKeygen == "" {
-		t.Skip("没有 ssh-keygen（固定系统路径与 PATH 都未命中），跳过互操作测试")
+		t.Skip("固定系统路径没有 ssh-keygen（不回落 PATH），跳过互操作测试")
 	}
 	dir := t.TempDir()
 	key := filepath.Join(dir, "k")

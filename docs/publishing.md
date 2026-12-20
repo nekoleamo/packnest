@@ -73,7 +73,8 @@ make github-release      # 用 gh 把 dist/v<ver>/ 的 6 产物 + checksums.txt 
 为什么要有：gitee 对**海外数据中心 IP 常返回 404**（GitHub Actions runner 实测），海外用户也慢；
 `smoke.yml` 因此改从 GitHub Releases 取产物。产物仍是本机构建的同一批文件，**唯一发布者规则不变**。
 
-海外/CI 安装：`sh scripts/install.sh --base https://github.com/nekoleamo/packnest/releases/download`
+海外/CI 安装（GitHub Releases 没有 `latest` 资产，必须显式带 `--version <ver>`）：
+`sh scripts/install.sh --base https://github.com/nekoleamo/packnest/releases/download --version <ver>`
 
 ⚠️ 两个实测踩过的坑（2026-11-13，v1.3.1）：
 

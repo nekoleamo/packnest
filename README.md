@@ -36,12 +36,12 @@ scoop install packnest
 curl -fsSL https://你的域名/install.sh | sh -s -- --base https://你的域名/packnest
 ```
 
-海外用户可直接从 GitHub Releases 取同一批产物（sha256 与 gitee 完全一致）：
-`curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.sh | sh -s -- --base https://github.com/nekoleamo/packnest/releases/download`
+海外用户可直接从 GitHub Releases 取同一批产物（sha256 与 gitee 完全一致；该源没有 `latest` 资产，必须显式带 `--version <版本>`）：
+`curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.sh | sh -s -- --base https://github.com/nekoleamo/packnest/releases/download --version 1.9.3`
 
 安装脚本开关：`--from gitee|base` · `--base URL` · `--repo owner/name` · `--version` · `--dir` · `--skip-verify` · `--dry-run`
 （`--mirror cn|default` 保留兼容，两者现在都走 gitee）。下载后**先验 `checksums.txt.sig`（sshsig）再比 sha256**，
-对不上退出码 4。PowerShell 版参数名换成 `-Base` / `-Repo owner/name` / `-Version` / `-Dir` / `-SkipVerify` / `-DryRun` / `-Mirror default|cn`（-Mirror 已退化为 gitee）。
+对不上退出码 4。PowerShell 版参数各不一样：`install.ps1` 用 `-Base` / `-Version` / `-Dir` / `-SkipVerify` / `-DryRun` / `-Mirror default|cn`（-Mirror 已退化为 gitee），gitee 仓库用环境变量 `PK_GITEE_REPO`（没有 `-Repo`）；`install-gui.ps1` 用 `-Base` / `-Version` / `-Dir` / `-Repo owner/name` / `-SkipVerify` / `-DryRun`（没有 `-Mirror`）。
 
 `--base` / `-Base` 是**权威源**：自托管源上要放一个 `latest`（一行版本号）或显式给 `--version`，
 否则脚本会直接报错而不是"回退到 gitee 的最新版本号"（那会拼出该源上不存在的目录，表现为下载 404）。

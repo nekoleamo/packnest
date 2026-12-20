@@ -32,7 +32,12 @@ $GiteeRepo = if ($Repo) { $Repo } elseif ($env:PK_GITEE_REPO) { $env:PK_GITEE_RE
 if (-not $Dir) {
   $Dir = if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA 'packnest\gui' } else { Join-Path $HOME '.packnest\gui' }
 }
-if ($env:PK_SKIP_VERIFY -eq '1') { $SkipVerify = [switch]$true }
+if ($null -ne $env:PK_SKIP_VERIFY) {
+  $skipEnv = $env:PK_SKIP_VERIFY.Trim().ToLowerInvariant()
+  if ($skipEnv -in @('', '0', 'false', 'no')) { }
+  elseif ($skipEnv -in @('1', 'true', 'yes')) { $SkipVerify = [switch]$true }
+  else { throw "Invalid PK_SKIP_VERIFY '$env:PK_SKIP_VERIFY': use 1/true/yes or 0/false/no." }
+}
 
 # 发布签名公钥（与 pk 内置、install.sh、install-gui.sh 同源；`make keys` 核对）
 $AllowedSigners = 'release@packnest.dev ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJEVfrMrDRIA2v/PHcPC6gzhU4q0cc+ak8KRr5idL/Xm pk-release-2026 pk-release-2026'
@@ -65,14 +70,14 @@ function Get-GuiVersion {
     # -Base 是权威源（与 install.ps1 同口径）：读不到 latest 直接失败，绝不回退 gitee。
     try {
       $v = (Get-Text -url "$($Base.TrimEnd('/'))/latest").TrimStart('v')
-      if ($v -and $v -match '^[0-9]+\.[0-9]+\.[0-9]+$') { return $v }
+      if ($v -and $v -match '^[0-9]+\.[0-9]+\.[0-9]+\z') { return $v }
     } catch { }
     throw "Cannot read $($Base.TrimEnd('/'))/latest (missing or not plain X.Y.Z); pass -Version explicitly (a -Base source is authoritative, gitee is never used as a fallback)."
   }
   # gitee 的 releases/latest 指向 CLI 的 v*，GUI 是 gui-v*，只能自己挑最大的
   try {
     $list = Invoke-RestMethod -Uri "https://gitee.com/api/v5/repos/$GiteeRepo/releases?per_page=50&page=1" -TimeoutSec 20
-    $tags = @($list | ForEach-Object { $_.tag_name } | Where-Object { $_ -match '^gui-v\d+\.\d+\.\d+$' })
+    $tags = @($list | ForEach-Object { $_.tag_name } | Where-Object { $_ -match '^gui-v\d+\.\d+\.\d+\z' })
     if ($tags.Count -gt 0) {
       $best = $tags | Sort-Object { [version]($_ -replace '^gui-v', '') } | Select-Object -Last 1
       return ($best -replace '^gui-v', '')
@@ -127,7 +132,7 @@ $ver = $Version.TrimStart('v')
 if (-not $ver -and $env:PK_VERSION) { $ver = $env:PK_VERSION.TrimStart('v') }
 if (-not $ver) { $ver = Get-GuiVersion }
 if ($ver) { $ver = $ver.TrimStart('v') }
-if (-not $ver -or $ver -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$') {
+if (-not $ver -or $ver -notmatch '^[0-9]+\.[0-9]+\.[0-9]+\z') {
   throw "Invalid -Version '$ver' (must be plain X.Y.Z, e.g. 1.2.3); pass -Version explicitly or set PK_VERSION."
 }
 

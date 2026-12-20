@@ -26,7 +26,8 @@ GITEE_REPO="${PK_GITEE_REPO:-null_593_5354/packnest}"
 VERSION=""
 DIR="${HOME}/.local/bin"
 DRY_RUN=0
-SKIP_VERIFY="${PK_SKIP_VERIFY:-0}"
+SKIP_VERIFY=0
+SKIP_FROM_ENV=0
 
 # 发布签名公钥（allowed_signers 格式，与 pk 二进制内置的那份同源）。
 # 发版前由 scripts/sign-release.sh 派生的一行填在这里；为空则无法验签、默认拒绝安装（fail-closed）。
@@ -51,6 +52,17 @@ __bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少�
 AWKBIN=$(sysbin awk || true); SEDBIN=$(sysbin sed || true); CUTBIN=$(sysbin cut || true)
 HEADBIN=$(sysbin head || true); TRBIN=$(sysbin tr || true)
 __bins "$AWKBIN" "$SEDBIN" "$CUTBIN" "$HEADBIN" "$TRBIN"
+# 下载与平台探测也走固定目录（不经 PATH，防同名命令劫持）：curl/uname/mktemp 缺任一 exit 4。
+CURLBIN=$(sysbin curl || true); UNAMBIN=$(sysbin uname || true); MKTEMPBIN=$(sysbin mktemp || true)
+for _p in "$CURLBIN" "$UNAMBIN" "$MKTEMPBIN"; do
+  [ -n "$_p" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：curl/uname/mktemp），拒绝继续" >&2; exit 4; }
+done
+# PK_SKIP_VERIFY 归一：1/true/yes 开，0/false/no/空 关，其它值 fail-closed（不落进数值比较）
+case "$(printf '%s' "${PK_SKIP_VERIFY:-}" | "$TRBIN" '[:upper:]' '[:lower:]')" in
+  ''|0|false|no) SKIP_VERIFY=0; SKIP_FROM_ENV=0 ;;
+  1|true|yes) SKIP_VERIFY=1; SKIP_FROM_ENV=1 ;;
+  *) echo "PK_SKIP_VERIFY 只接受 1/true/yes 或 0/false/no（实得 ${PK_SKIP_VERIFY}），拒绝继续" >&2; exit 2 ;;
+esac
 
 valid_ver() { # 与 ps1 / setup-pk 同口径：纯数字三段 X.Y.Z（逐段非空、只含 0-9），拒后缀/元字符
   case "$1" in ''|*[!0-9.]*|.*|*.|*..*) return 1 ;; esac
@@ -96,8 +108,7 @@ if [ -n "$VERSION" ]; then
   valid_ver "$VERSION" || { echo "--version 必须是纯数字三段 X.Y.Z：${VERSION}" >&2; exit 2; }
 fi
 case "$DIR" in
-  *'"'*|*'\'*|*'
-'*) echo "--dir 不能含双引号/反斜杠/换行（会破坏 install.json）: ${DIR}" >&2; exit 2 ;;
+  *'"'*|*'\'*|*[[:cntrl:]]*) echo "--dir 不能含双引号/反斜杠/换行等控制字符（会破坏 install.json）: ${DIR}" >&2; exit 2 ;;
 esac
 
 case "$FROM" in
@@ -110,12 +121,12 @@ case "$FROM" in
 esac
 [ "$MIRROR" = "cn" ] && echo "提示：--mirror cn 现在也走 gitee（npm 镜像通道已停用）" >&2
 
-os=$(uname -s | "$TRBIN" '[:upper:]' '[:lower:]')
+os=$("$UNAMBIN" -s | "$TRBIN" '[:upper:]' '[:lower:]')
 case "$os" in
   darwin|linux) ;;
   *) echo "不支持的 OS: ${os}（Windows 请用 install.ps1）" >&2; exit 2 ;;
 esac
-arch=$(uname -m)
+arch=$("$UNAMBIN" -m)
 case "$arch" in
   arm64|aarch64) arch=arm64 ;;
   x86_64|amd64) arch=amd64 ;;
@@ -128,7 +139,7 @@ if [ -z "$FROM" ]; then
 fi
 
 if [ -z "$VERSION" ] && [ -n "$BASE" ]; then
-  VERSION=$(curl -fsSL --max-time 15 "$BASE/latest" 2>/dev/null | "$TRBIN" -d ' \t\r\n' || true)
+  VERSION=$("$CURLBIN" -fsSL --max-time 15 "$BASE/latest" 2>/dev/null | "$TRBIN" -d ' \t\r\n' || true)
   VERSION=${VERSION#v}
   # --base 是权威源：查不到就当场失败，**绝不**回退到 gitee 的最新版本号
   # （那会拼出该源上不存在的目录 → 下载 404，极难看出原因）。
@@ -140,7 +151,7 @@ fi
 
 if [ -z "$VERSION" ]; then
   # 版本号跟着下载渠道走：gitee release API → 仓库里的单一真源 scripts/latest。
-  _resp=$(curl -fsSL --max-time 15 "https://gitee.com/api/v5/repos/${GITEE_REPO}/releases/latest" 2>/dev/null || true)
+  _resp=$("$CURLBIN" -fsSL --max-time 15 "https://gitee.com/api/v5/repos/${GITEE_REPO}/releases/latest" 2>/dev/null || true)
   _raw=""
   [ -z "$_resp" ] || _raw=$(printf '%s\n' "$_resp" | "$SEDBIN" -n 's/.*"tag_name":"\([^"]*\)".*/\1/p' | "$HEADBIN" -1 || true)
   _why=""
@@ -164,7 +175,7 @@ if [ -z "$VERSION" ]; then
   fi
   if [ -z "$VERSION" ]; then
     # gitee API 匿名偶发 401 / 限流：退回仓库里的单一真源文件（发布时由 make release 更新）
-    VERSION=$(curl -fsSL --max-time 15 "https://gitee.com/${GITEE_REPO}/raw/main/scripts/latest" 2>/dev/null \
+    VERSION=$("$CURLBIN" -fsSL --max-time 15 "https://gitee.com/${GITEE_REPO}/raw/main/scripts/latest" 2>/dev/null \
       | "$TRBIN" -d ' \t\r\n' || true)
     _latest_err=""
     if [ -n "$VERSION" ]; then
@@ -198,9 +209,9 @@ INSTALLBIN=$(sysbin install || true); LNBIN=$(sysbin ln || true); RMBIN=$(sysbin
 for _p in "$TARBIN" "$MKDIRBIN" "$INSTALLBIN" "$LNBIN" "$RMBIN"; do
   [ -n "$_p" ] || { echo "固定系统位置缺少落盘/解包工具（tar/mkdir/install/ln/rm），无法安装（/usr/bin）" >&2; exit 4; }
 done
-tmp=$(mktemp -d)
+tmp=$("$MKTEMPBIN" -d)
 trap '"$RMBIN" -rf "$tmp"' EXIT
-if ! curl -fsSL --retry 3 --retry-delay 1 --retry-connrefused --max-time 300 -o "$tmp/pk.tar.gz" "$url"; then
+if ! "$CURLBIN" -fsSL --retry 3 --retry-delay 1 --retry-connrefused --max-time 300 -o "$tmp/pk.tar.gz" "$url"; then
   cat >&2 <<MSG
 下载失败：${url}
   · 重试一次（gitee 国内偶发连接重置）
@@ -210,7 +221,7 @@ MSG
   exit 3
 fi
 if [ "$SKIP_VERIFY" -eq 0 ]; then
-  sums=$(curl -fsSL --retry 2 --retry-connrefused --max-time 60 "$sums_url" 2>/dev/null || true)
+  sums=$("$CURLBIN" -fsSL --retry 2 --retry-connrefused --max-time 60 "$sums_url" 2>/dev/null || true)
   if [ -z "$sums" ]; then
     # 清单都拉不到就别往下走：否则会被误报成"签名不匹配"
     echo "拿不到校验清单 ${sums_url}（网络不通或该版本没有这个文件）；确认来源可信后可加 --skip-verify" >&2
@@ -220,7 +231,7 @@ if [ "$SKIP_VERIFY" -eq 0 ]; then
   # 默认 fail-closed：缺 .sig 或前提（ssh-keygen / 内置公钥）不满足就拒绝安装，
   # 只有显式 --skip-verify 或 PK_SKIP_VERIFY=1 才跳过签名与 sha256 校验（不再校验任何完整性）。
   sig_url="${sums_url}.sig"
-  sig=$(curl -fsSL --retry 2 --retry-connrefused --max-time 60 "$sig_url" 2>/dev/null || true)
+  sig=$("$CURLBIN" -fsSL --retry 2 --retry-connrefused --max-time 60 "$sig_url" 2>/dev/null || true)
   if [ -z "$sig" ]; then
     echo "缺少发布签名 ${sig_url}：默认 fail-closed 拒绝安装（该版本未签名，或 .sig 下载失败）" >&2
     echo "  确认来源可信后可显式加 --skip-verify 或设 PK_SKIP_VERIFY=1（跳过签名与 sha256 校验，不再校验任何完整性）" >&2
@@ -256,7 +267,7 @@ if [ "$SKIP_VERIFY" -eq 0 ]; then
     echo "sha256 校验失败：期望 ${want}，实际 ${got}（产物可能被篡改或损坏）" >&2; exit 4; }
   echo "  校验：sha256 OK（checksums.txt）"
 else
-  if [ "${PK_SKIP_VERIFY:-0}" = "1" ]; then
+  if [ "$SKIP_FROM_ENV" = 1 ]; then
     echo "警告：完整性校验已被环境变量 PK_SKIP_VERIFY 关闭（跳过签名与 sha256 校验，不再校验任何完整性）" >&2
   else
     echo "警告：已跳过签名与 sha256 校验（--skip-verify），不再校验任何完整性" >&2

@@ -307,8 +307,11 @@ func TestEnv(t *testing.T) {
 	if code != 0 || !strings.Contains(out, `"script_hint"`) {
 		t.Fatalf("env --json = %d %q", code, out)
 	}
-	if code, _, errOut := execCLI(t, "--root", root, "env", "--shell", "fish"); code != 2 || !strings.Contains(errOut, "不支持的 shell") || !strings.Contains(errOut, "bash/zsh/powershell") {
-		t.Fatalf("未知 shell 应退出 2 并给人类文案（含受支持列表），得到 %d err=%q", code, errOut)
+	if code, _, errOut := execCLI(t, "--root", root, "env", "--shell", "fish"); code != 2 || !strings.Contains(errOut, "不支持的 shell") || !strings.Contains(errOut, "--shell 支持 bash/zsh/sh/powershell") || !strings.Contains(errOut, "--completion 仅 bash/zsh/powershell") {
+		t.Fatalf("未知 shell 应退出 2 并给人类文案（含 --shell/--completion 受支持列表），得到 %d err=%q", code, errOut)
+	}
+	if code, _, errOut := execCLI(t, "--root", root, "env", "--completion", "sh"); code != 2 || !strings.Contains(errOut, "--completion 仅 bash/zsh/powershell") {
+		t.Fatalf("补全不支持 sh 应退出 2 并说明 --completion 列表，得到 %d err=%q", code, errOut)
 	}
 	if code, out, _ := execCLI(t, "--root", root, "--json", "env", "--shell", "fish"); code != 2 {
 		t.Fatalf("未知 shell --json 应退出 2，得到 %d %q", code, out)

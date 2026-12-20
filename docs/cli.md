@@ -503,7 +503,7 @@ $ pk env                                          # 只打印（默认 bash 方�
 $ pk env --shell zsh | source /dev/stdin          # 临时生效
 $ eval "$(pk env --shell bash)"                   # 临时生效（推荐写法）
 $ pk env --write                                  # 写进 rc 的托管块（幂等，块外内容不动，先备份 .pk.bak）
-$ pk env --write --rc ~/.config/fish/config.fish  # 指定文件
+$ pk env --write --rc ~/.zshrc                   # 指定文件（当前支持 bash/zsh/sh/powershell）
 $ pk env --unset                                  # 删掉托管块
 $ pk env --completion zsh                         # 输出补全脚本
 $ eval "$(pk env --completion zsh)"               # 补全生效（bash/powershell 同理）

@@ -13,7 +13,7 @@
 - 显式 `SecurityProtocol = Tls12`
 - 每轮先试 **绕过系统代理的 WebClient**，再试系统代理，最后 IWR；失败重试 3 轮（1s/2s 退避）
 - 仍然失败 → 提示重试 / 换网络 / 用 `-Base` 指向自托管源（npm 平台包通道已于 2026-11-11 停用）
-- `.tgz` 解压用 `tar.exe`（Win10 1803+ 自带），找不到就退回 `tar`
+- `.zip` 解压用 `Expand-Archive`（`install.ps1` 只下 zip，没有 tar/.tgz 分支）
 
 手动兜底（任选）：
 
@@ -23,8 +23,9 @@ iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.ps1 -UseB 
 .\pk.ps1
 
 # 2) 自己下 zip 再用本地静态源装
-#    packnest_<版本>_windows_amd64.zip + checksums.txt 放同一目录，起个 http 服务后：
-.\pk.ps1 -Base http://127.0.0.1:8000
+#    <base>/latest（一行版本号）＋ <base>/v<版本>/packnest_<版本>_windows_amd64.zip + checksums.txt + checksums.txt.sig
+#    在 <base> 起 http 服务后（显式 -Version 时可省略 latest）：
+.\pk.ps1 -Base http://127.0.0.1:8000 -Version 1.9.3
 
 # 3) 浏览器下载 zip 解压，把 packnest.exe 放进 %LOCALAPPDATA%\packnest\bin，改名 pk.exe
 ```
@@ -285,10 +286,10 @@ rm -rf ~/.packnest      # 回到"没装过"，这是"无损"的最强定义（�
 | `有发布签名 … 但无法验签`（install.sh / install-gui.sh 退出码 4；install.ps1 / install-gui.ps1 原文 `Release signature … present but cannot be verified`，未捕获 throw → `$?` 非 0） | 固定系统目录里没有 `ssh-keygen`（或没有内置公钥）：默认 fail-closed 拒绝安装 | 装 OpenSSH 客户端（8.2+）后重跑；确认来源可信时可显式加 `--skip-verify` |
 | `缺少发布签名`（install.sh / install-gui.sh 退出码 4；install.ps1 / install-gui.ps1 原文 `Missing release signature`） | 发布物缺 `.sig`：默认 fail-closed 拒绝安装（没有"兼容期照装"） | 从官方地址重拉；自托管源要把 `.sig` 一起放上去，或显式加 `--skip-verify` |
 | `固定系统位置缺少本脚本需要的文本工具…`（退出码 4；各脚本原文：`固定系统位置缺少本脚本需要的文本工具（/usr/bin：awk/sed/cut/head/tr）`（install.sh）· `固定系统位置缺少本脚本需要的文本工具（/usr/bin：awk/sed/cut/sort/tail/tr）`（install-gui.sh）· `固定系统位置缺少本脚本需要的文本工具（/usr/bin：awk/sed/grep/sort 等）`（release-taps.sh）· `固定系统位置缺少本脚本需要的文本工具（/usr/bin：grep/tr）`（verify-release.sh）· `固定系统位置缺少本脚本需要的文本工具/python（/usr/bin：sed/grep/sort 等）`（release-gui.sh）） | 固定系统目录（/usr/bin 等）里缺脚本实际用到的工具（awk/sed/grep/cut/head/tr/python3 等，精简容器/NixOS 较少见）：fail-closed 拒绝继续 | 装上基础工具（如 Debian/Ubuntu：`apt-get install coreutils gawk sed grep python3`）后重跑；各脚本只要求自己真正调用的工具 |
-| `固定系统位置缺少本脚本需要的工具…`（退出码 4；`固定系统位置缺少本脚本需要的工具（/usr/bin：python3）`（release-gitee.sh）· `固定系统位置缺少本脚本需要的工具（/usr/bin：awk/sed/cut/head/tr/basename/python3/mkdir/rm）`（mcp-smoke.sh）） | 固定系统目录（/usr/bin 等）里缺 python3/基础工具：fail-closed 拒绝继续 | 装上对应工具（如 Debian/Ubuntu：`apt-get install coreutils gawk sed grep python3`）后重跑；各脚本只要求自己真正调用的工具 |
+| `固定系统位置缺少本脚本需要的工具…`（退出码 4；`固定系统位置缺少本脚本需要的工具（/usr/bin：python3）`（release-gitee.sh）· `固定系统位置缺少本脚本需要的工具（/usr/bin：awk/sed/cut/head/tr/basename/python3/mkdir/rm）`（mcp-smoke.sh）· `固定系统位置缺少本脚本需要的工具（/usr/bin：curl）`（release-gitee.sh / release-gui.sh / verify-release.sh，测试可用 `PK_CURL_BIN` 覆盖）· `固定系统位置缺少本脚本需要的工具（/usr/bin：curl/uname/mktemp）`（install.sh / install-gui.sh）· `固定系统位置缺少本脚本需要的工具（/usr/bin：mktemp/rm）`（verify-release.sh）） | 固定系统目录（/usr/bin 等）里缺 python3/基础工具：fail-closed 拒绝继续 | 装上对应工具（如 Debian/Ubuntu：`apt-get install coreutils gawk sed grep python3`）后重跑；各脚本只要求自己真正调用的工具 |
 | `固定系统位置缺少落盘/解包工具…`（退出码 4；install.sh：`固定系统位置缺少落盘/解包工具（tar/mkdir/install/ln/rm），无法安装（/usr/bin）`）或 `固定系统位置缺少解包/落盘工具…`（退出码 4；install-gui.sh：`固定系统位置缺少解包/落盘工具（unzip/mkdir/rm/mv），无法安装（/usr/bin）`） | 固定系统目录（/usr/bin 等）缺解包/落盘工具：fail-closed 拒绝继续 | 装上对应工具（如 Debian/Ubuntu：`apt-get install tar unzip coreutils`）后重跑 |
 | 自己 `--base` 指向的源 | 同上：缺 `.sig` 或缺 ssh-keygen 都拒绝安装（不再只比 sha256） | 放好 `.sig`，或显式加 `--skip-verify` |
-| `读不到 <base>/latest`（退出码 3）/ `Cannot read …/latest` | `--base` 是**权威源**（install.sh / install-gui.sh / install.ps1 / install-gui.ps1 同口径）：上面没有 `latest` 文件，或 `latest` 内容不是 X.Y.Z 纯数字三段，都不会替你回退到 gitee 的版本号 | 在源上放一个 `latest`（一行纯数字三段版本号，如 `1.9.3`；带 v 前缀/后缀一律拒绝），或者显式 `--version v1.9.3` |
+| `读不到 <base>/latest`（退出码 3；仅 install.sh / install-gui.sh）/ `Cannot read …/latest`（install.ps1 / install-gui.ps1 是未捕获 throw，`$?` 非 0，没有退出码 3） | `--base` 是**权威源**（install.sh / install-gui.sh / install.ps1 / install-gui.ps1 同口径）：上面没有 `latest` 文件，或 `latest` 内容不是 X.Y.Z 纯数字三段，都不会替你回退到 gitee 的版本号 | 在源上放一个 `latest`（一行纯数字三段版本号，如 `1.9.3`；带 v 前缀/后缀一律拒绝），或者显式 `--version v1.9.3` |
 
 `--skip-verify` 会跳过签名与 sha256 **两者**，只在确认来源可信时用。`pk doctor` 的
 `TRUST_KEYS` / `TRUST_KEYS_UNCONFIGURED` 告诉你本版 pk 内置了几把公钥。

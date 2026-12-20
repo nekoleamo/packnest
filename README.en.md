@@ -35,8 +35,9 @@ scoop install packnest
 curl -fsSL https://your-host/install.sh | sh -s -- --base https://your-host/packnest
 ```
 
-Outside China you can pull the very same artifacts from GitHub Releases (identical sha256):
-`curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.sh | sh -s -- --base https://github.com/nekoleamo/packnest/releases/download`
+Outside China you can pull the very same artifacts from GitHub Releases (identical sha256; this source has no
+`latest` asset, so `--version <ver>` is required):
+`curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.sh | sh -s -- --base https://github.com/nekoleamo/packnest/releases/download --version 1.9.3`
 
 Installer switches: `--from gitee|base` · `--base URL` · `--repo owner/name` · `--version` · `--dir` · `--skip-verify` ·
 `--dry-run` (`--mirror cn|default` is still accepted but both now mean gitee). The download verifies
@@ -44,7 +45,10 @@ the **`checksums.txt.sig` (sshsig)** first and then the **sha256**; **fail-close
 missing `.sig`, missing `ssh-keygen`, or no built-in public key refuses installation (`install.sh`
 exit 4, `install.ps1` throws), and only `--skip-verify` / `PK_SKIP_VERIFY=1` (sh) or `-SkipVerify` / `$env:PK_SKIP_VERIFY=1` (ps1) skips signature and sha256 verification; a mismatch
 exits with code 4. The
-PowerShell script uses `-Base` / `-Repo owner/name` / `-Version` / `-Dir` / `-SkipVerify` / `-DryRun` / `-Mirror default|cn` (-Mirror has degenerated to gitee).
+two PowerShell scripts take different parameters: `install.ps1` uses `-Base` / `-Version` / `-Dir` / `-SkipVerify` /
+`-DryRun` / `-Mirror default|cn` (-Mirror has degenerated to gitee) and reads the gitee repo from the
+`PK_GITEE_REPO` environment variable (it has no `-Repo`); `install-gui.ps1` uses `-Base` / `-Version` / `-Dir` /
+`-Repo owner/name` / `-SkipVerify` / `-DryRun` (it has no `-Mirror`).
 
 `--base` / `-Base` is an **authoritative source** (all four installers: install.sh / install-gui.sh / install.ps1 / install-gui.ps1): it must serve a `latest` file (one line, the
 version) or you must pass `--version`. Otherwise the installer fails loudly instead of silently

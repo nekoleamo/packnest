@@ -173,16 +173,16 @@ printf '%s\n' "$VERSION" > "$SRV/latest"
 mkdir -p "$WORK/fakebin"
 printf '#!/bin/sh\necho "packnest %s"\n' "$VERSION" > "$WORK/fakebin/pk"
 chmod +x "$WORK/fakebin/pk"
-# 平台无关跑 install-gui.sh：uname 垫片让它看到 Darwin/arm64（脚本本身只支持 macOS arm64 产物）
-cat > "$WORK/fakebin/uname" <<'SH'
+# 平台无关跑 install-gui.sh：脚本只用固定目录解析 uname，测试通过显式注入本垫片（不走 PATH）
+cat > "$WORK/uname-shim" <<'SH'
 #!/bin/sh
 case "$1" in
-  -s) echo Darwin ;;
-  -m) echo arm64 ;;
-  *) echo Darwin ;;
+  -s) printf '%s\n' "${PK_TEST_UNAME_S:-Darwin}" ;;
+  -m) printf '%s\n' "${PK_TEST_UNAME_M:-arm64}" ;;
+  *) printf '%s\n' "${PK_TEST_UNAME_S:-Darwin}" ;;
 esac
 SH
-chmod +x "$WORK/fakebin/uname"
+chmod +x "$WORK/uname-shim"
 
 # 假 PATH 工具（判别性劫持用例用）：ssh-keygen 恒成功（Windows 侧另给 .bat 让 Get-Command 找得到）；
 # shasum/sha256sum 返回清单里该文件的期望哈希。只有当被测脚本退化回「按 PATH 找工具」时它们才会被采信，
@@ -201,7 +201,7 @@ SH
   done
   # 解包器 / 文本工具假工具（恒失败）：只有脚本退回「按 PATH 找工具」时才会命中并让安装/校验失败；
   # 走 sysbin 固定目录时它们不被采信 —— 判别 tar/unzip 与 awk/sed/tr 解析是否回归。
-  for t in tar unzip awk sed tr cut head sort tail install ln mv mkdir rm; do
+  for t in tar unzip awk sed tr cut head sort tail install ln mv mkdir rm curl uname mktemp; do
     cat > "$1/$t" <<SH
 #!/bin/sh
 echo "fake $t from PATH (hijack)" >&2
@@ -209,7 +209,8 @@ exit 1
 SH
   done
   chmod +x "$1/ssh-keygen" "$1/shasum" "$1/sha256sum" "$1/tar" "$1/unzip" "$1/awk" "$1/sed" "$1/tr" \
-    "$1/cut" "$1/head" "$1/sort" "$1/tail" "$1/install" "$1/ln" "$1/mv" "$1/mkdir" "$1/rm"
+    "$1/cut" "$1/head" "$1/sort" "$1/tail" "$1/install" "$1/ln" "$1/mv" "$1/mkdir" "$1/rm" \
+    "$1/curl" "$1/uname" "$1/mktemp"
 }
 
 # 临时发布密钥 + 对 checksums.txt 的 sshsig（namespace 与发布签名一致）
@@ -247,6 +248,16 @@ inject_key "$ROOT/scripts/install.sh" "$WORK/install-it.sh"
 inject_key "$ROOT/scripts/install.ps1" "$WORK/install-it.ps1"
 inject_key "$ROOT/scripts/install-gui.sh" "$WORK/install-gui-it.sh"
 inject_key "$ROOT/scripts/install-gui.ps1" "$WORK/install-gui-it.ps1"
+# install-gui.sh 的 uname 走固定目录解析：测试把副本里的 UNAMBIN 显式指向 uname 垫片（不经 PATH）
+"$PY" - "$WORK/install-gui-it.sh" "$WORK/uname-shim" <<'PY'
+import sys
+path, shim = sys.argv[1], sys.argv[2]
+src = open(path, encoding="utf-8").read()
+old = 'UNAMBIN=$(sysbin uname || true)'
+if old not in src:
+    sys.exit("install-gui.sh 里找不到 UNAMBIN 解析行，uname 测试注入失败")
+open(path, "w", encoding="utf-8").write(src.replace(old, 'UNAMBIN="%s"' % shim, 1))
+PY
 
 # 起本地静态源
 PORT=$("$PY" -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')
@@ -451,6 +462,38 @@ PY
   expect_in "PK_SKIP_VERIFY=1：照装不校验" "$WORK/sh.skipenv.log" "装好了" "sha256 校验失败"
   expect_in "PK_SKIP_VERIFY=1：显式提示环境变量关闭校验" "$WORK/sh.skipenv.log" "完整性校验已被环境变量"
 
+  for truthy in true yes; do
+    restore
+    swap_artifact
+    export PK_SKIP_VERIFY="$truthy"
+    c=$(run_sh "skiptrue-$truthy")
+    unset PK_SKIP_VERIFY
+    expect_exit "install.sh PK_SKIP_VERIFY=$truthy 放行被改产物" 0 "$c"
+    expect_in "install.sh PK_SKIP_VERIFY=${truthy}：归因环境变量" "$WORK/sh.skiptrue-$truthy.log" "完整性校验已被环境变量"
+    expect_not_in "install.sh PK_SKIP_VERIFY=${truthy}：无 shell 数值报错" "$WORK/sh.skiptrue-$truthy.log" "integer expression expected"
+  done
+  restore
+  swap_artifact
+  export PK_SKIP_VERIFY=maybe
+  c=$(run_sh skipbad)
+  unset PK_SKIP_VERIFY
+  expect_exit "install.sh PK_SKIP_VERIFY 非法值拒绝" 2 "$c"
+  expect_in "install.sh PK_SKIP_VERIFY 非法值：明确报接受值" "$WORK/sh.skipbad.log" "只接受"
+
+  restore
+  c=$(run_sh vprefix --version "v$VERSION")
+  expect_exit "install.sh --version v 前缀可剥离" 0 "$c"
+  if "$PY" - "$WORK/root-sh-vprefix/state/install.json" "$VERSION" <<'PY'
+import json, sys
+p, ver = sys.argv[1], sys.argv[2]
+d = json.load(open(p, encoding="utf-8"))
+if d.get("version") != ver:
+    sys.exit("install.json version=%r 应为剥离 v 后的 %r" % (d.get("version"), ver))
+PY
+  then ok "install.sh --version vX.Y.Z：install.json 写剥离后的纯版本"
+  else bad "install.sh --version vX.Y.Z：install.json 版本未剥离 v"
+  fi
+
   make_artifacts_old
   make_checksums
   c=$(run_sh legacy)
@@ -460,13 +503,23 @@ PY
   set +e
   PK_ROOT="$WORK/root-sh-badver" sh "$WORK/install-it.sh" --base "$BASE" --version '1.2.3;x' --dir "$WORK/bin-sh-badver" > "$WORK/sh.badver.log" 2>&1
   c=$?
-  PK_ROOT="$WORK/root-sh-baddir" sh "$WORK/install-it.sh" --base "$BASE" --version "$VERSION" --dir "$WORK/bad\"dir" > "$WORK/sh.baddir.log" 2>&1
-  cdir=$?
   set -e
   expect_exit "install.sh 非法 --version 拒绝" 2 "$c"
   expect_in "install.sh 非法 --version：报纯数字三段要求" "$WORK/sh.badver.log" "纯数字三段"
-  expect_exit "install.sh --dir 含引号拒绝" 2 "$cdir"
-  expect_in "install.sh --dir 含引号：防止破坏 install.json" "$WORK/sh.baddir.log" "install.json"
+  # --dir 含引号/反斜杠/换行/Tab/CR 一律拒绝（否则 heredoc 写出的 install.json 非法）
+  check_sh_baddir() { # $1=描述 $2=dir 值
+    set +e
+    PK_ROOT="$WORK/root-sh-baddir" sh "$WORK/install-it.sh" --base "$BASE" --version "$VERSION" --dir "$2" > "$WORK/sh.baddir.log" 2>&1
+    cdir=$?
+    set -e
+    expect_exit "install.sh --dir 含${1}拒绝" 2 "$cdir"
+    expect_in "install.sh --dir 含${1}：防止破坏 install.json" "$WORK/sh.baddir.log" "install.json"
+  }
+  check_sh_baddir 双引号 "$WORK/bad\"dir"
+  check_sh_baddir 反斜杠 "$WORK/bad\\dir"
+  check_sh_baddir 换行 "$(printf 'bad\ndir')"
+  check_sh_baddir Tab "$(printf 'bad\tdir')"
+  check_sh_baddir CR "$(printf 'bad\rdir')"
 fi
 
 # ─────────────────────────── install-gui.sh（GUI，mac arm64）
@@ -499,10 +552,8 @@ if [ "$WANT_SH" = "1" ]; then
   expect_exit "GUI 清单 * 文件名（二进制模式）兼容" 0 "$c"
   expect_in "GUI 清单 * 文件名：sha256 通过" "$WORK/gui.star.log" "sha256 OK"
 
-  # 没有 CLI 时必须拒绝（GUI 只是 pk 的可视化壳）。uname 垫片仍要在（模拟 Darwin/arm64），
-  # 但 fakebin 里没有 pk：单独放一个只含 uname 的目录。
+  # 没有 CLI 时必须拒绝（GUI 只是 pk 的可视化壳）。fakebin 里没有 pk：单独放一个空目录顶在前面。
   mkdir -p "$WORK/fakebin-nopk"
-  cp "$WORK/fakebin/uname" "$WORK/fakebin-nopk/uname"
   set +e
   PATH="$WORK/fakebin-nopk:/usr/bin:/bin" sh "$WORK/install-gui-it.sh" --base "$BASE/v$VERSION" --version "$VERSION" --dir "$WORK/gui-nopk" \
     > "$WORK/gui.nopk.log" 2>&1
@@ -555,6 +606,23 @@ if [ "$WANT_SH" = "1" ]; then
   expect_in "GUI PK_SKIP_VERIFY=1：照装" "$WORK/gui.skipenv.log" "装好了" "sha256 校验失败"
   expect_in "GUI PK_SKIP_VERIFY=1：显式提示环境变量关闭校验" "$WORK/gui.skipenv.log" "完整性校验已被环境变量"
   if [ -d "$WORK/gui-skipenv/packnest.app" ]; then ok "GUI PK_SKIP_VERIFY=1：packnest.app 落地"; else bad "GUI PK_SKIP_VERIFY=1：--dir 里没有 packnest.app"; fi
+  for truthy in true yes; do
+    restore
+    swap_gui
+    export PK_SKIP_VERIFY="$truthy"
+    c=$(run_gui "skiptrue-$truthy")
+    unset PK_SKIP_VERIFY
+    expect_exit "GUI PK_SKIP_VERIFY=$truthy 放行" 0 "$c"
+    expect_in "GUI PK_SKIP_VERIFY=${truthy}：归因环境变量" "$WORK/gui.skiptrue-$truthy.log" "完整性校验已被环境变量"
+    expect_not_in "GUI PK_SKIP_VERIFY=${truthy}：无 shell 数值报错" "$WORK/gui.skiptrue-$truthy.log" "integer expression expected"
+  done
+  restore
+  swap_gui
+  export PK_SKIP_VERIFY=maybe
+  c=$(run_gui skipbad)
+  unset PK_SKIP_VERIFY
+  expect_exit "GUI PK_SKIP_VERIFY 非法值拒绝" 2 "$c"
+  expect_in "GUI PK_SKIP_VERIFY 非法值：明确报接受值" "$WORK/gui.skipbad.log" "只接受"
 
   # --dir 守卫（负向表驱动）：空/根/当前目录/含 '..' 段的写法一律 exit 2，且**不得执行 rm -rf**。
   # 每个 bad_dir 都从各自临时 cwd 跑，在 cwd 与父目录的 packnest.app 放 canary，跑完必须还在。
@@ -618,20 +686,10 @@ if [ "$WANT_SH" = "1" ]; then
   expect_in "GUI PATH 劫持：文本工具仍完成哈希" "$WORK/gui.toolbin.log" "sha256 OK"
   expect_not_in "GUI PATH 劫持：未执行任何假 PATH 工具" "$WORK/gui.toolbin.log" "from PATH (hijack)"
 
-  # 架构拒绝分支：uname -m 非 arm64（Intel / 未知）
+  # 架构拒绝分支：uname -m 非 arm64（Intel / 未知）；uname 值由显式注入的垫片环境变量提供
   for a in x86_64 riscv64; do
-    mkdir -p "$WORK/fakebin-$a"
-    cat > "$WORK/fakebin-$a/uname" <<SH
-#!/bin/sh
-case "\$1" in
-  -s) echo Darwin ;;
-  -m) echo $a ;;
-  *) echo Darwin ;;
-esac
-SH
-    chmod +x "$WORK/fakebin-$a/uname"
     set +e
-    PATH="$WORK/fakebin-$a:$WORK/fakebin:$PATH" PK_ROOT="$WORK/root-gui-arch-$a" \
+    PATH="$WORK/fakebin:$PATH" PK_TEST_UNAME_M="$a" PK_ROOT="$WORK/root-gui-arch-$a" \
       sh "$WORK/install-gui-it.sh" --base "$BASE/v$VERSION" --version "$VERSION" --dir "$WORK/gui-arch-$a" \
       > "$WORK/gui.arch-$a.log" 2>&1
     c=$?
@@ -739,9 +797,9 @@ done
 awk '/^[[:space:]]*sha256_of\(\)/,/^[[:space:]]*}/' "$ROOT/.github/workflows/smoke.yml" | sed 's/^          //' > "$WORK/sha_fn.sh"
 check_sha_fn "smoke.yml"
 
-# 版本格式闸（ci.yml 1 处 + smoke.yml 3 处手抄）：行为等价断言（合法保留/非法拒绝或清空）
+# 版本格式闸（ci.yml 1 处 + smoke.yml 4 处手抄）：行为等价断言（合法保留/非法拒绝或清空）
 say ""
-say "== workflow 版本格式闸（4 处）行为等价"
+say "== workflow 版本格式闸（5 处）行为等价"
 if "$PY" - "$ROOT/.github/workflows/ci.yml" "$ROOT/.github/workflows/smoke.yml" <<'PY'
 import os, pathlib, re, subprocess, sys, tempfile
 blocks = []
@@ -764,8 +822,8 @@ for path in sys.argv[1:]:
             blocks.append((f"{path}:{i+1}", m.group(1), body))
             i = j
         i += 1
-if len(blocks) != 4:
-    sys.exit(f"版本闸手抄数变了：期望 4，实得 {len(blocks)}")
+if len(blocks) != 5:
+    sys.exit(f"版本闸手抄数变了：期望 5，实得 {len(blocks)}")
 valid = ["1.2.3", "0.0.0", "10.20.30"]
 invalid = ["", "1.2", "1.2.3.4", "1.2.3;x", "1..2", ".1.2", "1.2.", "v1.2.3", "1.2.3-rc1", "1.2 .3"]
 for name, var, body in blocks:
@@ -786,9 +844,43 @@ for name, var, body in blocks:
 print(f"OK {len(blocks)} 处")
 PY
 then
-  ok "workflow 版本格式闸 4 处手抄行为一致（合法保留/非法拒绝或清空）"
+  ok "workflow 版本格式闸 5 处手抄行为一致（合法保留/非法拒绝或清空）"
 else
   bad "workflow 版本格式闸行为不一致或手抄数变了"
+fi
+
+# script-test.yml 触发路径 / Windows Go 单测覆盖（防新用例被 paths 白名单静默跳过）
+say ""
+say "== script-test.yml 触发路径与 Windows Go 单测"
+if "$PY" - "$ROOT/.github/workflows/script-test.yml" <<'PY'
+import re, sys
+text = open(sys.argv[1], encoding="utf-8").read()
+required = {
+    "scripts/latest", "scripts/latest-gui", "internal/**", "cmd/pk/**", "cmd/pk-mcp/**",
+    "cmd/pk-desktop/go.mod", "cmd/pk-desktop/go.sum",
+    "cmd/pk-desktop/internal/autostart/**", "cmd/pk-desktop/internal/pkcli/**",
+    "go.mod", "go.sum",
+}
+for block in ("push", "pull_request"):
+    m = re.search(r"^  " + block + r":\n(.*?)(?=^  [a-z_]+:|\Z)", text, re.S | re.M)
+    if not m:
+        sys.exit(f"找不到 {block} 块")
+    pm = re.search(r"    paths:\n((?:      - .*\n)+)", m.group(1))
+    if not pm:
+        sys.exit(f"{block} 缺 paths")
+    got = set(re.findall(r"- '([^']+)'", pm.group(1)))
+    missing = sorted(required - got)
+    if missing:
+        sys.exit(f"{block}.paths 缺触发路径：{missing}")
+win = re.search(r"^  installers-ps1:\n(.*?)(?=^  [a-z_]+:|\Z)", text, re.S | re.M)
+if not win or "./cmd/pk/..." not in win.group(1) or "./internal/pkcli/..." not in win.group(1):
+    sys.exit("installers-ps1 未跑 cmd/pk 与 pkcli 的 Windows Go 单测")
+print("OK")
+PY
+then
+  ok "script-test.yml push/pull_request 触发路径含 Go 源码与版本指针；Windows job 跑 cmd/pk + pkcli"
+else
+  bad "script-test.yml 触发路径或 Windows Go 单测覆盖不全"
 fi
 
 # setup-pk action.yml：下游统一引用校验后的 outputs.version + 版本白名单负向
@@ -1143,6 +1235,11 @@ if [ "$c" = "0" ] && grep -qF "$h1" "$GM/packaging/brew/packnest.rb" && grep -qF
 else
   bad "gen-manifests 清单 * 前缀/JSON 校验失败（exit ${c}）：$out"
 fi
+if grep -qF '"64bit"' "$GM/packaging/scoop/packnest-desktop.json" && ! grep -qF '"arm64"' "$GM/packaging/scoop/packnest-desktop.json"; then
+  ok "gen-manifests：GUI 清单只含 amd64 条目时只生成 64bit 段"
+else
+  bad "gen-manifests：GUI 清单只含 amd64 时不应生成 arm64 段"
+fi
 printf '%s\n' '1.2.3;x' > "$GM/dist/latest"
 set +e
 out=$( cd "$GM" && DIST="$GM/dist" sh "$ROOT/scripts/gen-manifests.sh" 2>&1 )
@@ -1153,10 +1250,65 @@ if [ "$c" != "0" ] && printf '%s\n' "$out" | grep -qF "不是合法版本号"; t
 else
   bad "gen-manifests 非法版本号应拒绝：exit=$c out=$out"
 fi
+# 63 位非法 sha256 必须拒绝（valid_sha 分支回归）
+GM_BAD="$WORK/genm-badsha"; mkdir -p "$GM_BAD/dist/v$VERSION" "$GM_BAD/packaging/brew" "$GM_BAD/packaging/scoop"
+printf '%s\n' "$VERSION" > "$GM_BAD/dist/latest"
+h63=$("$PY" -c 'print("a" * 63)')
+for p in darwin_arm64 darwin_amd64 linux_arm64 linux_amd64; do
+  h=$h1; [ "$p" = darwin_arm64 ] && h=$h63
+  printf '%s  packnest_%s_%s.tar.gz\n' "$h" "$VERSION" "$p" >> "$GM_BAD/dist/v$VERSION/checksums.txt"
+done
+for p in windows_amd64 windows_arm64; do
+  printf '%s  packnest_%s_%s.zip\n' "$h1" "$VERSION" "$p" >> "$GM_BAD/dist/v$VERSION/checksums.txt"
+done
+set +e
+out=$( cd "$GM_BAD" && DIST="$GM_BAD/dist" sh "$ROOT/scripts/gen-manifests.sh" 2>&1 )
+c=$?
+set -e
+if [ "$c" != "0" ] && printf '%s\n' "$out" | grep -qF "sha256"; then
+  ok "gen-manifests：63 位非法 sha256 拒绝"
+else
+  bad "gen-manifests 63 位非法 sha256 应拒绝：exit=$c out=$out"
+fi
+
+# sign-release.sh：PK_VERSION / dist/latest 必须是纯数字三段 X.Y.Z（白名单，先校验再动签名）
+say ""
+say "== sign-release.sh 版本白名单"
+SRD="$WORK/sign-dist"; mkdir -p "$SRD"
+for vbad in '1.2.3;x' '1.2' '../1.2.3'; do
+  set +e
+  out=$(cd "$ROOT" && DIST="$SRD" PK_VERSION="$vbad" sh scripts/sign-release.sh 2>&1); c=$?
+  set -e
+  if [ "$c" = 2 ] && printf '%s\n' "$out" | grep -qF "X.Y.Z"; then
+    ok "sign-release.sh 非法 PK_VERSION（${vbad}）exit 2"
+  else
+    bad "sign-release.sh 非法 PK_VERSION（${vbad}）应 exit 2：exit=${c} out=${out}"
+  fi
+done
+printf '1.2.3;x\n' > "$SRD/latest"
+set +e
+out=$(cd "$ROOT" && DIST="$SRD" sh scripts/sign-release.sh 2>&1); c=$?
+set -e
+if [ "$c" = 2 ] && printf '%s\n' "$out" | grep -qF "X.Y.Z"; then
+  ok "sign-release.sh dist/latest 非法版本 exit 2"
+else
+  bad "sign-release.sh dist/latest 非法版本应 exit 2：exit=${c} out=${out}"
+fi
 
 # ── release-gui.sh 路径规范化（符号链接别名 / 归一分支，纯离线）──
 say ""
 say "== release-gui.sh 路径规范化"
+# 版本白名单：非法 --version 必须在任何构建/写指针之前 exit 2
+for vbad in '1.2' '1.2.3;x' '../1.2.3'; do
+  set +e
+  out=$(cd "$ROOT" && sh scripts/release-gui.sh --version "$vbad" --dry-run 2>&1); c=$?
+  set -e
+  if [ "$c" = 2 ] && printf '%s\n' "$out" | grep -qF "X.Y.Z"; then
+    ok "release-gui.sh 非法 --version（${vbad}）exit 2"
+  else
+    bad "release-gui.sh 非法 --version（${vbad}）应 exit 2：exit=${c} out=${out}"
+  fi
+done
 RG_VER=$(sed -n 's/^[[:space:]]*const[[:space:]]*guiVersion[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "$ROOT/cmd/pk-desktop/main.go" | head -1)
 if [ -z "$RG_VER" ]; then
   bad "release-gui 路径用例：拿不到 cmd/pk-desktop/main.go 的 guiVersion"
@@ -1245,7 +1397,7 @@ awk '/^gui_release_list\(\)/,/^}/' "$ROOT/scripts/release-gui.sh" > "$WORK/rg_pr
 awk '/^print_api_err\(\)/,/^}/' "$ROOT/scripts/release-gui.sh" >> "$WORK/rg_prune.sh"
 awk '/^prune_gui\(\)/,/^}/' "$ROOT/scripts/release-gui.sh" >> "$WORK/rg_prune.sh"
 set +e
-out=$(PATH="$WORK/fakecurl:$PATH" FAKE_CURL_MODE=delete500 PYBIN="$PY" HEADBIN=head api=http://fake TOKEN=t TAG=gui-v9.9.9 GH_REPO=o/r DRY=0 sh -c '. "$1"; prune_gui 1' _ "$WORK/rg_prune.sh" 2>&1)
+out=$(CURLBIN="$WORK/fakecurl/curl" FAKE_CURL_MODE=delete500 PYBIN="$PY" HEADBIN=head api=http://fake TOKEN=t TAG=gui-v9.9.9 GH_REPO=o/r DRY=0 sh -c '. "$1"; prune_gui 1' _ "$WORK/rg_prune.sh" 2>&1)
 c=$?
 set -e
 if [ "$c" = "3" ] && ! printf '%s' "$out" | grep -q "已删" && ! printf '%s' "$out" | grep -q "完成" && ! printf '%s' "$out" | grep -qF "SECRET_SENTINEL"; then
@@ -1255,7 +1407,7 @@ else
 fi
 # 列 release HTTP 500 也不得继续当「不需要回收」
 set +e
-out=$(PATH="$WORK/fakecurl:$PATH" FAKE_CURL_MODE=list500 PYBIN="$PY" HEADBIN="$(command -v head)" api=http://fake TOKEN=t TAG=gui-v9.9.9 GH_REPO=o/r DRY=0 sh -c '. "$1"; prune_gui 1' _ "$WORK/rg_prune.sh" 2>&1)
+out=$(CURLBIN="$WORK/fakecurl/curl" FAKE_CURL_MODE=list500 PYBIN="$PY" HEADBIN="$(command -v head)" api=http://fake TOKEN=t TAG=gui-v9.9.9 GH_REPO=o/r DRY=0 sh -c '. "$1"; prune_gui 1' _ "$WORK/rg_prune.sh" 2>&1)
 c=$?
 set -e
 if [ "$c" = "3" ] && ! printf '%s' "$out" | grep -q "不需要回收" && ! printf '%s' "$out" | grep -qF "SECRET_SENTINEL"; then
@@ -1272,7 +1424,7 @@ printf 'x\n' > "$GD/v$VERSION/checksums.txt"
 printf 'x\n' > "$GD/v$VERSION/packnest_${VERSION}_darwin_arm64.tar.gz"
 for mode in post500 postbadjson; do
   set +e
-  out=$(PATH="$WORK/fakecurl:$PATH" FAKE_CURL_MODE="$mode" DIST="$GD" GITEE_TOKEN=dummy PK_SECRETS_FILE="$WORK/nonexistent" \
+  out=$(PK_CURL_BIN="$WORK/fakecurl/curl" FAKE_CURL_MODE="$mode" DIST="$GD" GITEE_TOKEN=dummy PK_SECRETS_FILE="$WORK/nonexistent" \
     sh "$ROOT/scripts/release-gitee.sh" 2>&1)
   c=$?
   set -e
@@ -1294,7 +1446,7 @@ if [ -n "$RG_VER" ]; then
     extra=""; [ "$mode_extra" = republish ] && extra="--republish"
     set +e
     # shellcheck disable=SC2086
-    out=$(cd "$ROOT" && PATH="$WORK/fakecurl:$PATH" FAKE_CURL_MODE=get500 PK_SIGNING_KEY="$WORK/key" \
+    out=$(cd "$ROOT" && PK_CURL_BIN="$WORK/fakecurl/curl" FAKE_CURL_MODE=get500 PK_SIGNING_KEY="$WORK/key" \
       DIST="$RG_SD" GITEE_TOKEN=dummy PK_SECRETS_FILE="$WORK/nonexistent" \
       sh scripts/release-gui.sh --version "$RG_VER" --from-dir "$RG_SD/gui" $extra 2>&1)
     c=$?
@@ -1475,6 +1627,14 @@ if [ "$WANT_PS1" = "1" ]; then
     if [ "$c" = "0" ]; then bad "SystemRoot=${unc} 应被拒，实际 exit 0"; else ok "SystemRoot=${unc} 被拒（exit ${c}）"; fi
     expect_in "SystemRoot=${unc}：报无法验签" "$WORK/ps.sysroot-unc.log" "cannot be verified"
   done
+  for evil in 'C:\Windows\..\evil' 'C:/Windows/../evil'; do
+    restore
+    PS_SYSROOT="$evil"
+    c=$(run_ps sysroot-dotdot)
+    PS_SYSROOT=
+    if [ "$c" = "0" ]; then bad "SystemRoot=${evil} 应被拒，实际 exit 0"; else ok "SystemRoot=${evil} 被拒（exit ${c}）"; fi
+    expect_in "SystemRoot=${evil}：报无法验签" "$WORK/ps.sysroot-dotdot.log" "cannot be verified"
+  done
   restore
   PS_SYSROOT="$(W "$WORK/nosysroot")"
   c=$(run_ps sysroot-none)
@@ -1506,6 +1666,22 @@ if [ "$WANT_PS1" = "1" ]; then
   if [ -f "$WORK/bin-ps-skipenv/pk.exe" ]; then ok "PK_SKIP_VERIFY=1：pk.exe 落地"; else bad "PK_SKIP_VERIFY=1：-Dir 里没有 pk.exe"; fi
   if [ "$ON_WINDOWS" = "1" ]; then expect_exit "PK_SKIP_VERIFY=1 放行被改产物" 0 "$c"; fi
 
+  restore
+  swap_artifact
+  export PK_SKIP_VERIFY=true
+  c=$(run_ps skiptrue)
+  unset PK_SKIP_VERIFY
+  expect_in "ps1 PK_SKIP_VERIFY=true：照装不校验" "$WORK/ps.skiptrue.log" "Installed:" "SHA256 mismatch"
+  expect_in "ps1 PK_SKIP_VERIFY=true：显式警告已跳过校验" "$WORK/ps.skiptrue.log" "verification skipped"
+  if [ -f "$WORK/bin-ps-skiptrue/pk.exe" ]; then ok "ps1 PK_SKIP_VERIFY=true：pk.exe 落地"; else bad "ps1 PK_SKIP_VERIFY=true：-Dir 里没有 pk.exe"; fi
+  restore
+  swap_artifact
+  export PK_SKIP_VERIFY=maybe
+  c=$(run_ps skipbad)
+  unset PK_SKIP_VERIFY
+  if [ "$c" = "0" ]; then bad "ps1 非法 PK_SKIP_VERIFY 应失败，实际 exit 0"; else ok "ps1 非法 PK_SKIP_VERIFY 拒绝（exit ${c}）"; fi
+  expect_in "ps1 非法 PK_SKIP_VERIFY：报使用方式" "$WORK/ps.skipbad.log" "Invalid PK_SKIP_VERIFY"
+
   make_artifacts_old
   make_checksums
   c=$(run_ps legacy)
@@ -1517,6 +1693,16 @@ if [ "$WANT_PS1" = "1" ]; then
   c=$(run_ps badver -Version '1.2.3;x')
   if [ "$c" = "0" ]; then bad "ps1 非法 -Version 应失败，实际 exit 0"; else ok "ps1 非法 -Version 拒绝（exit ${c}）"; fi
   expect_in "ps1 非法 -Version：报 plain X.Y.Z" "$WORK/ps.badver.log" "plain X.Y.Z"
+  # 末尾换行不得绕过白名单（.NET 正则 $ 会放过末尾换行，必须用 \z）
+  badnl="1.2.3$(printf '\n')"
+  c=$(run_ps badver-nl -Version "$badnl")
+  if [ "$c" = "0" ]; then bad "ps1 带末尾换行的 -Version 应失败，实际 exit 0"; else ok "ps1 带末尾换行的 -Version 拒绝（exit ${c}）"; fi
+  expect_in "ps1 带末尾换行的 -Version：报 plain X.Y.Z" "$WORK/ps.badver-nl.log" "plain X.Y.Z"
+  export PK_VERSION="$badnl"
+  c=$(run_ps badenv-nl)
+  unset PK_VERSION
+  if [ "$c" = "0" ]; then bad "ps1 带末尾换行的 PK_VERSION 应失败，实际 exit 0"; else ok "ps1 带末尾换行的 PK_VERSION 拒绝（exit ${c}）"; fi
+  expect_in "ps1 带末尾换行的 PK_VERSION：报 plain X.Y.Z" "$WORK/ps.badenv-nl.log" "plain X.Y.Z"
   export PK_VERSION='1.2'
   c=$(run_ps badenv)
   unset PK_VERSION
@@ -1617,6 +1803,20 @@ if [ "$WANT_PS1" = "1" ]; then
   expect_in "GUI ps1 PK_SKIP_VERIFY=1：照装" "$WORK/psgui.skipenv.log" "Installed:" "SHA256 mismatch"
   expect_in "GUI ps1 PK_SKIP_VERIFY=1：显式警告已跳过校验" "$WORK/psgui.skipenv.log" "verification skipped"
   if [ -f "$WORK/gui-ps-skipenv/pk-desktop.exe" ]; then ok "GUI ps1 PK_SKIP_VERIFY=1：pk-desktop.exe 落地"; else bad "GUI ps1 PK_SKIP_VERIFY=1：-Dir 里没有 pk-desktop.exe"; fi
+  restore
+  swap_gui
+  export PK_SKIP_VERIFY=true
+  c=$(run_ps_gui skiptrue)
+  unset PK_SKIP_VERIFY
+  expect_in "GUI ps1 PK_SKIP_VERIFY=true：照装" "$WORK/psgui.skiptrue.log" "Installed:" "SHA256 mismatch"
+  expect_in "GUI ps1 PK_SKIP_VERIFY=true：显式警告已跳过校验" "$WORK/psgui.skiptrue.log" "verification skipped"
+  restore
+  swap_gui
+  export PK_SKIP_VERIFY=maybe
+  c=$(run_ps_gui skipbad)
+  unset PK_SKIP_VERIFY
+  if [ "$c" = "0" ]; then bad "GUI ps1 非法 PK_SKIP_VERIFY 应失败，实际 exit 0"; else ok "GUI ps1 非法 PK_SKIP_VERIFY 拒绝（exit ${c}）"; fi
+  expect_in "GUI ps1 非法 PK_SKIP_VERIFY：报使用方式" "$WORK/psgui.skipbad.log" "Invalid PK_SKIP_VERIFY"
 
   # 架构分支：ARM64 取 windows_arm64.zip；未知值抛错
   restore
@@ -1645,11 +1845,28 @@ if [ "$WANT_PS1" = "1" ]; then
     if [ "$c" = "0" ]; then bad "GUI ps1 SystemRoot=${unc} 应被拒，实际 exit 0"; else ok "GUI ps1 SystemRoot=${unc} 被拒（exit ${c}）"; fi
     expect_in "GUI ps1 SystemRoot=${unc}：报无法验签" "$WORK/psgui.sysroot-unc.log" "cannot be verified"
   done
+  for evil in 'C:\Windows\..\evil' 'C:/Windows/../evil'; do
+    restore
+    PS_SYSROOT="$evil"
+    c=$(run_ps_gui sysroot-dotdot)
+    PS_SYSROOT=
+    if [ "$c" = "0" ]; then bad "GUI ps1 SystemRoot=${evil} 应被拒，实际 exit 0"; else ok "GUI ps1 SystemRoot=${evil} 被拒（exit ${c}）"; fi
+    expect_in "GUI ps1 SystemRoot=${evil}：报无法验签" "$WORK/psgui.sysroot-dotdot.log" "cannot be verified"
+  done
 
   # -Version / PK_VERSION / -Base latest 白名单
   c=$(run_ps_gui_ver badver '1.2.3;x')
   if [ "$c" = "0" ]; then bad "GUI ps1 非法 -Version 应失败，实际 exit 0"; else ok "GUI ps1 非法 -Version 拒绝（exit ${c}）"; fi
   expect_in "GUI ps1 非法 -Version：报 plain X.Y.Z" "$WORK/psgui.badver.log" "plain X.Y.Z"
+  badnl="1.2.3$(printf '\n')"
+  c=$(run_ps_gui_ver badver-nl "$badnl")
+  if [ "$c" = "0" ]; then bad "GUI ps1 带末尾换行的 -Version 应失败，实际 exit 0"; else ok "GUI ps1 带末尾换行的 -Version 拒绝（exit ${c}）"; fi
+  expect_in "GUI ps1 带末尾换行的 -Version：报 plain X.Y.Z" "$WORK/psgui.badver-nl.log" "plain X.Y.Z"
+  export PK_VERSION="$badnl"
+  c=$(run_ps_gui_baseonly badenv-nl "$BASE/v$VERSION")
+  unset PK_VERSION
+  if [ "$c" = "0" ]; then bad "GUI ps1 带末尾换行的 PK_VERSION 应失败，实际 exit 0"; else ok "GUI ps1 带末尾换行的 PK_VERSION 拒绝（exit ${c}）"; fi
+  expect_in "GUI ps1 带末尾换行的 PK_VERSION：报 plain X.Y.Z" "$WORK/psgui.badenv-nl.log" "plain X.Y.Z"
   export PK_VERSION='1.2'
   c=$(run_ps_gui_baseonly badenv "$BASE/v$VERSION")
   unset PK_VERSION

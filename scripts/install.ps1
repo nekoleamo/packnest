@@ -132,7 +132,7 @@ function Get-LatestVersion {
     # 最新版本号（那会拼出一个该源上不存在的目录，表现为下载 404，极难看出原因）。
     try {
       $v = (Get-Text -url "$($Base.TrimEnd('/'))/latest").TrimStart('v')
-      if ($v -and $v -match '^[0-9]+\.[0-9]+\.[0-9]+$') { return $v }
+      if ($v -and $v -match '^[0-9]+\.[0-9]+\.[0-9]+\z') { return $v }
     } catch { }
     throw "Cannot read $($Base.TrimEnd('/'))/latest (missing or not plain X.Y.Z); pass -Version explicitly (a -Base source is authoritative, gitee is never used as a fallback)."
   }
@@ -140,18 +140,22 @@ function Get-LatestVersion {
     $release = Invoke-RestMethod -Uri "https://gitee.com/api/v5/repos/$GiteeRepo/releases/latest" -TimeoutSec 15
     # releases/latest can point at the GUI's own tag (gui-vX.Y.Z), which has no CLI artifacts —
     # relying on it produced a "vgui-v0.10.4" download URL (404). Only accept plain vX.Y.Z.
-    if ($release.tag_name -match '^v\d+\.\d+\.\d+$') { return $release.tag_name.TrimStart('v') }
+    if ($release.tag_name -match '^v\d+\.\d+\.\d+\z') { return $release.tag_name.TrimStart('v') }
   } catch { }
   # gitee's API occasionally answers 401 anonymously: fall back to the single source of truth
   # in the repo (scripts/latest, bumped by `make release` and checked by verify-release).
   try {
     $v = (Get-Text -url "https://gitee.com/$GiteeRepo/raw/main/scripts/latest").TrimStart('v')
-    if ($v -and $v -match '^[0-9]+\.[0-9]+\.[0-9]+$') { return $v }
+    if ($v -and $v -match '^[0-9]+\.[0-9]+\.[0-9]+\z') { return $v }
   } catch { }
   throw 'Cannot detect the latest version; pass -Version explicitly.'
 }
 
-if ($env:PK_SKIP_VERIFY -eq '1') { $SkipVerify = [switch]$true }   # `iwr | iex` 传不了开关，用环境变量代替
+# `iwr | iex` 传不了开关，用环境变量代替；与 sh 侧同口径归一（1/true/yes 开，0/false/no/空 关，其它 fail-closed）
+$skipEnv = if ($null -ne $env:PK_SKIP_VERIFY) { $env:PK_SKIP_VERIFY.Trim().ToLowerInvariant() } else { '' }
+if ($skipEnv -in @('', '0', 'false', 'no')) { }
+elseif ($skipEnv -in @('1', 'true', 'yes')) { $SkipVerify = [switch]$true }
+else { throw "Invalid PK_SKIP_VERIFY '$env:PK_SKIP_VERIFY': use 1/true/yes or 0/false/no." }
 
 # 发布签名公钥（allowed_signers 格式，与 pk 内置的那份同源）。
 # 发版前把 scripts/sign-release.sh 打印的那行填进来；为空则无法验签、默认拒绝安装（fail-closed）。
@@ -165,7 +169,7 @@ $from = if ($Base) { 'base' } else { 'gitee' }
 
 if (-not $Version) { $Version = Get-LatestVersion }
 if ($Version) { $Version = $Version.TrimStart('v') }   # allow -Version v0.7.0
-if (-not $Version -or $Version -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$') {
+if (-not $Version -or $Version -notmatch '^[0-9]+\.[0-9]+\.[0-9]+\z') {
   throw "Invalid -Version '$Version' (must be plain X.Y.Z, e.g. 1.2.3)."
 }
 
