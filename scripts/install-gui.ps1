@@ -87,21 +87,24 @@ function Get-GuiVersion {
 }
 
 # 系统 OpenSSH 的 ssh-keygen：不采信任意 PATH 中的同名工具（工作区同名 exe 可被劫持）——
-# Windows 只认 %SystemRoot%\System32\OpenSSH\ssh-keygen.exe，类 Unix 只认 /usr/bin/ssh-keygen；
+# Windows 只认 %SystemRoot%\System32\OpenSSH\ssh-keygen.exe；类 Unix 按安装脚本 sysbin 同款五目录白名单
+# （/usr/bin、/bin、/sbin、/usr/sbin、/c/Windows/System32/OpenSSH）查找；
 # PATH 一律不查，找不到返回 $null（fail-closed）。
 function Find-SshKeygen {
   # SystemRoot 只采信盘符锚定的绝对路径（C:\... 或 C:/...，可含子目录）：拒相对路径、盘符相对（C:evil）、
-  # UNC（\\server\share 与 //server/share）与 '..' 段；为空时回退系统默认根 C:\Windows。
-  # 与 install.ps1 的 Find-SshKeygen 及 internal/env.TrustedWindowsRoot 保持同口径（独立下载的脚本无法共享代码）。
+  # UNC（\\server\share 与 //server/share）与含 '..' 子串的值；为空时回退系统默认根 C:\Windows。
+  # 与 install.ps1 的 Find-SshKeygen 及 internal/env.TrustedWindowsRoot 保持同口径（均拒 '..' 任意子串；独立下载的脚本无法共享代码）。
   $root = $env:SystemRoot
   if (-not $root -and ($IsWindows -or $PSVersionTable.PSEdition -eq 'Desktop' -or $env:OS -eq 'Windows_NT')) { $root = 'C:\Windows' }
   if ($root) {
-    if ($root -notmatch '^[A-Za-z]:[\\/]' -or $root -match '(^|[\\/])\.\.([\\/]|$)' -or $root -match '^(\\\\|//)') { return $null }
+    if ($root -notmatch '^[A-Za-z]:[\\/]' -or $root -match '\.\.' -or $root -match '^(\\\\|//)') { return $null }
     $p = Join-Path $root 'System32\OpenSSH\ssh-keygen.exe'
     if (Test-Path -LiteralPath $p) { return $p }
     return $null   # Windows 只认系统 OpenSSH；PATH 命中一律不采信（fail-closed）
   }
-  if (Test-Path -LiteralPath '/usr/bin/ssh-keygen') { return '/usr/bin/ssh-keygen' }
+  foreach ($d in @('/usr/bin', '/bin', '/sbin', '/usr/sbin', '/c/Windows/System32/OpenSSH')) {
+    if (Test-Path -LiteralPath "$d/ssh-keygen") { return "$d/ssh-keygen" }
+  }
   return $null
 }
 

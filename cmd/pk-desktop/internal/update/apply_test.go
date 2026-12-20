@@ -450,16 +450,46 @@ func TestFindSshKeygen_FixedPathNotGatedByPATH(t *testing.T) {
 	}
 }
 
-// TestSSHKeygenPaths_DefaultTable：默认候选表只含固定系统路径（无用户可写前缀，且不读 SystemRoot）。
+// TestSSHKeygenPaths_DefaultTable：默认候选表只能落在固定系统目录白名单内（无用户可写前缀，且不读 SystemRoot/PATH）。
 func TestSSHKeygenPaths_DefaultTable(t *testing.T) {
-	want := []string{`C:\Windows\System32\OpenSSH\ssh-keygen.exe`, "/usr/bin/ssh-keygen"}
+	allowed := map[string]bool{
+		`C:\Windows\System32\OpenSSH\ssh-keygen.exe`: true,
+		"/usr/bin/ssh-keygen":                        true,
+		"/bin/ssh-keygen":                            true,
+		"/sbin/ssh-keygen":                           true,
+		"/usr/sbin/ssh-keygen":                       true,
+	}
 	got := sshKeygenPaths()
-	if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {
-		t.Fatalf("默认候选表 = %v，want %v", got, want)
+	if len(got) == 0 {
+		t.Fatal("默认候选表为空")
+	}
+	hasUnix, hasWin := false, false
+	for _, p := range got {
+		if !allowed[p] {
+			t.Errorf("固定候选表出现白名单外路径: %q", p)
+		}
+		if p == "" || strings.Contains(p, "local") || strings.Contains(p, "homebrew") || (p[0] != '/' && !strings.HasPrefix(p, `C:\`)) {
+			t.Errorf("候选表不得含用户可写/非绝对路径: %q", p)
+		}
+		if p == "/usr/bin/ssh-keygen" {
+			hasUnix = true
+		}
+		if strings.HasPrefix(p, `C:\`) {
+			hasWin = true
+		}
+	}
+	if !hasUnix || !hasWin {
+		t.Fatalf("候选表应含 Unix 与 Windows 固定路径，实得 %v", got)
 	}
 	t.Setenv("SystemRoot", `\\evil\share`)
-	if again := sshKeygenPaths(); len(again) != len(want) || again[0] != want[0] {
-		t.Fatalf("SystemRoot 不该影响候选表: %v", again)
+	again := sshKeygenPaths()
+	if len(again) != len(got) {
+		t.Fatalf("SystemRoot 不该影响候选表: %v vs %v", again, got)
+	}
+	for i := range got {
+		if again[i] != got[i] {
+			t.Fatalf("SystemRoot 不该影响候选表: %v vs %v", again, got)
+		}
 	}
 }
 

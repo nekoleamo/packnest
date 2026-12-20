@@ -5,6 +5,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/printer"
+	"go/token"
 	"io"
 	"os"
 	"os/exec"
@@ -233,6 +237,77 @@ func processAlive(pid int) bool {
 		return false
 	}
 	return p.Signal(syscall.Signal(0)) == nil
+}
+
+// parseFuncBody 抽取 Go 源文件里指定函数的 AST body（去注释、规范化空白），用于镜像 parity 断言。
+func parseFuncBody(t *testing.T, path, name string) string {
+	t.Helper()
+	fset := token.NewFileSet()
+	f, err := parser.ParseFile(fset, path, nil, 0)
+	if err != nil {
+		t.Fatalf("解析 %s 失败: %v", path, err)
+	}
+	for _, d := range f.Decls {
+		fn, ok := d.(*ast.FuncDecl)
+		if !ok || fn.Name.Name != name || fn.Body == nil {
+			continue
+		}
+		var buf bytes.Buffer
+		if err := printer.Fprint(&buf, fset, fn.Body); err != nil {
+			t.Fatalf("打印 %s.%s 失败: %v", path, name, err)
+		}
+		return buf.String()
+	}
+	t.Fatalf("%s 里找不到函数 %s", path, name)
+	return ""
+}
+
+// TestTrustedWindowsRootMirrorParity：trustedWindowsRoot 是跨平台测试镜像，必须与
+// internal/env.TrustedWindowsRoot 实现逐字一致（防一边改了口径另一边不变导致假绿）。
+func TestTrustedWindowsRootMirrorParity(t *testing.T) {
+	_, self, _, ok := runtime.Caller(0)
+	if !ok {
+		t.Fatal("runtime.Caller 失败")
+	}
+	implPath := filepath.Join(filepath.Dir(self), "..", "..", "internal", "env", "winpath_windows.go")
+	impl := parseFuncBody(t, implPath, "TrustedWindowsRoot")
+	mirror := parseFuncBody(t, self, "trustedWindowsRoot")
+	if impl != mirror {
+		t.Fatalf("测试镜像 trustedWindowsRoot 与实现 TrustedWindowsRoot 漂移：\n实现=%s\n镜像=%s", impl, mirror)
+	}
+	for _, root := range []string{`C:\foo..bar`, `C:\a..b\c`, `C:\Windows\..\x`} {
+		if trustedWindowsRoot(root) {
+			t.Errorf("含 '..' 子串的 SystemRoot 必须拒绝：%q", root)
+		}
+	}
+}
+
+// TestTasklistPathMirrorParity：tasklistPath 是 proc_windows.go 固定目录解析的跨平台镜像，
+// 确保两边都走 env.TrustedWindowsRoot + System32 子路径（目录名/回退串不被单边改掉）。
+func TestTasklistPathMirrorParity(t *testing.T) {
+	_, self, _, ok := runtime.Caller(0)
+	if !ok {
+		t.Fatal("runtime.Caller 失败")
+	}
+	dir := filepath.Dir(self)
+	procSrc, err := os.ReadFile(filepath.Join(dir, "proc_windows.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	mainSrc, err := os.ReadFile(self)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"env.TrustedWindowsRoot(root)", `C:\Windows\System32\taskkill.exe`, `"System32", "taskkill.exe"`} {
+		if !strings.Contains(string(procSrc), want) {
+			t.Errorf("proc_windows.go 缺少固定目录解析片段 %q", want)
+		}
+	}
+	for _, want := range []string{`C:\Windows\System32\tasklist.exe`, `"System32", "tasklist.exe"`} {
+		if !strings.Contains(string(mainSrc), want) {
+			t.Errorf("main_test.go 缺少 tasklist 镜像片段 %q", want)
+		}
+	}
 }
 
 func decodeRaw(t *testing.T, raw string) []map[string]any {

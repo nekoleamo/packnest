@@ -19,9 +19,13 @@ import (
 //
 //     go test -tags sigtest -run TestSSHSIGInterop ./internal/verify/
 //
-// findSshKeygen：只查安装脚本同款固定系统路径，不经 PATH 回落（与 apply.go 的 sshKeygenPaths 同口径）。
+// findSshKeygen：与安装脚本 sysbin 及 apply.go 的 sshKeygenPaths 同口径（固定系统目录白名单：
+// Unix /usr/bin、/bin、/sbin、/usr/sbin + Windows OpenSSH），不经 PATH 回落。
 func findSshKeygen() string {
-	for _, p := range []string{`C:\Windows\System32\OpenSSH\ssh-keygen.exe`, "/usr/bin/ssh-keygen", "/bin/ssh-keygen"} {
+	for _, p := range []string{
+		`C:\Windows\System32\OpenSSH\ssh-keygen.exe`,
+		"/usr/bin/ssh-keygen", "/bin/ssh-keygen", "/sbin/ssh-keygen", "/usr/sbin/ssh-keygen",
+	} {
 		if st, err := os.Stat(p); err == nil && !st.IsDir() {
 			return p
 		}
@@ -65,7 +69,7 @@ func TestSSHSIGInterop(t *testing.T) {
 
 	// 反向：Go 构造的签名交给 ssh-keygen 验（用 Go 自己生成的密钥对，不读 ssh-keygen 私钥）
 	goPub, goPriv := newKey(t)
-	built := buildSSHSIG(t, goPriv, SSHSigNamespace, "sha512", ed25519Name, ed25519Name, msg)
+	built := buildSSHSIG(goPriv, SSHSigNamespace, "sha512", ed25519Name, ed25519Name, msg)
 	builtPath := filepath.Join(dir, "built.sig")
 	if err := os.WriteFile(builtPath, built, 0o600); err != nil {
 		t.Fatal(err)

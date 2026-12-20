@@ -15,12 +15,23 @@ if ! command -v sysbin >/dev/null 2>&1; then
   }
 fi
 
+# 固定系统目录解析工具；缺失时明确报错（不退化到 PATH）
+_secrets_tool() { # $1=工具名
+  _st=$(sysbin "$1" || true)
+  [ -n "$_st" ] || {
+    echo "固定系统位置缺少凭据解析需要的工具（/usr/bin：$1），拒绝继续" >&2
+    return 1
+  }
+  printf '%s\n' "$_st"
+}
+
 # secret_from_file FILE KEY1 [KEY2 ...]
 secret_from_file() {
   _file="$1"; shift
   [ -f "$_file" ] || return 0
+  _awk=$(_secrets_tool awk) || return 2
   for _key in "$@"; do
-    _value=$(awk -v k="$_key" '
+    _value=$("$_awk" -v k="$_key" ' 
       { line = $0
         sub(/\r$/, "", line)
         sub(/^[ \t]*export[ \t]+/, "", line)
@@ -40,9 +51,11 @@ secret_from_file() {
 # secret_keys FILE —— 只列键名（用于诊断，不泄露值）
 secret_keys() {
   [ -f "$1" ] || return 0
-  awk '{ line = $0; sub(/\r$/, "", line); sub(/^[ \t]*export[ \t]+/, "", line)
+  _awk=$(_secrets_tool awk) || return 2
+  _sort=$(_secrets_tool sort) || return 2
+  "$_awk" '{ line = $0; sub(/\r$/, "", line); sub(/^[ \t]*export[ \t]+/, "", line)
          if (line ~ /^[ \t]*[A-Za-z_][A-Za-z0-9_]*[ \t]*=/) {
-           sub(/[ \t]*=.*/, "", line); sub(/^[ \t]+/, "", line); print line } }' "$1" 2>/dev/null | sort -u
+           sub(/[ \t]*=.*/, "", line); sub(/^[ \t]+/, "", line); print line } }' "$1" 2>/dev/null | "$_sort" -u
 }
 
 # secret_diagnose FILE —— 说明"为什么读不到"，不含任何值
@@ -50,9 +63,14 @@ secret_diagnose() {
   _f="$1"
   if [ ! -e "$_f" ]; then echo "文件不存在：$_f"; return 0; fi
   if [ ! -r "$_f" ]; then echo "文件存在但当前用户读不了（检查权限/属主）：$_f"; return 0; fi
-  _n=$(wc -l < "$_f" 2>/dev/null | tr -d ' ')
-  printf '文件存在且可读（%s 行）；里面的键名：%s\n' "${_n:-?}" "$(secret_keys "$_f" | tr '\n' ' ')"
-  if LC_ALL=C grep -q "$(printf '\r')" "$_f" 2>/dev/null; then
+  _wc=$(_secrets_tool wc) || return 2
+  _tr=$(_secrets_tool tr) || return 2
+  _grep=$(_secrets_tool grep) || return 2
+  _n=$("$_wc" -l < "$_f" 2>/dev/null | "$_tr" -d ' ')
+  _keys=$(secret_keys "$_f") || return 2
+  _keys=$(printf '%s' "$_keys" | "$_tr" '\n' ' ')
+  printf '文件存在且可读（%s 行）；里面的键名：%s\n' "${_n:-?}" "$_keys"
+  if LC_ALL=C "$_grep" -q "$(printf '\r')" "$_f" 2>/dev/null; then
     echo "提示：文件含 CRLF 行尾（Windows 编辑器保存过），旧版解析会读不到 —— 当前版本已兼容"
   fi
 }

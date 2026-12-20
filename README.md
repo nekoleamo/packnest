@@ -37,7 +37,7 @@ curl -fsSL https://你的域名/install.sh | sh -s -- --base https://你的域�
 ```
 
 海外用户可直接从 GitHub Releases 取同一批产物（sha256 与 gitee 完全一致；该源没有 `latest` 资产，必须显式带 `--version <版本>`）：
-`curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.sh | sh -s -- --base https://github.com/nekoleamo/packnest/releases/download --version 1.9.3`
+`curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.sh | sh -s -- --base https://github.com/nekoleamo/packnest/releases/download --version <版本>`
 
 安装脚本开关：`--from gitee|base` · `--base URL` · `--repo owner/name` · `--version` · `--dir` · `--skip-verify` · `--dry-run`
 （`--mirror cn|default` 保留兼容，两者现在都走 gitee）。下载后**先验 `checksums.txt.sig`（sshsig）再比 sha256**，

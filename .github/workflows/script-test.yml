@@ -29,6 +29,7 @@ on:
       - 'scripts/verify-release.sh'
       - 'scripts/gen-manifests.sh'
       - 'scripts/build-site.sh'
+      - 'scripts/sign-release.sh'
       - 'scripts/lib/sign.sh'
       - 'scripts/release-gitee.sh'
       - 'scripts/lib/secrets.sh'
@@ -66,6 +67,7 @@ on:
       - 'scripts/verify-release.sh'
       - 'scripts/gen-manifests.sh'
       - 'scripts/build-site.sh'
+      - 'scripts/sign-release.sh'
       - 'scripts/lib/sign.sh'
       - 'scripts/release-gitee.sh'
       - 'scripts/lib/secrets.sh'
@@ -138,6 +140,7 @@ jobs:
           (cd cmd/pk-desktop && CGO_ENABLED=0 go test ./internal/autostart/... ./internal/pkcli/...)
       # ssh-keygen 是 fail-closed 验签硬依赖：与被测脚本同口径，按**固定系统目录表**解析（不用 command -v 猜），
       # 固定表里都没有就直接判红（不再容忍跳过验签断言的降级通过）；命中 OpenSSH 目录时补进 PATH 供夹具生成用。
+      # 五目录白名单与 scripts/lib/sign.sh 同源；scripts/test-installers.sh 有 parity 断言防漂移。
       - name: 确认固定系统目录里有 ssh-keygen
         run: |
           kg=""

@@ -18,7 +18,10 @@ valid_ver() { # 与安装脚本 / setup-pk 同口径：纯数字三段 X.Y.Z（�
   case "$_vv" in ''|*.*) return 1 ;; esac
   return 0
 }
-VER="${PK_VERSION:-$(cat "$DIST/latest" 2>/dev/null | tr -d ' \t\r\n' || true)}"
+CATBIN=$(sysbin cat || true); TRBIN=$(sysbin tr || true)
+[ -n "$CATBIN" ] && [ -n "$TRBIN" ] || {
+  echo "固定系统位置缺少本脚本需要的工具（/usr/bin：cat/tr），拒绝继续" >&2; exit 4; }
+VER="${PK_VERSION:-$("$CATBIN" "$DIST/latest" 2>/dev/null | "$TRBIN" -d ' \t\r\n' || true)}"
 [ -n "$VER" ] || { echo "拿不到版本号（先 make release，或用 PK_VERSION=vX.Y.Z）" >&2; exit 1; }
 VER=${VER#v}
 valid_ver "$VER" || { echo "版本号必须是纯数字三段 X.Y.Z（PK_VERSION / $DIST/latest）：${VER}" >&2; exit 2; }

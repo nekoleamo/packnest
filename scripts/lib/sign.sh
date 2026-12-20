@@ -102,7 +102,14 @@ if [ "${0##*/}" = "sign.sh" ]; then
   while [ $# -gt 0 ]; do
     case "$1" in
       --dir) DIR="${2%/}"; shift 2 ;;
-      -h|--help) sed -n '2,16p' "$0"; exit 0 ;;
+      -h|--help)
+        # 用 shell 内置 read（不经 PATH sed）：固定目录口径下不引入额外外部工具
+        _ln=0
+        while IFS= read -r _line || [ -n "$_line" ]; do
+          _ln=$((_ln + 1))
+          if [ "$_ln" -ge 2 ] && [ "$_ln" -le 16 ]; then printf '%s\n' "$_line"; fi
+        done < "$0"
+        exit 0 ;;
       *) echo "未知参数: $1" >&2; exit 2 ;;
     esac
   done

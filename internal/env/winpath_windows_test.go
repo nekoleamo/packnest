@@ -10,8 +10,8 @@ import (
 )
 
 // TrustedWindowsRoot 是 SystemRoot 信任边界：只放行盘符锚定的绝对路径（C:\... 或 C:/...），
-// 拒 UNC（\\server 与 //server）、盘符相对（C:evil）、单根/相对路径与含 '..' 的值；
-// 与 scripts/install.ps1 / install-gui.ps1 的 ^[A-Za-z]:[\\/] 门禁同口径（三处 Go 调用共用本函数）。
+// 拒 UNC（\\server 与 //server）、盘符相对（C:evil）、单根/相对路径与含 '..' 子串的值（不是只拒路径段）；
+// 与 scripts/install.ps1 / install-gui.ps1 的 ^[A-Za-z]:[\\/] + 含 '..' 子串门禁同口径（三处 Go 调用共用本函数）。
 func TestTrustedWindowsRoot(t *testing.T) {
 	cases := []struct {
 		root string
@@ -28,6 +28,8 @@ func TestTrustedWindowsRoot(t *testing.T) {
 		{`\\server\share`, false},
 		{`//server/share`, false},
 		{`C:\Windows\..\x`, false},
+		{`C:\foo..bar`, false},
+		{`C:\a..b\c`, false},
 		{`relative\path`, false},
 	}
 	for _, c := range cases {

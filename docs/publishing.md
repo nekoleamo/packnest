@@ -197,7 +197,7 @@ GUI 是**独立产物**（0.12 起纯 Go、`CGO_ENABLED=0`、无 webview；本�
 sh scripts/release-gui.sh                         # 构建 arm64 .app.zip 并上传（版本取自 main.go 的 guiVersion）
 sh scripts/release-gui.sh --from-dir dist/gui --prune 3   # 收 CI 产物上传并只留最近 3 个 gui-v*
 # 只打包不上传：
-sh cmd/pk-desktop/packaging/build-macos.sh 0.10.2 arm64   # → dist/gui/packnest.app
+sh cmd/pk-desktop/packaging/build-macos.sh <版本> arm64   # → dist/gui/packnest.app
 ```
 
 打包逻辑只有一处（`cmd/pk-desktop/packaging/build-macos.sh`）：图标（`sips`/`iconutil` → `icon.icns`）、
@@ -213,7 +213,7 @@ sh cmd/pk-desktop/packaging/build-macos.sh 0.10.2 arm64   # → dist/gui/packnes
 xcrun notarytool store-credentials notary        # 一次：填 Apple ID / 团队 / app 专用密码
 PK_SIGN_IDENTITY="Developer ID Application: 你的名字 (TEAMID)" \
 PK_NOTARY_PROFILE="notary" \
-sh cmd/pk-desktop/packaging/build-macos.sh 0.10.2 arm64
+sh cmd/pk-desktop/packaging/build-macos.sh <版本> arm64
 ```
 
 - 有 `PK_SIGN_IDENTITY` → 硬化运行时 + 时间戳签名；有 `PK_NOTARY_PROFILE` → `notarytool submit --wait` + `stapler staple`
@@ -294,9 +294,10 @@ GUI 的「检查更新」需要"最新 GUI 版本号"，所以发布流程多了
 gitee 不允许替换同名附件，所以**先删 release 再重建**：
 
 ```bash
-# 取 id：curl -s "https://gitee.com/api/v5/repos/<owner>/<repo>/releases/tags/gui-v0.10.0"
-curl -s -X DELETE "https://gitee.com/api/v5/repos/<owner>/<repo>/releases/<id>?access_token=$GITEE_TOKEN"
-gh release delete gui-v0.10.0 --repo nekoleamo/packnest --yes
+# 取 id：curl -s "https://gitee.com/api/v5/repos/<owner>/<repo>/releases/tags/gui-v<版本>"
+# 凭据经 stdin 配置传入（不落 argv）：
+printf 'header = "Authorization: token %s"\n' "$GITEE_TOKEN" | curl -s -X DELETE --config - "https://gitee.com/api/v5/repos/<owner>/<repo>/releases/<id>"
+gh release delete gui-v<版本> --repo nekoleamo/packnest --yes
 sh scripts/release-gui.sh                            # 重建 + 上传（版本取自 main.go 的 guiVersion）
 ```
 

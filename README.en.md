@@ -37,7 +37,7 @@ curl -fsSL https://your-host/install.sh | sh -s -- --base https://your-host/pack
 
 Outside China you can pull the very same artifacts from GitHub Releases (identical sha256; this source has no
 `latest` asset, so `--version <ver>` is required):
-`curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.sh | sh -s -- --base https://github.com/nekoleamo/packnest/releases/download --version 1.9.3`
+`curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.sh | sh -s -- --base https://github.com/nekoleamo/packnest/releases/download --version <ver>`
 
 Installer switches: `--from gitee|base` · `--base URL` · `--repo owner/name` · `--version` · `--dir` · `--skip-verify` ·
 `--dry-run` (`--mirror cn|default` is still accepted but both now mean gitee). The download verifies

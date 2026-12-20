@@ -1,7 +1,7 @@
 #!/bin/sh
 # 构建并上传 **GUI（pk-desktop）** 的 mac 产物到已发布的 release（gitee + GitHub）。
 #
-#   sh scripts/release-gui.sh [--dry-run] [--version 0.11.1]   # --version 必须**完全等于** main.go 的 guiVersion
+#   sh scripts/release-gui.sh [--dry-run] [--version <guiVersion>]   # --version 必须**完全等于** main.go 的 guiVersion
 #   sh scripts/release-gui.sh --prune-only --prune 3 [--dry-run]   # 只回收旧 gui-v*，不构建不上传
 #
 # 0.12 起界面是纯 Go 原生 UI（无 cgo、无 webview），**五份产物都在本机构建**：
@@ -10,7 +10,7 @@
 #
 # 产物：dist/gui/packnest-desktop_<ver>_<os>_<arch>.{app.zip,zip,tar.gz}
 #
-# 挂在**独立的 release tag**（默认 `gui-v<cliVer>`）而不是 CLI 的 `v<cliVer>`：
+# 挂在**独立的 release tag**（默认 `gui-v<guiVer>`，guiVer 取 cmd/pk-desktop/main.go 的 guiVersion，与 CLI 版本解耦）而不是 CLI 的 `v<cliVer>`：
 # gitee 的 release API 不返回附件 id，同名附件**删不掉也换不了**；GUI 会频繁重发，
 # 用一个可整体删除重建的 tag 才不会把旧产物留在同一个 release 里。
 set -eu
@@ -50,15 +50,28 @@ fi
 
 # 只解析本脚本实际调用的文本工具/python（共享 sysbin：固定目录，不经 PATH）；缺任一按校验失败 exit 4。
 # 放在 gui_version 首次调用之前（set -u 下未赋值即失败；曾导致默认发布路径/--prune-only 全挂）。
-__bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少本脚本需要的文本工具/python（/usr/bin：sed/grep/sort 等），拒绝继续" >&2; exit 4; }; done; }
+__bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：sed/grep/sort/cut/head/tail/tr/wc/basename/dirname/python3/mktemp/rm），拒绝继续" >&2; exit 4; }; done; }
 SEDBIN=$(sysbin sed || true); GREPBIN=$(sysbin grep || true); SORTBIN=$(sysbin sort || true)
 CUTBIN=$(sysbin cut || true); HEADBIN=$(sysbin head || true); TAILBIN=$(sysbin tail || true); TRBIN=$(sysbin tr || true)
 WCBIN=$(sysbin wc || true); BASENAMEBIN=$(sysbin basename || true); DIRNAMEBIN=$(sysbin dirname || true)
-PYBIN=$(sysbin python3 || true)
-__bins "$SEDBIN" "$GREPBIN" "$SORTBIN" "$CUTBIN" "$HEADBIN" "$TAILBIN" "$TRBIN" "$WCBIN" "$BASENAMEBIN" "$DIRNAMEBIN" "$PYBIN"
-# 上传/查询都走固定目录 curl（测试可用 PK_CURL_BIN 显式覆盖）：PATH 劫持不能拿到 token，缺工具 exit 4
-CURLBIN="${PK_CURL_BIN:-$(sysbin curl || true)}"
+PYBIN=$(sysbin python3 || true); MKTEMPBIN=$(sysbin mktemp || true); RMBIN=$(sysbin rm || true)
+__bins "$SEDBIN" "$GREPBIN" "$SORTBIN" "$CUTBIN" "$HEADBIN" "$TAILBIN" "$TRBIN" "$WCBIN" "$BASENAMEBIN" "$DIRNAMEBIN" "$PYBIN" "$MKTEMPBIN" "$RMBIN"
+# 上传/查询都走固定目录 curl；测试钩子 PK_CURL_BIN 仅 PK_TEST=1 时生效（防生产环境变量被劫持），缺工具 exit 4
+CURLBIN=$(sysbin curl || true)
+if [ "${PK_TEST:-0}" = "1" ] && [ -n "${PK_CURL_BIN:-}" ]; then CURLBIN="$PK_CURL_BIN"; fi
 [ -n "$CURLBIN" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：curl），拒绝继续" >&2; exit 4; }
+# 带凭据的 curl：Authorization 头经 stdin 配置传入（不落 argv，ps 看不到 token）
+gitee_curl() {
+  "$CURLBIN" --config - "$@" <<EOF
+header = "Authorization: token $TOKEN"
+EOF
+}
+check_token() {
+  case "$1" in
+    *'"'*|*\\*|*'
+'*) echo "GITEE_TOKEN 含非法字符（引号/反斜杠/换行），拒绝继续" >&2; exit 3 ;;
+  esac
+}
 valid_ver() { # 与安装脚本 / setup-pk 同口径：纯数字三段 X.Y.Z（拒后缀/元字符）
   case "$1" in ''|*[!0-9.]*|.*|*.|*..*) return 1 ;; esac
   case "$1" in *.*.*) ;; *) return 1 ;; esac
@@ -145,16 +158,16 @@ prune_gui() {
   case "$keep" in 0 | 0*) [ "$keep" = 0 ] || { echo "  回收参数不接受前导零：${keep}" >&2; return 2; } ;; esac
   echo "回收旧 GUI release（保留最近 ${keep} 个，最新那个永远保留）"
   # 凭据走 Authorization 头（不放 URL 查询串，避免进访问日志/错误输出）；HTTP 码必须 2xx
-  _rf=$(mktemp)
-  code=$("$CURLBIN" -sS -o "$_rf" -w '%{http_code}' --max-time 30 -H "Authorization: token $TOKEN" "$api/releases?per_page=100&page=1") || code=000
+  _rf=$("$MKTEMPBIN")
+  code=$(gitee_curl -sS -o "$_rf" -w '%{http_code}' --max-time 30 "$api/releases?per_page=100&page=1") || code=000
   case "$code" in
     2[0-9][0-9]) ;;
-    *) print_api_err "列 release 失败" "$code"; rm -f "$_rf"; return 3 ;;
+    *) print_api_err "列 release 失败" "$code"; "$RMBIN" -f "$_rf"; return 3 ;;
   esac
   if ! list=$(gui_release_list < "$_rf"); then
-    rm -f "$_rf"; echo "  列 release 失败（${list:-解析失败}）：无法回收旧 GUI 版本，按失败退出（不假装回收成功）" >&2; return 3
+    "$RMBIN" -f "$_rf"; echo "  列 release 失败（${list:-解析失败}）：无法回收旧 GUI 版本，按失败退出（不假装回收成功）" >&2; return 3
   fi
-  rm -f "$_rf"
+  "$RMBIN" -f "$_rf"
   case "$list" in
     ERR*|'') echo "  列 release 失败（${list:-空}）：无法回收旧 GUI 版本，按失败退出（不假装回收成功）" >&2; return 3 ;;
   esac
@@ -173,7 +186,7 @@ prune_gui() {
       printf '  dry-run：会删 %s（gitee id=%s）\n' "$tag" "$rid"
       continue
     fi
-    code=$("$CURLBIN" -sS -o /dev/null -w '%{http_code}' -X DELETE -H "Authorization: token $TOKEN" "$api/releases/$rid") || code=000
+    code=$(gitee_curl -sS -o /dev/null -w '%{http_code}' -X DELETE "$api/releases/$rid") || code=000
     case "$code" in
       2[0-9][0-9]) printf '  已删 %s（gitee id=%s）→ %s\n' "$tag" "$rid" "$code" ;;
       *) printf '  ⚠ 删除 %s 失败（gitee HTTP %s），拒绝假装成功\n' "$tag" "$code" >&2; return 3 ;;
@@ -195,6 +208,7 @@ if [ "$PRUNE_ONLY" = "1" ]; then
   TOKEN_FILE="${PK_SECRETS_FILE:-$HOME/.pi/agent/local/secrets.env}"
   TOKEN="${GITEE_TOKEN:-$(secret_from_file "$TOKEN_FILE" GITEE_TOKEN GITEE_ACCESS_TOKEN)}"
   [ -n "$TOKEN" ] || { echo "没有 GITEE_TOKEN（${TOKEN_FILE}）" >&2; exit 3; }
+  check_token "$TOKEN"
   api="https://gitee.com/api/v5/repos/$GITEE_REPO"
   prune_gui "$PRUNE"
   exit 0
@@ -256,7 +270,7 @@ fi
 if [ "${build_gui}" = "1" ]; then
   # macOS：只发 Apple Silicon（2026-11-12 拍板：mac intel/amd64 放弃；Intel Mac 自己 make gui-app）
   app="$DIST/gui/packnest.app"
-  rm -rf "$app"
+  "$RMBIN" -rf "$app"
   # 打包逻辑只有一处：cmd/pk-desktop/packaging/build-macos.sh（图标 / Info.plist / 签名都在里面）
   ( cd cmd/pk-desktop && sh packaging/build-macos.sh "$VER" arm64 >/dev/null )
   # build-macos.sh 固定把 .app 写到仓库根的 dist/gui；DIST 指到别处（临时输出目录复现验证）
@@ -265,11 +279,11 @@ if [ "${build_gui}" = "1" ]; then
   # 用原始字符串比会把刚写出的 .app 当成“要去搬的” rm -rf 掉；cd 失败也不能当“不同目录”信号。
   [ -d "$DIST/gui" ] || { echo "${DIST}/gui 不存在（build-macos.sh 没写出产物？）" >&2; exit 2; }
   if [ -d dist/gui ] && [ "$(cd "$DIST/gui" && pwd -P)" != "$(cd dist/gui && pwd -P)" ]; then
-    rm -rf "$app"
-    cp -R dist/gui/packnest.app "$app" && rm -rf dist/gui/packnest.app
+    "$RMBIN" -rf "$app"
+    cp -R dist/gui/packnest.app "$app" && "$RMBIN" -rf dist/gui/packnest.app
   fi
   out="$DIST/gui/packnest-desktop_${VER}_darwin_arm64.app.zip"
-  rm -f "$out"
+  "$RMBIN" -f "$out"
   # -depth：先 touch 文件再 touch 目录，否则改完子项又把父目录 mtime 刷回当前时间；
   # 按排序后的成员清单打包（zip -@），不依赖文件系统 readdir 顺序。
   ( cd "$DIST/gui" && find packnest.app -depth -exec touch -t "$SRC_DATE" {} + \
@@ -289,15 +303,15 @@ if [ "${build_gui}" = "1" ]; then
     touch -t "$SRC_DATE" "$tmp$ext"
     if [ "$os" = windows ]; then
       out="$DIST/gui/packnest-desktop_${VER}_${os}_${arch}.zip"
-      rm -f "$out"
+      "$RMBIN" -f "$out"
       ( cd "$DIST/gui" && zip -q -X "$("$BASENAMEBIN" "$out")" "pk-desktop.exe" )
     else
       out="$DIST/gui/packnest-desktop_${VER}_${os}_${arch}.tar.gz"
-      rm -f "$out"
+      "$RMBIN" -f "$out"
       # gzip -n：不把名字与当前时间写进 gzip 头（tar -czf 会写，重跑一次 hash 就变）
       tar -cf - -C "$DIST/gui" pk-desktop | gzip -n > "$out"
     fi
-    rm -f "$tmp$ext"
+    "$RMBIN" -f "$tmp$ext"
     printf '  %-52s %s\n' "$("$BASENAMEBIN" "$out")" "$(du -h "$out" | "$CUTBIN" -f1)"
   done
 fi
@@ -376,24 +390,26 @@ if [ "$DRY" -eq 1 ]; then echo "dry-run：没有上传"; exit 0; fi
 . "$("$DIRNAMEBIN" "$0")/lib/secrets.sh"
 TOKEN_FILE="${PK_SECRETS_FILE:-$HOME/.pi/agent/local/secrets.env}"
 TOKEN="${GITEE_TOKEN:-$(secret_from_file "$TOKEN_FILE" GITEE_TOKEN GITEE_ACCESS_TOKEN)}"
+[ -n "$TOKEN" ] || { echo "没有 GITEE_TOKEN（${TOKEN_FILE}）" >&2; exit 3; }
+check_token "$TOKEN"
 api="https://gitee.com/api/v5/repos/$GITEE_REPO"
 if [ "$REPUBLISH" = "1" ]; then
   # gitee 的附件删不掉、也换不掉：要"重新构建后整套重传"只能删整条 release 再建。
   # 不这么做就会出现"产物是上一批、checksums.txt 是新的"——校验必然对不上（0.12.2 实测踩到）。
-  _rf=$(mktemp)
-  code=$("$CURLBIN" -sS -o "$_rf" -w '%{http_code}' --max-time 30 -H "Authorization: token $TOKEN" "$api/releases/tags/$TAG") || code=000
+  _rf=$("$MKTEMPBIN")
+  code=$(gitee_curl -sS -o "$_rf" -w '%{http_code}' --max-time 30 "$api/releases/tags/$TAG") || code=000
   old=""
   case "$code" in
     2[0-9][0-9])
-      old=$(json_py "$_rf" id) || { print_api_err "解析旧 release JSON 失败" "$code"; rm -f "$_rf"; exit 3; }
+      old=$(json_py "$_rf" id) || { print_api_err "解析旧 release JSON 失败" "$code"; "$RMBIN" -f "$_rf"; exit 3; }
       ;;
     404) ;;
-    *) print_api_err "查询旧 release 失败" "$code"; rm -f "$_rf"; exit 3 ;;
+    *) print_api_err "查询旧 release 失败" "$code"; "$RMBIN" -f "$_rf"; exit 3 ;;
   esac
-  rm -f "$_rf"
+  "$RMBIN" -f "$_rf"
   if [ -n "$old" ]; then
     echo "  --republish: delete gitee release ${TAG} (id=${old})"
-    code=$("$CURLBIN" -sS -o /dev/null -w '%{http_code}' -X DELETE -H "Authorization: token $TOKEN" "$api/releases/$old") || code=000
+    code=$(gitee_curl -sS -o /dev/null -w '%{http_code}' -X DELETE "$api/releases/$old") || code=000
     case "$code" in
       2[0-9][0-9]) echo "  已删旧 gitee release ${TAG}（id=${old}）→ ${code}" ;;
       *) echo "  删除旧 gitee release ${TAG} 失败（HTTP ${code}）：拒绝继续 --republish（否则会复用旧 release）" >&2; exit 3 ;;
@@ -403,43 +419,43 @@ if [ "$REPUBLISH" = "1" ]; then
     gh release delete "$TAG" --repo "$GH_REPO" --yes --cleanup-tag >/dev/null 2>&1 || true
   fi
 fi
-_rf=$(mktemp)
-code=$("$CURLBIN" -sS -o "$_rf" -w '%{http_code}' --max-time 30 -H "Authorization: token $TOKEN" "$api/releases/tags/$TAG") || code=000
+_rf=$("$MKTEMPBIN")
+code=$(gitee_curl -sS -o "$_rf" -w '%{http_code}' --max-time 30 "$api/releases/tags/$TAG") || code=000
 rel_id=""
 case "$code" in
   2[0-9][0-9])
-    rel_id=$(json_py "$_rf" id) || { print_api_err "解析 gitee release JSON 失败" "$code"; rm -f "$_rf"; exit 3; }
+    rel_id=$(json_py "$_rf" id) || { print_api_err "解析 gitee release JSON 失败" "$code"; "$RMBIN" -f "$_rf"; exit 3; }
     ;;
   404) ;;
-  *) print_api_err "查询 gitee release $TAG 失败" "$code"; rm -f "$_rf"; exit 3 ;;
+  *) print_api_err "查询 gitee release $TAG 失败" "$code"; "$RMBIN" -f "$_rf"; exit 3 ;;
 esac
-rm -f "$_rf"
+"$RMBIN" -f "$_rf"
 if [ -z "$rel_id" ]; then
   # 不存在就建：GUI 单独一个 release，之后要整体重发可以先删掉它（API 支持删 release）
-  _rf=$(mktemp)
-  code=$("$CURLBIN" -sS -o "$_rf" -w '%{http_code}' --max-time 30 -X POST "$api/releases" \
-    --data-urlencode "access_token=$TOKEN" --data-urlencode "tag_name=$TAG" \
+  _rf=$("$MKTEMPBIN")
+  code=$(gitee_curl -sS -o "$_rf" -w '%{http_code}' --max-time 30 -X POST "$api/releases" \
+    --data-urlencode "tag_name=$TAG" \
     --data-urlencode "name=$TAG" --data-urlencode "body=packnest GUI ${VER} (requires pk CLI)" \
     --data-urlencode "target_commitish=main") || code=000
   case "$code" in
     2[0-9][0-9]) ;;
-    *) print_api_err "建 gitee release $TAG 失败" "$code"; rm -f "$_rf"; exit 3 ;;
+    *) print_api_err "建 gitee release $TAG 失败" "$code"; "$RMBIN" -f "$_rf"; exit 3 ;;
   esac
-  rel_id=$(json_py "$_rf" id) || { print_api_err "解析建 release 响应失败" "$code"; rm -f "$_rf"; exit 3; }
-  rm -f "$_rf"
+  rel_id=$(json_py "$_rf" id) || { print_api_err "解析建 release 响应失败" "$code"; "$RMBIN" -f "$_rf"; exit 3; }
+  "$RMBIN" -f "$_rf"
   echo "  建 GUI release $TAG → $code (id=$rel_id)"
 fi
 [ -n "$rel_id" ] || { echo "gitee 上建/找 release $TAG 失败（token 权限？）" >&2; exit 3; }
 # gitee 的 release API 不提供附件 id（只有名字 + URL），**删不掉**已上传的附件：
 # 所以上传前先查一遍，同名直接跳过，避免同名重复累积。
-_rf=$(mktemp)
-code=$("$CURLBIN" -sS -o "$_rf" -w '%{http_code}' --max-time 30 -H "Authorization: token $TOKEN" "$api/releases/tags/$TAG") || code=000
+_rf=$("$MKTEMPBIN")
+code=$(gitee_curl -sS -o "$_rf" -w '%{http_code}' --max-time 30 "$api/releases/tags/$TAG") || code=000
 case "$code" in
   2[0-9][0-9]) ;;
-  *) print_api_err "查询已上传附件失败" "$code"; rm -f "$_rf"; exit 3 ;;
+  *) print_api_err "查询已上传附件失败" "$code"; "$RMBIN" -f "$_rf"; exit 3 ;;
 esac
-existing=$(json_py "$_rf" assets) || { print_api_err "解析附件列表失败" "$code"; rm -f "$_rf"; exit 3; }
-rm -f "$_rf"
+existing=$(json_py "$_rf" assets) || { print_api_err "解析附件列表失败" "$code"; "$RMBIN" -f "$_rf"; exit 3; }
+"$RMBIN" -f "$_rf"
 upload_fail=0
 for f in "$DIST/gui/packnest-desktop_${VER}"_*.zip "$DIST/gui/packnest-desktop_${VER}"_*.tar.gz \
          "$DIST/gui/checksums.txt" "$DIST/gui/checksums.txt.sig"; do
@@ -448,15 +464,15 @@ for f in "$DIST/gui/packnest-desktop_${VER}"_*.zip "$DIST/gui/packnest-desktop_$
     printf '  gitee  %-46s 已存在，跳过\n' "$("$BASENAMEBIN" "$f")"
     continue
   fi
-  _rf=$(mktemp)
-  code=$("$CURLBIN" -sS -o "$_rf" -w '%{http_code}' --max-time 300 -X POST "$api/releases/$rel_id/attach_files" \
-    -F "access_token=$TOKEN" -F "file=@$f") || code=000
+  _rf=$("$MKTEMPBIN")
+  code=$(gitee_curl -sS -o "$_rf" -w '%{http_code}' --max-time 300 -X POST "$api/releases/$rel_id/attach_files" \
+    -F "file=@$f") || code=000
   printf '  gitee  %-46s %s\n' "$("$BASENAMEBIN" "$f")" "$code"
   case "$code" in
     2[0-9][0-9]) ;;
     *) print_api_err "上传失败：$("$BASENAMEBIN" "$f")" "$code"; upload_fail=1 ;;
   esac
-  rm -f "$_rf"
+  "$RMBIN" -f "$_rf"
 done
 [ "$upload_fail" = 0 ] || { echo "有附件上传失败：发布未完成（拒绝打印完成）" >&2; exit 3; }
 if command -v gh >/dev/null 2>&1; then

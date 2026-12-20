@@ -11,11 +11,14 @@ set -eu
 . "$(dirname "$0")/lib/secrets.sh"
 
 # 固定系统目录只认 python3（不回退 python2）；缺任一工具按校验失败 exit 4，不把解析错误压成空串。
-__bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：python3），拒绝继续" >&2; exit 4; }; done; }
+__bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：python3/mktemp/rm/cat/basename/du/cut），拒绝继续" >&2; exit 4; }; done; }
 PYBIN=$(sysbin python3 || true)
-__bins "$PYBIN"
-# 上传/查询都走固定目录 curl（测试可用 PK_CURL_BIN 显式覆盖），缺工具 exit 4
-CURLBIN="${PK_CURL_BIN:-$(sysbin curl || true)}"
+MKTEMPBIN=$(sysbin mktemp || true); RMBIN=$(sysbin rm || true); CATBIN=$(sysbin cat || true)
+BASENAMEBIN=$(sysbin basename || true); DUBIN=$(sysbin du || true); CUTBIN=$(sysbin cut || true)
+__bins "$PYBIN" "$MKTEMPBIN" "$RMBIN" "$CATBIN" "$BASENAMEBIN" "$DUBIN" "$CUTBIN"
+# 上传/查询都走固定目录 curl；测试钩子 PK_CURL_BIN 仅 PK_TEST=1 时生效（防生产环境变量被劫持），缺工具 exit 4
+CURLBIN=$(sysbin curl || true)
+if [ "${PK_TEST:-0}" = "1" ] && [ -n "${PK_CURL_BIN:-}" ]; then CURLBIN="$PK_CURL_BIN"; fi
 [ -n "$CURLBIN" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：curl），拒绝继续" >&2; exit 4; }
 
 valid_ver() { # 与安装脚本 / setup-pk 同口径：纯数字三段 X.Y.Z（拒后缀/元字符）
@@ -52,7 +55,7 @@ done
 
 [ -f "$DIST/latest" ] || { echo "先跑 make release" >&2; exit 1; }
 valid_repo "$REPO" || { echo "--repo / PK_GITEE_REPO 必须形如 owner/name：${REPO}" >&2; exit 2; }
-VERSION=$(cat "$DIST/latest")
+VERSION=$("$CATBIN" "$DIST/latest")
 valid_ver "$VERSION" || { echo "$DIST/latest 不是合法版本号（需 X.Y.Z 纯数字三段）：${VERSION}" >&2; exit 1; }
 VER_DIR="$DIST/v$VERSION"
 [ -d "$VER_DIR" ] || { echo "找不到 $VER_DIR" >&2; exit 1; }
@@ -65,20 +68,30 @@ echo "将发布 ${REPO} ${TAG}（来自 ${VER_DIR}）"
 for f in "$VER_DIR"/packnest_* "$VER_DIR"/provenance.json "$VER_DIR"/sbom.cdx.json \
          "$VER_DIR"/checksums.txt "$VER_DIR"/checksums.txt.sig; do
   [ -f "$f" ] || continue
-  printf '  %s (%s)\n' "$(basename "$f")" "$(du -h "$f" | cut -f1)"
+  printf '  %s (%s)\n' "$("$BASENAMEBIN" "$f")" "$("$DUBIN" -h "$f" | "$CUTBIN" -f1)"
 done
 if [ "$DRY" -eq 1 ]; then echo "dry-run：没有上传"; exit 0; fi
 
 TOKEN="${GITEE_TOKEN:-$(secret_from_file "$TOKEN_FILE" GITEE_TOKEN GITEE_ACCESS_TOKEN)}"
 [ -n "$TOKEN" ] || { echo "没有 GITEE_TOKEN（${TOKEN_FILE}），或用 GITEE_TOKEN=xxx 临时给" >&2; exit 3; }
+# 凭据不落 argv：经 curl --config stdin 传 Authorization 头（令牌不得含破坏配置行的引号/反斜杠/换行）
+case "$TOKEN" in
+  *'"'*|*\\*|*'
+'*) echo "GITEE_TOKEN 含非法字符（引号/反斜杠/换行），拒绝继续" >&2; exit 3 ;;
+esac
+gitee_curl() {
+  "$CURLBIN" --config - "$@" <<EOF
+header = "Authorization: token $TOKEN"
+EOF
+}
 
 api="https://gitee.com/api/v5/repos/$REPO"
-resp=$(mktemp)
-trap 'rm -f "$resp"' EXIT
+resp=$("$MKTEMPBIN")
+trap '"$RMBIN" -f "$resp"' EXIT
 
 # 1) 建 release（已存在则复用）：捕获 HTTP 状态与响应体，解析失败不压成空串
-code=$("$CURLBIN" -sS -o "$resp" -w '%{http_code}' --max-time 60 -X POST "$api/releases" \
-  -d "access_token=$TOKEN" -d "tag_name=$TAG" -d "name=$TAG" \
+code=$(gitee_curl -sS -o "$resp" -w '%{http_code}' --max-time 60 -X POST "$api/releases" \
+  -d "tag_name=$TAG" -d "name=$TAG" \
   --data-urlencode "body=packnest ${VERSION}（6 平台产物 + provenance.json + sbom.cdx.json + checksums.txt）" -d "target_commitish=main") || code=000
 rel_id=""
 case "$code" in
@@ -123,12 +136,12 @@ upload_fail=0
 for f in "$VER_DIR"/packnest_* "$VER_DIR"/provenance.json "$VER_DIR"/sbom.cdx.json \
          "$VER_DIR"/checksums.txt "$VER_DIR"/checksums.txt.sig; do
   [ -f "$f" ] || continue
-  code=$("$CURLBIN" -sS -o "$resp" -w '%{http_code}' --max-time 600 -X POST "$api/releases/$rel_id/attach_files" \
-    -F "access_token=$TOKEN" -F "file=@$f") || code=000
-  printf '  %-46s %s\n' "$(basename "$f")" "$code"
+  code=$(gitee_curl -sS -o "$resp" -w '%{http_code}' --max-time 600 -X POST "$api/releases/$rel_id/attach_files" \
+    -F "file=@$f") || code=000
+  printf '  %-46s %s\n' "$("$BASENAMEBIN" "$f")" "$code"
   case "$code" in
     2[0-9][0-9]) ;;
-    *) print_api_err "  上传失败：$(basename "$f")" "$code"; upload_fail=1 ;;
+    *) print_api_err "  上传失败：$("$BASENAMEBIN" "$f")" "$code"; upload_fail=1 ;;
   esac
 done
 [ "$upload_fail" = 0 ] || { echo "有附件上传失败：发布未完成（拒绝打印完成）" >&2; exit 3; }

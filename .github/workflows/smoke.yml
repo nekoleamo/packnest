@@ -105,6 +105,7 @@ jobs:
           # 固定系统目录解析（不经 PATH 查，防同名命令劫持改写验签/哈希结果）
           # System32 排最前：Windows 上 tar 先命中 bsdtar（System32/tar.exe，能解 zip），
           # 不让 Git 自带 GNU tar（/usr/bin/tar，读不了 zip）抢先；其余工具在 System32 找不到再落到 /usr/bin。
+          # 其余五目录与 scripts/lib/sign.sh 的 sysbin 同集（test-installers.sh 有 parity 断言防漂移）。
           sysbin() { for d in /c/Windows/System32 /c/Windows/System32/OpenSSH /usr/bin /bin /sbin /usr/sbin; do for x in "$d/$1" "$d/$1.exe"; do [ -x "$x" ] && { echo "$x"; return 0; }; done; done; return 1; }
           SSHKEY=$(sysbin ssh-keygen) || { echo "no fixed-path ssh-keygen: cannot verify release signature"; exit 4; }
           CURL=$(sysbin curl) || { echo "no fixed-path curl"; exit 4; }

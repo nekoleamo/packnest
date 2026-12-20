@@ -17,16 +17,19 @@ cd "$(dirname "$0")/.."
 
 DIST="${DIST:-dist}"
 # 只解析本脚本实际调用的文本工具（共享 sysbin：固定目录，不经 PATH）；缺任一按校验失败 exit 4（防同名命令劫持改写校验结果）。
-__bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少本脚本需要的文本工具（/usr/bin：grep/tr），拒绝继续" >&2; exit 4; }; done; }
-GREPBIN=$(sysbin grep || true); TRBIN=$(sysbin tr || true)
-__bins "$GREPBIN" "$TRBIN"
-# 拉取 .sig / 产物也走固定目录 curl（测试可用 PK_CURL_BIN 显式覆盖），PATH 劫持不影响核对输入
-CURLBIN="${PK_CURL_BIN:-$(sysbin curl || true)}"
+__bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少本脚本需要的文本工具（/usr/bin：grep/tr/cat），拒绝继续" >&2; exit 4; }; done; }
+GREPBIN=$(sysbin grep || true); TRBIN=$(sysbin tr || true); CATBIN=$(sysbin cat || true)
+__bins "$GREPBIN" "$TRBIN" "$CATBIN"
+# 拉取 .sig / 产物也走固定目录 curl；测试钩子 PK_CURL_BIN 仅 PK_TEST=1 时生效（防生产环境变量被劫持），PATH 劫持不影响核对输入
+CURLBIN=$(sysbin curl || true)
+if [ "${PK_TEST:-0}" = "1" ] && [ -n "${PK_CURL_BIN:-}" ]; then CURLBIN="$PK_CURL_BIN"; fi
 [ -n "$CURLBIN" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：curl），拒绝继续" >&2; exit 4; }
 MKTEMPBIN=$(sysbin mktemp || true); RMBIN=$(sysbin rm || true)
 [ -n "$MKTEMPBIN" ] && [ -n "$RMBIN" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：mktemp/rm），拒绝继续" >&2; exit 4; }
 GITEE_REPO="${PK_GITEE_REPO:-null_593_5354/packnest}"
-SIGNERS="${PK_SIGNERS_FILE:-internal/verify/keys/allowed_signers}"
+# 验签信任根默认内置；测试钩子 PK_SIGNERS_FILE 仅 PK_TEST=1 时生效，生产用显式 --signers 参数指定
+SIGNERS="internal/verify/keys/allowed_signers"
+if [ "${PK_TEST:-0}" = "1" ] && [ -n "${PK_SIGNERS_FILE:-}" ]; then SIGNERS="$PK_SIGNERS_FILE"; fi
 GUI=0
 VER=""
 BASE=""
@@ -43,6 +46,7 @@ while [ $# -gt 0 ]; do
     --base) BASE="${2%/}"; shift 2 ;;
     --version) VER="${2#v}"; shift 2 ;;
     --tag) TAG="$2"; shift 2 ;;
+    --signers) SIGNERS="$2"; shift 2 ;;
     --gui) GUI=1; shift ;;
     *) echo "未知参数: $1" >&2; exit 2 ;;
   esac
@@ -57,11 +61,11 @@ fi
 
 if [ "$GUI" = "1" ]; then
   # GUI 与 CLI 版本解耦（CLI 1.7.0 时 GUI 可能是 0.10.x），产物挂在独立的 gui-v<版本> tag
-  [ -n "$VER" ] || VER=$(cat "$DIST/gui/latest" 2>/dev/null | "$TRBIN" -d ' \t\r\n' || true)
+  [ -n "$VER" ] || VER=$("$CATBIN" "$DIST/gui/latest" 2>/dev/null | "$TRBIN" -d ' \t\r\n' || true)
   VER=${VER#v}
   SUMS="$DIST/gui/checksums.txt"
 else
-  VER="${VER:-$(cat "$DIST/latest" 2>/dev/null | "$TRBIN" -d ' \t\r\n' || true)}"
+  VER="${VER:-$("$CATBIN" "$DIST/latest" 2>/dev/null | "$TRBIN" -d ' \t\r\n' || true)}"
   SUMS="$DIST/v$VER/checksums.txt"
 fi
 # 拿不到版本就停：GUI 路径**不要**回退到 CLI 的 dist/latest（那是 CLI 版本，会去核对一个不存在的 gui-v<CLI版本>）
@@ -252,7 +256,7 @@ else
 fi
 
 if [ "$fail" -ne 0 ]; then
-  cat >&2 <<'EOS'
+  "$CATBIN" >&2 <<'EOS'
 
 有产物与 checksums.txt 不一致。常见原因与处置：
   1) 发布后又重跑了一次 make release（同一版本被重新构建）→ 重新上传产物，或按当前

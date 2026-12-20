@@ -208,8 +208,8 @@ func PowerShellScriptsBlocked() bool {
 }
 
 // TrustedWindowsRoot：SystemRoot 只采信盘符锚定的绝对路径（形如 C:\ 或 C:/，可含子目录），
-// 拒相对路径、盘符相对（C:evil）、单根、UNC（\\server 与 //server）与含 '..' 的值；
-// 与 scripts/install.ps1 / install-gui.ps1 的 ^[A-Za-z]:[\\/] 门禁同口径（cmd/pk 与 cmd/pk-mcp 直接调用本函数）。
+// 拒相对路径、盘符相对（C:evil）、单根、UNC（\\server 与 //server）与含 '..' 子串的值（不是只拒路径段）；
+// 与 scripts/install.ps1 / install-gui.ps1 的 ^[A-Za-z]:[\\/] + 含 '..' 子串门禁同口径（cmd/pk 与 cmd/pk-mcp 直接调用本函数）。
 func TrustedWindowsRoot(root string) bool {
 	if len(root) < 3 || root[1] != ':' || (root[2] != '\\' && root[2] != '/') {
 		return false

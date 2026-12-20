@@ -53,8 +53,10 @@ AWKBIN=$(sysbin awk || true); SEDBIN=$(sysbin sed || true); CUTBIN=$(sysbin cut 
 HEADBIN=$(sysbin head || true); TRBIN=$(sysbin tr || true)
 __bins "$AWKBIN" "$SEDBIN" "$CUTBIN" "$HEADBIN" "$TRBIN"
 # 下载与平台探测也走固定目录（不经 PATH，防同名命令劫持）：curl/uname/mktemp 缺任一 exit 4。
-# curl 与 release-* 脚本同口径，测试可用 PK_CURL_BIN 指到假 curl（离线覆盖 gitee 探测分支）。
-CURLBIN="${PK_CURL_BIN:-$(sysbin curl || true)}"; UNAMBIN=$(sysbin uname || true); MKTEMPBIN=$(sysbin mktemp || true)
+# curl 与 release-* 脚本同口径；测试钩子 PK_CURL_BIN 仅 PK_TEST=1 时生效（防生产环境变量被劫持，离线覆盖 gitee 探测分支）。
+CURLBIN=$(sysbin curl || true)
+if [ "${PK_TEST:-0}" = "1" ] && [ -n "${PK_CURL_BIN:-}" ]; then CURLBIN="$PK_CURL_BIN"; fi
+UNAMBIN=$(sysbin uname || true); MKTEMPBIN=$(sysbin mktemp || true)
 for _p in "$CURLBIN" "$UNAMBIN" "$MKTEMPBIN"; do
   [ -n "$_p" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：curl/uname/mktemp），拒绝继续" >&2; exit 4; }
 done
