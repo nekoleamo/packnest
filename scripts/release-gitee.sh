@@ -18,9 +18,10 @@ PYBIN=$(sysbin python3 || true)
 MKTEMPBIN=$(sysbin mktemp || true); RMBIN=$(sysbin rm || true); CATBIN=$(sysbin cat || true)
 BASENAMEBIN=$(sysbin basename || true); DUBIN=$(sysbin du || true); CUTBIN=$(sysbin cut || true)
 __bins "$PYBIN" "$MKTEMPBIN" "$RMBIN" "$CATBIN" "$BASENAMEBIN" "$DUBIN" "$CUTBIN"
-# 上传/查询都走固定目录 curl；测试钩子 PK_CURL_BIN 仅 PK_TEST=1 时生效（防生产环境变量被劫持），缺工具 exit 4
+# 上传/查询都走固定目录 curl；测试钩子 PK_CURL_BIN 需同时满足 PK_TEST=1 且脚本位于仓库检出
+# （同目录有 test-installers.sh），双因子防环境变量单独替换 curl（否则被替换二进制能经 stdin 拿到 GITEE_TOKEN），缺工具 exit 4
 CURLBIN=$(sysbin curl || true)
-if [ "${PK_TEST:-0}" = "1" ] && [ -n "${PK_CURL_BIN:-}" ]; then
+if [ "${PK_TEST:-0}" = "1" ] && [ -n "${PK_CURL_BIN:-}" ] && [ -f "$_sd/test-installers.sh" ]; then
   CURLBIN="$PK_CURL_BIN"
   echo "提示：PK_TEST=1，使用测试指定的 curl：${CURLBIN}（仅测试钩子）" >&2
 fi

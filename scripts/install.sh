@@ -18,6 +18,8 @@
 # npm 平台包这条通道已经停用（见 docs/publishing.md）：npm 的 stage/approve 要 2FA，
 # 而且云端 CI 与本机构建出的归档字节不同，容易出现两套 sha256。
 set -eu
+# 脚本所在目录（兼容 `curl | sh`：$0 为 sh 时退化为当前目录）
+_sd=${0%/*}; [ "$_sd" = "$0" ] && _sd=.
 
 MIRROR="default"
 BASE="${PK_INSTALL_BASE:-}"
@@ -53,9 +55,10 @@ AWKBIN=$(sysbin awk || true); SEDBIN=$(sysbin sed || true); CUTBIN=$(sysbin cut 
 HEADBIN=$(sysbin head || true); TRBIN=$(sysbin tr || true); CATBIN=$(sysbin cat || true)
 __bins "$AWKBIN" "$SEDBIN" "$CUTBIN" "$HEADBIN" "$TRBIN" "$CATBIN"
 # 下载与平台探测也走固定目录（不经 PATH，防同名命令劫持）：curl/uname/mktemp 缺任一 exit 4。
-# curl 与 release-* 脚本同口径；测试钩子 PK_CURL_BIN 仅 PK_TEST=1 时生效（防生产环境变量被劫持，离线覆盖 gitee 探测分支）。
+# curl 与 release-* 脚本同口径；测试钩子 PK_CURL_BIN 需同时满足 PK_TEST=1 且脚本位于仓库检出
+# （同目录有 test-installers.sh，curl|sh 单文件没有），双因子防环境变量单独替换固定目录 curl。
 CURLBIN=$(sysbin curl || true)
-if [ "${PK_TEST:-0}" = "1" ] && [ -n "${PK_CURL_BIN:-}" ]; then
+if [ "${PK_TEST:-0}" = "1" ] && [ -n "${PK_CURL_BIN:-}" ] && [ -f "$_sd/test-installers.sh" ]; then
   CURLBIN="$PK_CURL_BIN"
   echo "提示：PK_TEST=1，使用测试指定的 curl：${CURLBIN}（仅测试钩子）" >&2
 fi

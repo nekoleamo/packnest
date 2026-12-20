@@ -219,7 +219,7 @@ SH
 
 # 假 PATH 工具（仅固定目录硬化过的工具）：供 PATH 劫持判别用例（各脚本必须走 sysbin 固定路径，不采信这些假命令）
 RLFAKE="$WORK/release-fakebin"; mkdir -p "$RLFAKE"
-for t in mktemp rm cat awk sed grep sort cut head tail tr wc basename du cp find mkdir touch ls xargs zip tar gzip git; do
+for t in mktemp rm cat awk sed grep sort cut head tail tr wc basename dirname du cp find mkdir touch ls xargs zip tar gzip git uname curl install ln mv unzip comm python3 shasum sha256sum ssh-keygen; do
   cat > "$RLFAKE/$t" <<'SH'
 #!/bin/sh
 echo "fake $0 from PATH (hijack)" >&2
@@ -1000,7 +1000,7 @@ fi
 say ""
 say "== 固定系统目录白名单 / 假 PATH 工具清单 parity"
 if "$PY" - "$ROOT" <<'PY'
-import pathlib, re, sys
+import os, pathlib, re, sys
 root = pathlib.Path(sys.argv[1])
 canon = ["/usr/bin", "/bin", "/sbin", "/usr/sbin", "/c/Windows/System32/OpenSSH"]
 def text(rel):
@@ -1010,11 +1010,31 @@ def one(rel, pat):
     if not m:
         sys.exit(f"{rel}: 找不到固定目录白名单（pattern={pat!r}）")
     return m.group(1).split()
+def ps_dirs(rel):
+    m = re.search(r"foreach \(\$d in @\(([^)]*)\)", text(rel))
+    if not m:
+        sys.exit(f"{rel}: 找不到固定目录白名单")
+    return re.findall(r"'([^']+)'", m.group(1))
+def go_roots():
+    rel = "cmd/pk-desktop/internal/update/apply.go"
+    m = re.search(r"return \[\]string\{([^}]*)\}", text(rel))
+    if not m:
+        sys.exit(f"{rel}: 找不到 ssh-keygen 白名单")
+    out = []
+    for a, b in re.findall(r'"([^"]+)"|`([^`]+)`', m.group(1)):
+        v = a or b
+        if v.lower().startswith("c:\\windows\\system32\\openssh"):
+            out.append("/c/Windows/System32/OpenSSH")
+        else:
+            out.append(os.path.dirname(v))
+    return out
 checks = {
     "scripts/lib/sign.sh": lambda: one("scripts/lib/sign.sh", r"for d in ([^;]+); do"),
     "scripts/lib/secrets.sh": lambda: one("scripts/lib/secrets.sh", r"for d in ([^;]+); do"),
     "scripts/install.sh": lambda: one("scripts/install.sh", r"for d in ([^;]+); do"),
     "scripts/install-gui.sh": lambda: one("scripts/install-gui.sh", r"for d in ([^;]+); do"),
+    "scripts/install.ps1": lambda: ps_dirs("scripts/install.ps1"),
+    "scripts/install-gui.ps1": lambda: ps_dirs("scripts/install-gui.ps1"),
     "scripts/test-installers.sh": lambda: text("scripts/test-installers.sh").split('SYS_DIRS="', 1)[1].split('"', 1)[0].split(),
     ".github/workflows/script-test.yml": lambda: one(".github/workflows/script-test.yml", r"for d in ([^;]+); do"),
 }
@@ -1022,28 +1042,41 @@ for rel, fn in checks.items():
     got = fn()
     if got != canon:
         sys.exit(f"{rel}: 固定目录白名单 {got} != 共享五目录 {canon}")
+go = go_roots()
+if set(go) != set(canon):
+    sys.exit(f"cmd/pk-desktop/internal/update/apply.go: ssh-keygen 白名单 {go} != 共享五目录 {canon}")
 smoke = one(".github/workflows/smoke.yml", r"sysbin\(\) \{ for d in ([^;]+); do")
 if smoke != ["/c/Windows/System32", "/c/Windows/System32/OpenSSH", "/usr/bin", "/bin", "/sbin", "/usr/sbin"]:
     sys.exit(f"smoke.yml sysbin 目录 {smoke} 与共享五目录 + System32 前置不一致")
 used = set()
-for p in list((root / "scripts").glob("*.sh")) + list((root / "scripts" / "lib").glob("*.sh")):
+for p in list((root / "scripts").glob("*.sh")) + list((root / "scripts" / "lib").glob("*.sh")) + [root / "packaging" / "setup-pk" / "publish.sh"]:
     if p.name == "test-installers.sh":
         continue
-    for name in re.findall(r"sysbin\s+([A-Za-z][A-Za-z0-9_-]*)", p.read_text(encoding="utf-8")):
+    src = p.read_text(encoding="utf-8")
+    for name in re.findall(r"sysbin\s+([A-Za-z][A-Za-z0-9_-]*)", src):
+        used.add(name)
+    # 动态调用（secrets.sh 的 _secrets_tool <名>）按字面实参计入，防新增工具漏列
+    for name in re.findall(r"_secrets_tool\s+([A-Za-z][A-Za-z0-9_-]*)", src):
         used.add(name)
 ti = text("scripts/test-installers.sh")
-loops = re.findall(r"for t in ([^;]+); do", ti)
-declared = set()
-for loop in loops:
-    declared |= set(loop.split())
-declared |= {"ssh-keygen"}
-missing = sorted(used - declared)
-if missing:
-    sys.exit(f"假 PATH 工具清单漏了脚本 sysbin 会用到的工具：{missing}")
+def fake_list(anchor):
+    if anchor not in ti:
+        sys.exit(f"假 PATH 工具清单找不到锚点：{anchor!r}")
+    m = re.search(r"for t in ([^;]+); do", ti[ti.index(anchor):])
+    if not m:
+        sys.exit(f"假 PATH 工具清单锚点后没有 for t in：{anchor!r}")
+    return set(m.group(1).split())
+# 两个假目录各自独立校验（不能互相兜底）：make_fake_hijack_bin 含 ssh-keygen 与两份哈希工具
+hijack = fake_list("# 假 PATH 工具（判别性劫持用例用）") | fake_list("解包器 / 文本工具假工具") | {"ssh-keygen"}
+rlfake = fake_list('RLFAKE="$WORK/release-fakebin"')
+for label, got in (("make_fake_hijack_bin", hijack), ("RLFAKE", rlfake)):
+    missing = sorted(used - got)
+    if missing:
+        sys.exit(f"{label} 假 PATH 工具清单漏了脚本 sysbin 会用到的工具：{missing}")
 print("OK")
 PY
 then
-  ok "固定系统目录白名单 7 处副本一致；假 PATH 工具清单覆盖全部脚本 sysbin 工具"
+  ok "固定系统目录白名单 9 处副本（含 ps1 两处 + Go apply.go）一致；假 PATH 工具清单覆盖全部脚本 sysbin 工具"
 else
   bad "固定系统目录白名单或假 PATH 工具清单漂移"
 fi
@@ -1352,6 +1385,48 @@ PY
   else
     bad "verify-release PK_CURL_BIN 未受 PK_TEST 门禁：exit=${c} out=${out}"
   fi
+  # 信任根文件缺失 vs 文件存在但无公钥：错误信息必须可区分（不把路径错报成「没有公钥」）
+  set +e
+  out=$(DIST="$VRD" sh "$ROOT/scripts/verify-release.sh" --gui --base "file://$VRGUI" --signers "$WORK/no-such-signers" 2>&1)
+  c=$?
+  set -e
+  if [ "$c" = 1 ] && printf '%s\n' "$out" | grep -qF "签名信任根文件不存在"; then
+    ok "verify-release：--signers 文件不存在时报「签名信任根文件不存在」"
+  else
+    bad "verify-release --signers 缺失应报文件不存在：exit=${c} out=${out}"
+  fi
+  printf 'not-a-signer-line\n' > "$WORK/vr-signers-nokey"
+  set +e
+  out=$(DIST="$VRD" sh "$ROOT/scripts/verify-release.sh" --gui --base "file://$VRGUI" --signers "$WORK/vr-signers-nokey" 2>&1)
+  c=$?
+  set -e
+  if [ "$c" = 1 ] && printf '%s\n' "$out" | grep -qF "里没有 ssh-ed25519 公钥"; then
+    ok "verify-release：--signers 存在但无公钥时报「里没有 ssh-ed25519 公钥」"
+  else
+    bad "verify-release --signers 无公钥报错不对：exit=${c} out=${out}"
+  fi
+  # 双因子：PK_TEST=1 且仓库检出（scripts/test-installers.sh 存在）时 PK_CURL_BIN 才生效
+  set +e
+  out=$(DIST="$VRD" PK_TEST=1 PK_CURL_BIN="$(find_sysbin curl)" sh "$ROOT/scripts/verify-release.sh" --gui --base "file://$VRGUI" --signers "$WORK/vr-signers" 2>&1)
+  c=$?
+  set -e
+  if [ "$c" = 0 ] && printf '%s\n' "$out" | grep -qF "使用测试指定的 curl"; then
+    ok "verify-release：PK_TEST=1 且仓库检出时 PK_CURL_BIN 生效"
+  else
+    bad "verify-release PK_CURL_BIN 正例未生效：exit=${c} out=${out}"
+  fi
+  VRC="$WORK/vr-nomarker"; mkdir -p "$VRC/scripts/lib"
+  cp "$ROOT/scripts/verify-release.sh" "$VRC/scripts/"
+  cp "$ROOT/scripts/lib/sign.sh" "$VRC/scripts/lib/"
+  set +e
+  out=$(cd "$VRC" && PK_TEST=1 PK_CURL_BIN="$WORK/nonexistent-curl" sh scripts/verify-release.sh --version bad 2>&1)
+  c=$?
+  set -e
+  if [ "$c" = 2 ] && ! printf '%s\n' "$out" | grep -qF "使用测试指定的 curl"; then
+    ok "verify-release：PK_TEST=1 但非仓库检出（无 test-installers.sh）时 PK_CURL_BIN 被忽略"
+  else
+    bad "verify-release PK_CURL_BIN 第二因子未生效：exit=${c} out=${out}"
+  fi
   # version 指针含内部空白不得被删字符洗成合法版本：只 trim 后必须 exit 2
   printf '1. 2.3\n' > "$VRGUI/latest"
   set +e
@@ -1503,6 +1578,33 @@ SH
     ok "install.sh gitee：scripts/latest 含 ESC 控制字符被清洗"
   else
     bad "install.sh gitee scripts/latest 控制字符未清洗：exit=${c} out=$(printf '%s' "$out" | cat -v)"
+  fi
+  # 8) PK_CURL_BIN 门禁：不带 PK_TEST=1 或脱离仓库检出（无 test-installers.sh）都必须忽略环境变量
+  mkdir -p "$WORK/base-nokt"
+  printf '1.2.3\n' > "$WORK/base-nokt/latest"
+  set +e
+  out=$(PK_CURL_BIN="$GC/curl" PK_ROOT="$WORK/root-gitee" \
+    sh "$ROOT/scripts/install.sh" --base "file://$WORK/base-nokt" --dry-run 2>&1)
+  c=$?
+  set -e
+  if [ "$c" = 0 ] && printf '%s\n' "$out" | grep -qF "将要安装 packnest 1.2.3（" \
+     && ! printf '%s\n' "$out" | grep -qF "使用测试指定的 curl"; then
+    ok "install.sh：无 PK_TEST=1 时 PK_CURL_BIN 被忽略（固定目录 curl 读 --base latest）"
+  else
+    bad "install.sh PK_CURL_BIN 未受 PK_TEST 门禁：exit=${c} out=${out}"
+  fi
+  NOM="$WORK/install-nomarker"; mkdir -p "$NOM"
+  cp "$ROOT/scripts/install.sh" "$NOM/install.sh"
+  set +e
+  out=$(PK_TEST=1 PK_CURL_BIN="$GC/curl" PK_ROOT="$WORK/root-gitee" \
+    sh "$NOM/install.sh" --base "file://$WORK/base-nokt" --dry-run 2>&1)
+  c=$?
+  set -e
+  if [ "$c" = 0 ] && printf '%s\n' "$out" | grep -qF "将要安装 packnest 1.2.3（" \
+     && ! printf '%s\n' "$out" | grep -qF "使用测试指定的 curl"; then
+    ok "install.sh：PK_TEST=1 但非仓库检出（无 test-installers.sh）时 PK_CURL_BIN 被忽略"
+  else
+    bad "install.sh PK_CURL_BIN 第二因子未生效：exit=${c} out=${out}"
   fi
   mkdir -p "$WORK/sh-nolatest"
   c=$(run_sh shnolatest --base "file://$WORK/sh-nolatest")
@@ -2198,6 +2300,37 @@ for mode in post500 postbadjson; do
     bad "release-gitee ${mode} 处理不对：exit=${c} out=${out}"
   fi
 done
+# release-gitee PK_CURL_BIN 门禁：仅 PK_TEST=1 且仓库检出时生效（dry-run 也能观察钩子提示行）
+set +e
+out=$(DIST="$GD" PK_CURL_BIN="$WORK/fakecurl/curl" sh "$ROOT/scripts/release-gitee.sh" --dry-run 2>&1)
+c=$?
+set -e
+if [ "$c" = 0 ] && ! printf '%s\n' "$out" | grep -qF "使用测试指定的 curl"; then
+  ok "release-gitee：无 PK_TEST=1 时 PK_CURL_BIN 被忽略（无测试钩子提示）"
+else
+  bad "release-gitee PK_CURL_BIN 未受 PK_TEST 门禁：exit=${c} out=${out}"
+fi
+set +e
+out=$(DIST="$GD" PK_TEST=1 PK_CURL_BIN="$WORK/fakecurl/curl" sh "$ROOT/scripts/release-gitee.sh" --dry-run 2>&1)
+c=$?
+set -e
+if [ "$c" = 0 ] && printf '%s\n' "$out" | grep -qF "使用测试指定的 curl"; then
+  ok "release-gitee：PK_TEST=1 且仓库检出时 PK_CURL_BIN 生效（钩子提示）"
+else
+  bad "release-gitee PK_CURL_BIN 正例未生效：exit=${c} out=${out}"
+fi
+RG_NOM="$WORK/rg-nomarker"; mkdir -p "$RG_NOM/scripts/lib"
+cp "$ROOT/scripts/release-gitee.sh" "$RG_NOM/scripts/"
+cp "$ROOT/scripts/lib/sign.sh" "$ROOT/scripts/lib/secrets.sh" "$RG_NOM/scripts/lib/"
+set +e
+out=$(DIST="$GD" PK_TEST=1 PK_CURL_BIN="$WORK/fakecurl/curl" sh "$RG_NOM/scripts/release-gitee.sh" --dry-run 2>&1)
+c=$?
+set -e
+if [ "$c" = 0 ] && ! printf '%s\n' "$out" | grep -qF "使用测试指定的 curl"; then
+  ok "release-gitee：PK_TEST=1 但非仓库检出（无 test-installers.sh）时 PK_CURL_BIN 被忽略"
+else
+  bad "release-gitee PK_CURL_BIN 第二因子未生效：exit=${c} out=${out}"
+fi
 
 # release-gui：查询/重建 release 的 HTTP 500 路径也不外泄响应体（哨兵串）
 if [ -n "$RG_VER" ]; then

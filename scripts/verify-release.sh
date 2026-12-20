@@ -21,9 +21,10 @@ DIST="${DIST:-dist}"
 __bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少本脚本需要的文本工具（/usr/bin：grep/tr/cat/sed），拒绝继续" >&2; exit 4; }; done; }
 GREPBIN=$(sysbin grep || true); TRBIN=$(sysbin tr || true); CATBIN=$(sysbin cat || true); SEDBIN=$(sysbin sed || true)
 __bins "$GREPBIN" "$TRBIN" "$CATBIN" "$SEDBIN"
-# 拉取 .sig / 产物也走固定目录 curl；测试钩子 PK_CURL_BIN 仅 PK_TEST=1 时生效（防生产环境变量被劫持），PATH 劫持不影响核对输入
+# 拉取 .sig / 产物也走固定目录 curl；测试钩子 PK_CURL_BIN 需同时满足 PK_TEST=1 且脚本位于仓库检出
+# （cwd 已 cd 到仓库根，scripts/test-installers.sh 存在），双因子防环境变量单独替换 curl；PATH 劫持不影响核对输入
 CURLBIN=$(sysbin curl || true)
-if [ "${PK_TEST:-0}" = "1" ] && [ -n "${PK_CURL_BIN:-}" ]; then
+if [ "${PK_TEST:-0}" = "1" ] && [ -n "${PK_CURL_BIN:-}" ] && [ -f scripts/test-installers.sh ]; then
   CURLBIN="$PK_CURL_BIN"
   echo "提示：PK_TEST=1，使用测试指定的 curl：${CURLBIN}（仅测试钩子）" >&2
 fi
@@ -182,8 +183,11 @@ if "$CURLBIN" -fsSL --max-time 60 -o "$tmp/checksums.txt.sig" "$BASE/checksums.t
   if ! SSHKEY=$(sysbin ssh-keygen); then
     echo "  签名：无法校验（固定系统位置找不到 ssh-keygen，装 OpenSSH 客户端后重跑）" >&2
     fail=1
+  elif [ ! -f "$SIGNERS" ]; then
+    echo "  签名：无法校验（签名信任根文件不存在：${SIGNERS}）" >&2
+    fail=1
   elif ! file_contains "$SIGNERS" ssh-ed25519; then
-    echo "  签名：无法校验（${SIGNERS} 里没有内置公钥）" >&2
+    echo "  签名：无法校验（${SIGNERS} 里没有 ssh-ed25519 公钥）" >&2
     fail=1
   elif "$SSHKEY" -Y verify -f "$SIGNERS" -I release@packnest.dev -n pk-release \
        -s "$tmp/checksums.txt.sig" < "$SUMS" >/dev/null 2>&1; then
