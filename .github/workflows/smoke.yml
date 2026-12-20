@@ -44,9 +44,14 @@ jobs:
         run: |
           # 以"线上最新 release"为准：用 scripts/latest 会在"刚发完版但还没推 scripts/latest"时
           # 装到上一个版本（2026-11-12 连踩两次），所以先查 GitHub Releases，查不到才回退仓库文件。
-          v="$(gh api "repos/${{ github.repository }}/releases/latest" -q .tag_name 2>/dev/null || true)"
-          # 严格只认 vX.Y.Z 三段纯数字：gui-v* 等别的 tag、带后缀/元字符的异常值一律视为无 release 回退 scripts/latest
-          v="${v#v}"
+          api_failed=0
+          raw="$(gh api "repos/${{ github.repository }}/releases/latest" -q .tag_name 2>/dev/null)" || api_failed=1
+          v="$raw"
+          # 只认 vX.Y.Z tag：无 v 前缀与下载 URL 的 v 前缀约定不符（会请求不存在的 v1.2.3），一律视为无 release
+          case "$v" in
+            v[0-9]*) v="${v#v}" ;;
+            *) v="" ;;
+          esac
           v_ok=0
           case "$v" in
             ''|*[!0-9.]*|.*|*.|*..*) v_ok=1 ;;
@@ -57,7 +62,12 @@ jobs:
           [ "$v_ok" = 0 ] || v=""
           if [ -z "$v" ]; then
             v="$(tr -d ' \t\r\n' < scripts/latest)"
-            echo "::warning::线上没有 release，回退 scripts/latest=$v"
+            if [ "$api_failed" = 1 ] || [ -z "$raw" ]; then
+              why="gh api 查询失败或线上没有 release（tag_name 为空）"
+            else
+              why="线上最新 tag ${raw} 不是合规的 vX.Y.Z"
+            fi
+            echo "::warning::${why}，回退 scripts/latest=$v"
           fi
           echo "v=$v" >> "$GITHUB_OUTPUT"
           echo "将验证版本：$v"

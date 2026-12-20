@@ -17,6 +17,49 @@ on:
   workflow_dispatch:
 
 jobs:
+  # 版本白名单负向：非 X.Y.Z 的 version 必须在解析步骤 exit 2 失败且报错含 X.Y.Z。
+  # continue-on-error 让"预期失败"不拖红流水线；断言步骤再确认它真失败（否则就是漏校）。
+  version-gate-negative:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 非法 version 应以 exit 2 失败
+        id: bad
+        continue-on-error: true
+        uses: ./
+        with:
+          version: '1.2'
+          installer-sha256: 0000000000000000000000000000000000000000000000000000000000000000
+          install: 'false'
+      - name: 断言负向行为（outcome=failure + 白名单脚本 exit 2 且报错含 X.Y.Z）
+        if: always()
+        env:
+          OUTCOME: ${{ steps.bad.outcome }}
+        run: |
+          set -eu
+          [ "$OUTCOME" = "failure" ] || { echo "::error::非法 version 应失败（outcome=$OUTCOME）"; exit 1; }
+          # 从 action.yml 抽取解析路径步骤的 run 块，直接用非法 version 跑一遍，断言 exit 2 与 X.Y.Z 文案
+          python3 - <<'PY'
+          import re, sys
+          lines = open('action.yml', encoding='utf-8').read().splitlines()
+          i = next(i for i, l in enumerate(lines) if l.strip() == 'id: paths')
+          j = next(j for j in range(i, len(lines)) if lines[j].strip() == 'run: |')
+          indent = len(lines[j]) - len(lines[j].lstrip())
+          out = []
+          for l in lines[j + 1:]:
+              if l.strip() and (len(l) - len(l.lstrip())) <= indent:
+                  break
+              out.append(l[indent + 2:] if len(l) >= indent + 2 else '')
+          open('/tmp/paths-gate.sh', 'w', encoding='utf-8').write('\n'.join(out) + '\n')
+          PY
+          set +e
+          out=$(INPUT_VERSION=1.2 GITHUB_OUTPUT=/tmp/gh-output sh /tmp/paths-gate.sh 2>&1)
+          rc=$?
+          set -e
+          [ "$rc" = 2 ] || { echo "::error::版本白名单应 exit 2，实际 ${rc}"; echo "$out"; exit 1; }
+          printf '%s' "$out" | grep -qF 'X.Y.Z' || { echo "::error::报错应含 X.Y.Z：$out"; exit 1; }
+          echo "版本白名单负向 OK（exit 2，文案含 X.Y.Z）"
+
   cold:
     runs-on: ubuntu-latest
     steps:

@@ -131,10 +131,10 @@ function Get-LatestVersion {
     # -Base 是权威源：本地/自托管源上查不到版本就直接失败，**绝不**回退到 gitee 的
     # 最新版本号（那会拼出一个该源上不存在的目录，表现为下载 404，极难看出原因）。
     try {
-      $v = Get-Text -url "$($Base.TrimEnd('/'))/latest"
-      if ($v) { return $v.TrimStart('v') }
+      $v = (Get-Text -url "$($Base.TrimEnd('/'))/latest").TrimStart('v')
+      if ($v -and $v -match '^[0-9]+\.[0-9]+\.[0-9]+$') { return $v }
     } catch { }
-    throw "Cannot read $($Base.TrimEnd('/'))/latest; pass -Version explicitly (a -Base source is authoritative, gitee is never used as a fallback)."
+    throw "Cannot read $($Base.TrimEnd('/'))/latest (missing or not plain X.Y.Z); pass -Version explicitly (a -Base source is authoritative, gitee is never used as a fallback)."
   }
   try {
     $release = Invoke-RestMethod -Uri "https://gitee.com/api/v5/repos/$GiteeRepo/releases/latest" -TimeoutSec 15
@@ -145,8 +145,8 @@ function Get-LatestVersion {
   # gitee's API occasionally answers 401 anonymously: fall back to the single source of truth
   # in the repo (scripts/latest, bumped by `make release` and checked by verify-release).
   try {
-    $v = Get-Text -url "https://gitee.com/$GiteeRepo/raw/main/scripts/latest"
-    if ($v) { return $v.TrimStart('v') }
+    $v = (Get-Text -url "https://gitee.com/$GiteeRepo/raw/main/scripts/latest").TrimStart('v')
+    if ($v -and $v -match '^[0-9]+\.[0-9]+\.[0-9]+$') { return $v }
   } catch { }
   throw 'Cannot detect the latest version; pass -Version explicitly.'
 }
@@ -165,6 +165,9 @@ $from = if ($Base) { 'base' } else { 'gitee' }
 
 if (-not $Version) { $Version = Get-LatestVersion }
 if ($Version) { $Version = $Version.TrimStart('v') }   # allow -Version v0.7.0
+if (-not $Version -or $Version -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$') {
+  throw "Invalid -Version '$Version' (must be plain X.Y.Z, e.g. 1.2.3)."
+}
 
 $tmp = New-Item -ItemType Directory -Path (Join-Path $TempRoot ("pk-" + [guid]::NewGuid())) -Force
 try {

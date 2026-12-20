@@ -26,6 +26,13 @@ GUI=0
 VER=""
 BASE=""
 TAG=""
+valid_ver() { # 与安装脚本 / setup-pk 同口径：纯数字三段 X.Y.Z（拒后缀/元字符）
+  case "$1" in ''|*[!0-9.]*|.*|*.|*..*) return 1 ;; esac
+  case "$1" in *.*.*) ;; *) return 1 ;; esac
+  _vv=${1#*.}; _vv=${_vv#*.}
+  case "$_vv" in ''|*.*) return 1 ;; esac
+  return 0
+}
 while [ $# -gt 0 ]; do
   case "$1" in
     --base) BASE="${2%/}"; shift 2 ;;
@@ -35,16 +42,21 @@ while [ $# -gt 0 ]; do
     *) echo "未知参数: $1" >&2; exit 2 ;;
   esac
 done
+if [ -n "$VER" ] && ! valid_ver "$VER"; then
+  echo "--version 必须是纯数字三段 X.Y.Z：${VER}" >&2; exit 2
+fi
+if [ -n "$BASE" ]; then
+  _bad=$(printf '%s' "$BASE" | LC_ALL=C "$TRBIN" -d '\041-\176')
+  [ -z "$_bad" ] || { echo "--base 不能含空白、控制字符或非 ASCII 字符：${BASE}" >&2; exit 2; }
+fi
 
 if [ "$GUI" = "1" ]; then
   # GUI 与 CLI 版本解耦（CLI 1.7.0 时 GUI 可能是 0.10.x），产物挂在独立的 gui-v<版本> tag
   [ -n "$VER" ] || VER=$(cat "$DIST/gui/latest" 2>/dev/null | "$TRBIN" -d ' \t\r\n' || true)
   VER=${VER#v}
-  [ -n "$TAG" ] || TAG="gui-v$VER"
   SUMS="$DIST/gui/checksums.txt"
 else
   VER="${VER:-$(cat "$DIST/latest" 2>/dev/null | "$TRBIN" -d ' \t\r\n' || true)}"
-  [ -n "$TAG" ] || TAG="v$VER"
   SUMS="$DIST/v$VER/checksums.txt"
 fi
 # 拿不到版本就停：GUI 路径**不要**回退到 CLI 的 dist/latest（那是 CLI 版本，会去核对一个不存在的 gui-v<CLI版本>）
@@ -55,6 +67,17 @@ if [ -z "$VER" ]; then
     echo "拿不到版本号（先构建产物，或用 --version 指定）" >&2
   fi
   exit 1
+fi
+valid_ver "$VER" || { echo "版本号必须是纯数字三段 X.Y.Z：${VER}" >&2; exit 2; }
+if [ "$GUI" = "1" ]; then
+  _want_tag="gui-v$VER"
+else
+  _want_tag="v$VER"
+fi
+if [ -n "$TAG" ]; then
+  [ "$TAG" = "$_want_tag" ] || { echo "--tag ${TAG} 与版本不一致（应为 ${_want_tag}）" >&2; exit 2; }
+else
+  TAG="$_want_tag"
 fi
 [ -n "$BASE" ] || BASE="https://gitee.com/${GITEE_REPO}/releases/download/${TAG}"
 

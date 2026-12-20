@@ -34,12 +34,30 @@ while [ $# -gt 0 ]; do
   esac
 done
 
+valid_ver() { # 与安装脚本 / setup-pk 同口径：纯数字三段 X.Y.Z
+  case "$1" in ''|*[!0-9.]*|.*|*.|*..*) return 1 ;; esac
+  case "$1" in *.*.*) ;; *) return 1 ;; esac
+  _vv=${1#*.}; _vv=${_vv#*.}
+  case "$_vv" in ''|*.*) return 1 ;; esac
+  return 0
+}
+valid_sha256() { [ ${#1} -eq 64 ] || return 1; case "$1" in *[!0-9a-f]*) return 1 ;; esac; }
+
+if [ -n "$SHA256" ]; then
+  SHA256=$(printf '%s' "$SHA256" | tr -d ' \t\r\n' | tr 'A-F' 'a-f')
+  valid_sha256 "$SHA256" || { echo "--sha256 必须是 64 位十六进制：${SHA256}" >&2; exit 2; }
+fi
+if [ -n "$VERSION" ]; then
+  valid_ver "$VERSION" || { echo "--version 必须是纯数字三段 X.Y.Z：${VERSION}" >&2; exit 2; }
+fi
+
 command -v gh >/dev/null 2>&1 || { echo "需要 gh（brew install gh）" >&2; exit 1; }
 command -v git >/dev/null 2>&1 || { echo "需要 git" >&2; exit 1; }
 
 # 默认版本：最近一个 v* tag（GUI 的 gui-v* 不算）
 [ -n "$VERSION" ] || VERSION=$(git tag --list 'v[0-9]*' | sed 's/^v//' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -t. -k1,1n -k2,2n -k3,3n | tail -1)
 [ -n "$VERSION" ] || { echo "拿不到 CLI 版本（先打 tag，或用 --version 指定）" >&2; exit 2; }
+valid_ver "$VERSION" || { echo "版本必须是纯数字三段 X.Y.Z：${VERSION}" >&2; exit 2; }
 
 # sha256 默认现算：pin 的是**那个 tag 上的** install.sh，而不是工作树里的
 if [ -z "$SHA256" ]; then
@@ -55,6 +73,8 @@ if [ -z "$SHA256" ]; then
   else SHA256=$(sha256sum "$tmp" | cut -d' ' -f1); fi
   rm -f "$tmp"
 fi
+SHA256=$(printf '%s' "$SHA256" | tr -d ' \t\r\n' | tr 'A-F' 'a-f')
+valid_sha256 "$SHA256" || { echo "install.sh sha256 不是 64 位十六进制：${SHA256}" >&2; exit 4; }
 echo "版本 v${VERSION} · install.sh sha256 ${SHA256}"
 
 [ -f "$SRC/action.yml" ] || { echo "找不到 $SRC/action.yml" >&2; exit 1; }

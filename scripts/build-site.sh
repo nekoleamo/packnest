@@ -13,31 +13,62 @@ cd "$(dirname "$0")/.."
 # 版本号优先级：显式 PK_VERSION → git tag → 仓库里的 scripts/latest → dist/latest → dev。
 # scripts/latest 是发版时由 `make release` 写、并且随库提交的，**没有 tag 的 clone 也能拿到正确版本**
 # （2026-11-12：CI 的 clone 没 tag，站点一度渲染成 vdev）。
+valid_ver() { # 与安装脚本 / setup-pk 同口径：纯数字三段 X.Y.Z（拒后缀/元字符）
+  case "$1" in ''|*[!0-9.]*|.*|*.|*..*) return 1 ;; esac
+  case "$1" in *.*.*) ;; *) return 1 ;; esac
+  _vv=${1#*.}; _vv=${_vv#*.}
+  case "$_vv" in ''|*.*) return 1 ;; esac
+  return 0
+}
+sed_esc() { printf '%s' "$1" | sed 's/[\\/&]/\\&/g'; } # sed 替换串转义（防 & / \ 破坏模板）
 VER="${PK_VERSION:-}"
-if [ -z "$VER" ]; then
+if [ -n "$VER" ]; then
+  VER=${VER#v}
+  valid_ver "$VER" || { echo "PK_VERSION 必须是纯数字三段 X.Y.Z：${PK_VERSION}" >&2; exit 2; }
+else
   # 只认 vX.Y.Z 形式的 tag：不用 --always（它会退化成短 SHA，`635c593` 这种还会被下面的数字匹配误当成版本号），
   # --match 同时把 gui-v* 这类别的 tag 排除在外。
-  _tag=$(git describe --tags --match 'v[0-9]*' --abbrev=0 2>/dev/null | sed 's/^v//' || true)
-  # 严格三段数字校验（拒 rc/后缀/元字符）；不合格当没有 tag，回退 scripts/latest → dist/latest → dev
-  case "$_tag" in
-    ''|*[!0-9.]*|.*|*.|*..*) _tag="" ;;
-    *)
-      _t2=${_tag#*.}; _t2=${_t2#*.}
-      case "$_tag" in *.*.*) ;; *) _tag="" ;; esac
-      case "$_t2" in ''|*.*) _tag="" ;; esac ;;
-  esac
+  _raw=$(git describe --tags --match 'v[0-9]*' --abbrev=0 2>/dev/null || true)
+  _tag=""; _tag_why=""
+  if [ -n "$_raw" ]; then
+    case "$_raw" in
+      v*) _tag=${_raw#v} ;;
+      *) _tag="" ;;
+    esac
+    if ! valid_ver "$_tag"; then
+      _tag=""
+      _tag_why="git tag ${_raw} 不是合法 vX.Y.Z"
+    fi
+  fi
+  if [ -n "$_tag_why" ]; then
+    echo "警告：${_tag_why}，回退 scripts/latest 取版本" >&2
+  elif [ -z "$_tag" ]; then
+    echo "提示：没有可用 git tag，回退 scripts/latest 取版本" >&2
+  fi
   VER="$_tag"
 fi
 if [ -z "$VER" ]; then
   VER=$(tr -d ' \t\r\n' < scripts/latest 2>/dev/null || true)
+  if [ -n "$VER" ] && ! valid_ver "$VER"; then
+    echo "警告：scripts/latest 内容不是 X.Y.Z（${VER}），忽略" >&2
+    VER=""
+  fi
 fi
 if [ -z "$VER" ]; then
   VER=$(tr -d ' \t\r\n' < dist/latest 2>/dev/null || true)
+  if [ -n "$VER" ] && ! valid_ver "$VER"; then
+    echo "警告：dist/latest 内容不是 X.Y.Z（${VER}），忽略" >&2
+    VER=""
+  fi
 fi
-[ -n "$VER" ] || VER=dev
+if [ -z "$VER" ]; then
+  VER=dev
+  echo "警告：没有可用版本来源，站点版本落为 dev" >&2
+fi
 
 # GUI 版本号单独注入（取自 cmd/pk-desktop/main.go 的 guiVersion）：GUI 有独立版本、独立 tag。
 GUI_VER=$(grep -oE 'guiVersion = "[0-9.]+"' cmd/pk-desktop/main.go 2>/dev/null | head -1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' || true)
+if [ -n "$GUI_VER" ] && ! valid_ver "$GUI_VER"; then GUI_VER=""; fi
 [ -n "$GUI_VER" ] || GUI_VER=dev
 
 OUT=site/dist
@@ -50,7 +81,8 @@ find site -type f ! -path 'site/dist/*' | while read -r f; do
   mkdir -p "$OUT/$(dirname "$rel")"
   case "$rel" in
     *.html|*.css|*.svg)
-      sed -e "s/__PK_VERSION__/${VER}/g" -e "s/__GUI_VERSION__/${GUI_VER}/g" "$f" > "$OUT/$rel" ;;
+      _ver_esc=$(sed_esc "$VER"); _gui_esc=$(sed_esc "$GUI_VER")
+      sed -e "s/__PK_VERSION__/${_ver_esc}/g" -e "s/__GUI_VERSION__/${_gui_esc}/g" "$f" > "$OUT/$rel" ;;
     *)
       cp "$f" "$OUT/$rel" ;;
   esac

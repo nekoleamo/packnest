@@ -25,8 +25,22 @@ __bins "$AWKBIN" "$SEDBIN" "$CUTBIN" "$HEADBIN" "$TRBIN" "$BASENAMEBIN" "$PYBIN"
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/pk-mcp-smoke.XXXXXX")
 trap '"$RMBIN" -rf "$tmp"' EXIT HUP INT TERM
 
-VER="${PK_VERSION:-$("$TRBIN" -d ' \t\r\n' < scripts/latest)}"
-[ -n "$VER" ] || { echo "mcp-smoke: 拿不到期望版本（scripts/latest 为空）" >&2; exit 2; }
+valid_ver() { # 与安装脚本 / setup-pk 同口径：纯数字三段 X.Y.Z（拒后缀/元字符）
+  case "$1" in ''|*[!0-9.]*|.*|*.|*..*) return 1 ;; esac
+  case "$1" in *.*.*) ;; *) return 1 ;; esac
+  _vv=${1#*.}; _vv=${_vv#*.}
+  case "$_vv" in ''|*.*) return 1 ;; esac
+  return 0
+}
+VER="${PK_VERSION:-}"
+if [ -n "$VER" ]; then
+  VER=${VER#v}
+  valid_ver "$VER" || { echo "mcp-smoke: PK_VERSION 必须是纯数字三段 X.Y.Z：${PK_VERSION}" >&2; exit 2; }
+else
+  VER=$("$TRBIN" -d ' \t\r\n' < scripts/latest)
+  [ -n "$VER" ] || { echo "mcp-smoke: 拿不到期望版本（scripts/latest 为空）" >&2; exit 2; }
+  valid_ver "$VER" || { echo "mcp-smoke: scripts/latest 不是纯数字三段 X.Y.Z：${VER}" >&2; exit 2; }
+fi
 
 os=$(uname -s | "$TRBIN" 'A-Z' 'a-z')
 case "$(uname -m)" in
@@ -94,6 +108,15 @@ else
 	if [ "${PK_MCP_REQUIRE_ARCHIVE:-0}" = "1" ]; then
 		echo "mcp-smoke: PK_MCP_REQUIRE_ARCHIVE=1 但缺 dist/v${VER}/packnest_${VER}_${os}_${arch}.{tar.gz,zip} 官方归档（拒绝退化到源码现编）" >&2
 		exit 4
+	fi
+	# 环境变量只设了一半与归档缺失是两种原因，分开报，不能统一误报成未找到归档。
+	if [ -n "${PK_MCP_BIN:-}" ] && [ -z "${PK_BIN:-}" ]; then
+		echo "mcp-smoke: PK_MCP_BIN 与 PK_BIN 必须同时提供（当前只设了 PK_MCP_BIN）" >&2
+		exit 2
+	fi
+	if [ -z "${PK_MCP_BIN:-}" ] && [ -n "${PK_BIN:-}" ]; then
+		echo "mcp-smoke: PK_MCP_BIN 与 PK_BIN 必须同时提供（当前只设了 PK_BIN）" >&2
+		exit 2
 	fi
 	echo "mcp-smoke: 未找到 dist/v${VER} 官方归档，退回源码现编（只测协议行为，不覆盖归档打包）" >&2
 	go build -trimpath -buildvcs=false -ldflags "-s -w -X main.Version=$VER" -o "$tmp/pk-mcp" ./cmd/pk-mcp

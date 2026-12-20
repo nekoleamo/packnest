@@ -91,19 +91,18 @@ runs:
       uses: actions/cache@v4
       with:
         path: ${{ steps.paths.outputs.cache }}
-        key: pk-cache-${{ runner.os }}-${{ runner.arch }}-${{ inputs.version }}-${{ hashFiles('pk.toml', 'pk.lock', 'package.json', '**/pk.toml') }}-${{ inputs.cache-key-extra }}
+        key: pk-cache-${{ runner.os }}-${{ runner.arch }}-${{ steps.paths.outputs.version }}-${{ hashFiles('pk.toml', 'pk.lock', 'package.json', '**/pk.toml') }}-${{ inputs.cache-key-extra }}
         restore-keys: |
-          pk-cache-${{ runner.os }}-${{ runner.arch }}-${{ inputs.version }}-
+          pk-cache-${{ runner.os }}-${{ runner.arch }}-${{ steps.paths.outputs.version }}-
 
     - name: 下载并校验安装脚本
       shell: bash
       env:
-        INPUT_VERSION: ${{ inputs.version }}
+        VER: ${{ steps.paths.outputs.version }}
         INPUT_SHA: ${{ inputs.installer-sha256 }}
       run: |
         set -eu
-        ver="${INPUT_VERSION#v}"
-        url="https://gitee.com/null_593_5354/packnest/raw/v${ver}/scripts/install.sh"
+        url="https://gitee.com/null_593_5354/packnest/raw/v${VER}/scripts/install.sh"
         out="$RUNNER_TEMP/pk-install.sh"
         curl -fsSL --retry 3 --retry-connrefused --max-time 60 -o "$out" "$url"
         if command -v shasum >/dev/null 2>&1; then
@@ -122,11 +121,11 @@ runs:
       id: install
       shell: bash
       env:
-        INPUT_VERSION: ${{ inputs.version }}
+        VER: ${{ steps.paths.outputs.version }}
         INPUT_SKIP_VERIFY: ${{ inputs.skip-verify }}
       run: |
         set -eu
-        args="--version ${INPUT_VERSION#v} --dir ${{ steps.paths.outputs.bin }}"
+        args="--version ${VER} --dir ${{ steps.paths.outputs.bin }}"
         if [ "$INPUT_SKIP_VERIFY" = "true" ]; then args="$args --skip-verify"; fi
         # shellcheck disable=SC2086
         sh "$RUNNER_TEMP/pk-install.sh" $args

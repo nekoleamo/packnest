@@ -17,6 +17,13 @@ __bins "$AWKBIN" "$SEDBIN" "$GREPBIN" "$SORTBIN" "$TRBIN" "$COMMBIN" "$WCBIN" "$
 
 OWNER="${PK_GH_OWNER:-}"
 DRY=0
+valid_ver() { # 与安装脚本 / setup-pk 同口径：纯数字三段 X.Y.Z（拒后缀/元字符）
+  case "$1" in ''|*[!0-9.]*|.*|*.|*..*) return 1 ;; esac
+  case "$1" in *.*.*) ;; *) return 1 ;; esac
+  _vv=${1#*.}; _vv=${_vv#*.}
+  case "$_vv" in ''|*.*) return 1 ;; esac
+  return 0
+}
 while [ $# -gt 0 ]; do
   case "$1" in
     --dry-run) DRY=1; shift ;;
@@ -25,10 +32,22 @@ while [ $# -gt 0 ]; do
   esac
 done
 
+if [ -n "$OWNER" ]; then
+  case "$OWNER" in
+    *[!A-Za-z0-9_-]*|[!A-Za-z0-9]*)
+      echo "--owner 不合法（GitHub 用户名只允许字母数字与 -_，且以字母数字开头）：${OWNER}" >&2
+      exit 2 ;;
+  esac
+fi
 command -v gh >/dev/null 2>&1 || { echo "需要 gh（brew install gh / scoop install gh）" >&2; exit 1; }
 [ -z "$OWNER" ] && OWNER=$(gh api user -q .login)
+case "$OWNER" in
+  ''|*[!A-Za-z0-9_-]*|[!A-Za-z0-9]*)
+    echo "--owner / gh api user 解析不合法：${OWNER}" >&2; exit 2 ;;
+esac
 VER=$(cat dist/latest 2>/dev/null || echo "")
 [ -n "$VER" ] || { echo "先跑 make release && sh scripts/gen-manifests.sh" >&2; exit 1; }
+valid_ver "$VER" || { echo "dist/latest 不是合法版本号（需 X.Y.Z 纯数字三段）：${VER}" >&2; exit 1; }
 [ -f packaging/brew/packnest.rb ] && [ -f packaging/scoop/packnest.json ] || {
   echo "缺清单：先跑 sh scripts/gen-manifests.sh" >&2; exit 1; }
 
@@ -184,7 +203,7 @@ verify_pushed_gui() { # GUI 清单单独回读（不与 CLI 的 hash 集合混�
 }
 
 verify_pushed() { # 推完回读：远端 hash 必须与本地**归档**清单逐条一致（防"推了旧文件"）
-  # 注意比的是 $ARCHIVES 而不是 $WANT：checksums.txt 里还有 provenance/sbom，它们不进渠道清单。
+  # 注意比的是 $ARCHIVES 而不是 ${WANT}：checksums.txt 里还有 provenance/sbom，它们不进渠道清单。
   i=0
   while [ $i -lt 4 ]; do
     if [ "$(remote_hashes 2>/dev/null | "$SORTBIN")" = "$ARCHIVES" ]; then

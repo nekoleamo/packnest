@@ -11,6 +11,20 @@
 #
 # 凭据：`gh` 自己的 keyring（不需要往凭据文件里放 token）。
 set -eu
+valid_ver() { # 与安装脚本 / setup-pk 同口径：纯数字三段 X.Y.Z（拒后缀/元字符）
+  case "$1" in ''|*[!0-9.]*|.*|*.|*..*) return 1 ;; esac
+  case "$1" in *.*.*) ;; *) return 1 ;; esac
+  _vv=${1#*.}; _vv=${_vv#*.}
+  case "$_vv" in ''|*.*) return 1 ;; esac
+  return 0
+}
+valid_repo() { # owner/name：只允许字母数字与 _.-，拒路径分隔/查询串/空白
+  case "$1" in */*) ;; *) return 1 ;; esac
+  _o=${1%%/*}; _n=${1#*/}
+  case "$_o" in ''|*[!A-Za-z0-9_.-]*) return 1 ;; esac
+  case "$_n" in ''|*/*|*[!A-Za-z0-9_.-]*) return 1 ;; esac
+  return 0
+}
 DIST="${DIST:-dist}"
 REPO="${PK_GH_REPO:-nekoleamo/packnest}"
 DRY=0
@@ -24,9 +38,14 @@ while [ $# -gt 0 ]; do
   esac
 done
 
+valid_repo "$REPO" || { echo "--repo / PK_GH_REPO 必须形如 owner/name：${REPO}" >&2; exit 2; }
 [ -f "$DIST/latest" ] || { echo "先跑 make release" >&2; exit 1; }
 VER=$(cat "$DIST/latest")
+valid_ver "$VER" || { echo "$DIST/latest 不是合法版本号（需 X.Y.Z 纯数字三段）：${VER}" >&2; exit 1; }
 [ -n "$TAG" ] || TAG="v$VER"
+case "$TAG" in v[0-9]*) ;; *) echo "--tag 必须是 vX.Y.Z：${TAG}" >&2; exit 2 ;; esac
+valid_ver "${TAG#v}" || { echo "--tag 必须是 vX.Y.Z：${TAG}" >&2; exit 2; }
+[ "$TAG" = "v$VER" ] || { echo "--tag ${TAG} 与 dist/latest 版本 v${VER} 不一致" >&2; exit 2; }
 DIR="$DIST/v$VER"
 [ -d "$DIR" ] || { echo "找不到 $DIR" >&2; exit 1; }
 command -v gh >/dev/null 2>&1 || { echo "需要 gh（brew install gh）" >&2; exit 1; }

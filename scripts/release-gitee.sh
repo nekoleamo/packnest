@@ -14,6 +14,24 @@ __bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少�
 PYBIN=$(sysbin python3 || true)
 __bins "$PYBIN"
 
+valid_ver() { # 与安装脚本 / setup-pk 同口径：纯数字三段 X.Y.Z（拒后缀/元字符）
+  case "$1" in ''|*[!0-9.]*|.*|*.|*..*) return 1 ;; esac
+  case "$1" in *.*.*) ;; *) return 1 ;; esac
+  _vv=${1#*.}; _vv=${_vv#*.}
+  case "$_vv" in ''|*.*) return 1 ;; esac
+  return 0
+}
+valid_repo() { # owner/name：只允许字母数字与 _.-，拒路径分隔/查询串/空白
+  case "$1" in */*) ;; *) return 1 ;; esac
+  _o=${1%%/*}; _n=${1#*/}
+  case "$_o" in ''|*[!A-Za-z0-9_.-]*) return 1 ;; esac
+  case "$_n" in ''|*/*|*[!A-Za-z0-9_.-]*) return 1 ;; esac
+  return 0
+}
+print_api_err() { # $1=前缀 $2=HTTP 码：只报状态码与固定文案，绝不回显远端响应体
+  echo "$1（HTTP $2），响应体已省略" >&2
+}
+
 TOKEN_FILE="${PK_SECRETS_FILE:-$HOME/.pi/agent/local/secrets.env}"
 DIST="${DIST:-dist}"
 REPO="${PK_GITEE_REPO:-null_593_5354/packnest}"
@@ -29,10 +47,15 @@ while [ $# -gt 0 ]; do
 done
 
 [ -f "$DIST/latest" ] || { echo "先跑 make release" >&2; exit 1; }
+valid_repo "$REPO" || { echo "--repo / PK_GITEE_REPO 必须形如 owner/name：${REPO}" >&2; exit 2; }
 VERSION=$(cat "$DIST/latest")
-[ -n "$TAG" ] || TAG="v$VERSION"
+valid_ver "$VERSION" || { echo "$DIST/latest 不是合法版本号（需 X.Y.Z 纯数字三段）：${VERSION}" >&2; exit 1; }
 VER_DIR="$DIST/v$VERSION"
 [ -d "$VER_DIR" ] || { echo "找不到 $VER_DIR" >&2; exit 1; }
+[ -n "$TAG" ] || TAG="v$VERSION"
+case "$TAG" in v[0-9]*) ;; *) echo "--tag 必须是 vX.Y.Z：${TAG}" >&2; exit 2 ;; esac
+valid_ver "${TAG#v}" || { echo "--tag 必须是 vX.Y.Z：${TAG}" >&2; exit 2; }
+[ "$TAG" = "v$VERSION" ] || { echo "--tag ${TAG} 与 dist/latest 版本 v${VERSION} 不一致" >&2; exit 2; }
 
 echo "将发布 ${REPO} ${TAG}（来自 ${VER_DIR}）"
 for f in "$VER_DIR"/packnest_* "$VER_DIR"/provenance.json "$VER_DIR"/sbom.cdx.json \
@@ -62,15 +85,15 @@ try:
 except Exception as e:
     print(f"JSON 解析失败：{e}", file=sys.stderr)
     raise SystemExit(1)
-print((d or {}).get("id") or "")' "$resp") || { echo "建 release 响应解析失败（HTTP ${code}）：$(head -c 200 "$resp" 2>/dev/null)" >&2; exit 3; }
+print((d or {}).get("id") or "")' "$resp") || { print_api_err "建 release 响应解析失败" "$code"; exit 3; }
     ;;
   400|409|422)
     echo "建 release 返回 HTTP ${code}（可能已存在），改用按 tag 查询"
     ;;
   401|403)
-    echo "建 release 鉴权失败（HTTP ${code}）：$(head -c 200 "$resp" 2>/dev/null)" >&2; exit 3 ;;
+    print_api_err "建 release 鉴权失败" "$code"; exit 3 ;;
   *)
-    echo "建 release 失败（HTTP ${code}）：$(head -c 300 "$resp" 2>/dev/null)" >&2; exit 3 ;;
+    print_api_err "建 release 失败" "$code"; exit 3 ;;
 esac
 if [ -z "$rel_id" ]; then
   code=$(curl -sS -o "$resp" -w '%{http_code}' --max-time 60 "$api/releases/tags/$TAG") || code=000
@@ -82,10 +105,10 @@ try:
 except Exception as e:
     print(f"JSON 解析失败：{e}", file=sys.stderr)
     raise SystemExit(1)
-print((d or {}).get("id") or "")' "$resp") || { echo "查询 release 响应解析失败（HTTP ${code}）：$(head -c 200 "$resp" 2>/dev/null)" >&2; exit 3; }
+print((d or {}).get("id") or "")' "$resp") || { print_api_err "查询 release 响应解析失败" "$code"; exit 3; }
       ;;
     404) echo "release $TAG 不存在且创建未成功（HTTP 404）" ;;
-    *) echo "查询 release $TAG 失败（HTTP ${code}）：$(head -c 300 "$resp" 2>/dev/null)" >&2; exit 3 ;;
+    *) print_api_err "查询 release $TAG 失败" "$code"; exit 3 ;;
   esac
 fi
 [ -n "$rel_id" ] || { echo "建 release 失败（token 权限？tag 是否已推送到 gitee？）" >&2; exit 3; }
@@ -101,7 +124,7 @@ for f in "$VER_DIR"/packnest_* "$VER_DIR"/provenance.json "$VER_DIR"/sbom.cdx.js
   printf '  %-46s %s\n' "$(basename "$f")" "$code"
   case "$code" in
     2[0-9][0-9]) ;;
-    *) echo "  上传失败：$(basename "$f")（HTTP ${code}）：$(head -c 300 "$resp" 2>/dev/null)" >&2; upload_fail=1 ;;
+    *) print_api_err "  上传失败：$(basename "$f")" "$code"; upload_fail=1 ;;
   esac
 done
 [ "$upload_fail" = 0 ] || { echo "有附件上传失败：发布未完成（拒绝打印完成）" >&2; exit 3; }

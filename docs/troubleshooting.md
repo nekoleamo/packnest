@@ -277,17 +277,18 @@ rm -rf ~/.packnest      # 回到"没装过"，这是"无损"的最强定义（�
 
 ## 安装时报"签名校验失败"（退出码 4）
 
-1.6 起 `install.sh` / `install.ps1` 会先验 `checksums.txt.sig`（sshsig）再比 sha256；GUI 安装脚本 `install-gui.sh` / `install-gui.ps1` 走同一套 fail-closed 校验，下表的现象与处理对四个脚本都适用（放行方式：sh 侧 `--skip-verify` 或 `PK_SKIP_VERIFY=1`，ps1 侧 `-SkipVerify`；`iwr | iex` 一行式传不了开关，只能用 `$env:PK_SKIP_VERIFY=1`）。
+1.6 起 `install.sh` / `install.ps1` 会先验 `checksums.txt.sig`（sshsig）再比 sha256；GUI 安装脚本 `install-gui.sh` / `install-gui.ps1` 走同一套 fail-closed 校验。下表按脚本列出对应提示（放行方式：sh 侧 `--skip-verify` 或 `PK_SKIP_VERIFY=1`，ps1 侧 `-SkipVerify`；`iwr | iex` 一行式传不了开关，只能用 `$env:PK_SKIP_VERIFY=1`；各行只在标注的脚本成立）。
 
 | 现象 | 含义 | 怎么办 |
 |---|---|---|
-| `签名校验失败：… 与内置公钥不匹配`（install.ps1：`Signature verification failed`） | 清单被改过，或密钥已轮换而你的安装脚本是旧的；旧版 ssh-keygen（<8.2）不支持 `-Y verify` 也会落到这一行 | 重新从官方地址拉一次安装脚本再跑；核对官方公布的密钥指纹；装 OpenSSH 8.2+ |
-| `有发布签名 … 但无法验签`（install.ps1：`cannot be verified`；退出码 4 只对 install.sh 成立，install.ps1 是未捕获 throw → `$?` 非 0） | 固定系统目录里没有 `ssh-keygen`（或没有内置公钥）：默认 fail-closed 拒绝安装 | 装 OpenSSH 客户端（8.2+）后重跑；确认来源可信时可显式加 `--skip-verify` |
-| `缺少发布签名`（install.ps1：`Missing release signature`；install.sh 退出码 4） | 发布物缺 `.sig`：默认 fail-closed 拒绝安装（没有"兼容期照装"） | 从官方地址重拉；自托管源要把 `.sig` 一起放上去，或显式加 `--skip-verify` |
-| `固定系统位置缺少本脚本需要的文本工具…`（退出码 4；install.sh / install-gui.sh / mcp-smoke.sh / release-taps.sh / verify-release.sh / release-gui.sh 同口径） | 固定系统目录（/usr/bin 等）里缺脚本实际用到的工具（awk/sed/grep/cut/head/tr/python3 等，精简容器/NixOS 较少见）：fail-closed 拒绝继续 | 装上基础工具（如 Debian/Ubuntu：`apt-get install coreutils gawk sed grep python3`）后重跑；各脚本只要求自己真正调用的工具 |
-| `固定系统位置缺少落盘/解包工具…`（退出码 4；install.sh 报 `tar/mkdir/install/ln/rm`，install-gui.sh 报 `unzip/mkdir/rm/mv`，mcp-smoke.sh 缺 `mkdir/rm` 同口径） | 固定系统目录（/usr/bin 等）缺解包/落盘工具：fail-closed 拒绝继续 | 装上对应工具（如 Debian/Ubuntu：`apt-get install tar unzip coreutils`）后重跑 |
+| `签名校验失败：… 与内置公钥不匹配`（install.sh / install-gui.sh）或 `Signature verification failed for …`（install.ps1 / install-gui.ps1） | 清单被改过，或密钥已轮换而你的安装脚本是旧的；旧版 ssh-keygen（<8.2）不支持 `-Y verify` 也会落到这一行 | 重新从官方地址拉一次安装脚本再跑；核对官方公布的密钥指纹；装 OpenSSH 8.2+ |
+| `有发布签名 … 但无法验签`（install.sh / install-gui.sh 退出码 4；install.ps1 / install-gui.ps1 原文 `Release signature … present but cannot be verified`，未捕获 throw → `$?` 非 0） | 固定系统目录里没有 `ssh-keygen`（或没有内置公钥）：默认 fail-closed 拒绝安装 | 装 OpenSSH 客户端（8.2+）后重跑；确认来源可信时可显式加 `--skip-verify` |
+| `缺少发布签名`（install.sh / install-gui.sh 退出码 4；install.ps1 / install-gui.ps1 原文 `Missing release signature`） | 发布物缺 `.sig`：默认 fail-closed 拒绝安装（没有"兼容期照装"） | 从官方地址重拉；自托管源要把 `.sig` 一起放上去，或显式加 `--skip-verify` |
+| `固定系统位置缺少本脚本需要的文本工具…`（退出码 4；各脚本原文：`固定系统位置缺少本脚本需要的文本工具（/usr/bin：awk/sed/cut/head/tr）`（install.sh）· `固定系统位置缺少本脚本需要的文本工具（/usr/bin：awk/sed/cut/sort/tail/tr）`（install-gui.sh）· `固定系统位置缺少本脚本需要的文本工具（/usr/bin：awk/sed/grep/sort 等）`（release-taps.sh）· `固定系统位置缺少本脚本需要的文本工具（/usr/bin：grep/tr）`（verify-release.sh）· `固定系统位置缺少本脚本需要的文本工具/python（/usr/bin：sed/grep/sort 等）`（release-gui.sh）） | 固定系统目录（/usr/bin 等）里缺脚本实际用到的工具（awk/sed/grep/cut/head/tr/python3 等，精简容器/NixOS 较少见）：fail-closed 拒绝继续 | 装上基础工具（如 Debian/Ubuntu：`apt-get install coreutils gawk sed grep python3`）后重跑；各脚本只要求自己真正调用的工具 |
+| `固定系统位置缺少本脚本需要的工具…`（退出码 4；`固定系统位置缺少本脚本需要的工具（/usr/bin：python3）`（release-gitee.sh）· `固定系统位置缺少本脚本需要的工具（/usr/bin：awk/sed/cut/head/tr/basename/python3/mkdir/rm）`（mcp-smoke.sh）） | 固定系统目录（/usr/bin 等）里缺 python3/基础工具：fail-closed 拒绝继续 | 装上对应工具（如 Debian/Ubuntu：`apt-get install coreutils gawk sed grep python3`）后重跑；各脚本只要求自己真正调用的工具 |
+| `固定系统位置缺少落盘/解包工具…`（退出码 4；install.sh：`固定系统位置缺少落盘/解包工具（tar/mkdir/install/ln/rm），无法安装（/usr/bin）`）或 `固定系统位置缺少解包/落盘工具…`（退出码 4；install-gui.sh：`固定系统位置缺少解包/落盘工具（unzip/mkdir/rm/mv），无法安装（/usr/bin）`） | 固定系统目录（/usr/bin 等）缺解包/落盘工具：fail-closed 拒绝继续 | 装上对应工具（如 Debian/Ubuntu：`apt-get install tar unzip coreutils`）后重跑 |
 | 自己 `--base` 指向的源 | 同上：缺 `.sig` 或缺 ssh-keygen 都拒绝安装（不再只比 sha256） | 放好 `.sig`，或显式加 `--skip-verify` |
-| `读不到 <base>/latest`（退出码 3）/ `Cannot read …/latest` | `--base` 是**权威源**（install.sh / install-gui.sh / install.ps1 / install-gui.ps1 同口径）：上面没有 `latest` 文件就不会替你回退到 gitee 的版本号 | 在源上放一个 `latest`（一行版本号，如 `1.9.3`），或者显式 `--version v1.9.3` |
+| `读不到 <base>/latest`（退出码 3）/ `Cannot read …/latest` | `--base` 是**权威源**（install.sh / install-gui.sh / install.ps1 / install-gui.ps1 同口径）：上面没有 `latest` 文件，或 `latest` 内容不是 X.Y.Z 纯数字三段，都不会替你回退到 gitee 的版本号 | 在源上放一个 `latest`（一行纯数字三段版本号，如 `1.9.3`；带 v 前缀/后缀一律拒绝），或者显式 `--version v1.9.3` |
 
 `--skip-verify` 会跳过签名与 sha256 **两者**，只在确认来源可信时用。`pk doctor` 的
 `TRUST_KEYS` / `TRUST_KEYS_UNCONFIGURED` 告诉你本版 pk 内置了几把公钥。

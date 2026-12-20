@@ -39,7 +39,7 @@ help:
 	@echo "make loc       只看行数预算（逐包对 tools/loc-budgets.txt；总量只统计不设硬顶）"
 	@echo "make accept    只跑验收用例 TestAcceptance_*"
 	@echo "make test-installers  安装脚本集成测试（离线全套）"
-	@echo "make mcp-smoke pk-mcp 协议冒烟（需固定目录 /usr/bin/python3，缺工具 exit 4；优先解包 dist/v<ver> 发布归档）"
+	@echo "make mcp-smoke pk-mcp 协议冒烟（需固定系统目录（共享 sysbin 五目录白名单，见 scripts/lib/sign.sh）里的 python3，缺工具 exit 4；优先解包 dist/v<ver> 发布归档）"
 	@echo "make cross     6 平台交叉编译到 $(DIST)/"
 	@echo "make cover     只看覆盖率明细（internal≥88，internal/install≥92，cmd≥70）"
 	@echo "make bench     只看性能预算"
@@ -54,7 +54,7 @@ help:
 	@echo "make github-release  同步产物到 GitHub Releases（海外主源）"
 	@echo "make site      渲染官网到 site/dist（只注入版本号，无前端工具链）"
 	@echo "make verify-release  核对已发布产物与 checksums.txt（发布后必跑；--gui 核对 GUI）"
-	@echo "make publish-manifests  verify → 生成并推送 brew/scoop/winget 清单"
+	@echo "make publish-manifests  verify → 生成并推送 brew/scoop 清单"
 	@echo "make clean     清理产物"
 
 build:
@@ -162,7 +162,7 @@ test-installers:
 	@sh scripts/test-installers.sh
 
 # pk-mcp 协议冒烟（initialize / tools/list / tools/call pk_list）。
-# 不进 make check（需固定目录 /usr/bin/python3，缺工具 exit 4；且优先解包 dist/v<ver> 发布归档）；CI 有独立 job，由 .github/workflows/ci.yml 的 mcp-smoke 跑。
+# 不进 make check（需固定系统目录（共享 sysbin 五目录白名单，见 scripts/lib/sign.sh）里的 python3，缺工具 exit 4；且优先解包 dist/v<ver> 发布归档）；CI 有独立 job，由 .github/workflows/ci.yml 的 mcp-smoke 跑。
 mcp-smoke:
 	@sh scripts/mcp-smoke.sh
 

@@ -82,7 +82,7 @@ sh packaging/setup-pk/publish.sh --dry-run   # 先看它要做什么
 sh packaging/setup-pk/publish.sh             # 建仓 + 推四件 + 设变量 + 打 v1
 ```
 
-它默认取**最近一个 `v*` tag**（现在是 `1.6.0`）并用那个 tag 上 `scripts/install.sh` 的 sha256 做 pin；
+它默认取**最近一个 `vX.Y.Z` tag**（按数字三段排序，`gui-v*` 等别的 tag 不算），并用那个 tag 上 `scripts/install.sh` 的 sha256 做 pin；
 要换版本：`sh packaging/setup-pk/publish.sh --version 1.7.0`。
 
 **手动做**的话是下面四步：

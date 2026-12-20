@@ -140,20 +140,42 @@ fi
 
 if [ -z "$VERSION" ]; then
   # 版本号跟着下载渠道走：gitee release API → 仓库里的单一真源 scripts/latest。
-  VERSION=$(curl -fsSL --max-time 15 "https://gitee.com/api/v5/repos/${GITEE_REPO}/releases/latest" 2>/dev/null \
-    | "$SEDBIN" -n 's/.*"tag_name":"\([^"]*\)".*/\1/p' | "$HEADBIN" -1 || true)
-  # releases/latest 会指到 GUI 的独立 tag（gui-vX.Y.Z）：那不是 CLI 的产物，直接不认
-  # （2026-11-13 实测踩到：发完 gui-v0.10.4 后一行安装拼出了 vgui-v0.10.4 的 URL，404）。
-  case "$VERSION" in v*) VERSION=${VERSION#v} ;; esac
-  valid_ver "$VERSION" || VERSION=""
+  _resp=$(curl -fsSL --max-time 15 "https://gitee.com/api/v5/repos/${GITEE_REPO}/releases/latest" 2>/dev/null || true)
+  _raw=""
+  [ -z "$_resp" ] || _raw=$(printf '%s\n' "$_resp" | "$SEDBIN" -n 's/.*"tag_name":"\([^"]*\)".*/\1/p' | "$HEADBIN" -1 || true)
+  _why=""
+  VERSION=""
+  if [ -z "$_resp" ]; then
+    _why="gitee releases/latest 请求失败（网络/限流）"
+  elif [ -z "$_raw" ]; then
+    _why="gitee releases/latest 响应里没有 tag_name"
+  else
+    # releases/latest 会指到 GUI 的独立 tag（gui-vX.Y.Z）：那不是 CLI 的产物，直接不认
+    # （2026-11-13 实测踩到：发完 gui-v0.10.4 后一行安装拼出了 vgui-v0.10.4 的 URL，404）。
+    # tag 必须形如 vX.Y.Z，与下载 URL 的 v 前缀约定一致。
+    case "$_raw" in
+      v[0-9]*) VERSION=${_raw#v} ;;
+      *) _why="gitee release tag 不是 vX.Y.Z（实得 ${_raw}）" ;;
+    esac
+    if [ -z "$_why" ] && ! valid_ver "$VERSION"; then
+      VERSION=""
+      _why="gitee release tag 不是合法 vX.Y.Z（实得 ${_raw}）"
+    fi
+  fi
   if [ -z "$VERSION" ]; then
     # gitee API 匿名偶发 401 / 限流：退回仓库里的单一真源文件（发布时由 make release 更新）
     VERSION=$(curl -fsSL --max-time 15 "https://gitee.com/${GITEE_REPO}/raw/main/scripts/latest" 2>/dev/null \
       | "$TRBIN" -d ' \t\r\n' || true)
-    case "$VERSION" in v*) VERSION=${VERSION#v} ;; esac
+    _latest_err=""
+    if [ -n "$VERSION" ]; then
+      case "$VERSION" in v*) VERSION=${VERSION#v} ;; esac
+      valid_ver "$VERSION" || { _latest_err="scripts/latest 内容不是 X.Y.Z（${VERSION}）"; VERSION=""; }
+    else
+      _latest_err="scripts/latest 拉不到或为空"
+    fi
+    [ -n "$VERSION" ] || { echo "拿不到最新版本（${_why}；${_latest_err}）；请用 --version 指定，或 --base 指向自托管源" >&2; exit 3; }
+    echo "警告：${_why}，回退 scripts/latest=${VERSION}" >&2
   fi
-  valid_ver "$VERSION" || VERSION=""
-  [ -n "$VERSION" ] || { echo "拿不到最新版本；请用 --version 指定，或 --base 指向自托管源" >&2; exit 3; }
 fi
 
 name="packnest_${VERSION}_${os}_${arch}"

@@ -10,7 +10,7 @@
 #   setup-pk-cold —— E7 自测：`.github/actions/setup-pk` 冷路径（缓存未命中）装出可执行的 pk
 #   setup-pk-warm —— E7 自测：同 key 复跑命中缓存（cache-hit=true）仍能装出可执行的 pk，
 #                    并验证“缓存里的归档被篡改时 pk 必须拒装”（缓存投毒回归网）
-#   mcp-smoke     —— pk-mcp 协议冒烟（make check 没含它：需固定目录 /usr/bin/python3；缺工具 exit 4，不静默跳过）
+#   mcp-smoke     —— pk-mcp 协议冒烟（make check 没含它：需固定系统目录（共享 sysbin 五目录白名单，见 scripts/lib/sign.sh）里的 python3；缺工具 exit 4，不静默跳过）
 name: ci
 
 on:
@@ -261,7 +261,7 @@ jobs:
         with:
           go-version: '1.26'
           cache: true
-      # Makefile 的 check 14 项不含它（需固定目录 /usr/bin/python3）；缺工具 exit 4，不静默跳过。
+      # Makefile 的 check 14 项不含它（需固定系统目录（共享 sysbin 五目录白名单，见 scripts/lib/sign.sh）里的 python3）；缺工具 exit 4，不静默跳过。
       # 本 job 没有 dist/v<ver> 归档，scripts/mcp-smoke.sh 会用源码现编跑协议断言（测协议行为、
       # 不测打包）：官方归档的完整断言（验签/解包/pk-mcp/版本）由 smoke.yml 6 平台与本地
       # `make mcp-smoke`（有 dist 时）覆盖。

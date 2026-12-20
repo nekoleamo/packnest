@@ -40,6 +40,9 @@ while [ $# -gt 0 ]; do
     *) echo "未知参数: $1" >&2; exit 2 ;;
   esac
 done
+if [ -n "$PRUNE" ]; then
+  case "$PRUNE" in *[!0-9]*) echo "--prune 需要非负整数：${PRUNE}" >&2; exit 2 ;; esac
+fi
 # 固定目录工具解析复用 scripts/lib/sign.sh 的共享 sysbin（固定 5 目录，含 Git Bash 的 System32/OpenSSH）
 . scripts/lib/sign.sh
 
@@ -90,6 +93,10 @@ else:
 ' "$1" "$2"
 }
 
+print_api_err() { # $1=前缀 $2=HTTP 码：只报状态码与固定文案，绝不回显远端响应体
+  echo "  $1（HTTP $2），响应体已省略" >&2
+}
+
 # gui_release_list 读 stdin 的 gitee releases JSON，输出 `tag id`（按版本升序）。
 # 抽成独立函数是为了能离线测：喂一段 fixture JSON 就能验证"删哪几个"。
 gui_release_list() {
@@ -121,13 +128,14 @@ for tag, rid in sorted(rows, key=lambda r: key(r[0])):
 # 两个远端一起收：只删 gitee 会让"文档里说的 tag"在某些远端 404。
 prune_gui() {
   keep="$1"
+  case "$keep" in ''|*[!0-9]*) echo "  回收参数需要非负整数：${keep}" >&2; return 2 ;; esac
   echo "回收旧 GUI release（保留最近 ${keep} 个，最新那个永远保留）"
   # 凭据走 Authorization 头（不放 URL 查询串，避免进访问日志/错误输出）；HTTP 码必须 2xx
   _rf=$(mktemp)
   code=$(curl -sS -o "$_rf" -w '%{http_code}' --max-time 30 -H "Authorization: token $TOKEN" "$api/releases?per_page=100&page=1") || code=000
   case "$code" in
     2[0-9][0-9]) ;;
-    *) echo "  列 release 失败（HTTP ${code}）：$("$HEADBIN" -c 200 "$_rf" 2>/dev/null)" >&2; rm -f "$_rf"; return 3 ;;
+    *) print_api_err "列 release 失败" "$code"; rm -f "$_rf"; return 3 ;;
   esac
   if ! list=$(gui_release_list < "$_rf"); then
     rm -f "$_rf"; echo "  列 release 失败（${list:-解析失败}）：无法回收旧 GUI 版本，按失败退出（不假装回收成功）" >&2; return 3
@@ -363,10 +371,10 @@ if [ "$REPUBLISH" = "1" ]; then
   old=""
   case "$code" in
     2[0-9][0-9])
-      old=$(json_py "$_rf" id) || { echo "  解析旧 release JSON 失败（HTTP ${code}）：$("$HEADBIN" -c 200 "$_rf" 2>/dev/null)" >&2; rm -f "$_rf"; exit 3; }
+      old=$(json_py "$_rf" id) || { print_api_err "解析旧 release JSON 失败" "$code"; rm -f "$_rf"; exit 3; }
       ;;
     404) ;;
-    *) echo "  查询旧 release 失败（HTTP ${code}）：$("$HEADBIN" -c 200 "$_rf" 2>/dev/null)" >&2; rm -f "$_rf"; exit 3 ;;
+    *) print_api_err "查询旧 release 失败" "$code"; rm -f "$_rf"; exit 3 ;;
   esac
   rm -f "$_rf"
   if [ -n "$old" ]; then
@@ -386,10 +394,10 @@ code=$(curl -sS -o "$_rf" -w '%{http_code}' --max-time 30 -H "Authorization: tok
 rel_id=""
 case "$code" in
   2[0-9][0-9])
-    rel_id=$(json_py "$_rf" id) || { echo "  解析 gitee release JSON 失败（HTTP ${code}）：$("$HEADBIN" -c 200 "$_rf" 2>/dev/null)" >&2; rm -f "$_rf"; exit 3; }
+    rel_id=$(json_py "$_rf" id) || { print_api_err "解析 gitee release JSON 失败" "$code"; rm -f "$_rf"; exit 3; }
     ;;
   404) ;;
-  *) echo "  查询 gitee release $TAG 失败（HTTP ${code}）：$("$HEADBIN" -c 200 "$_rf" 2>/dev/null)" >&2; rm -f "$_rf"; exit 3 ;;
+  *) print_api_err "查询 gitee release $TAG 失败" "$code"; rm -f "$_rf"; exit 3 ;;
 esac
 rm -f "$_rf"
 if [ -z "$rel_id" ]; then
@@ -401,9 +409,9 @@ if [ -z "$rel_id" ]; then
     --data-urlencode "target_commitish=main") || code=000
   case "$code" in
     2[0-9][0-9]) ;;
-    *) echo "  建 gitee release $TAG 失败（HTTP ${code}）：$("$HEADBIN" -c 300 "$_rf" 2>/dev/null)" >&2; rm -f "$_rf"; exit 3 ;;
+    *) print_api_err "建 gitee release $TAG 失败" "$code"; rm -f "$_rf"; exit 3 ;;
   esac
-  rel_id=$(json_py "$_rf" id) || { echo "  解析建 release 响应失败（HTTP ${code}）：$("$HEADBIN" -c 200 "$_rf" 2>/dev/null)" >&2; rm -f "$_rf"; exit 3; }
+  rel_id=$(json_py "$_rf" id) || { print_api_err "解析建 release 响应失败" "$code"; rm -f "$_rf"; exit 3; }
   rm -f "$_rf"
   echo "  建 GUI release $TAG → $code (id=$rel_id)"
 fi
@@ -414,9 +422,9 @@ _rf=$(mktemp)
 code=$(curl -sS -o "$_rf" -w '%{http_code}' --max-time 30 -H "Authorization: token $TOKEN" "$api/releases/tags/$TAG") || code=000
 case "$code" in
   2[0-9][0-9]) ;;
-  *) echo "  查询已上传附件失败（HTTP ${code}）：$("$HEADBIN" -c 200 "$_rf" 2>/dev/null)" >&2; rm -f "$_rf"; exit 3 ;;
+  *) print_api_err "查询已上传附件失败" "$code"; rm -f "$_rf"; exit 3 ;;
 esac
-existing=$(json_py "$_rf" assets) || { echo "  解析附件列表失败（HTTP ${code}）：$("$HEADBIN" -c 200 "$_rf" 2>/dev/null)" >&2; rm -f "$_rf"; exit 3; }
+existing=$(json_py "$_rf" assets) || { print_api_err "解析附件列表失败" "$code"; rm -f "$_rf"; exit 3; }
 rm -f "$_rf"
 upload_fail=0
 for f in "$DIST/gui/packnest-desktop_${VER}"_*.zip "$DIST/gui/packnest-desktop_${VER}"_*.tar.gz \
@@ -432,7 +440,7 @@ for f in "$DIST/gui/packnest-desktop_${VER}"_*.zip "$DIST/gui/packnest-desktop_$
   printf '  gitee  %-46s %s\n' "$("$BASENAMEBIN" "$f")" "$code"
   case "$code" in
     2[0-9][0-9]) ;;
-    *) echo "  上传失败：$("$BASENAMEBIN" "$f")（HTTP ${code}）：$("$HEADBIN" -c 300 "$_rf" 2>/dev/null)" >&2; upload_fail=1 ;;
+    *) print_api_err "上传失败：$("$BASENAMEBIN" "$f")" "$code"; upload_fail=1 ;;
   esac
   rm -f "$_rf"
 done

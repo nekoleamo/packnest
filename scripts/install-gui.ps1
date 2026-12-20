@@ -64,10 +64,10 @@ function Get-GuiVersion {
   if ($Base) {
     # -Base 是权威源（与 install.ps1 同口径）：读不到 latest 直接失败，绝不回退 gitee。
     try {
-      $v = Get-Text -url "$($Base.TrimEnd('/'))/latest"
-      if ($v) { return $v.TrimStart('v') }
+      $v = (Get-Text -url "$($Base.TrimEnd('/'))/latest").TrimStart('v')
+      if ($v -and $v -match '^[0-9]+\.[0-9]+\.[0-9]+$') { return $v }
     } catch { }
-    throw "Cannot read $($Base.TrimEnd('/'))/latest; pass -Version explicitly (a -Base source is authoritative, gitee is never used as a fallback)."
+    throw "Cannot read $($Base.TrimEnd('/'))/latest (missing or not plain X.Y.Z); pass -Version explicitly (a -Base source is authoritative, gitee is never used as a fallback)."
   }
   # gitee 的 releases/latest 指向 CLI 的 v*，GUI 是 gui-v*，只能自己挑最大的
   try {
@@ -124,9 +124,12 @@ function Download-File {
 }
 
 $ver = $Version.TrimStart('v')
+if (-not $ver -and $env:PK_VERSION) { $ver = $env:PK_VERSION.TrimStart('v') }
 if (-not $ver) { $ver = Get-GuiVersion }
 if ($ver) { $ver = $ver.TrimStart('v') }
-if (-not $ver -and $env:PK_VERSION) { $ver = $env:PK_VERSION.TrimStart('v') }
+if (-not $ver -or $ver -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$') {
+  throw "Invalid -Version '$ver' (must be plain X.Y.Z, e.g. 1.2.3); pass -Version explicitly or set PK_VERSION."
+}
 
 $name = "packnest-desktop_${ver}_windows_${arch}"
 $file = "${name}.zip"
