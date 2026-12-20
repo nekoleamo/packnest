@@ -62,9 +62,10 @@ ZIPBIN=$(sysbin zip || true); TARBIN=$(sysbin tar || true); GZIPBIN=$(sysbin gzi
 __bins "$SEDBIN" "$GREPBIN" "$SORTBIN" "$CUTBIN" "$HEADBIN" "$TAILBIN" "$TRBIN" "$WCBIN" "$BASENAMEBIN" "$DIRNAMEBIN" \
   "$PYBIN" "$MKTEMPBIN" "$RMBIN" "$CPBIN" "$MKDIRBIN" "$FINDBIN" "$TOUCHBIN" "$LSBIN" "$DUBIN" \
   "$XARGSBIN"
-# 上传/查询都走固定目录 curl；测试钩子 PK_CURL_BIN 需三因子同时满足：PK_TEST=1、
-# 以路径形式调用（非 stdin 管道）、脚本同目录存在运行时测试哨兵 .pk-test-curl-hook
-# （仅 test-installers.sh 在跑测试时创建，内容固定，正常仓库检出不存在），双因子防生产环境变量单独替换 curl，缺工具 exit 4
+# 上传/查询都走固定目录 curl；测试钩子 PK_CURL_BIN 需同时满足：PK_TEST=1、以路径形式调用
+# （非 stdin 管道，$0 不含 / 直接禁用）、PK_CURL_BIN 非空、脚本同目录存在运行时测试哨兵
+# .pk-test-curl-hook 且内容为固定锚（仅 test-installers.sh 运行期间创建，正常仓库检出不存在）。
+# 多因子防止生产环境仅控制环境变量就替换固定目录 curl；缺工具 exit 4。
 CURLBIN=$(sysbin curl || true)
 _hook_ok=0
 case "$0" in
@@ -106,7 +107,7 @@ valid_ver() { # 与安装脚本 / setup-pk 同口径：纯数字三段 X.Y.Z（�
 # 而已装 GUI 按 `gui-v$VER` 下载产物 → tag 根本不存在，直接 404。
 gui_version() {
   "$SEDBIN" -n 's/^[[:space:]]*const[[:space:]]*guiVersion[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' \
-    cmd/pk-desktop/main.go 2>/dev/null | "$HEADBIN" -1
+    "$_sd/../cmd/pk-desktop/main.go" 2>/dev/null | "$HEADBIN" -1
 }
 
 if [ -z "$VER" ]; then
@@ -212,12 +213,28 @@ prune_gui() {
       2[0-9][0-9]) printf '  已删 %s（gitee id=%s）→ %s\n' "$tag" "$rid" "$code" ;;
       *) printf '  ⚠ 删除 %s 失败（gitee HTTP %s），拒绝假装成功\n' "$tag" "$code" >&2; return 3 ;;
     esac
-    if command -v gh >/dev/null 2>&1 && gh release view "$tag" --repo "$GH_REPO" >/dev/null 2>&1; then
-      if gh release delete "$tag" --repo "$GH_REPO" --yes >/dev/null 2>&1; then
-        printf '  已删 %s（github）\n' "$tag"
+    if command -v gh >/dev/null 2>&1; then
+      _pgh_err=$("$MKTEMPBIN")
+      if gh release view "$tag" --repo "$GH_REPO" >/dev/null 2>"$_pgh_err"; then
+        if gh release delete "$tag" --repo "$GH_REPO" --yes >/dev/null 2>&1; then
+          printf '  已删 %s（github）\n' "$tag"
+        else
+          printf '  ⚠ 删不掉 %s（github）\n' "$tag" >&2
+        fi
+      elif "$GREPBIN" -qiE 'not found|HTTP 404' "$_pgh_err"; then
+        :  # 确认远端不存在
       else
-        printf '  ⚠ 删不掉 %s（github）\n' "$tag" >&2
+        # view 查询失败（鉴权/网络）≠ release 不存在：尝试直接 delete；删成功即已清，报 404 则确实没有，
+        # 其余失败明确告警（不静默当作不存在而漏删）
+        if gh release delete "$tag" --repo "$GH_REPO" --yes >/dev/null 2>"$_pgh_err"; then
+          printf '  已删 %s（github，view 未确认）\n' "$tag"
+        elif "$GREPBIN" -qiE 'not found|HTTP 404' "$_pgh_err"; then
+          :
+        else
+          printf '  ⚠ 删除 %s 失败（github 查询/删除均失败，鉴权/网络？）\n' "$tag" >&2
+        fi
       fi
+      "$RMBIN" -f "$_pgh_err"
     fi
   done
 }
@@ -297,7 +314,7 @@ if [ "${build_gui}" = "1" ]; then
   app="$DIST/gui/packnest.app"
   "$RMBIN" -rf "$app"
   # 打包逻辑只有一处：cmd/pk-desktop/packaging/build-macos.sh（图标 / Info.plist / 签名都在里面）
-  ( cd cmd/pk-desktop && sh packaging/build-macos.sh "$VER" arm64 >/dev/null )
+  ( cd "$_sd/../cmd/pk-desktop" && sh packaging/build-macos.sh "$VER" arm64 >/dev/null )
   # build-macos.sh 固定把 .app 写到仓库根的 dist/gui；DIST 指到别处（临时输出目录复现验证）
   # 时把它搬过去，否则下面的 "$DIST/gui/packnest.app" 根本不存在。
   # 比较必须先规范化**物理**路径（pwd -P）：DIST=./dist / dist/ / 符号链接别名都归一到同一目录；
@@ -376,12 +393,10 @@ gui_artifacts() {
 # 先列清单再算：--from-dir 进来的 CI 产物与本地构建的产物一视同仁
 _gui_list=$(gui_artifacts)
 [ -n "$_gui_list" ] || { echo "没有 GUI 产物可发布（先构建，或用 --from-dir）" >&2; exit 4; }
-# ⚠️ 这里必须在 `cd` **之后**重新列出文件，而且不能走 `xargs`：
-#   ① gui_artifacts 里的路径带 $DIST 前缀，cd 进 dist/gui 之后 glob 一个都匹配不到；
-#   ② 文件列表为空时 `shasum -a 256`（无参数）会去读 stdin，产出一行 `e3b0c…  -`
-#      —— 于是 checksums.txt 看起来"有内容"、签名也有效，但**没有任何产物的哈希**，
-#      用户侧 install-gui.sh 一定报"拿不到 sha256"。2026-11-15 实测就是这么发出去的
-#      （gui-v0.11.0 及更早干脆一个 checksums.txt 都没有）。
+# 产物清单已经由上面的五份齐全门禁约束、且空清单在前一行 exit 4 拒绝；这里用 basename+sort -u
+# 归一片名（去重，只保留纯文件名，不含路径/空白），随后 cd 进 $DIST/gui 把这份受门禁校验的
+# 文件名列表经 xargs 喂给 shasum/sha256sum。
+# 旧事故已不可能发生（空清单已提前拒绝，不会出现无参数 shasum 读 stdin 产出 e3b0c… -）。
 _gui_names_raw=$(printf '%s\n' "$_gui_list" | "$XARGSBIN" -n1 "$BASENAMEBIN") \
   || { echo "计算 GUI 产物文件名失败：xargs/basename 执行失败" >&2; exit 4; }
 _gui_names=$(printf '%s\n' "$_gui_names_raw" | "$SORTBIN" -u) \
@@ -469,10 +484,26 @@ if [ "$REPUBLISH" = "1" ]; then
     esac
   fi
   if command -v gh >/dev/null 2>&1; then
-    if gh release view "$TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
+    _rgv_err=$("$MKTEMPBIN"); _rgd_err=$("$MKTEMPBIN")
+    if gh release view "$TAG" --repo "$GH_REPO" >/dev/null 2>"$_rgv_err"; then
       gh release delete "$TAG" --repo "$GH_REPO" --yes --cleanup-tag >/dev/null 2>&1 \
-        || { echo "删除旧 GitHub release ${TAG} 失败：拒绝继续 --republish（否则旧附件会残留）" >&2; exit 3; }
+        || { echo "删除旧 GitHub release ${TAG} 失败：拒绝继续 --republish（否则旧附件会残留）" >&2; "$RMBIN" -f "$_rgv_err" "$_rgd_err"; exit 3; }
+    elif "$GREPBIN" -qiE 'not found|HTTP 404' "$_rgv_err"; then
+      :  # 确认不存在
+    else
+      # view 查询失败（鉴权/网络）≠ release 不存在：直接尝试删除；删成功即已清理，报 404 则确实没有，
+      # 其余失败必须拒绝继续（绝不能静默退化成 --clobber 留下旧平台残件）。
+      if gh release delete "$TAG" --repo "$GH_REPO" --yes --cleanup-tag >/dev/null 2>"$_rgd_err"; then
+        echo "  --republish: 已删旧 GitHub release ${TAG}（view 未确认，delete 成功）"
+      elif "$GREPBIN" -qiE 'not found|HTTP 404' "$_rgd_err"; then
+        :
+      else
+        echo "删除旧 GitHub release ${TAG} 失败（view/delete 均未确认，拒绝继续 --republish）：$("$SEDBIN" -n '1,3p' "$_rgd_err" 2>/dev/null || true)" >&2
+        "$RMBIN" -f "$_rgv_err" "$_rgd_err"
+        exit 3
+      fi
     fi
+    "$RMBIN" -f "$_rgv_err" "$_rgd_err"
   fi
 fi
 _rf=$("$MKTEMPBIN")
@@ -571,7 +602,7 @@ fi
 
 # 版本指针：只有本机构建/拷贝并全部上传成功后才写（上面任一失败已 exit 非 0）
 printf '%s\n' "$VER" > "$DIST/gui/latest"   # verify-release --gui / gen-manifests 靠它取版本
-printf '%s\n' "$VER" > scripts/latest-gui  # GUI 版本的单一真源（GUI 的"检查更新"读它；记得提交）
+printf '%s\n' "$VER" > "$_sd/../scripts/latest-gui"  # GUI 版本的单一真源（GUI 的"检查更新"读它；记得提交）
 
 if [ -n "$PRUNE" ] && [ "$PRUNE_ONLY" != "1" ]; then
   prune_gui "$PRUNE"

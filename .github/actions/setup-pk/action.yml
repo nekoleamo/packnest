@@ -69,12 +69,17 @@ runs:
         repo="$(cd "$GITHUB_ACTION_PATH/../../.." && pwd)"
         _chk_line repo "$repo"
         echo "repo=$repo" >> "$GITHUB_OUTPUT"
-        ver="${INPUT_VERSION#v}"
+        _in_ver="${INPUT_VERSION:-}"
+        ver="${_in_ver#v}"
+        # 区分两种空：传了 v/剥完为空（与 scripts/latest 无关）vs 没传且 latest 缺失/为空
+        if [ -z "$ver" ] && [ -n "$_in_ver" ]; then
+          echo "::error::version 为空：INPUT_VERSION 剥掉 v 前缀后为空"; exit 2
+        fi
         if [ -z "$ver" ]; then
           # 只 trim 首尾空白/换行；内部空白/控制字符原样交给白名单拒掉（不删字符洗白）
           ver=$(sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' < "$repo/scripts/latest" 2>/dev/null || true)
+          [ -n "$ver" ] || { echo "::error::version 为空：未传 INPUT_VERSION 且 scripts/latest 缺失或为空"; exit 2; }
         fi
-        [ -n "$ver" ] || { echo "::error::version 为空：未传 INPUT_VERSION 且 scripts/latest 缺失或为空"; exit 2; }
         case "$ver" in *[[:cntrl:]]*) echo "::error::version 含换行/控制字符，拒绝"; exit 2 ;; esac
         # 版本号进下载 URL 与缓存 key：先白名单（只允许 X.Y.Z），不让 ../ 或空格之类漏进去。
         [[ "$ver" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || {

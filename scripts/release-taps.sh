@@ -43,7 +43,15 @@ if [ -n "$OWNER" ]; then
   esac
 fi
 command -v gh >/dev/null 2>&1 || { echo "需要 gh（brew install gh / scoop install gh）" >&2; exit 1; }
-[ -z "$OWNER" ] && OWNER=$(gh api user -q .login)
+if [ -z "$OWNER" ]; then
+  _gh_user_err=$("$MKTEMPBIN")
+  if ! OWNER=$(gh api user -q .login 2>"$_gh_user_err"); then
+    echo "解析 gh 登录用户名失败（鉴权/网络）：$("$CATBIN" "$_gh_user_err" 2>/dev/null)" >&2
+    "$RMBIN" -f "$_gh_user_err"
+    exit 3
+  fi
+  "$RMBIN" -f "$_gh_user_err"
+fi
 case "$OWNER" in
   ''|*[!A-Za-z0-9_-]*|[!A-Za-z0-9]*)
     echo "--owner / gh api user 解析不合法：${OWNER}" >&2; exit 2 ;;
@@ -269,7 +277,9 @@ repo_view_state() { # $1=repo名：0=存在 1=404 3=查询失败（鉴权/网络
   _rv_err=$("$MKTEMPBIN")
   if gh repo view "${OWNER}/$1" >/dev/null 2>"$_rv_err"; then
     "$RMBIN" -f "$_rv_err"; return 0
-  elif "$GREPBIN" -qiE 'not found|404|could not resolve' "$_rv_err"; then
+  # 404 桶只认明确的仓库不存在文案（含 gh 的 GraphQL "Could not resolve to a Repository"）；
+  # 不能把裸的 "could not resolve" 当 404：DNS 解析失败（could not resolve host）会被误判成仓库不存在。
+  elif "$GREPBIN" -qiE 'not found|HTTP 404|could not resolve to a repository' "$_rv_err"; then
     "$RMBIN" -f "$_rv_err"; return 1
   else
     echo "查询仓库 ${OWNER}/$1 失败（鉴权/网络）：$("$CATBIN" "$_rv_err" 2>/dev/null)" >&2

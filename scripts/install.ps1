@@ -76,6 +76,18 @@ function Find-SshKeygen {
   return $null
 }
 
+# PATH 成员判定：按 ';' 分段后做大小写不敏感的整段相等比较（去首尾空白/引号/尾分隔符）。
+# 不能用 -like "*$Dir*" 子串匹配：PATH 里已有 ...\.packnest\bin-x 时会把 .packnest\bin 误判为已存在。
+function Test-UserPathHasDir {
+  param([string]$UserPath, [string]$Dir)
+  if (-not $Dir) { return $false }
+  $want = $Dir.Trim().Trim('"').TrimEnd('\')
+  foreach ($seg in @($UserPath -split ';')) {
+    if ($seg.Trim().Trim('"').TrimEnd('\') -ieq $want) { return $true }
+  }
+  return $false
+}
+
 function Download-File {
   param([string]$url, [string]$out, [int]$rounds = 3)
   try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 -bor [Net.SecurityProtocolType]::Tls11 } catch { }
@@ -301,7 +313,7 @@ try {
 
   Write-Host "Installed: $(Join-Path $Dir 'pk.exe')"
   $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
-  if ($userPath -notlike "*$Dir*") {
+  if (-not (Test-UserPathHasDir -UserPath $userPath -Dir $Dir)) {
     $newPath = if ($userPath) { "$userPath;$Dir" } else { "$Dir" }
     [Environment]::SetEnvironmentVariable('Path', $newPath, 'User')
     Write-Host "Added $Dir to the user PATH (open a new terminal to pick it up)."

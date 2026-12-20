@@ -128,12 +128,19 @@ command -v gh >/dev/null 2>&1 || { echo "需要 gh（brew install gh）" >&2; ex
 command -v git >/dev/null 2>&1 || { echo "需要 git" >&2; exit 1; }
 
 # 1) 取/建仓库
-if gh repo view "${OWNER}/${REPO}" >/dev/null 2>&1; then
+_rv_err=$("$MKTEMPBIN")
+if gh repo view "${OWNER}/${REPO}" >/dev/null 2>"$_rv_err"; then
+  "$RMBIN" -f "$_rv_err"
   echo "仓库 ${OWNER}/${REPO} 已存在，复用"
-else
+elif "$GREPBIN" -qiE 'not found|HTTP 404|could not resolve to a repository' "$_rv_err"; then
+  "$RMBIN" -f "$_rv_err"
   echo "创建 ${OWNER}/${REPO}（public）"
   gh repo create "${OWNER}/${REPO}" --public \
     --description "Install packnest (pk) and the toolchain declared in pk.toml" >/dev/null
+else
+  echo "查询仓库 ${OWNER}/${REPO} 失败（鉴权/网络）：$("$CATBIN" "$_rv_err" 2>/dev/null)" >&2
+  "$RMBIN" -f "$_rv_err"
+  exit 3
 fi
 
 # 2) 只推那四件（用临时工作树，避免把 packnest 整棵树带过去）

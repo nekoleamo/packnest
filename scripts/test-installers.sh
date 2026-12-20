@@ -927,8 +927,20 @@ def run_block(body, var, sample, tail):
     return r
 blocks = []
 vstrip = []
+shblocks = []
 for path in sys.argv[1:]:
     lines = pathlib.Path(path).read_text(encoding="utf-8").splitlines()
+    # ci.yml 的内联 valid_ver() 函数体（白名单手抄副本）：与 sh 脚本副本跑同一样本集
+    for k, l in enumerate(lines):
+        if re.match(r"^\s*valid_ver\(\)\s*\{\s*$", l):
+            m = k + 1
+            while m < len(lines) and lines[m].strip() != "}":
+                m += 1
+            if m >= len(lines):
+                sys.exit(f"{path}:{k+1} valid_ver() 未闭合")
+            indent = len(l) - len(l.lstrip())
+            body = "\n".join(x[indent:] if len(x) >= indent else x for x in lines[k:m+1])
+            shblocks.append((f"{path}:{k+1}", body))
     i = 0
     while i < len(lines):
         if lines[i].strip() == "v_ok=0":
@@ -961,6 +973,8 @@ if len(blocks) != 5:
     sys.exit(f"版本闸手抄数变了：期望 5，实得 {len(blocks)}")
 if len(vstrip) != 1:
     sys.exit(f"v 前缀闸手抄数变了：期望 1，实得 {len(vstrip)}")
+if len(shblocks) != 1:
+    sys.exit(f"ci.yml 内联 valid_ver() 副本数变了：期望 1，实得 {len(shblocks)}")
 valid = ["1.2.3", "0.0.0", "10.20.30"]
 # v1.2.3 归 v 前缀闸管（剥 v 后保留），不再塞进格式闸的 invalid 清单
 invalid = ["", "1.2", "1.2.3.4", "1.2.3;x", "1..2", ".1.2", "1.2.", "1.2.3-rc1", "1.2 .3", ".", "..", "1. 2.3"]
@@ -978,10 +992,18 @@ for name, body in vstrip:
         r = run_block(body, "v", sample, 'printf \'%s\' "$v"')
         if r.returncode != 0 or r.stdout != want:
             sys.exit(f"{name} v={sample!r} 应得 {want!r}，实际 rc={r.returncode} out={r.stdout!r} err={r.stderr!r}")
-print(f"OK {len(blocks)} 处 v_ok + {len(vstrip)} 处 v 前缀闸")
+for name, body in shblocks:
+    fd, p = tempfile.mkstemp(suffix=".sh"); os.write(fd, (body + "\n").encode()); os.close(fd)
+    for sample, want in [(x, 0) for x in valid] + [(x, 1) for x in invalid]:
+        r = subprocess.run(["sh", "-c", '. "$1"; valid_ver "$2"', "_", p, sample], capture_output=True, text=True)
+        if r.returncode != want:
+            sys.exit(f"{name} valid_ver({sample!r}) 应返回 {want}，实际 {r.returncode} err={r.stderr[:200]}")
+    os.unlink(p)
+print(f"OK {len(blocks)} 处 v_ok + {len(vstrip)} 处 v 前缀闸 + {len(shblocks)} 处 valid_ver()")
 PY
 then
-  ok "workflow 版本格式闸 5 处手抄行为一致 + v 前缀闸（v1.2.3→1.2.3、无 v 前缀→清空）"
+  ok "workflow 版本格式闸 5 处手抄行为一致 + v 前缀闸（v1.2.3→1.2.3、无 v 前缀→清空）+ ci.yml valid_ver() 与 sh 副本同判"
+
 else
   bad "workflow 版本格式闸或 v 前缀闸行为不一致/手抄数变了"
 fi
@@ -1022,15 +1044,19 @@ else
   bad "workflow 管道 SIGPIPE 防护失败"
 fi
 
-# 各 sh 脚本的 valid_ver 副本（11 份手抄）必须与 workflow 闸同一样本集判定一致（防两套实现漂移）
+# 各 sh 脚本 valid_ver 副本（11 份 + publish.sh）与 ps1 正则 / action.yml bash 正则必须同一样本集判定一致
+# （防手抄副本漂移；action.yml 用 bash [[ =~ ]] 白名单、ps1 用 -notmatch 白名单）。
 say ""
-say "== 各 sh 脚本 valid_ver 副本交叉等价"
-if "$PY" - "$ROOT/scripts" <<'PY'
+say "== 版本白名单 parity（sh 副本 + ps1 正则 + action.yml 正则）"
+if "$PY" - "$ROOT" <<'PY'
 import os, pathlib, re, subprocess, sys, tempfile
 root = pathlib.Path(sys.argv[1])
-scripts = ["build-site.sh", "gen-manifests.sh", "install-gui.sh", "install.sh", "mcp-smoke.sh",
-           "release-gitee.sh", "release-github.sh", "release-gui.sh", "release-taps.sh",
-           "sign-release.sh", "verify-release.sh"]
+scripts = [
+    "scripts/build-site.sh", "scripts/gen-manifests.sh", "scripts/install-gui.sh", "scripts/install.sh",
+    "scripts/mcp-smoke.sh", "scripts/release-gitee.sh", "scripts/release-github.sh", "scripts/release-gui.sh",
+    "scripts/release-taps.sh", "scripts/sign-release.sh", "scripts/verify-release.sh",
+    "packaging/setup-pk/publish.sh",
+]
 valid = ["1.2.3", "0.0.0", "10.20.30"]
 invalid = ["", "1.2", "1.2.3.4", "1.2.3;x", "1..2", ".1.2", "1.2.", "v1.2.3", "1.2.3-rc1", "1.2 .3", "1. 2.3", "../1.2.3", ".", ".."]
 for s in scripts:
@@ -1047,12 +1073,39 @@ for s in scripts:
         if r.returncode != want:
             sys.exit(f"{s} valid_ver({sample!r}) 应返回 {want}，实际 {r.returncode}")
     os.unlink(p)
-print(f"OK {len(scripts)} 个脚本")
+
+# ps1 正则（install.ps1 / install-gui.ps1）：\z 严格锚定，改成 $ 会放过末尾换行绕过
+ps1_files = ["scripts/install.ps1", "scripts/install-gui.ps1"]
+ps1_samples = [(x, True) for x in valid] + [(x, False) for x in invalid] + [("1.2.3\n", False)]
+for s in ps1_files:
+    pats = re.findall(r"-notmatch '([^']+)'", (root / s).read_text(encoding="utf-8"))
+    ver_pats = [p for p in pats if p.startswith("^[0-9]")]
+    if len(ver_pats) != 1:
+        sys.exit(f"{s}: 版本白名单正则应恰好 1 处，实得 {ver_pats}")
+    pat = ver_pats[0].replace("\\z", "\\Z")
+    for sample, want in ps1_samples:
+        got = re.match(pat, sample) is not None
+        if got != want:
+            sys.exit(f"{s} 版本正则对 {sample!r} 应 {want}，实际 {got}（pattern={ver_pats[0]}）")
+
+# action.yml bash 正则（paths / install 两处均为同一 ^...$ 白名单）
+act = (root / ".github/actions/setup-pk/action.yml").read_text(encoding="utf-8")
+act_pats = set(re.findall(r'\[\[ "\$ver" =~ ([^ ]+) \]\]', act))
+if len(act_pats) != 1:
+    sys.exit(f"setup-pk action.yml 的 version 白名单正则应唯一，实得 {act_pats}")
+act_pat = act_pats.pop()
+for sample, want in [(x, True) for x in valid] + [(x, False) for x in invalid]:
+    r = subprocess.run(["bash", "-c", '[[ "$1" =~ $2 ]]', "_", sample, act_pat], capture_output=True, text=True)
+    got = r.returncode == 0
+    if got != want:
+        sys.exit(f"setup-pk action.yml 正则对 {sample!r} 应 {want}，实际 {got}（pattern={act_pat}）")
+
+print(f"OK {len(scripts)} sh + {len(ps1_files)} ps1 + 1 action.yml")
 PY
 then
-  ok "11 个 sh 脚本的 valid_ver 副本对同一样本集判定一致"
+  ok "12 个 sh 副本 + 2 份 ps1 正则 + setup-pk action.yml bash 正则对同一样本集判定一致"
 else
-  bad "各 sh 脚本 valid_ver 副本判定漂移"
+  bad "版本白名单 parity 漂移（sh 副本 / ps1 正则 / action.yml 正则）"
 fi
 
 # 固定系统目录白名单是多处手抄副本（sign.sh / secrets.sh / install*.sh / test-installers / workflow）；
@@ -1157,6 +1210,7 @@ required = {
     "go.mod", "go.sum", "internal/**",
     "docs/troubleshooting.md", "docs/en/troubleshooting.md",
     "packaging/setup-pk/action.yml", "packaging/setup-pk/publish.sh",
+    "packaging/setup-pk/examples/self-test.yml",
     "scripts/build-site.sh", "scripts/gen-manifests.sh",
     "scripts/install-gui.ps1", "scripts/install-gui.sh", "scripts/install.ps1", "scripts/install.sh",
     "scripts/latest", "scripts/latest-gui",
@@ -1412,6 +1466,12 @@ pathlib.Path(latest).write_text("", encoding="utf-8")
 r = subprocess.run(["bash", paths], env=dict(env, INPUT_VERSION=""), capture_output=True, text=True)
 if r.returncode != 2 or "scripts/latest 缺失或为空" not in (r.stderr + r.stdout):
     sys.exit(f"setup-pk 空 latest 应单独报 missing/empty：rc={r.returncode} out={r.stderr}{r.stdout}")
+# INPUT_VERSION='v'：剥掉 v 前缀后为空，报错必须指向 INPUT_VERSION，不得误称「未传 INPUT_VERSION 且 scripts/latest...」
+pathlib.Path(latest).write_text("1.2.3\n", encoding="utf-8")
+r = subprocess.run(["bash", paths], env=dict(env, INPUT_VERSION="v"), capture_output=True, text=True)
+_vmsg = r.stderr + r.stdout
+if r.returncode != 2 or "INPUT_VERSION" not in _vmsg or "未传 INPUT_VERSION" in _vmsg or "scripts/latest" in _vmsg:
+    sys.exit(f"setup-pk INPUT_VERSION=v 应单独报剥掉 v 前缀为空：rc={r.returncode} out={_vmsg}")
 pathlib.Path(latest).write_text("1.2.3\nevil\n", encoding="utf-8")
 r = subprocess.run(["bash", paths], env=dict(env, INPUT_VERSION=""), capture_output=True, text=True)
 if r.returncode != 2 or "控制字符" not in (r.stderr + r.stdout) or "evil" in (r.stderr + r.stdout):
@@ -1579,7 +1639,7 @@ PY
     fi
   fi
   chmod 644 "$WORK/vr-signers-unreadable"
-  # 双因子：PK_TEST=1 且仓库检出且有运行时哨兵时 PK_CURL_BIN 才生效
+  # 多因子：PK_TEST=1 + 路径调用 + 运行时哨兵内容锚同时满足时 PK_CURL_BIN 才生效
   set +e
   out=$(DIST="$VRD" PK_TEST=1 PK_CURL_BIN="$(find_sysbin curl)" sh "$ROOT/scripts/verify-release.sh" --gui --base "file://$VRGUI" --signers "$WORK/vr-signers" 2>&1)
   c=$?
@@ -2043,6 +2103,60 @@ SH
     fi
   done
 
+  # publish.sh：v 前缀与其余脚本同口径（剥 v 后校验）；下载 404 / 网络错误分流；gh repo view 失败不误建仓
+  _p_sha=$("$PY" -c 'print("a"*64)')
+  set +e
+  out=$(cd "$WORK" && sh "$ROOT/packaging/setup-pk/publish.sh" --version v1.7.0 --sha256 "$_p_sha" --dry-run 2>&1); c=$?
+  set -e
+  if [ "$c" = 0 ] && contains "$out" "版本 v1.7.0"; then
+    ok "publish.sh：--version v1.7.0 剥 v 前缀后接受（与 install.sh 同口径）"
+  else
+    bad "publish.sh --version v 前缀处理不对（exit ${c}）：${out}"
+  fi
+  PUB_T="$WORK/pub-test"; mkdir -p "$PUB_T/packaging/setup-pk" "$PUB_T/scripts/lib"
+  cp "$ROOT/scripts/lib/sign.sh" "$PUB_T/scripts/lib/"
+  cp "$ROOT/packaging/setup-pk/publish.sh" "$PUB_T/packaging/setup-pk/publish.sh"
+  printf '#!/bin/sh\ncase "${PUB_FAKE_MODE:-ok}" in\n  http404) printf 404; exit 22 ;;\n  net) exit 6 ;;\nesac\nexit 0\n' > "$WORK/pub-fake-curl"; chmod +x "$WORK/pub-fake-curl"
+  "$PY" - "$PUB_T/packaging/setup-pk/publish.sh" "$WORK/pub-fake-curl" <<'PY'
+import sys
+p, fake = sys.argv[1], sys.argv[2]
+txt = open(p, encoding="utf-8").read()
+old = '. scripts/lib/sign.sh'
+if old not in txt:
+    sys.exit('publish.sh 找不到 sign.sh source 行')
+ov = ('sysbin() { if [ "$1" = curl ]; then printf "%s\\n" "' + fake + '"; return 0; fi; '
+      'for d in /usr/bin /bin /sbin /usr/sbin /c/Windows/System32/OpenSSH; do '
+      '[ -x "$d/$1" ] && { printf "%s\\n" "$d/$1"; return 0; }; done; return 1; }')
+txt = txt.replace(old, old + '\n' + ov, 1)
+open(p, 'w', encoding='utf-8').write(txt)
+PY
+  set +e
+  out=$(PUB_FAKE_MODE=http404 sh "$PUB_T/packaging/setup-pk/publish.sh" --version 1.7.0 --owner ok --dry-run 2>&1); c=$?
+  set -e
+  if [ "$c" = 3 ] && contains "$out" "tag v1.7.0 上缺 scripts/install.sh（HTTP 404）"; then
+    ok "publish.sh：下载 HTTP 404 报「tag 上缺 install.sh」"
+  else
+    bad "publish.sh HTTP 404 文案不对（exit ${c}）：${out}"
+  fi
+  set +e
+  out=$(PUB_FAKE_MODE=net sh "$PUB_T/packaging/setup-pk/publish.sh" --version 1.7.0 --owner ok --dry-run 2>&1); c=$?
+  set -e
+  if [ "$c" = 3 ] && contains "$out" "下载 scripts/install.sh 失败（网络/HTTP 000，curl rc=6）"; then
+    ok "publish.sh：下载网络失败报网络/HTTP，不误报 tag 缺文件"
+  else
+    bad "publish.sh 网络失败文案不对（exit ${c}）：${out}"
+  fi
+  PUB_GHB="$WORK/pub-ghbin"; mkdir -p "$PUB_GHB"
+  printf '#!/bin/sh\ncase "$1 $2" in\n  "repo view") echo "HTTP 401: Bad credentials" >&2; exit 1 ;;\n  "repo create") echo "should not create" >&2; exit 99 ;;\nesac\nexit 0\n' > "$PUB_GHB/gh"; chmod +x "$PUB_GHB/gh"
+  set +e
+  out=$(cd "$WORK" && PATH="$PUB_GHB:$PATH" sh "$ROOT/packaging/setup-pk/publish.sh" --version 1.7.0 --sha256 "$_p_sha" --owner okowner --repo setup-pk 2>&1); c=$?
+  set -e
+  if [ "$c" = 3 ] && contains "$out" "查询仓库 okowner/setup-pk 失败（鉴权/网络）" && ! contains "$out" "创建 okowner/setup-pk"; then
+    ok "publish.sh：gh repo view 失败 exit 3，不误当仓库不存在而建仓"
+  else
+    bad "publish.sh gh repo view 失败分类不对（exit ${c}）：${out}"
+  fi
+
   # release-taps.sh --owner
   set +e
   out=$(cd "$ROOT" && sh scripts/release-taps.sh --owner 'bad/name' 2>&1); c=$?
@@ -2159,6 +2273,113 @@ SH
     ok "release-taps verify_pushed_gui：clone 失败单独报无法 clone（不误报清单不一致）"
   else
     bad "release-taps verify_pushed_gui clone 失败分类不对（exit ${c}）：${out}"
+  fi
+
+  # repo_view_state 分类（404 vs DNS/网络）+ ensure_repo 不误建 + require_members / push_dir 失败路径
+  RT_CORE="$WORK/rt_core_helpers.sh"; : > "$RT_CORE"
+  for fn in members_have require_members repo_view_state ensure_repo push_dir; do
+    awk "/^${fn}\(\\)/,/^}/" "$ROOT/scripts/release-taps.sh" >> "$RT_CORE"
+  done
+  RT_GHBIN="$WORK/rt-ghbin"; mkdir -p "$RT_GHBIN"
+  cat > "$RT_GHBIN/gh" <<'SH'
+#!/bin/sh
+case "$1 $2" in
+  "repo view")
+    case "${RT_GH_MODE:-ok}" in
+      ok) exit 0 ;;
+      http404) echo 'HTTP 404: Not Found (https://api.github.com/repos/okowner/probe)' >&2; exit 1 ;;
+      graphql404) echo "GraphQL: Could not resolve to a Repository with the name 'okowner/probe'." >&2; exit 1 ;;
+      dns) echo 'error connecting to api.github.com: dial tcp: lookup api.github.com: no such host' >&2; exit 1 ;;
+      netresolve) echo 'could not resolve host: api.github.com' >&2; exit 1 ;;
+      auth) echo 'HTTP 401: Bad credentials' >&2; exit 1 ;;
+    esac ;;
+  "repo create")
+    printf '%s\n' "$*" >> "${RT_GH_LOG:-/dev/null}"; exit 0 ;;
+  "api user") echo 'HTTP 401: Bad credentials' >&2; exit 1 ;;
+  "release view") echo 'HTTP 500' >&2; exit 1 ;;
+  "release delete") echo 'HTTP 500' >&2; exit 1 ;;
+esac
+exit 0
+SH
+  chmod +x "$RT_GHBIN/gh"
+  _rt_rv() {
+    PATH="$RT_GHBIN:$PATH" RT_GH_MODE="$1" OWNER=okowner MKTEMPBIN="$(command -v mktemp)" RMBIN="$(command -v rm)" \
+      CATBIN="$(command -v cat)" GREPBIN="$(command -v grep)" \
+      sh -c '. "$1"; repo_view_state "$2"' _ "$RT_CORE" probe 2>&1
+  }
+  for spec in "ok 0" "http404 1" "graphql404 1" "dns 3" "netresolve 3" "auth 3"; do
+    mode=${spec% *}; want=${spec#* }
+    set +e; out=$(_rt_rv "$mode"); c=$?; set -e
+    if [ "$c" = "$want" ]; then
+      ok "release-taps repo_view_state ${mode} → ${want}"
+    else
+      bad "release-taps repo_view_state ${mode} 应返回 ${want}（实际 ${c}）：${out}"
+    fi
+    case "$mode" in
+      dns|netresolve|auth)
+        if printf '%s\n' "$out" | grep -qF "查询仓库 okowner/probe 失败（鉴权/网络）"; then
+          ok "release-taps repo_view_state ${mode}：报查询失败（鉴权/网络）"
+        else
+          bad "release-taps repo_view_state ${mode} 错误信息不对：${out}"
+        fi ;;
+    esac
+  done
+  _rt_ensure() { # $1=mode
+    PATH="$RT_GHBIN:$PATH" RT_GH_MODE="$1" RT_GH_LOG="$WORK/rt-create.log" OWNER=okowner DRY=0 \
+      MKTEMPBIN="$(command -v mktemp)" RMBIN="$(command -v rm)" CATBIN="$(command -v cat)" GREPBIN="$(command -v grep)" \
+      sh -c '. "$1"; ensure_repo probe "测试用"' _ "$RT_CORE" 2>&1
+  }
+  : > "$WORK/rt-create.log"
+  set +e; out=$(_rt_ensure http404); c=$?; set -e
+  if [ "$c" = 0 ] && contains "$out" "创建 okowner/probe" && grep -qF "repo create okowner/probe" "$WORK/rt-create.log"; then
+    ok "release-taps ensure_repo：404 才创建仓库"
+  else
+    bad "release-taps ensure_repo 404 分支不对（exit ${c}）：${out} log=$(cat "$WORK/rt-create.log" 2>/dev/null)"
+  fi
+  : > "$WORK/rt-create.log"
+  set +e; out=$(_rt_ensure dns); c=$?; set -e
+  if [ "$c" = 3 ] && contains "$out" "查询仓库 okowner/probe 失败" && [ ! -s "$WORK/rt-create.log" ]; then
+    ok "release-taps ensure_repo：DNS/网络失败 exit 3 且不误建仓库"
+  else
+    bad "release-taps ensure_repo DNS 分支不对（exit ${c}）：${out} log=$(cat "$WORK/rt-create.log" 2>/dev/null)"
+  fi
+  _members=$(printf 'file1\nfile2\n')
+  set +e
+  out=$(PATH="$RT_GHBIN:$PATH" sh -c '. "$1"; require_members "a.tar.gz" "$2" "file1" "file3"' _ "$RT_CORE" "$_members" 2>&1); c=$?
+  set -e
+  if [ "$c" = 1 ] && contains "$out" "缺成员 file3" && contains "$out" "a.tar.gz"; then
+    ok "release-taps require_members：缺成员报错 return 1"
+  else
+    bad "release-taps require_members 缺成员处理不对（exit ${c}）：${out}"
+  fi
+  set +e
+  out=$(PATH="$RT_GHBIN:$PATH" sh -c '. "$1"; require_members "a.tar.gz" "$2" "file1" "file2"' _ "$RT_CORE" "$_members" 2>&1); c=$?
+  set -e
+  if [ "$c" = 0 ] && [ -z "$out" ]; then
+    ok "release-taps require_members：成员齐全通过"
+  else
+    bad "release-taps require_members 正向失败（exit ${c}）：${out}"
+  fi
+  RT_GITFAIL="$WORK/rt-gitfail"; mkdir -p "$RT_GITFAIL"
+  printf '#!/bin/sh\nexit 1\n' > "$RT_GITFAIL/git"; chmod +x "$RT_GITFAIL/git"
+  set +e
+  out=$(PATH="$RT_GITFAIL:$RT_GHBIN:$PATH" RT_GH_MODE=ok OWNER=okowner VER=9.9.9 \
+    MKTEMPBIN="$(command -v mktemp)" RMBIN="$(command -v rm)" CATBIN="$(command -v cat)" GREPBIN="$(command -v grep)" \
+    MKDIRBIN="$(command -v mkdir)" CPBIN="$(command -v cp)" \
+    sh -c '. "$1"; push_dir probe /tmp/no-such-src-dir' _ "$RT_CORE" 2>&1); c=$?
+  set -e
+  if [ "$c" = 1 ] && contains "$out" "无法 clone 远端仓库"; then
+    ok "release-taps push_dir：clone 失败报错并 return 1"
+  else
+    bad "release-taps push_dir clone 失败分类不对（exit ${c}）：${out}"
+  fi
+  set +e
+  out=$(cd "$RTW" && PATH="$RT_GHBIN:$PATH" RT_GH_MODE=auth sh "$ROOT/scripts/release-taps.sh" 2>&1); c=$?
+  set -e
+  if [ "$c" = 3 ] && contains "$out" "解析 gh 登录用户名失败（鉴权/网络）"; then
+    ok "release-taps.sh：gh api user 失败 exit 3 并报鉴权/网络"
+  else
+    bad "release-taps.sh gh api user 失败分类不对（exit ${c}）：${out}"
   fi
 
   # mcp-smoke.sh：PK_VERSION 白名单 + 半套环境变量文案
@@ -2439,6 +2660,19 @@ else
   else
     bad "release-gui 路径规范化不对（exit ${c}）：$(tail -2 "$WORK/rg.alias.log" | tr '\n' ' ')"
   fi
+  # cwd 不在仓库根时也须能读 guiVersion（main.go 路径锚到 $_sd/../；旧版 cwd 相对会 exit 2）
+  set +e
+  ( cd "$WORK" && PK_SIGNING_KEY= DIST="$RG_DIST" sh "$ROOT/scripts/release-gui.sh" --from-dir "$WORK/rg-alias" --dry-run ) \
+    > "$WORK/rg.cwd.log" 2>&1
+  c=$?
+  set -e
+  if [ "$c" = "0" ] && grep -qF "跳过拷贝与构建" "$WORK/rg.cwd.log" \
+     && grep -qF '"$_sd/../scripts/latest-gui"' "$ROOT/scripts/release-gui.sh" \
+     && ! grep -qF '> scripts/latest-gui' "$ROOT/scripts/release-gui.sh"; then
+    ok "release-gui：非仓库根 cwd 也能解析 guiVersion，版本指针写入锚到 \$_sd/../scripts/latest-gui"
+  else
+    bad "release-gui cwd 无关路径口径不对（exit ${c}）：$(tail -2 "$WORK/rg.cwd.log" | tr '\n' ' ')"
+  fi
   # PATH 劫持（判别性）：from-dir 拷贝/打包链路走 RLFAKE 假 cp/ls/xargs 等；只有全走固定目录工具才能成功
   RG_SRC="$WORK/rg-src"; mkdir -p "$RG_SRC"
   for f in "darwin_arm64.app.zip" "windows_amd64.zip" "windows_arm64.zip" "linux_amd64.tar.gz" "linux_arm64.tar.gz"; do
@@ -2457,8 +2691,9 @@ else
   # 哈希工具执行失败不得被管道末端 sort 掩盖成「校验和行数不对」（解错误信息误导）
   RGSH="$WORK/rg-fake-shasum"
   printf '#!/bin/sh\nexit 1\n' > "$RGSH"; chmod +x "$RGSH"
-  RGDIR="$WORK/rg-fail-repo/scripts"; mkdir -p "$RGDIR/lib"
+  RGDIR="$WORK/rg-fail-repo/scripts"; mkdir -p "$RGDIR/lib" "$WORK/rg-fail-repo/cmd/pk-desktop"
   cp "$ROOT/scripts/lib/sign.sh" "$RGDIR/lib/"
+  cp "$ROOT/cmd/pk-desktop/main.go" "$WORK/rg-fail-repo/cmd/pk-desktop/main.go"
   RGF="$RGDIR/release-gui.sh"
   "$PY" - "$ROOT/scripts/release-gui.sh" "$RGF" "$RGSH" <<'PY'
 import sys
@@ -2724,6 +2959,78 @@ SH
     ok "release-gui GitHub 上传只含 _<VER>_* 五件套（相邻版本残件不泄漏）"
   else
     bad "release-gui 上传对象不净或流程失败（exit ${c}）：${out} ghlog=${_ghlog}"
+  fi
+  # --republish / GitHub 建查重试失败分支（假 gh + 假 sleep；不写 scripts/latest-gui）
+  RG_GHBAD="$WORK/rg-ghbad"; mkdir -p "$RG_GHBAD"
+  cat > "$RG_GHBAD/gh" <<'SH'
+#!/bin/sh
+printf '%s\n' "$*" >> "$FAKE_GH_LOG"
+case "${FAKE_GH_MODE:-ok}" in
+  viewfail_deletefail|retryfail) echo 'HTTP 401: Bad credentials' >&2; exit 1 ;;
+  viewok_deletefail)
+    if [ "$1 $2" = "release view" ]; then exit 0; fi
+    if [ "$1 $2" = "release delete" ]; then echo 'HTTP 500: boom' >&2; exit 1; fi
+    exit 0 ;;
+  view404_allok)
+    if [ "$1 $2" = "release view" ]; then echo 'HTTP 404: Not Found' >&2; exit 1; fi
+    exit 0 ;;
+esac
+exit 0
+SH
+  chmod +x "$RG_GHBAD/gh"
+  RG_SLEEP="$WORK/rg-sleepbin"; mkdir -p "$RG_SLEEP"
+  printf '#!/bin/sh\nexit 0\n' > "$RG_SLEEP/sleep"; chmod +x "$RG_SLEEP/sleep"
+  cp "$ROOT/scripts/latest-gui" "$WORK/rg-latest-gui.save"
+  _rg_run() { # $1=mode $2=extra args（republish/空）
+    : > "$WORK/rg-ghbad.log"
+    cd "$ROOT" && PATH="$RG_GHBAD:$RG_SLEEP:$PATH" PK_TEST=1 PK_CURL_BIN="$WORK/fakecurl/curl" FAKE_CURL_MODE=ok \
+      FAKE_GH_MODE="$1" FAKE_GH_LOG="$WORK/rg-ghbad.log" PK_SIGNING_KEY="$WORK/key" DIST="$RG_SD" \
+      GITEE_TOKEN=dummy PK_SECRETS_FILE="$WORK/nonexistent" \
+      sh scripts/release-gui.sh --version "$RG_VER" --from-dir "$RG_SD/gui" $2 2>&1
+  }
+  set +e; out=$(_rg_run viewfail_deletefail --republish); c=$?; set -e
+  cp "$WORK/rg-latest-gui.save" "$ROOT/scripts/latest-gui"
+  if [ "$c" = 3 ] && contains "$out" "拒绝继续 --republish" && ! contains "$out" "已上传 GitHub"; then
+    ok "release-gui --republish：gh view/delete 均失败 exit 3 拒绝上传（不退化成 --clobber）"
+  else
+    bad "release-gui --republish view/delete 失败处理不对（exit ${c}）：${out}"
+  fi
+  set +e; out=$(_rg_run viewok_deletefail --republish); c=$?; set -e
+  cp "$WORK/rg-latest-gui.save" "$ROOT/scripts/latest-gui"
+  if [ "$c" = 3 ] && contains "$out" "删除旧 GitHub release" && contains "$out" "拒绝继续 --republish"; then
+    ok "release-gui --republish：删除旧 GitHub release 失败 exit 3"
+  else
+    bad "release-gui --republish 删除失败处理不对（exit ${c}）：${out}"
+  fi
+  set +e; out=$(_rg_run view404_allok ""); c=$?; set -e
+  cp "$WORK/rg-latest-gui.save" "$ROOT/scripts/latest-gui"
+  _badlog=$(cat "$WORK/rg-ghbad.log" 2>/dev/null || true)
+  if [ "$c" = 0 ] && contains "$_badlog" "release create" && ! contains "$_badlog" "release delete"; then
+    ok "release-gui --republish 不存在旧 release：view 404 跳过删除并继续建"
+  else
+    bad "release-gui view 404 分类不对（exit ${c}）：${out} ghlog=${_badlog}"
+  fi
+  set +e; out=$(_rg_run retryfail ""); c=$?; set -e
+  cp "$WORK/rg-latest-gui.save" "$ROOT/scripts/latest-gui"
+  if [ "$c" = 3 ] && contains "$out" "GitHub 建/查 release" && contains "$out" "重试 5 次"; then
+    ok "release-gui：GitHub 建/查 release 重试 5 次失败 exit 3"
+  else
+    bad "release-gui 建/查 release 失败分支不对（exit ${c}）：${out}"
+  fi
+  # prune_gui：gh 查询失败时不能静默当作 release 不存在漏删（必须告警）
+  set +e
+  out=$(PATH="$RG_GHBAD:$PATH" FAKE_GH_MODE=viewfail_deletefail FAKE_GH_LOG="$WORK/rg-ghbad.log" \
+    CURLBIN="$WORK/fakecurl/curl" FAKE_CURL_MODE=ok PYBIN="$PY" HEADBIN="$(command -v head)" \
+    MKTEMPBIN="$(command -v mktemp)" RMBIN="$(command -v rm)" GREPBIN="$(command -v grep)" \
+    SEDBIN="$(command -v sed)" WCBIN="$(command -v wc)" TRBIN="$(command -v tr)" \
+    TAILBIN="$(command -v tail)" CUTBIN="$(command -v cut)" \
+    api=http://fake TOKEN=t TAG=gui-v9.9.9 GH_REPO=o/r DRY=0 \
+    sh -c '. "$1"; prune_gui 1' _ "$WORK/rg_prune.sh" 2>&1); c=$?
+  set -e
+  if [ "$c" = 0 ] && contains "$out" "已删 gui-v1.0.0（gitee" && contains "$out" "删除 gui-v1.0.0 失败（github"; then
+    ok "release-gui prune_gui：gh 查询/删除失败告警（不静默漏删）"
+  else
+    bad "release-gui prune_gui gh 失败处理不对（exit ${c}）：${out}"
   fi
 fi
 
@@ -3009,6 +3316,33 @@ if [ "$WANT_PS1" = "1" ]; then
   c=$(run_ps_baseonly ps-nolatest "$BASE/ps-nolatest")
   if [ "$c" = "0" ]; then bad "ps1 -Base 缺 latest 应失败"; else ok "ps1 -Base 缺 latest 拒绝（exit ${c}）"; fi
   expect_in "ps1 -Base 缺 latest：报 Cannot read" "$WORK/ps.ps-nolatest.log" "Cannot read"
+
+  # PATH 成员判定：按 ';' 分段整段比较（不是子串），前缀相似的其它目录不误判为已在 PATH
+  { awk '/^function Test-UserPathHasDir \{/,/^\}/' "$ROOT/scripts/install.ps1"
+    cat <<'PS'
+$cases = @(
+  @('C:\x\.packnest\bin-x', 'C:\x\.packnest\bin', $false),
+  @('C:\x\.packnest\bin;C:\y', 'C:\x\.packnest\bin', $true),
+  @('c:\X\.PACKNEST\BIN', 'C:\x\.packnest\bin', $true),
+  @('"C:\x\.packnest\bin\";C:\y', 'C:\x\.packnest\bin', $true),
+  @('', 'C:\x\.packnest\bin', $false),
+  @('C:\x\.packnest\bin-x;C:\x\.packnest\bin', 'C:\x\.packnest\bin', $true)
+)
+foreach ($c in $cases) {
+  $got = Test-UserPathHasDir -UserPath $c[0] -Dir $c[1]
+  if ($got -ne $c[2]) { Write-Error "PATH segment mismatch userPath=$($c[0]) dir=$($c[1]) want=$($c[2]) got=$got"; exit 1 }
+}
+PS
+  } > "$WORK/ps.pathfn.ps1"
+  set +e
+  pwsh -NoProfile -NonInteractive -File "$(W "$WORK/ps.pathfn.ps1")" > "$WORK/ps.pathfn.log" 2>&1
+  c=$?
+  set -e
+  if [ "$c" = 0 ]; then
+    ok "install.ps1 PATH 成员判定按 ; 分段整段比较（前缀目录不误判）"
+  else
+    bad "install.ps1 PATH 成员判定不对（exit ${c}）：$(tail -2 "$WORK/ps.pathfn.log" | tr '\n' ' ')"
+  fi
 fi
 
 if [ "$WANT_PS1" = "1" ]; then

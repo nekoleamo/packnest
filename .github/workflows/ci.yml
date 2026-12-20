@@ -207,6 +207,23 @@ jobs:
           fi
           [ ! -e "$bad/pk" ] || { echo "安装失败却留下了产物 $bad/pk"; exit 1; }
           echo "坏 base-url 按预期失败：$(tail -1 "$RUNNER_TEMP/badbase.log")"
+          # 校验失败分支：本地 file:// 源上带伪造签名/错误哈希 → 必须在验签阶段 exit 4 失败且不留产物
+          # （下载成功 ≠ 接受；确认 setup-pk 的信任链不只覆盖下载失败路径）。
+          tbase="$RUNNER_TEMP/pk-tamper-base"
+          tdir="$RUNNER_TEMP/pk-tamper-dir"
+          rm -rf "$tbase" "$tdir"
+          mkdir -p "$tbase/v$VER"
+          printf 'not-a-tarball\n' > "$tbase/v$VER/packnest_${VER}_linux_amd64.tar.gz"
+          printf '0000000000000000000000000000000000000000000000000000000000000000  packnest_%s_linux_amd64.tar.gz\n' "$VER" > "$tbase/v$VER/checksums.txt"
+          printf 'bogus-sshsig\n' > "$tbase/v$VER/checksums.txt.sig"
+          set +e
+          sh scripts/install.sh --base "file://$tbase" --version "$VER" --dir "$tdir" > "$RUNNER_TEMP/tamper.log" 2>&1
+          trc=$?
+          set -e
+          [ "$trc" = 4 ] || { echo "校验失败分支应 exit 4，实际 ${trc}：$(tail -1 "$RUNNER_TEMP/tamper.log")"; exit 1; }
+          [ ! -e "$tdir/pk" ] || { echo "校验失败却留下了产物 $tdir/pk"; exit 1; }
+          grep -qF '签名校验失败' "$RUNNER_TEMP/tamper.log" || { echo "未报签名校验失败：$(tail -1 "$RUNNER_TEMP/tamper.log")"; exit 1; }
+          echo "校验失败分支按预期拒绝（exit 4，未落产物）"
 
   setup-pk-warm:
     needs: setup-pk-cold
