@@ -78,12 +78,14 @@ function Find-SshKeygen {
 
 # PATH 成员判定：按 ';' 分段后做大小写不敏感的整段相等比较（去首尾空白/引号/尾分隔符）。
 # 不能用 -like "*$Dir*" 子串匹配：PATH 里已有 ...\.packnest\bin-x 时会把 .packnest\bin 误判为已存在。
+# 归一：去首尾空白/引号 → 分隔符统一成 '/' → 去尾部 '/'；
+# 手写的 C:/x/.packnest/bin/ 与原生 C:\x\.packnest\bin\ 是同一个目录，不能因写法不同被误判为不存在。
 function Test-UserPathHasDir {
   param([string]$UserPath, [string]$Dir)
   if (-not $Dir) { return $false }
-  $want = $Dir.Trim().Trim('"').TrimEnd('\')
+  $want = $Dir.Trim().Trim('"').Replace('\', '/').TrimEnd('/')
   foreach ($seg in @($UserPath -split ';')) {
-    if ($seg.Trim().Trim('"').TrimEnd('\') -ieq $want) { return $true }
+    if ($seg.Trim().Trim('"').Replace('\', '/').TrimEnd('/') -ieq $want) { return $true }
   }
   return $false
 }
@@ -222,6 +224,13 @@ try {
   try {
     Download-File -url $url -out $zip
   } catch {
+    # 状态码分流：404/410 = 该源上没有这个版本（确定性缺失，别让用户以为是网络抖动）；
+    # 其余（无状态码/5xx/超时）才按网络失败给重试/自托管建议。
+    $dlStatus = $null
+    try { if ($_.Exception.Data.Contains('HttpStatus')) { $dlStatus = $_.Exception.Data['HttpStatus'] } } catch { }
+    if (($dlStatus -eq 404) -or ($dlStatus -eq 410)) {
+      throw "No packnest artifact for version $Version at $url (HTTP $dlStatus): this source does not publish that version. Pass an existing -Version, or omit it to use the source latest. ($($_.Exception.Message))"
+    }
     throw "Download failed: $url -- retry once, fix the network, or self-host with -Base. ($($_.Exception.Message))"
   }
 
