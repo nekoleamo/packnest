@@ -14,6 +14,8 @@
 # 校验强度与 CLI 一致：先验 checksums.txt 的 sshsig（发布密钥），再比 .app.zip 的 sha256。
 # 产物是 **ad-hoc 签名**（未公证），首次打开要去「系统设置 → 隐私与安全性」点「仍要打开」——脚本会把这句话打出来。
 set -eu
+# 脚本所在目录（兼容 `curl | sh`：$0 为 sh 时退化为当前目录）
+_sd=${0%/*}; [ "$_sd" = "$0" ] && _sd=.
 
 BASE="${PK_GUI_BASE:-}"
 VERSION=""
@@ -46,7 +48,26 @@ AWKBIN=$(sysbin awk || true); SEDBIN=$(sysbin sed || true); CUTBIN=$(sysbin cut 
 SORTBIN=$(sysbin sort || true); TAILBIN=$(sysbin tail || true); TRBIN=$(sysbin tr || true); CATBIN=$(sysbin cat || true)
 __bins "$AWKBIN" "$SEDBIN" "$CUTBIN" "$SORTBIN" "$TAILBIN" "$TRBIN" "$CATBIN"
 # 下载与平台探测也走固定目录（不经 PATH，防同名命令劫持）：curl/uname/mktemp 缺任一 exit 4。
+# curl 与 install.sh / release-* 脚本同口径；测试钩子 PK_CURL_BIN 需同时满足：PK_TEST=1、
+# 以路径形式调用（curl|sh 时 $0 不含 / 直接禁用）、脚本同目录存在运行时测试哨兵
+# .pk-test-curl-hook 且内容锚匹配且非陈旧（>24h 的 kill -9 残留视为不存在），正常仓库检出不存在。
 CURLBIN=$(sysbin curl || true); UNAMBIN=$(sysbin uname || true); MKTEMPBIN=$(sysbin mktemp || true)
+FINDBIN=$(sysbin find || true)
+_hook_ok=0
+case "$0" in
+  */*)
+    if [ "${PK_TEST:-0}" = "1" ] && [ -n "${PK_CURL_BIN:-}" ] && [ -f "$_sd/.pk-test-curl-hook" ] \
+       && [ -n "$FINDBIN" ] && [ -z "$("$FINDBIN" "$_sd/.pk-test-curl-hook" -mtime +0 2>/dev/null)" ]; then
+      while IFS= read -r _hl || [ -n "$_hl" ]; do
+        [ "$_hl" = "pk-test-curl-hook-v1" ] && { _hook_ok=1; break; }
+      done < "$_sd/.pk-test-curl-hook"
+    fi
+    ;;
+esac
+if [ "$_hook_ok" = 1 ]; then
+  CURLBIN="$PK_CURL_BIN"
+  echo "提示：PK_TEST=1，使用测试指定的 curl：${CURLBIN}（仅测试钩子）" >&2
+fi
 for _p in "$CURLBIN" "$UNAMBIN" "$MKTEMPBIN"; do
   [ -n "$_p" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：curl/uname/mktemp），拒绝继续" >&2; exit 4; }
 done
@@ -155,8 +176,10 @@ if [ -z "$VER" ]; then
       exit 3
     fi
   else
-    # 带 -w 拿状态码：区分「网络/限流拉不到（000）」「HTTP 非 200」与「列表里没有 gui-vX.Y.Z」（与 install-gui.ps1 同口径）
-    _gresp=$("$CURLBIN" -fsSL --max-time 20 -w '\n%{http_code}' "https://gitee.com/api/v5/repos/${GITEE_REPO}/releases?per_page=50&page=1" 2>/dev/null || true)
+    # 带 -w 拿状态码、另存 curl 退出码：区分「网络/限流拉不到（000）」「HTTP 非 200」「响应被截断」
+    # 与「列表里没有 gui-vX.Y.Z」；大致同 install-gui.ps1 的「请求失败/无 tag/空列表」三分，sh 额外细分状态码与截断。
+    _grc=0
+    _gresp=$("$CURLBIN" -fsSL --max-time 20 -w '\n%{http_code}' "https://gitee.com/api/v5/repos/${GITEE_REPO}/releases?per_page=50&page=1" 2>/dev/null) || _grc=$?
     _gcode=${_gresp##*'
 '}
     _graw=${_gresp%'
@@ -165,14 +188,20 @@ if [ -z "$VER" ]; then
     VER=$(printf '%s\n' "$_graw" | "$TRBIN" ',' '\n' | "$SEDBIN" -n 's/.*"tag_name":"gui-v\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)".*/\1/p' | "$SORTBIN" -t. -k1,1n -k2,2n -k3,3n | "$TAILBIN" -1 || true)
     if [ -z "$VER" ]; then
       _gtrim=$(printf '%s' "$_graw" | "$TRBIN" -d '[:space:]')
-      if [ -n "$_gtrim" ] && [ "$_gtrim" != '[]' ]; then
-        _gwhy="gitee release 列表里没有 gui-vX.Y.Z tag（HTTP ${_gcode}）"
+      if [ "$_gcode" = 000 ]; then
+        _gwhy="gitee API 拉取失败（连接失败/无 HTTP 响应"
+        [ "$_grc" = 0 ] || _gwhy="${_gwhy}，curl rc=${_grc}"
+        _gwhy="${_gwhy}）"
+      elif [ "$_gcode" != 200 ]; then
+        _gwhy="gitee API 请求失败（HTTP ${_gcode}）"
+      elif [ "$_grc" != 0 ]; then
+        _gwhy="gitee API 拉取失败（响应可能不完整，curl rc=${_grc}）"
+      elif [ -z "$_gtrim" ] || [ "$_gtrim" = '[]' ]; then
+        _gwhy="gitee release 列表为空"
+      elif [ "${_gtrim#\[}" = "$_gtrim" ]; then
+        _gwhy="gitee release 接口返回的不是 JSON 数组（HTTP ${_gcode}）"
       else
-        case "$_gcode" in
-          000) _gwhy="gitee API 拉取失败（连接失败/无 HTTP 响应）" ;;
-          200) _gwhy="gitee release 列表为空" ;;
-          *) _gwhy="gitee API 请求失败（HTTP ${_gcode}）" ;;
-        esac
+        _gwhy="gitee release 列表里没有 gui-vX.Y.Z tag（HTTP ${_gcode}）"
       fi
       echo "拿不到 GUI 版本（${_gwhy}，退出码 3）；用 --version 指定，或 --base 指向一个含 latest 的目录" >&2
       exit 3
