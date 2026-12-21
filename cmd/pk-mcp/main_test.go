@@ -534,17 +534,24 @@ func TestValidationAndParseErrors(t *testing.T) {
 		callToolReq(11, "pk_install", `{"tools":"node@22"}`, ""),
 		callToolReq(12, "pk_env", `{"shell":"fish"}`, ""),
 		callToolReq(13, "pk_env", `{"completion":"fish"}`, ""),
+		// 空串位置参数（数组/单值）一律拒，不折叠成“未传”走全量默认
+		callToolReq(14, "pk_install", `{"tools":[""]}`, ""),
+		callToolReq(15, "pk_list", `{"tool":""}`, ""),
+		callToolReq(16, "pk_mirror", `{"action":"list","profile":""}`, ""),
+		callToolReq(17, "pk_upgrade", `{"tools":[""]}`, ""),
+		callToolReq(18, "pk_uninstall", `{"all":true,"spec":""}`, ""),
+		callToolReq(19, "pk_use", `{"lock":true,"spec":""}`, ""),
 		`{not json`,
 		`{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":99}}`,
 		`{"jsonrpc":"2.0","method":"notifications/cancelled"}`,
 		request(5, "ping", ""),
 	}, "\n") + "\n"
-	if rc := serveInput(t, s, buf, input, 14); rc != 0 {
+	if rc := serveInput(t, s, buf, input, 20); rc != 0 {
 		t.Fatalf("serve exit=%d", rc)
 	}
 	lines := decodeLines(t, buf)
-	if len(lines) != 14 {
-		t.Fatalf("want 14 responses, got %d", len(lines))
+	if len(lines) != 20 {
+		t.Fatalf("want 20 responses, got %d", len(lines))
 	}
 	// tools/call 并发执行，响应顺序不固定：按 id 认领（parse 错误 id=null）。
 	byID := map[string]map[string]any{}
@@ -563,7 +570,7 @@ func TestValidationAndParseErrors(t *testing.T) {
 	if parseErrs != 1 {
 		t.Errorf("parse error 条数 = %d, want 1", parseErrs)
 	}
-	for _, id := range []string{"1", "2", "3", "4", "6", "7", "8", "9", "10", "11", "12", "13"} {
+	for _, id := range []string{"1", "2", "3", "4", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19"} {
 		m, ok := byID[id]
 		if !ok {
 			t.Errorf("id=%s 没有响应", id)
@@ -576,6 +583,9 @@ func TestValidationAndParseErrors(t *testing.T) {
 		}
 		if tNum(t, errObj["code"], "error.code") != float64(codeInvalidParams) {
 			t.Errorf("id=%s 应为 invalid params 错误，得到 %v", id, m)
+		}
+		if id >= "14" && id <= "19" && !strings.Contains(tStr(t, errObj["message"], "error.message"), "must not contain an empty string") {
+			t.Errorf("id=%s 应报空串拒绝，得到 %v", id, m)
 		}
 	}
 	if m, ok := byID["5"]; !ok || m["result"] == nil {
@@ -1104,6 +1114,33 @@ func TestEOFStdinCancelsNotificationCall(t *testing.T) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
+}
+
+// 收尾不变量：EOF 时 writes 已满载（writer 卡在 out.Write）也不能让尾部行的同步 write 永久阻塞 readLoop。
+func TestReadLoopEOFUnblocksFullWrites(t *testing.T) {
+	s, _ := newStubServer(t, writeStub(t))
+	// 模拟客户端停读 stdout：无 writer 消费，writes 填满
+	for i := 0; i < cap(s.writes); i++ {
+		s.writes <- []byte("x\n")
+	}
+	// 末尾行无换行符：ReadBytes 与 EOF 同时返回；旧实现先 handleLine，write 会阻塞在满通道上
+	done := make(chan int, 1)
+	go func() { done <- s.readLoop(strings.NewReader(`{"jsonrpc":"2.0","method":"ping","id":1}`)) }()
+	select {
+	case rc := <-done:
+		if rc != 0 {
+			t.Fatalf("EOF 应返回 0，得到 %d", rc)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("writes 满载时 EOF 尾部行把 readLoop 卡住了（shutdown 没先关）")
+	}
+	select {
+	case <-s.shutdown:
+	default:
+		t.Fatal("EOF 后 readLoop 应已关闭 shutdown")
+	}
+	// serve 收尾再调 beginShutdown 必须幂等（不能重复 close panic）
+	s.beginShutdown()
 }
 
 // pending 上限：未超时排队执行；超过时立刻回 server busy（不无限涨 goroutine/登记表）。

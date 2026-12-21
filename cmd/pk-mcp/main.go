@@ -71,17 +71,27 @@ func (s *Server) serve(in io.Reader) int {
 	rc := s.readLoop(in)
 	// stdin EOF/读错 = 客户端走了：先取消所有在跑调用（杀 pk 子进程）再等收尾，不然会带着全局锁跑几分钟。
 	s.cancelByKey("")
-	close(s.shutdown) // 收尾开始：write 不再阻塞在满载的 writes 通道上，wg.Wait 必定返回
+	s.beginShutdown() // 收尾开始：write 不再阻塞在满载的 writes 通道上，wg.Wait 必定返回
 	s.wg.Wait()
 	close(s.writes)
 	<-writerDone
 	return rc
 }
 
+// beginShutdown 只关一次 shutdown：readLoop 在 EOF 先关（避免尾部行 write 阻塞），serve 收尾再调也不重复 close。
+func (s *Server) beginShutdown() {
+	s.shutdownOnce.Do(func() { close(s.shutdown) })
+}
+
 func (s *Server) readLoop(in io.Reader) int {
 	br := bufio.NewReaderSize(in, 64*1024)
 	for {
 		line, rerr := br.ReadBytes('\n')
+		if rerr != nil {
+			// EOF/读错 = 客户端走了：先关 shutdown 再处理尾部行，否则 writer 卡在 out.Write 且 writes 满载时
+			// 末尾行的同步 write 会在 select 上永久阻塞，serve 永远到不了 close(shutdown)。
+			s.beginShutdown()
+		}
 		if line = bytes.TrimSpace(line); len(line) > 0 {
 			s.handleLine(line)
 		}

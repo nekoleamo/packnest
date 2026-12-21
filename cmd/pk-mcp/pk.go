@@ -26,7 +26,8 @@ type Server struct {
 	// 并发 tools/call 不会交错写一行。
 	writes chan []byte
 	// shutdown 在 stdin 收尾时关闭：write 据此放弃发送，避免满载 writes 通道把 wg.Wait 永久挂死。
-	shutdown chan struct{}
+	shutdown     chan struct{}
+	shutdownOnce sync.Once
 	// calls 登记进行中的 tools/call（key=request id），notifications/cancelled 用它杀子进程。
 	mu    sync.Mutex
 	calls map[string]context.CancelFunc

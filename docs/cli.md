@@ -364,7 +364,7 @@ $ pk uninstall --all --yes --purge --self   # 连 pk 二进制自己一起删（
 
 脚本（curl / iwr）安装时会写 `state/install.json` 记住装到哪个目录，所以 `--self` 能精确删除：
 macOS/Linux 直接 unlink 正在运行的二进制（合法），目录空了顺手收掉；
-Windows 不允许删运行中的 exe：会写 `%TEMP%` 下的 `.cmd` 交给系统 `cmd.exe` 安排延时自删（约 3 秒生效，日志在 `%TEMP%\packnest-self-remove.log`），只有延时删除启动失败时才打印手动 `Remove-Item` 命令。
+Windows 不允许删运行中的 exe：会写 `%TEMP%` 下的 `.cmd` 交给系统 `cmd.exe` 安排延时自删（约 3 秒生效，日志在 `%TEMP%\packnest-self-remove.log`）；自删失败（含找不到可用 `cmd.exe`、写脚本失败、启动失败等）时按安装渠道打印手动删除命令 —— 脚本渠道才是 `Remove-Item`，scoop/npm/brew 等渠道是各自的管理器命令。
 
 ```bash
 $ pk uninstall node@20.18.1
@@ -503,7 +503,7 @@ $ pk env                                          # 只打印（默认 bash 方�
 $ pk env --shell zsh | source /dev/stdin          # 临时生效
 $ eval "$(pk env --shell bash)"                   # 临时生效（推荐写法）
 $ pk env --write                                  # 写进 rc 的托管块（幂等，块外内容不动，先备份 .pk.bak）
-$ pk env --write --rc ~/.zshrc                   # 指定文件（当前支持 bash/zsh/sh/powershell）
+$ pk env --write --rc ~/.zshrc                   # 指定文件（当前支持 bash/zsh/sh/powershell；别名 posix/pwsh/ps）
 $ pk env --unset                                  # 删掉托管块
 $ pk env --completion zsh                         # 输出补全脚本
 $ eval "$(pk env --completion zsh)"               # 补全生效（bash/powershell 同理）

@@ -232,8 +232,10 @@ pk uninstall --all [--self] [--purge] [--keep-cache] [--yes]
 `--self` also removes the `pk` binary itself (the installer scripts record their target directory in
 `state/install.json`): on macOS/Linux it unlinks the running binary; on Windows, since a running exe
 cannot be deleted, it writes a `.cmd` script under `%TEMP%` and hands it to `cmd.exe` for a delayed
-self-delete (effective in ~3s, log at `%TEMP%\packnest-self-remove.log`); it only prints the manual
-`Remove-Item` command when starting the delayed deletion fails.
+self-delete (effective in ~3s, log at `%TEMP%\packnest-self-remove.log`); if self-removal fails
+(including no usable `cmd.exe`, script write failure, or start failure) it prints the manual removal
+command for your install channel — the script channel uses `Remove-Item`, while scoop/npm/brew print
+their own manager command.
 
 `--all` removes everything pk installed: every tool directory, the shims in `~/.packnest/bin`, the
 managed block in your shell rc (on Windows also the user Path registry entries), and prints the
@@ -298,6 +300,7 @@ Exit code is 1 when any `error`-severity issue is present, 0 otherwise.
 
 ```
 pk env [--shell bash|zsh|sh|powershell] [--write] [--unset] [--completion SHELL] [--project] [--rc PATH]
+# --shell also accepts aliases posix (bash/zsh/sh) and pwsh/ps (powershell); --completion: bash/zsh/powershell only
 ```
 
 ```bash
