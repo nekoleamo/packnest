@@ -269,7 +269,7 @@ the lock and exits non-zero on any drift (aliases are rejected — pin them firs
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: nekoleamo/packnest/.github/actions/setup-pk@v1.10.0   # installs pk (version defaults to scripts/latest); pinned tag — bump the ref explicitly to upgrade the action
+- uses: nekoleamo/packnest/.github/actions/setup-pk@18456fb   # installs pk (version defaults to scripts/latest); pinned commit — v1.10.0 and earlier tags predate this action; switch to a release tag after the next release
   with:
     version: 1.10.0
 - run: pk install --frozen    # installs from pk.lock (caches the archive dir)

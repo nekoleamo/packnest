@@ -2,7 +2,7 @@
 
 > **English** · [中文](../cli.md)
 >
-> Applies to **packnest v0.7.x**. Every example can be copy-pasted; lines starting with `$` are
+> Applies to **packnest v1.10.x**. Every example can be copy-pasted; lines starting with `$` are
 > commands, everything else is sample output. The Chinese version ([docs/cli.md](../cli.md)) carries
 > the same material with more narrative detail — this page is the practical reference.
 >
@@ -54,7 +54,7 @@ $ node -v && npm -v
 ## 1. install
 
 ```
-pk install [工具[@版本]]... [--frozen] [--insecure] [--force] [--force-rehash] [--quiet] [--dry-run]
+pk install [tool[@version]]... [--dry-run] [--frozen] [--insecure] [--force] [--force-rehash] [--quiet] [--jobs N] [--atomic] [--corepack|--no-corepack]
 ```
 
 Scope is decided by the current directory, not by a flag:
@@ -133,10 +133,12 @@ into your repo.
 | Flag | Effect |
 |---|---|
 | `--insecure` | allow an install whose checksums cannot be cross-verified; marked `unverified` and **not** written to the TOFU table |
-| `--force-rehash` | ignore the local TOFU record, re-evaluate against the checksum sources and overwrite that entry |
-| `--force` | reinstall a version that already exists |
 | `--force-rehash` | ignore the local TOFU record, re-evaluate against the checksum sources and overwrite that entry (use when upstream re-published an artifact, or the table went stale) |
+| `--force` | reinstall a version that already exists |
 | `--quiet` | errors only, no progress |
+| `--jobs N` | parallel download segments (0 = adaptive 2-8 by artifact size, 1 = single stream; `PK_JOBS=N` sets the default; only for artifacts ≥8MB from Range-capable sources) |
+| `--atomic` | all-or-nothing: if any tool fails, the whole batch is abandoned (no ledger writes, no default switch; `--json` emits `abort`) |
+| `--corepack` / `--no-corepack` | global toggle persisted in `config.toml` (default off): put node's bundled corepack shims on PATH; only node ≤ 24 bundles corepack |
 | `--json` | NDJSON event stream: `resolve` / `mirror` / `plan` / `cache` / `download` / `verify` / `companion` / `done` |
 
 ## 2. list

@@ -2,7 +2,7 @@
 
 > **中文** · [English](en/cli.md)
 >
-> 适用于 **packnest v0.7.x**。所有示例都能直接复制执行；`$` 开头是命令，其余是输出示例。
+> 适用于 **packnest v1.10.x**。所有示例都能直接复制执行；`$` 开头是命令，其余是输出示例。
 > 命令面固定 10 个：`install` `uninstall` `use` `list` `which` `mirror` `doctor` `env` `gc` `upgrade`，另有 `version` `help`。
 
 ## 目录
@@ -56,7 +56,7 @@ v22.23.4
 ## 1. install — 安装运行时
 
 ```bash
-pk install [工具[@版本]]... [--dry-run] [--frozen] [--insecure] [--force] [--force-rehash] [--quiet] [--jobs N] [--corepack|--no-corepack]
+pk install [工具[@版本]]... [--dry-run] [--frozen] [--insecure] [--force] [--force-rehash] [--quiet] [--jobs N] [--atomic] [--corepack|--no-corepack]
 ```
 
 ### 1.1 版本写法
@@ -185,6 +185,7 @@ pk install node@22 --insecure   # 允许无校验安装（标 unverified，不�
 pk install node@22 --force-rehash   # 忽略本地 TOFU 记录，重新向校验源求值并覆盖（上游重发过时用）
 pk install node@22 --json       # NDJSON 事件流（GUI/脚本用）
 pk install node@22 --jobs 1     # 强制单流（默认是自适应分段；PK_JOBS=N 可改默认）
+pk install node@22 --atomic     # 全成功才落盘：任一工具失败则整批放弃（不写台账、不切默认版本）
 ```
 
 **多连接默认开着（1.3 起）**：产物 ≥8MB、冷启动（没有 `.part` 续传现场）、源支持 `Range` 时，按大小自适应取 2~8 段
@@ -500,10 +501,10 @@ export GOPROXY=https://goproxy.cn
 
 ```bash
 $ pk env                                          # 只打印（默认 bash 方言；自动跟随 $SHELL）
-$ pk env --shell zsh | source /dev/stdin          # 临时生效
+$ pk env --shell zsh | source /dev/stdin          # 临时生效（--shell 支持 bash/zsh/sh/powershell；别名 posix/pwsh/ps）
 $ eval "$(pk env --shell bash)"                   # 临时生效（推荐写法）
 $ pk env --write                                  # 写进 rc 的托管块（幂等，块外内容不动，先备份 .pk.bak）
-$ pk env --write --rc ~/.zshrc                   # 指定文件（当前支持 bash/zsh/sh/powershell；别名 posix/pwsh/ps）
+$ pk env --write --rc ~/.zshrc                   # 指定 rc 文件（默认按 $SHELL 猜，如 ~/.zshrc）
 $ pk env --unset                                  # 删掉托管块
 $ pk env --completion zsh                         # 输出补全脚本
 $ eval "$(pk env --completion zsh)"               # 补全生效（bash/powershell 同理）
