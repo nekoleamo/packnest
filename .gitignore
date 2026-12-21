@@ -53,3 +53,6 @@ secrets.env
 .pi/wf/reviewed.jsonl
 .pi/wf/gate-cache.json
 .pi/wf/todo-meta.json
+
+# 安装脚本测试的 curl 钩子哨兵（scripts/test-installers.sh 运行期写；kill -9 残留不进库）
+/scripts/.pk-test-curl-hook*
