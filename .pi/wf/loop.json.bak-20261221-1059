@@ -1,0 +1,378 @@
+{
+  "project": "packnest",
+  "repo": "/Users/nekoleamo/Documents/Working/packnest",
+  "loopId": "20261219-221741",
+  "state": "paused",
+  "round": 19,
+  "maxRounds": 3,
+  "planCard": ".pi/wf/tasks/20261219-2154.json",
+  "taskCard": ".pi/wf/tasks/review-20261221-042410-17dc95.json",
+  "rounds": [
+    {
+      "round": 1,
+      "reviewOut": ".pi/wf/out/20261219-235406-b0e302",
+      "hot": 0,
+      "total": 61,
+      "verdict": "review",
+      "at": "2026-12-20 00:22:48",
+      "cost": 2.6061
+    },
+    {
+      "round": 2,
+      "reviewOut": ".pi/wf/out/20261220-003927-8d4976",
+      "hot": 4,
+      "total": 88,
+      "verdict": "fix-required",
+      "at": "2026-12-20 01:17:40",
+      "cost": 4.7238
+    },
+    {
+      "round": 3,
+      "reviewOut": ".pi/wf/out/20261220-015830-cc96a6",
+      "hot": 4,
+      "total": 97,
+      "verdict": "fix-required",
+      "at": "2026-12-20 03:15:54",
+      "cost": 6.0638
+    },
+    {
+      "round": 4,
+      "reviewOut": ".pi/wf/out/20261220-032321-299a6c",
+      "hot": 4,
+      "total": 38,
+      "verdict": "fix-required",
+      "at": "2026-12-20 04:29:58",
+      "cost": 3.13
+    },
+    {
+      "round": 5,
+      "reviewOut": ".pi/wf/out/20261220-043913-1b2405",
+      "hot": 0,
+      "total": 58,
+      "verdict": "review",
+      "at": "2026-12-20 05:29:55",
+      "cost": 5.7448
+    },
+    {
+      "round": 6,
+      "reviewOut": ".pi/wf/out/20261220-053854-0ea3dc",
+      "hot": 2,
+      "total": 31,
+      "verdict": "fix-required",
+      "at": "2026-12-20 06:16:01",
+      "cost": 3.064
+    },
+    {
+      "round": 7,
+      "reviewOut": ".pi/wf/out/20261220-062155-9abb60",
+      "hot": 0,
+      "total": 91,
+      "verdict": "review",
+      "at": "2026-12-20 06:58:36",
+      "cost": 3.7941
+    },
+    {
+      "round": 8,
+      "reviewOut": ".pi/wf/out/20261220-071831-c08cdb",
+      "hot": 2,
+      "total": 46,
+      "verdict": "fix-required",
+      "at": "2026-12-20 07:50:10",
+      "cost": 2.7434
+    },
+    {
+      "round": 9,
+      "reviewOut": ".pi/wf/out/20261220-080405-475fd1",
+      "hot": 0,
+      "total": 80,
+      "verdict": "review",
+      "at": "2026-12-20 08:48:46",
+      "cost": 6.0025
+    },
+    {
+      "round": 10,
+      "reviewOut": ".pi/wf/out/20261220-172839-346968",
+      "hot": 1,
+      "total": 66,
+      "verdict": "fix-required",
+      "at": "2026-12-20 18:08:48",
+      "cost": 4.1658
+    },
+    {
+      "round": 11,
+      "reviewOut": ".pi/wf/out/20261220-182723-1ad0b3",
+      "hot": 0,
+      "total": 56,
+      "verdict": "review",
+      "at": "2026-12-20 19:07:30",
+      "cost": 4.7868
+    },
+    {
+      "round": 12,
+      "reviewOut": ".pi/wf/out/20261220-193435-895ff8",
+      "hot": 0,
+      "total": 29,
+      "verdict": "review",
+      "at": "2026-12-20 20:35:15",
+      "cost": 5.4942
+    },
+    {
+      "round": 13,
+      "reviewOut": ".pi/wf/out/20261220-205353-233355",
+      "hot": 0,
+      "total": 67,
+      "verdict": "review",
+      "at": "2026-12-20 21:40:58",
+      "cost": 3.5306
+    },
+    {
+      "round": 14,
+      "reviewOut": ".pi/wf/out/20261220-220903-1f3b96",
+      "hot": 3,
+      "total": 92,
+      "verdict": "fix-required",
+      "at": "2026-12-20 22:43:11",
+      "cost": 3.5055
+    },
+    {
+      "round": 15,
+      "reviewOut": ".pi/wf/out/20261220-231915-26a673",
+      "hot": 0,
+      "total": 13,
+      "verdict": "review",
+      "at": "2026-12-21 00:55:59",
+      "cost": 5.7037
+    },
+    {
+      "round": 16,
+      "reviewOut": ".pi/wf/out/20261221-010904-f64a20",
+      "hot": 0,
+      "total": 13,
+      "verdict": "review",
+      "at": "2026-12-21 02:00:41",
+      "cost": 4.4437
+    },
+    {
+      "round": 17,
+      "reviewOut": ".pi/wf/out/20261221-022014-fe7911",
+      "hot": 0,
+      "total": 3,
+      "verdict": "review",
+      "at": "2026-12-21 02:59:25",
+      "cost": 1.7647
+    },
+    {
+      "round": 18,
+      "reviewOut": ".pi/wf/out/20261221-031200-1feeaf",
+      "hot": 0,
+      "total": 11,
+      "verdict": "review",
+      "at": "2026-12-21 03:59:38",
+      "cost": 4.3124
+    },
+    {
+      "round": 19,
+      "reviewOut": ".pi/wf/out/20261221-042410-17dc95",
+      "hot": 0,
+      "total": 15,
+      "verdict": "review",
+      "at": "2026-12-21 05:06:21",
+      "cost": 3.7748
+    }
+  ],
+  "hotHistory": [
+    0,
+    4,
+    4,
+    4,
+    0,
+    2,
+    0,
+    2,
+    0,
+    1,
+    0,
+    0,
+    0,
+    3,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "lastReviewedHead": "85174ade3ac5",
+  "anchor": "5dd502df1b6c",
+  "expectedHead": "aa215eecf115",
+  "codeDone": {
+    "round": 19,
+    "head": "aa215eecf115",
+    "at": "2026-12-21 10:47:28"
+  },
+  "panes": {
+    "code": "t78",
+    "review": "t81"
+  },
+  "tabs": {
+    "code": "tb081af91b56117b278a8637dd096c022e",
+    "review": "tbbc2993e061ad858fc1b0602e3cfcd2d1"
+  },
+  "spaceId": "spcf70fa7a3bfabe90fc5b0587756b852d",
+  "pendingAction": {
+    "step": "wait-review",
+    "at": "2026-12-21 10:47:39",
+    "key": "round-20"
+  },
+  "startedAt": "2026-12-19 22:17:41",
+  "updatedAt": "2026-12-21 10:54:39",
+  "pausedReason": "无新 out 目录（审查没跑起来 / 账本命中无新报告）",
+  "pid": 26444,
+  "codeSentKey": null,
+  "reviewSentKey": "round-20",
+  "reviewOutBase": [
+    "20261218-205908-fa0a0f",
+    "20261218-212751-aa6fb5",
+    "20261218-221850-80d1f7",
+    "20261218-230801-65959d",
+    "20261218-231637-c01300",
+    "20261219-215536-83c9b7",
+    "20261219-223238-7e7f8f",
+    "20261219-224335-sec",
+    "20261219-235406-b0e302",
+    "20261220-000429-sec",
+    "20261220-003927-8d4976",
+    "20261220-005953-sec",
+    "20261220-015830-cc96a6",
+    "20261220-023513-sec",
+    "20261220-024355-cc96a6",
+    "20261220-032256-cc96a6",
+    "20261220-032321-299a6c",
+    "20261220-033423-sec",
+    "20261220-043913-1b2405",
+    "20261220-051136-sec",
+    "20261220-053854-0ea3dc",
+    "20261220-055325-sec",
+    "20261220-062155-9abb60",
+    "20261220-064432-sec",
+    "20261220-071831-c08cdb",
+    "20261220-073355-sec",
+    "20261220-080405-475fd1",
+    "20261220-083239-sec",
+    "20261220-172839-346968",
+    "20261220-175110-sec",
+    "20261220-182723-1ad0b3",
+    "20261220-185412-sec",
+    "20261220-193435-895ff8",
+    "20261220-200358-sec",
+    "20261220-205353-233355",
+    "20261220-212039-sec",
+    "20261220-220903-1f3b96",
+    "20261220-222619-sec",
+    "20261220-231915-26a673",
+    "20261221-004146-sec",
+    "20261221-010904-f64a20",
+    "20261221-013846-sec",
+    "20261221-022014-fe7911",
+    "20261221-023633-sec",
+    "20261221-031200-1feeaf",
+    "20261221-033218-sec",
+    "20261221-042410-17dc95",
+    "20261221-043936-sec",
+    "20261221-094721-299349",
+    "20261221-100404-sec"
+  ],
+  "codeSendSince": null,
+  "codeStartedAt": null,
+  "codeRetryLogAt": null,
+  "reviewStartedAt": "2026-12-21 10:47:30",
+  "reviewSentAt": "2026-12-21 10:47:39",
+  "reviewPrecheckedKey": "round-20",
+  "codeResendExtra": null,
+  "reviewRetryLogAt": null,
+  "totalHistory": [
+    61,
+    88,
+    97,
+    38,
+    58,
+    31,
+    91,
+    46,
+    80,
+    66,
+    56,
+    29,
+    67,
+    92,
+    13,
+    13,
+    3,
+    11,
+    15
+  ],
+  "hotKeysHistory": [
+    [],
+    [
+      "cmd/pk-desktop/internal/update/apply.go|SystemRoot 未校验直接拼路径，空值时产生相对路径",
+      "cmd/pk/uninstall_self_windows.go|SystemRoot 未校验 IsAbs，可被恶意路径劫持 cmd.exe",
+      "internal/env/winpath_windows.go|SystemRoot 未校验 IsAbs，可被恶意路径劫持 powershell.exe",
+      "scripts/install-gui.ps1|PowerShell 管道喂 ssh-keygen 导致验签必然失败"
+    ],
+    [
+      "scripts/test-installers.sh|GUI 夹具名用宿主 ARCH，但 install-gui.sh 被 uname 垫片强制成 arm64",
+      "scripts/test-installers.sh|ps1 GUI 篡改用例改错了产物，恒红"
+    ],
+    [
+      "packaging/brew/packnest.rb|Ruby 单引号不插值，断言恒失败",
+      "packaging/brew/packnest.rb|单引号字符串不插值，断言永远失败",
+      "scripts/gen-manifests.sh|Ruby 单引号不插值，断言恒失败",
+      "scripts/gen-manifests.sh|单引号字符串不插值，断言永远失败"
+    ],
+    [],
+    [
+      "scripts/release-gui.sh|函数使用未赋值的 BIN 变量，默认调用路径必然失败",
+      "scripts/release-taps.sh|inconsistent error code for missing system tools"
+    ],
+    [],
+    [
+      "scripts/release-gitee.sh|POST attach_files 的 http_code 只打印不校验",
+      "scripts/release-gui.sh|POST attach_files 的 http_code 只打印不校验"
+    ],
+    [],
+    [
+      "scripts/build-site.sh|显式 PK_VERSION 绕过 X.Y.Z 白名单并原样插进 sed 替换表达式"
+    ],
+    [],
+    [],
+    [],
+    [
+      "scripts/gen-manifests.sh|GUI scoop 清单写入走 PATH cat",
+      "scripts/gen-manifests.sh|渠道清单核心写入走 PATH cat，可被劫持改写 formula",
+      "scripts/install-gui.sh|白名单连 v 字符一起删，任意位置 v 被抹平后仍通过校验"
+    ],
+    [],
+    [],
+    [],
+    [],
+    []
+  ],
+  "hotHistoryFloor": 19,
+  "totalHistoryFloor": 19,
+  "codeResent": false,
+  "finishedAt": null,
+  "classesSummary": {
+    "open": 20,
+    "recurrence": 6
+  },
+  "pausedBy": "loop",
+  "codeNudgeCount": 0,
+  "codeNudgeAt": null,
+  "codeSessionRound": null,
+  "diffTotalHistory": [
+    13,
+    13,
+    3,
+    11,
+    15
+  ]
+}

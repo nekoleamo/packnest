@@ -1,0 +1,18 @@
+{
+  "_说明": "威胁档覆盖（2026-12-20，wf-checklist.py classify 读它）。T1=发布链（加固类降为 medium 及以下）；T2=用户机器执行（加固类强制照报）；T3=维护者本地（不报加固缺失，只报实际逻辑缺陷）。未命中的路径走启发式默认（release*/sign*/.github→T1，install*/setup-pk→T2，其余→T3）。",
+  "tiers": {
+    "scripts/install*.sh": "T2",
+    "scripts/install*.ps1": "T2",
+    "packaging/setup-pk/**": "T2",
+    ".github/actions/setup-pk/**": "T2",
+    "scripts/release*.sh": "T1",
+    "scripts/sign*.sh": "T1",
+    ".github/**": "T1",
+    "scripts/gen-manifests.sh": "T3",
+    "scripts/build-site.sh": "T3",
+    "scripts/mcp-smoke.sh": "T3",
+    "scripts/test-installers.sh": "T3",
+    "scripts/verify-release.sh": "T3",
+    "scripts/lib/**": "T3"
+  }
+}

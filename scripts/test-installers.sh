@@ -870,6 +870,98 @@ if [ "$WANT_SH" = "1" ]; then
   expect_exit "GUI --base 无 latest（HTTP 404）：exit 3" 3 "$c"
   expect_in "GUI --base 无 latest：报该源没有 latest（HTTP 404）" "$WORK/gui.latest404.log" "该源没有 latest（HTTP 404）"
   expect_not_in "GUI --base 无 latest：不误报内容不是 X.Y.Z" "$WORK/gui.latest404.log" "不是 X.Y.Z 纯数字三段"
+
+  # install-gui.sh gitee 版本探测（假 curl，离线；经 PK_TEST 门控注入，与 install.sh 同款三因子）
+  say ""
+  say "== install-gui.sh gitee 版本探测（假 curl）"
+  GGC="$WORK/gitee-gui-curl"; mkdir -p "$GGC"
+  cat > "$GGC/curl" <<'SH'
+#!/bin/sh
+# 假 curl：模拟 install-gui.sh 的 gitee API 探测（含 -w '\n%{http_code}' 语义）
+printf '%s' "${FAKE_GUI_BODY:-}"
+printf '\n%s' "${FAKE_GUI_CODE:-200}"
+exit "${FAKE_GUI_RC:-0}"
+SH
+  chmod +x "$GGC/curl"
+  printf '%s\n' 'pk-test-curl-hook-v1' > "$WORK/.pk-test-curl-hook"
+  gui_gitee_probe() { # $1=名字 $2=HTTP 状态 $3=正文 $4=curl rc
+    set +e
+    PATH="$WORK/fakebin:$PATH" PK_TEST=1 PK_CURL_BIN="$GGC/curl" \
+      FAKE_GUI_CODE="$2" FAKE_GUI_BODY="$3" FAKE_GUI_RC="$4" \
+      sh "$WORK/install-gui-it.sh" --dir "$WORK/gui-gitee-$1" \
+      > "$WORK/gui.gitee-$1.log" 2>&1
+    c=$?
+    set -e
+  }
+  gui_gitee_probe conn 000 '' 7
+  expect_exit "GUI gitee API 连接失败（000）：exit 3" 3 "$c"
+  expect_in "GUI gitee API 000：报拉取失败（连接失败/无 HTTP 响应）" "$WORK/gui.gitee-conn.log" "gitee API 拉取失败（连接失败/无 HTTP 响应"
+  expect_in "GUI gitee API 000：带 curl rc" "$WORK/gui.gitee-conn.log" "curl rc=7"
+
+  gui_gitee_probe empty 200 '' 0
+  expect_exit "GUI gitee API 空响应（HTTP 200）：exit 3" 3 "$c"
+  expect_in "GUI gitee API 空响应：报列表为空" "$WORK/gui.gitee-empty.log" "gitee release 列表为空"
+  expect_not_in "GUI gitee API 空响应：不误报列表无 gui-v tag" "$WORK/gui.gitee-empty.log" "没有 gui-vX.Y.Z tag"
+
+  gui_gitee_probe nonarray 200 '{"message":"rate limited"}' 0
+  expect_exit "GUI gitee API 非数组（HTTP 200）：exit 3" 3 "$c"
+  expect_in "GUI gitee API 非数组：报不是 JSON 数组" "$WORK/gui.gitee-nonarray.log" "不是 JSON 数组"
+  expect_not_in "GUI gitee API 非数组：不误报列表无 gui-v tag" "$WORK/gui.gitee-nonarray.log" "没有 gui-vX.Y.Z tag"
+
+  gui_gitee_probe notag 200 '[{"tag_name":"v1.9.3"}]' 0
+  expect_exit "GUI gitee API 列表无 gui-v tag：exit 3" 3 "$c"
+  expect_in "GUI gitee API 列表无 gui-v tag：报列表里没有 gui-vX.Y.Z tag" "$WORK/gui.gitee-notag.log" "列表里没有 gui-vX.Y.Z tag"
+
+  gui_gitee_probe http500 500 '' 22
+  expect_exit "GUI gitee API HTTP 500：exit 3" 3 "$c"
+  expect_in "GUI gitee API HTTP 500：报请求失败（HTTP 500）" "$WORK/gui.gitee-http500.log" "gitee API 请求失败（HTTP 500）"
+
+  # 响应截断（curl rc 非 0 但 HTTP 200、有半截正文）：不能断言成「列表里没有 gui-v tag」
+  gui_gitee_probe trunc 200 '[{"tag_name":"gui-v0.10' 18
+  expect_exit "GUI gitee API 响应截断：exit 3" 3 "$c"
+  expect_in "GUI gitee API 响应截断：报响应可能不完整 + curl rc" "$WORK/gui.gitee-trunc.log" "响应可能不完整" "curl rc=18"
+  expect_not_in "GUI gitee API 响应截断：不误报列表没有 gui-v tag" "$WORK/gui.gitee-trunc.log" "没有 gui-vX.Y.Z tag"
+
+  # PK_CURL_BIN 门禁（三因子）：不带 PK_TEST=1 / curl|sh / 脚本目录无哨兵都必须忽略环境变量
+  mkdir -p "$WORK/gui-base-nokt"
+  printf '1.2.3\n' > "$WORK/gui-base-nokt/latest"
+  set +e
+  PATH="$WORK/fakebin:$PATH" PK_CURL_BIN="$GGC/curl" \
+    sh "$WORK/install-gui-it.sh" --base "file://$WORK/gui-base-nokt" --dry-run \
+    > "$WORK/gui.gate-nokt.log" 2>&1
+  c=$?
+  set -e
+  if [ "$c" = 0 ] && grep -qF "将安装 packnest 桌面端 1.2.3" "$WORK/gui.gate-nokt.log" \
+     && ! grep -qF "使用测试指定的 curl" "$WORK/gui.gate-nokt.log"; then
+    ok "install-gui.sh：无 PK_TEST=1 时 PK_CURL_BIN 被忽略"
+  else
+    bad "install-gui.sh PK_CURL_BIN 未受 PK_TEST 门禁：exit=${c} out=$(cat "$WORK/gui.gate-nokt.log")"
+  fi
+  set +e
+  ( cd "$WORK" && PATH="$WORK/fakebin:$PATH" PK_TEST=1 PK_CURL_BIN="$GGC/curl" \
+    sh -s -- --base "file://$WORK/gui-base-nokt" --dry-run < "$WORK/install-gui-it.sh" ) \
+    > "$WORK/gui.gate-pipe.log" 2>&1
+  c=$?
+  set -e
+  if [ "$c" = 0 ] && grep -qF "将安装 packnest 桌面端 1.2.3" "$WORK/gui.gate-pipe.log" \
+     && ! grep -qF "使用测试指定的 curl" "$WORK/gui.gate-pipe.log"; then
+    ok "install-gui.sh：curl|sh（\$0 无斜杠）时 PK_CURL_BIN 被禁用"
+  else
+    bad "install-gui.sh curl|sh 仍启用 PK_CURL_BIN：exit=${c} out=$(cat "$WORK/gui.gate-pipe.log")"
+  fi
+  rm -f "$WORK/.pk-test-curl-hook"
+  set +e
+  PATH="$WORK/fakebin:$PATH" PK_TEST=1 PK_CURL_BIN="$GGC/curl" \
+    sh "$WORK/install-gui-it.sh" --base "file://$WORK/gui-base-nokt" --dry-run \
+    > "$WORK/gui.gate-nosentinel.log" 2>&1
+  c=$?
+  set -e
+  if [ "$c" = 0 ] && grep -qF "将安装 packnest 桌面端 1.2.3" "$WORK/gui.gate-nosentinel.log" \
+     && ! grep -qF "使用测试指定的 curl" "$WORK/gui.gate-nosentinel.log"; then
+    ok "install-gui.sh：脚本目录无运行时哨兵时 PK_TEST=1 也不启用 PK_CURL_BIN"
+  else
+    bad "install-gui.sh 运行时哨兵门禁未生效：exit=${c} out=$(cat "$WORK/gui.gate-nosentinel.log")"
+  fi
 fi
 
 # ── gui-v* release 回收排序（release-gui.sh 的 --prune 依据，纯离线）──

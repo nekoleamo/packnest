@@ -1,0 +1,326 @@
+[2026-12-18 17:23:05] start project=packnest card=.pi/wf/tasks/20261218-1704.json maxRounds=3 anchor=d9e2fe5d7eb5 head=d9e2fe5d7eb5
+[2026-12-18 17:23:05] driver 启动 pid=21458 state=code round=0
+[2026-12-18 17:23:05] 新建 编码 tab=tb2f0abca07b79849e8c4d896d408a61ef 终端=t65（独立 pi 会话 wf/code）
+[2026-12-18 17:23:17] 已投递 CODE round 0（sent:t65）
+[2026-12-18 17:39:37] mark-done round 0 head=d9e2fe5d7eb5
+[2026-12-18 17:39:49] 编码窗 working，暂不投递，稍后重试
+[2026-12-18 17:40:20] PAUSED：编码交卷校验不通过：越出 scope：.agents/skills/pk/SKILL.md, Makefile, README.md, cmd/pk-mcp/main.go, cmd/pk-mcp/main_test.go, cmd/pk-mcp/pk.go, cmd/pk-mcp/tools.go, cmd/pk/agents_doc_test.go
+[2026-12-18 19:21:33] review-again project=packnest head=3a9d177e0e32 lastReviewed=d9e2fe5d7eb5 → REVIEW
+[2026-12-18 19:21:34] driver 启动 pid=46024 state=review round=0
+[2026-12-18 19:21:34] 新建 审查 tab=tbdc3e62e62744cbbbe78c393d7b99ff00 终端=t67（独立 pi 会话 wf/review）
+[2026-12-18 19:21:43] 已投递 /wf-review round 1（sent:t67）
+[2026-12-18 19:31:44] REVIEW 判定：done（hot==0（verdict=review，out=20261218-192152-8d98a9））
+[2026-12-18 19:31:44] 闭环完成：1 轮审查 / 末轮 hot=0 / verdict=review / 末轮花费 ¥1.5814 / 耗时 128m39s
+[2026-12-18 20:20:27] review-again project=packnest head=be8399792138 lastReviewed=3a9d177e0e32 → REVIEW
+[2026-12-18 20:20:27] driver 启动 pid=43402 state=review round=0
+[2026-12-18 20:21:13] 已投递 /wf-review round 1（sent:t67）
+[2026-12-18 20:34:44] REVIEW 判定：done（hot==0（verdict=review，out=20261218-202032-08feb3））
+[2026-12-18 20:34:44] 闭环完成：1 轮审查 / 末轮 hot=0 / verdict=review / 末轮花费 ¥1.4403 / 耗时 191m39s
+[2026-12-18 20:40:57] review-again project=packnest head=11f43d4387fe lastReviewed=be8399792138 → REVIEW
+[2026-12-18 20:40:57] driver 启动 pid=82569 state=review round=0
+[2026-12-18 20:41:43] 已投递 /wf-review round 1（sent:t67）
+[2026-12-18 20:55:14] REVIEW 判定：fix（hot=1 verdict=fix-required → round 1 修复）
+[2026-12-18 20:55:59] 已投递 CODE round 1（sent:t65）
+[2026-12-18 20:58:44] mark-done round 1 head=11f43d4387fe
+[2026-12-18 20:59:01] CODE round 1 校验通过并已提交 065d77740336 → REVIEW
+[2026-12-18 20:59:49] 已投递 /wf-review round 2（sent:t67）
+[2026-12-18 21:13:50] PAUSED：无进展：连续 2 轮 hot 不降（1 → 1，本轮 1）
+[2026-12-18 21:13:50] REVIEW 判定：paused（无进展：连续 2 轮 hot 不降（1 → 1，本轮 1））
+[2026-12-18 21:27:47] review-again project=packnest head=7993fa7ba7a7 lastReviewed=065d77740336 → REVIEW
+[2026-12-18 21:27:47] driver 启动 pid=22161 state=review round=0
+[2026-12-18 21:28:32] 已投递 /wf-review round 1（sent:t67）
+[2026-12-18 21:33:02] REVIEW 判定：done（hot==0（verdict=review，out=20261218-212751-aa6fb5））
+[2026-12-18 21:33:02] 闭环完成：1 轮审查 / 末轮 hot=0 / verdict=review / 末轮花费 ¥0.2776 / 耗时 249m57s
+[2026-12-18 22:18:44] review-again project=packnest head=42a3827f479c lastReviewed=7993fa7ba7a7 → REVIEW
+[2026-12-18 22:18:44] driver 启动 pid=20951 state=review round=0
+[2026-12-18 22:19:30] 已投递 /wf-review round 1（sent:t67）
+[2026-12-18 22:25:30] REVIEW 判定：done（hot==0（verdict=review，out=20261218-221850-80d1f7））
+[2026-12-18 22:25:30] 闭环完成：1 轮审查 / 末轮 hot=0 / verdict=review / 末轮花费 ¥0.458 / 耗时 302m25s
+[2026-12-18 23:07:57] review-again project=packnest head=2121edacdd5d lastReviewed=42a3827f479c → REVIEW
+[2026-12-18 23:07:57] driver 启动 pid=30105 state=review round=0
+[2026-12-18 23:08:42] 已投递 /wf-review round 1（sent:t67）
+[2026-12-18 23:13:43] REVIEW 判定：fix（total=2 hot=0 verdict=review → round 1 修复）
+[2026-12-18 23:14:28] 已投递 CODE round 1（sent:t65）
+[2026-12-18 23:16:15] mark-done round 1 head=2121edacdd5d
+[2026-12-18 23:16:30] CODE round 1 校验通过并已提交 bec9dce3eec9 → REVIEW
+[2026-12-18 23:17:15] 已投递 /wf-review round 2（sent:t67）
+[2026-12-18 23:19:15] REVIEW 判定：done（total==0（hot=0，verdict=pass，out=20261218-231637-c01300））
+[2026-12-18 23:19:15] 闭环完成：2 轮审查 / 末轮 hot=0 / verdict=pass / 末轮花费 ¥0.1282 / 耗时 356m10s
+[2026-12-19 22:17:41] start project=packnest card=.pi/wf/tasks/20261219-2154.json maxRounds=3 anchor=5dd502df1b6c head=5dd502df1b6c
+[2026-12-19 22:17:42] driver 启动 pid=66612 state=code round=0
+[2026-12-19 22:17:42] 新建 编码 tab=tb081af91b56117b278a8637dd096c022e 终端=t78（独立 pi 会话 wf/code）
+[2026-12-19 22:17:50] 已投递 CODE round 0（sent:t78）
+[2026-12-19 22:31:51] mark-done round 0 head=5dd502df1b6c
+[2026-12-19 22:32:22] CODE round 0 校验通过并已提交 b8ebb3fbc875 → REVIEW
+[2026-12-19 22:32:22] 新建 审查 tab=tbe7115722215fe094fe18013e6c283bb0 终端=t79（独立 pi 会话 wf/review）
+[2026-12-19 22:32:31] 已投递 /wf-review round 1（sent:t79）
+[2026-12-19 22:46:32] PAUSED：新 out 目录都还没有 report.json（审查未收尾）｜续跑：python3 ~/.pi/agent/local/wf/wf-loop.py resume --project packnest（人在编码 tab 手修完加 --adopt）
+[2026-12-19 22:46:32] REVIEW 判定：paused（新 out 目录还没 report.json）
+[2026-12-19 23:54:01] review-again project=packnest head=da34628d1c08 lastReviewed=5dd502df1b6c → REVIEW
+[2026-12-19 23:54:01] driver 启动 pid=60654 state=review round=0
+[2026-12-19 23:54:46] 已投递 /wf-review round 1（sent:t79）
+[2026-12-20 00:22:48] 类台账：open 11 类 · 复发 5 类（test-assertion-weak、shutdown-cancel-missing、unbounded-concurrency）
+[2026-12-20 00:22:48] REVIEW 判定：fix（total=61 hot=0 verdict=review → round 1 修复）
+[2026-12-20 00:23:33] 已投递 CODE round 1（sent:t78）
+[2026-12-20 00:33:32] mark-done round 1 head=da34628d1c08
+[2026-12-20 00:33:35] 编码交卷校验不通过，补发一次：越出 scope：docs/agents.md, tools/loc-budgets.txt
+[2026-12-20 00:33:35] 编码窗 working，等待后重试投递
+[2026-12-20 00:34:50] 已投递 CODE round 1（sent:t78）
+[2026-12-20 00:39:06] mark-done round 1 head=da34628d1c08
+[2026-12-20 00:39:22] CODE round 1 校验通过并已提交 3c97134d875a → REVIEW
+[2026-12-20 00:40:08] 已投递 /wf-review round 2（sent:t79）
+[2026-12-20 01:17:40] 类台账：open 19 类 · 复发 3 类（test-assertion-weak、unbounded-concurrency、path-string-compare）
+[2026-12-20 01:17:40] REVIEW 判定：fix（total=88 hot=4 verdict=fix-required → round 2 修复）
+[2026-12-20 01:18:25] 已投递 CODE round 2（sent:t78）
+[2026-12-20 01:33:51] mark-done round 2 head=3c97134d875a
+[2026-12-20 01:33:57] 编码交卷校验不通过，补发一次：越出 scope：docs/en/agents.md
+[2026-12-20 01:33:57] 编码窗 working，等待后重试投递
+[2026-12-20 01:34:45] mark-done round 2 head=3c97134d875a
+[2026-12-20 01:34:50] 已投递 CODE round 2（sent:t78）
+[2026-12-20 01:58:07] mark-done round 2 head=3c97134d875a
+[2026-12-20 01:58:22] CODE round 2 校验通过并已提交 c45dc58e87f9 → REVIEW
+[2026-12-20 01:59:08] 已投递 /wf-review round 3（sent:t79）
+[2026-12-20 02:04:23] driver 启动 pid=32835 state=review round=2
+[2026-12-20 02:19:06] driver 启动 pid=20763 state=review round=2
+[2026-12-20 02:39:37] PAUSED：审查超时（round 3，>2400s 无新报告）｜续跑：python3 ~/.pi/agent/local/wf/wf-loop.py resume --project packnest（人在编码 tab 手修完加 --adopt）
+[2026-12-20 03:15:54] driver 启动 pid=49332 state=code round=3
+[2026-12-20 03:22:54] mark-done round 3 head=f7129354f262
+[2026-12-20 03:22:56] CODE round 3 校验通过并已提交 9ec548c04dea → REVIEW
+[2026-12-20 03:23:42] 已投递 /wf-review round 4（sent:t79）
+[2026-12-20 03:23:42] 类台账：open 18 类 · 复发 5 类（test-assertion-weak、en_unsynced、sshkeygen-lookpath-gate）
+[2026-12-20 03:23:42] 提示：round 4 超过 maxRounds 3，继续流转直到 findings 全清
+[2026-12-20 03:23:42] 提示：连续 2 轮 findings 总数不降（88 → 97 → 97），继续流转
+[2026-12-20 03:23:42] REVIEW 判定：fix（total=97 hot=4 verdict=fix-required → round 4 修复）
+[2026-12-20 03:23:42] 编码窗 working，等待后重试投递
+[2026-12-20 03:24:05] PAUSED（人工）：审查报告重复 replay（out 20261220-032256, reused_from 015830, range 3c97134..c45dc58）已由 9ec548c 修复并过审提交；避免对旧报告重复开 round 4，待人工核对
+[2026-12-20 04:29:58] driver 启动 pid=63230 state=review round=3
+[2026-12-20 04:29:58] 类台账：open 15 类 · 复发 5 类（test-assertion-weak、sshkeygen-lookpath-gate、doc-impl-mismatch）
+[2026-12-20 04:29:58] 提示：round 4 超过 maxRounds 3，继续流转直到 findings 全清
+[2026-12-20 04:29:58] REVIEW 判定：fix（total=38 hot=4 verdict=fix-required → round 4 修复）
+[2026-12-20 04:29:58] PAUSED：编码窗投递超时（round 4，working 持续 >2700s）｜续跑：python3 ~/.pi/agent/local/wf/wf-loop.py resume --project packnest（人在编码 tab 手修完加 --adopt）
+[2026-12-20 04:30:49] driver 启动 pid=64176 state=code round=4
+[2026-12-20 04:31:35] 已投递 CODE round 4（sent:t78）
+[2026-12-20 04:38:51] mark-done round 4 head=9ec548c04dea
+[2026-12-20 04:39:07] CODE round 4 校验通过并已提交 80d7797aa71c → REVIEW
+[2026-12-20 04:39:52] 已投递 /wf-review round 5（sent:t79）
+[2026-12-20 05:29:55] 类台账：open 10 类 · 复发 3 类（test-assertion-weak、doc-impl-mismatch、test-coverage-gap）
+[2026-12-20 05:29:55] 提示：round 5 超过 maxRounds 3，继续流转直到 findings 全清
+[2026-12-20 05:29:55] REVIEW 判定：fix（total=58 hot=0 verdict=review → round 5 修复）
+[2026-12-20 05:30:41] 已投递 CODE round 5（sent:t78）
+[2026-12-20 05:37:49] mark-done round 5 head=80d7797aa71c
+[2026-12-20 05:38:12] 编码交卷校验不通过，补发一次：审查卡还有 11 条 goals 未 done
+[2026-12-20 05:38:12] 编码窗 working，等待后重试投递
+[2026-12-20 05:38:36] mark-done round 5 head=80d7797aa71c
+[2026-12-20 05:38:44] CODE round 5 校验通过并已提交 ce29c7fc4416 → REVIEW
+[2026-12-20 05:39:30] 已投递 /wf-review round 6（sent:t79）
+[2026-12-20 06:16:01] 类台账：open 19 类 · 复发 4 类（test-assertion-weak、doc-impl-mismatch、test-coverage-gap）
+[2026-12-20 06:16:01] 提示：round 6 超过 maxRounds 3，继续流转直到 findings 全清
+[2026-12-20 06:16:01] REVIEW 判定：fix（total=31 hot=2 verdict=fix-required → round 6 修复）
+[2026-12-20 06:16:47] 已投递 CODE round 6（sent:t78）
+[2026-12-20 06:21:33] mark-done round 6 head=ce29c7fc4416
+[2026-12-20 06:21:48] CODE round 6 校验通过并已提交 c645568c87a0 → REVIEW
+[2026-12-20 06:22:34] 已投递 /wf-review round 7（sent:t79）
+[2026-12-20 06:58:36] 类台账：open 18 类 · 复发 4 类（test-assertion-weak、doc-impl-mismatch、test-coverage-gap）
+[2026-12-20 06:58:36] 提示：round 7 超过 maxRounds 3，继续流转直到 findings 全清
+[2026-12-20 06:58:36] REVIEW 判定：fix（total=91 hot=0 verdict=review → round 7 修复）
+[2026-12-20 06:59:21] 已投递 CODE round 7（sent:t78）
+[2026-12-20 07:18:17] mark-done round 7 head=c645568c87a0
+[2026-12-20 07:18:23] CODE round 7 校验通过并已提交 97797484e847 → REVIEW
+[2026-12-20 07:19:09] 已投递 /wf-review round 8（sent:t79）
+[2026-12-20 07:50:10] 类台账：open 9 类 · 复发 4 类（test-assertion-weak、doc-impl-mismatch、test-coverage-gap）
+[2026-12-20 07:50:10] 提示：round 8 超过 maxRounds 3，继续流转直到 findings 全清
+[2026-12-20 07:50:10] REVIEW 判定：fix（total=46 hot=2 verdict=fix-required → round 8 修复）
+[2026-12-20 07:50:56] 已投递 CODE round 8（sent:t78）
+[2026-12-20 08:03:52] mark-done round 8 head=97797484e847
+[2026-12-20 08:03:58] CODE round 8 校验通过并已提交 72e02a5beece → REVIEW
+[2026-12-20 08:04:43] 已投递 /wf-review round 9（sent:t79）
+[2026-12-20 08:48:46] 类台账：open 13 类 · 复发 4 类（test-assertion-weak、doc-impl-mismatch、test-coverage-gap）
+[2026-12-20 08:48:46] 提示：round 9 超过 maxRounds 3，继续流转直到 findings 全清
+[2026-12-20 08:48:46] REVIEW 判定：fix（total=80 hot=0 verdict=review → round 9 修复）
+[2026-12-20 08:49:31] 已投递 CODE round 9（sent:t78）
+[2026-12-20 09:34:32] PAUSED：编码超时（round 9，>2700s 无 mark-done）｜续跑：python3 ~/.pi/agent/local/wf/wf-loop.py resume --project packnest（人在编码 tab 手修完加 --adopt）
+[2026-12-20 17:26:59] driver 启动 pid=39953 state=code round=9
+[2026-12-20 17:28:28] mark-done round 9 head=72e02a5beece
+[2026-12-20 17:28:31] CODE round 9 校验通过并已提交 4ad7e98fe216 → REVIEW
+[2026-12-20 17:29:16] 已投递 /wf-review round 10（sent:t79）
+[2026-12-20 17:38:46] driver 启动 pid=37274 state=review round=9
+[2026-12-20 18:08:48] 类台账：open 10 类 · 复发 2 类（doc-impl-mismatch、test-coverage-gap）
+[2026-12-20 18:08:48] 提示：round 10 超过 maxRounds 3，继续流转直到 findings 全清
+[2026-12-20 18:08:48] REVIEW 判定：fix（total=66 hot=1 verdict=fix-required → round 10 修复）
+[2026-12-20 18:08:53] 编码窗进入 round 10 → 先 /new 开新会话（避开长会话反复压缩）
+[2026-12-20 18:09:41] 已投递 CODE round 10（sent:t78）
+[2026-12-20 18:26:57] mark-done round 10 head=4ad7e98fe216
+[2026-12-20 18:27:13] CODE round 10 校验通过并已提交 30fab06152d0 → REVIEW
+[2026-12-20 18:27:58] 已投递 /wf-review round 11（sent:t79）
+[2026-12-20 19:07:30] 类台账：open 12 类 · 复发 4 类（doc-impl-mismatch、test-coverage-gap、shell-list-mismatch）
+[2026-12-20 19:07:30] 提示：round 11 超过 maxRounds 3，继续流转直到 findings 全清
+[2026-12-20 19:07:30] REVIEW 判定：fix（total=56 hot=0 verdict=review → round 11 修复）
+[2026-12-20 19:07:36] 编码窗进入 round 11 → 先 /new 开新会话（避开长会话反复压缩）
+[2026-12-20 19:08:23] 已投递 CODE round 11（sent:t78）
+[2026-12-20 19:34:07] mark-done round 11 head=30fab06152d0
+[2026-12-20 19:34:26] CODE round 11 校验通过并已提交 078b75460a63 → REVIEW
+[2026-12-20 19:35:12] 已投递 /wf-review round 12（sent:t79）
+[2026-12-20 20:35:15] 类台账：open 15 类 · 复发 4 类（doc-impl-mismatch、test-coverage-gap、shell-list-mismatch）
+[2026-12-20 20:35:15] 提示：round 12 超过 maxRounds 3，继续流转直到 findings 全清
+[2026-12-20 20:35:15] REVIEW 判定：fix（total=29 hot=0 verdict=review → round 12 修复）
+[2026-12-20 20:35:20] 编码窗进入 round 12 → 先 /new 开新会话（避开长会话反复压缩）
+[2026-12-20 20:36:08] 已投递 CODE round 12（sent:t78）
+[2026-12-20 20:53:35] mark-done round 12 head=078b75460a63
+[2026-12-20 20:53:40] CODE round 12 校验通过并已提交 6315ac1cec7f → REVIEW
+[2026-12-20 20:54:26] 已投递 /wf-review round 13（sent:t79）
+[2026-12-20 21:40:58] 类台账：open 15 类 · 复发 4 类（doc-impl-mismatch、test-coverage-gap、en_unsynced）
+[2026-12-20 21:40:58] 提示：round 13 超过 maxRounds 3，继续流转直到 findings 全清
+[2026-12-20 21:40:58] REVIEW 判定：fix（total=67 hot=0 verdict=review → round 13 修复）
+[2026-12-20 21:41:03] 编码窗进入 round 13 → 先 /new 开新会话（避开长会话反复压缩）
+[2026-12-20 21:41:51] 已投递 CODE round 13（sent:t78）
+[2026-12-20 22:08:40] mark-done round 13 head=6315ac1cec7f
+[2026-12-20 22:08:54] CODE round 13 校验通过并已提交 946aee487cf9 → REVIEW
+[2026-12-20 22:09:39] 已投递 /wf-review round 14（sent:t79）
+[2026-12-20 22:43:11] 类台账：open 12 类 · 复发 3 类（test-coverage-gap、en_unsynced、error-message-misleading）
+[2026-12-20 22:43:11] 提示：round 14 超过 maxRounds 3，继续流转直到 findings 全清
+[2026-12-20 22:43:11] 提示：连续 2 轮 findings 总数不降（29 → 67 → 92），继续流转
+[2026-12-20 22:43:11] REVIEW 判定：fix（total=92 hot=3 verdict=fix-required → round 14 修复）
+[2026-12-20 22:43:16] 编码窗进入 round 14 → 先 /new 开新会话（避开长会话反复压缩）
+[2026-12-20 22:44:03] 已投递 CODE round 14（sent:t78）
+[2026-12-20 23:18:58] mark-done round 14 head=946aee487cf9
+[2026-12-20 23:19:07] CODE round 14 校验通过并已提交 cc54056af5df → REVIEW
+[2026-12-20 23:19:52] 已投递 /wf-review round 15（sent:t79）
+[2026-12-20 23:25:52] PAUSED：新 out 目录都还没有 report.json（审查未收尾）｜续跑：python3 ~/.pi/agent/local/wf/wf-loop.py resume --project packnest（人在编码 tab 手修完加 --adopt）
+[2026-12-20 23:25:53] REVIEW 判定：paused（新 out 目录还没 report.json）
+[2026-12-21 00:55:59] driver 启动 pid=77852 state=review round=14
+[2026-12-21 00:55:59] 类台账：open 21 类 · 复发 5 类（test-coverage-gap、en_unsynced、error-message-misleading）
+[2026-12-21 00:55:59] 提示：round 15 超过 maxRounds 3，继续流转直到 diff 范围 findings 清零
+[2026-12-21 00:55:59] REVIEW 判定：fix（total=13 hot=0 verdict=review → round 15 修复）
+[2026-12-21 00:56:04] 编码窗进入 round 15 → 先 /new 开新会话（避开长会话反复压缩）
+[2026-12-21 00:56:52] 已投递 CODE round 15（sent:t78）
+[2026-12-21 01:08:22] mark-done round 15 head=cc54056af5df
+[2026-12-21 01:08:53] CODE round 15 校验通过并已提交 3da9ecbe0bde → REVIEW
+[2026-12-21 01:09:39] 已投递 /wf-review round 16（sent:t79）
+[2026-12-21 02:00:41] 类台账：open 25 类 · 复发 5 类（test-coverage-gap、en_unsynced、error-message-misleading）
+[2026-12-21 02:00:41] 提示：round 16 超过 maxRounds 3，继续流转直到 diff 范围 findings 清零
+[2026-12-21 02:00:42] REVIEW 判定：fix（total=13 hot=0 verdict=review → round 16 修复）
+[2026-12-21 02:00:47] 编码窗进入 round 16 → 先 /new 开新会话（避开长会话反复压缩）
+[2026-12-21 02:01:34] 已投递 CODE round 16（sent:t78）
+[2026-12-21 02:19:48] mark-done round 16 head=3da9ecbe0bde
+[2026-12-21 02:20:07] CODE round 16 校验通过并已提交 828067010f3b → REVIEW
+[2026-12-21 02:20:52] 已投递 /wf-review round 17（sent:t79）
+[2026-12-21 02:59:25] 类台账：open 25 类 · 复发 4 类（test-coverage-gap、en_unsynced、error-message-misleading）
+[2026-12-21 02:59:25] 提示：round 17 超过 maxRounds 3，继续流转直到 diff 范围 findings 清零
+[2026-12-21 02:59:25] REVIEW 判定：fix（total=3 hot=0 verdict=review → round 17 修复）
+[2026-12-21 02:59:30] 编码窗进入 round 17 → 先 /new 开新会话（避开长会话反复压缩）
+[2026-12-21 03:00:17] 已投递 CODE round 17（sent:t78）
+[2026-12-21 03:11:37] mark-done round 17 head=828067010f3b
+[2026-12-21 03:11:50] CODE round 17 校验通过并已提交 c7afce42d6c3 → REVIEW
+[2026-12-21 03:12:35] 已投递 /wf-review round 18（sent:t79）
+[2026-12-21 03:59:38] 类台账：open 23 类 · 复发 5 类（test-coverage-gap、en_unsynced、error-message-misleading）
+[2026-12-21 03:59:38] 提示：round 18 超过 maxRounds 3，继续流转直到 diff 范围 findings 清零
+[2026-12-21 03:59:38] REVIEW 判定：fix（total=11 hot=0 verdict=review → round 18 修复）
+[2026-12-21 03:59:43] 编码窗进入 round 18 → 先 /new 开新会话（避开长会话反复压缩）
+[2026-12-21 04:00:30] 已投递 CODE round 18（sent:t78）
+[2026-12-21 04:23:37] mark-done round 18 head=c7afce42d6c3
+[2026-12-21 04:24:03] CODE round 18 校验通过并已提交 85174ade3ac5 → REVIEW
+[2026-12-21 04:24:49] 已投递 /wf-review round 19（sent:t79）
+[2026-12-21 05:06:21] 类台账：open 20 类 · 复发 6 类（test-coverage-gap、en_unsynced、error-message-misleading）
+[2026-12-21 05:06:21] 提示：round 19 超过 maxRounds 3，继续流转直到 diff 范围 findings 清零
+[2026-12-21 05:06:21] PAUSED：无进展熔断：连续 2 轮 diff 范围 findings 不降（3 → 11 → 15）｜续跑：python3 ~/.pi/agent/local/wf/wf-loop.py resume --project packnest（人在编码 tab 手修完加 --adopt）
+[2026-12-21 05:06:21] REVIEW 判定：paused（无进展熔断：连续 2 轮 diff 范围 findings 不降（3 → 11 → 15））
+[2026-12-21 10:47:28] resume --adopt（接管人手工修复）head=85174ade3ac5 → state=code
+[2026-12-21 10:47:28] driver 启动 pid=26444 state=code round=19
+[2026-12-21 10:47:30] CODE round 19 校验通过并已提交 aa215eecf115 → REVIEW
+[2026-12-21 10:47:30] 新建 审查 tab=tbbc2993e061ad858fc1b0602e3cfcd2d1 终端=t81（独立 pi 会话 wf/review）
+[2026-12-21 10:47:39] 已投递 /wf-review round 20（sent:t81）
+[2026-12-21 10:54:39] PAUSED：无新 out 目录（审查没跑起来 / 账本命中无新报告）｜续跑：python3 ~/.pi/agent/local/wf/wf-loop.py resume --project packnest（人在编码 tab 手修完加 --adopt）
+[2026-12-21 10:54:40] REVIEW 判定：paused（无新 out 目录（审查没跑起来 / 账本命中无新报告））
+[2026-12-21 11:07:12] driver 启动 pid=65015 state=review round=19
+[2026-12-21 11:07:12] 类台账：open 14 类 · 复发 5 类（test-coverage-gap、en_unsynced、error-message-misleading）
+[2026-12-21 11:07:12] total==0 但仍有遗留 3 条（TODO open / 编码 leftovers） → 落卡 .pi/wf/tasks/review-backlog-20261221-110712.json，继续 round 20 修复
+[2026-12-21 11:07:12] 提示：round 20 超过 maxRounds 3，继续流转直到 diff 范围 findings 清零
+[2026-12-21 11:07:12] REVIEW 判定：fix（total=0 hot=0 verdict=review → round 20 修复（遗留 3 条（TODO open / 编码 leftovers）））
+[2026-12-21 11:07:12] 新建 编码 tab=tbe38f985d17c68bf2e5beb68d55045ec3 终端=t83（独立 pi 会话 wf/code）
+[2026-12-21 11:07:21] 编码窗进入 round 20 → 先 /new 开新会话（避开长会话反复压缩）
+[2026-12-21 11:08:10] 已投递 CODE round 20（sent:t83）
+[2026-12-21 11:13:04] mark-done round 20 head=aa215eecf115
+[2026-12-21 11:13:12] CODE round 20 校验通过并已提交 3eb3b2cd9b8f → REVIEW
+[2026-12-21 11:13:57] 已投递 /wf-review round 21（sent:t81）
+[2026-12-21 11:48:29] 类台账：open 11 类 · 复发 4 类（en_unsynced、error-message-misleading、doc-impl-mismatch）
+[2026-12-21 11:48:29] 提示：round 21 超过 maxRounds 3，继续流转直到 diff 范围 findings 清零
+[2026-12-21 11:48:29] REVIEW 判定：fix（total=3 hot=0 verdict=review → round 21 修复）
+[2026-12-21 11:48:35] 编码窗进入 round 21 → 先 /new 开新会话（避开长会话反复压缩）
+[2026-12-21 11:49:22] 已投递 CODE round 21（sent:t83）
+[2026-12-21 11:53:43] mark-done round 21 head=3eb3b2cd9b8f
+[2026-12-21 11:53:54] CODE round 21 校验通过并已提交 48d75c265411 → REVIEW
+[2026-12-21 11:54:12] 已投递 /wf-review round 22（sent:t81）
+[2026-12-21 11:54:12] 类台账：open 9 类 · 复发 4 类（en_unsynced、error-message-misleading、doc-impl-mismatch）
+[2026-12-21 11:54:12] total==0 但仍有遗留 1 条（TODO open / 编码 leftovers） → 落卡 .pi/wf/tasks/review-backlog-20261221-115412.json，继续 round 22 修复
+[2026-12-21 11:54:12] 提示：round 22 超过 maxRounds 3，继续流转直到 diff 范围 findings 清零
+[2026-12-21 11:54:12] REVIEW 判定：fix（total=0 hot=0 verdict=pass → round 22 修复（遗留 1 条（TODO open / 编码 leftovers）））
+[2026-12-21 11:54:17] 编码窗进入 round 22 → 先 /new 开新会话（避开长会话反复压缩）
+[2026-12-21 11:55:04] 已投递 CODE round 22（sent:t83）
+[2026-12-21 12:04:03] mark-done round 22 head=48d75c265411
+[2026-12-21 12:04:06] 编码交卷校验不通过，补发一次：变更集为空
+[2026-12-21 12:04:06] 编码窗 working，等待后重试投递
+[2026-12-21 12:05:22] 已投递 CODE round 22（sent:t83）
+[2026-12-21 12:10:22] mark-done round 22 head=48d75c265411
+[2026-12-21 12:10:24] CODE round 22 校验通过并已提交 33d4c7221cd3 → REVIEW
+[2026-12-21 12:11:09] 已投递 /wf-review round 23（sent:t81）
+[2026-12-21 12:37:40] 类台账：open 10 类 · 复发 5 类（en_unsynced、error-message-misleading、doc-impl-mismatch）
+[2026-12-21 12:37:40] 提示：round 23 超过 maxRounds 3，继续流转直到 diff 范围 findings 清零
+[2026-12-21 12:37:41] REVIEW 判定：fix（total=4 hot=0 verdict=review → round 23 修复）
+[2026-12-21 12:37:46] 编码窗进入 round 23 → 先 /new 开新会话（避开长会话反复压缩）
+[2026-12-21 12:38:33] 已投递 CODE round 23（sent:t83）
+[2026-12-21 13:05:02] mark-done round 23 head=33d4c7221cd3
+[2026-12-21 13:05:06] 编码交卷校验不通过，补发一次：越出 scope：rm
+[2026-12-21 13:05:06] 编码窗 working，等待后重试投递
+[2026-12-21 13:05:51] mark-done round 23 head=33d4c7221cd3
+[2026-12-21 13:05:55] 已投递 CODE round 23（sent:t83）
+[2026-12-21 13:06:27] CODE round 23 校验通过并已提交 453a9d7950f4 → REVIEW
+[2026-12-21 13:07:13] 已投递 /wf-review round 24（sent:t81）
+[2026-12-21 14:06:16] 类台账：open 9 类 · 复发 6 类（en_unsynced、error-message-misleading、doc-impl-mismatch）
+[2026-12-21 14:06:16] 提示：round 24 超过 maxRounds 3，继续流转直到 diff 范围 findings 清零
+[2026-12-21 14:06:16] PAUSED：无进展熔断：连续 2 轮 diff 范围 findings 不降（0 → 4 → 10）｜续跑：python3 ~/.pi/agent/local/wf/wf-loop.py resume --project packnest（人在编码 tab 手修完加 --adopt）
+[2026-12-21 14:06:16] REVIEW 判定：paused（无进展熔断：连续 2 轮 diff 范围 findings 不降（0 → 4 → 10））
+[2026-12-21 21:12:49] driver 启动 pid=6632 state=code round=24
+[2026-12-21 21:12:49] 新建 编码 tab=tb157179a70c85adc835340d055a115598 终端=t85（独立 pi 会话 wf/code）
+[2026-12-21 21:12:59] 编码窗进入 round 24 → 先 /new 开新会话（避开长会话反复压缩）
+[2026-12-21 21:13:48] 已投递 CODE round 24（sent:t85）
+[2026-12-21 21:28:52] mark-done round 24 head=453a9d7950f4
+[2026-12-21 21:29:20] CODE round 24 校验通过并已提交 cc3d33bae207 → REVIEW
+[2026-12-21 21:29:41] 已投递 /wf-review round 25（sent:t81）
+[2026-12-21 21:29:41] 类台账：open 22 类 · 复发 7 类（en_unsynced、error-message-misleading、doc-impl-mismatch）
+[2026-12-21 21:29:41] 提示：round 25 超过 maxRounds 3，继续流转直到 diff 范围 findings 清零
+[2026-12-21 21:29:41] PAUSED：无进展熔断：连续 2 轮 diff 范围 findings 不降（4 → 10 → 10）｜续跑：python3 ~/.pi/agent/local/wf/wf-loop.py resume --project packnest（人在编码 tab 手修完加 --adopt）
+[2026-12-21 21:29:41] REVIEW 判定：paused（无进展熔断：连续 2 轮 diff 范围 findings 不降（4 → 10 → 10））
+[2026-12-21 21:37:35] driver 启动 pid=84715 state=review round=24
+[2026-12-21 21:38:20] 已投递 /wf-review round 25（sent:t81）
+[2026-12-21 22:35:23] 类台账：open 29 类 · 复发 7 类（en_unsynced、error-message-misleading、doc-impl-mismatch）
+[2026-12-21 22:35:23] 提示：round 25 超过 maxRounds 3，继续流转直到 diff 范围 findings 清零
+[2026-12-21 22:35:23] PAUSED：工作树有未豁免改动（review 结束后仍脏）｜续跑：python3 ~/.pi/agent/local/wf/wf-loop.py resume --project packnest（人在编码 tab 手修完加 --adopt）
+[2026-12-21 22:35:23] REVIEW 判定：paused（工作树有未豁免改动（review 结束后仍脏））
+[2026-12-21 22:51:31] driver 启动 pid=4422 state=code round=25
+[2026-12-21 22:51:36] 编码窗进入 round 25 → 先 /new 开新会话（避开长会话反复压缩）
+[2026-12-21 22:52:23] 已投递 CODE round 25（sent:t85）
+[2026-12-21 23:04:18] mark-done round 25 head=cc3d33bae207
+[2026-12-21 23:04:26] CODE round 25 校验通过并已提交 18456fbbb495 → REVIEW
+[2026-12-21 23:05:11] 已投递 /wf-review round 26（sent:t81）
+[2026-12-21 23:37:13] 类台账：open 27 类 · 复发 7 类（en_unsynced、error-message-misleading、doc-impl-mismatch）
+[2026-12-21 23:37:13] 提示：round 26 超过 maxRounds 3，继续流转直到 diff 范围 findings 清零
+[2026-12-21 23:37:13] REVIEW 判定：fix（total=4 hot=2 verdict=fix-required → round 26 修复）
+[2026-12-21 23:37:18] 编码窗进入 round 26 → 先 /new 开新会话（避开长会话反复压缩）
+[2026-12-21 23:38:06] 已投递 CODE round 26（sent:t85）
+[2026-12-21 23:45:51] mark-done round 26 head=18456fbbb495
+[2026-12-21 23:46:08] CODE round 26 校验通过并已提交 efeb98bece41 → REVIEW
+[2026-12-21 23:46:30] 已投递 /wf-review round 27（sent:t81）
+[2026-12-21 23:46:30] 类台账：open 25 类 · 复发 7 类（en_unsynced、error-message-misleading、doc-impl-mismatch）
+[2026-12-21 23:46:30] total==0 但仍有遗留 6 条（TODO open / 编码 leftovers） → 落卡 .pi/wf/tasks/review-backlog-20261221-234630.json，继续 round 27 修复
+[2026-12-21 23:46:30] 提示：round 27 超过 maxRounds 3，继续流转直到 diff 范围 findings 清零
+[2026-12-21 23:46:30] REVIEW 判定：fix（total=0 hot=0 verdict=pass → round 27 修复（遗留 6 条（TODO open / 编码 leftovers）））
+[2026-12-21 23:46:35] 编码窗进入 round 27 → 先 /new 开新会话（避开长会话反复压缩）
+[2026-12-21 23:47:22] 已投递 CODE round 27（sent:t85）
+[2026-12-21 23:52:29] mark-done round 27 head=efeb98bece41
+[2026-12-21 23:52:54] CODE round 27 校验通过并已提交 45cbb5e8bb2c → REVIEW
+[2026-12-21 23:53:40] 已投递 /wf-review round 28（sent:t81）
+[2026-12-22 00:06:41] 类台账：open 25 类 · 复发 7 类（en_unsynced、error-message-misleading、doc-impl-mismatch）
+[2026-12-22 00:06:41] 提示：round 28 超过 maxRounds 3，继续流转直到 diff 范围 findings 清零
+[2026-12-22 00:06:41] REVIEW 判定：fix（total=2 hot=0 verdict=review → round 28 修复）
+[2026-12-22 00:06:46] 编码窗进入 round 28 → 先 /new 开新会话（避开长会话反复压缩）
+[2026-12-22 00:07:33] 已投递 CODE round 28（sent:t85）

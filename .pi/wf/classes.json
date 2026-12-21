@@ -1,0 +1,991 @@
+{
+  "updated_at": "2026-12-22 00:06",
+  "items": [
+    {
+      "class": "en_unsynced",
+      "files": [
+        "docs/agents.md",
+        "packaging/setup-pk/README.md",
+        "docs/cli.md",
+        "docs/en/cli.md",
+        "docs/troubleshooting.md"
+      ],
+      "first_seen": "2026-12-20 19:07",
+      "last_seen": "2026-12-21 23:36",
+      "status": "open",
+      "recurrence": 4,
+      "count": 8,
+      "last_report": "20261221-230435-af4b90",
+      "last_fp": "6d783c9b3a91a3b3cf4083d1a2970bf3",
+      "clean_rounds": 1
+    },
+    {
+      "class": "error-message-misleading",
+      "files": [
+        "packaging/setup-pk/publish.sh",
+        "scripts/release-gui.sh",
+        "scripts/release-taps.sh",
+        "scripts/verify-release.sh",
+        "packaging/setup-pk/action.yml",
+        ".github/actions/setup-pk/action.yml",
+        "scripts/install-gui.ps1",
+        "scripts/install.ps1",
+        "scripts/release-github.sh",
+        "scripts/install.sh",
+        "scripts/install-gui.sh",
+        "cmd/pk-desktop/prefs.go",
+        "cmd/pk/main_test.go",
+        "cmd/pk/present/codes.go",
+        "internal/env/winpath_windows.go",
+        "internal/env/winpath_windows_test.go",
+        "scripts/mcp-smoke.sh"
+      ],
+      "first_seen": "2026-12-20 20:35",
+      "last_seen": "2026-12-22 00:06",
+      "status": "open",
+      "recurrence": 11,
+      "count": 14,
+      "last_report": "20261221-235304-535efb",
+      "last_fp": "057c9659d53c5f3dbe62898c301b51f8",
+      "sweep_done": true,
+      "sweep_at": "2026-12-21 13:26",
+      "clean_rounds": 0
+    },
+    {
+      "class": "doc-impl-mismatch",
+      "files": [
+        "docs/gui.md",
+        "docs/en/gui.md",
+        "docs/troubleshooting.md",
+        "docs/en/troubleshooting.md",
+        "packaging/setup-pk/publish.sh",
+        "packaging/setup-pk/examples/self-test.yml",
+        "scripts/release-gui.sh",
+        "packaging/setup-pk/README.md",
+        "docs/publishing.md",
+        "README.en.md",
+        "README.md",
+        "docs/en/cli.md",
+        "docs/cli.md",
+        "docs/progress.md",
+        "tools/loc-budgets.txt",
+        "docs/agents.md",
+        "docs/en/agents.md",
+        "scripts/test-installers.sh",
+        "scripts/install-gui.sh"
+      ],
+      "first_seen": "2026-12-21 00:51",
+      "last_seen": "2026-12-22 00:06",
+      "status": "open",
+      "recurrence": 5,
+      "count": 9,
+      "sweep_done": true,
+      "sweep_at": "2026-12-22 00:05",
+      "last_fp": "057c9659d53c5f3dbe62898c301b51f8",
+      "clean_rounds": 0,
+      "last_report": "20261221-235304-535efb"
+    },
+    {
+      "class": "短类键",
+      "files": [
+        "相对路径",
+        "其他同位置"
+      ],
+      "first_seen": "2026-12-21 00:55",
+      "last_seen": "2026-12-21 00:55",
+      "status": "open",
+      "recurrence": 0,
+      "count": 1,
+      "last_report": "20261220-231915-26a673",
+      "last_fp": "c9d292aa957f921c4ed7c5f0ed7c538b",
+      "clean_rounds": 0
+    },
+    {
+      "class": "test-assertion-weak",
+      "files": [
+        "scripts/test-installers.sh",
+        "scripts/install-gui.ps1",
+        "cmd/pk-desktop/internal/update/apply_test.go",
+        "cmd/pk-mcp/main_test.go",
+        "internal/install/prefetch_multi_test.go",
+        "cmd/pk-desktop/internal/autostart/kind_windows_test.go",
+        "cmd/pk-mcp/tools.go",
+        "cmd/pk/uninstall_self_windows.go",
+        "scripts/mcp-smoke.sh"
+      ],
+      "first_seen": "2026-12-21 04:48",
+      "last_seen": "2026-12-21 22:35",
+      "status": "open",
+      "recurrence": 4,
+      "count": 5,
+      "sweep_done": true,
+      "sweep_at": "2026-12-21 22:32",
+      "last_fp": "5e3ab396b0daa2ba1193393b349ef2eb",
+      "clean_rounds": 1,
+      "last_report": "20261221-213752-5e9bd3"
+    },
+    {
+      "class": "stale-default",
+      "files": [
+        "packaging/setup-pk/action.yml",
+        "packaging/setup-pk/README.md"
+      ],
+      "first_seen": "2026-12-21 11:48",
+      "last_seen": "2026-12-21 21:03",
+      "status": "open",
+      "recurrence": 1,
+      "count": 2,
+      "last_report": "20261221-191949-fad9cd",
+      "last_fp": "16194fa249c7cdeeacd20da6e299f958",
+      "clean_rounds": 1
+    },
+    {
+      "class": "test-coverage-gap",
+      "files": [
+        "scripts/test-installers.sh",
+        "scripts/install.sh",
+        "scripts/install-gui.ps1",
+        "cmd/pk-desktop/page_queue.go",
+        "internal/env/winpath_windows_test.go",
+        "internal/selfupdate/selfupdate.go",
+        "internal/selfupdate/selfupdate_test.go",
+        "scripts/verify-release.sh",
+        "scripts/install-gui.sh"
+      ],
+      "first_seen": "2026-12-21 12:23",
+      "last_seen": "2026-12-22 00:06",
+      "status": "open",
+      "recurrence": 4,
+      "count": 4,
+      "sweep_done": true,
+      "sweep_at": "2026-12-22 00:05",
+      "last_fp": "057c9659d53c5f3dbe62898c301b51f8",
+      "clean_rounds": 0,
+      "last_report": "20261221-235304-535efb"
+    },
+    {
+      "class": "win-arm64-sshkeygen-path",
+      "files": [
+        "cmd/pk-desktop/internal/update/apply.go",
+        "cmd/pk-desktop/internal/update/apply_test.go"
+      ],
+      "first_seen": "2026-12-21 21:03",
+      "last_seen": "2026-12-21 21:03",
+      "status": "open",
+      "recurrence": 0,
+      "count": 1,
+      "last_report": "20261221-191949-fad9cd",
+      "last_fp": "16194fa249c7cdeeacd20da6e299f958",
+      "clean_rounds": 1
+    },
+    {
+      "class": "queue-full-hint-mismatch",
+      "files": [
+        "cmd/pk-desktop/page_queue.go"
+      ],
+      "first_seen": "2026-12-21 21:03",
+      "last_seen": "2026-12-21 21:03",
+      "status": "open",
+      "recurrence": 0,
+      "count": 1,
+      "last_report": "20261221-191949-fad9cd",
+      "last_fp": "16194fa249c7cdeeacd20da6e299f958",
+      "clean_rounds": 1
+    },
+    {
+      "class": "exit-cancel-race",
+      "files": [
+        "cmd/pk-desktop/view.go",
+        "cmd/pk-desktop/main.go"
+      ],
+      "first_seen": "2026-12-21 21:03",
+      "last_seen": "2026-12-21 21:03",
+      "status": "open",
+      "recurrence": 0,
+      "count": 1,
+      "last_report": "20261221-191949-fad9cd",
+      "last_fp": "16194fa249c7cdeeacd20da6e299f958",
+      "clean_rounds": 1
+    },
+    {
+      "class": "test-cleanup-gap",
+      "files": [
+        "cmd/pk-desktop/internal/autostart/kind_windows_test.go"
+      ],
+      "first_seen": "2026-12-21 21:03",
+      "last_seen": "2026-12-21 21:03",
+      "status": "open",
+      "recurrence": 0,
+      "count": 1,
+      "last_report": "20261221-191949-fad9cd",
+      "last_fp": "16194fa249c7cdeeacd20da6e299f958",
+      "clean_rounds": 1
+    },
+    {
+      "class": "empty-string-positional-collapse",
+      "files": [
+        "cmd/pk-mcp/tools.go"
+      ],
+      "first_seen": "2026-12-21 21:03",
+      "last_seen": "2026-12-21 21:03",
+      "status": "open",
+      "recurrence": 0,
+      "count": 1,
+      "last_report": "20261221-191949-fad9cd",
+      "last_fp": "16194fa249c7cdeeacd20da6e299f958",
+      "clean_rounds": 1
+    },
+    {
+      "class": "go-doc-misattribution",
+      "files": [
+        "cmd/pk/uninstall_self_windows.go"
+      ],
+      "first_seen": "2026-12-21 21:03",
+      "last_seen": "2026-12-21 21:03",
+      "status": "open",
+      "recurrence": 0,
+      "count": 1,
+      "last_report": "20261221-191949-fad9cd",
+      "last_fp": "16194fa249c7cdeeacd20da6e299f958",
+      "clean_rounds": 1
+    },
+    {
+      "class": "edge-case-fallback",
+      "files": [
+        "cmd/pk/uninstall_self_windows.go"
+      ],
+      "first_seen": "2026-12-21 21:03",
+      "last_seen": "2026-12-21 21:03",
+      "status": "open",
+      "recurrence": 0,
+      "count": 1,
+      "last_report": "20261221-191949-fad9cd",
+      "last_fp": "16194fa249c7cdeeacd20da6e299f958",
+      "clean_rounds": 1
+    },
+    {
+      "class": "const-drift",
+      "files": [
+        "internal/install/parallel.go",
+        "internal/install/artifact.go"
+      ],
+      "first_seen": "2026-12-21 21:03",
+      "last_seen": "2026-12-21 21:03",
+      "status": "open",
+      "recurrence": 0,
+      "count": 1,
+      "last_report": "20261221-191949-fad9cd",
+      "last_fp": "16194fa249c7cdeeacd20da6e299f958",
+      "clean_rounds": 1
+    },
+    {
+      "class": "silent-fallback",
+      "files": [
+        "scripts/build-site.sh"
+      ],
+      "first_seen": "2026-12-21 21:03",
+      "last_seen": "2026-12-21 21:03",
+      "status": "open",
+      "recurrence": 0,
+      "count": 1,
+      "last_report": "20261221-191949-fad9cd",
+      "last_fp": "16194fa249c7cdeeacd20da6e299f958",
+      "clean_rounds": 1
+    },
+    {
+      "class": "archive-member-check",
+      "files": [
+        "scripts/mcp-smoke.sh"
+      ],
+      "first_seen": "2026-12-21 21:03",
+      "last_seen": "2026-12-21 21:03",
+      "status": "open",
+      "recurrence": 0,
+      "count": 1,
+      "last_report": "20261221-191949-fad9cd",
+      "last_fp": "16194fa249c7cdeeacd20da6e299f958",
+      "clean_rounds": 1
+    },
+    {
+      "class": "temp-dir-leak",
+      "files": [
+        "scripts/release-taps.sh"
+      ],
+      "first_seen": "2026-12-21 21:03",
+      "last_seen": "2026-12-21 22:35",
+      "status": "open",
+      "recurrence": 1,
+      "count": 2,
+      "last_report": "20261221-213752-5e9bd3",
+      "last_fp": "5e3ab396b0daa2ba1193393b349ef2eb",
+      "clean_rounds": 0
+    },
+    {
+      "class": "test-cleanup-tracked-file",
+      "files": [
+        "scripts/test-installers.sh"
+      ],
+      "first_seen": "2026-12-21 21:03",
+      "last_seen": "2026-12-21 21:03",
+      "status": "open",
+      "recurrence": 0,
+      "count": 1,
+      "last_report": "20261221-191949-fad9cd",
+      "last_fp": "16194fa249c7cdeeacd20da6e299f958",
+      "clean_rounds": 1
+    },
+    {
+      "class": "shell-quoting",
+      "files": [
+        ".github/workflows/ci.yml"
+      ],
+      "first_seen": "2026-12-21 22:35",
+      "last_seen": "2026-12-21 22:35",
+      "status": "open",
+      "recurrence": 0,
+      "count": 1,
+      "last_report": "20261221-213752-5e9bd3",
+      "last_fp": "5e3ab396b0daa2ba1193393b349ef2eb",
+      "clean_rounds": 1
+    },
+    {
+      "class": "shutdown-deadlock",
+      "files": [
+        "cmd/pk-mcp/main.go"
+      ],
+      "first_seen": "2026-12-21 22:35",
+      "last_seen": "2026-12-21 22:35",
+      "status": "open",
+      "recurrence": 0,
+      "count": 1,
+      "last_report": "20261221-213752-5e9bd3",
+      "last_fp": "5e3ab396b0daa2ba1193393b349ef2eb",
+      "clean_rounds": 1
+    },
+    {
+      "class": "parallel-list-drift",
+      "files": [
+        "tools/keys-sync.sh"
+      ],
+      "first_seen": "2026-12-21 22:35",
+      "last_seen": "2026-12-21 22:35",
+      "status": "open",
+      "recurrence": 0,
+      "count": 1,
+      "last_report": "20261221-213752-5e9bd3",
+      "last_fp": "5e3ab396b0daa2ba1193393b349ef2eb",
+      "clean_rounds": 0
+    },
+    {
+      "class": "Get-LatestVersion-把-gitee-API-返回的原始-tag_name-未消毒",
+      "files": [
+        "scripts/install.ps1"
+      ],
+      "first_seen": "2026-12-21 22:35",
+      "last_seen": "2026-12-21 22:35",
+      "status": "open",
+      "recurrence": 0,
+      "count": 1,
+      "last_report": "20261221-213752-5e9bd3",
+      "last_fp": "5e3ab396b0daa2ba1193393b349ef2eb",
+      "clean_rounds": 0
+    },
+    {
+      "class": "测试备份文件用可预测的-/tmp-固定路径而非-mktemp（本地符号链接竞态）",
+      "files": [
+        "scripts/test-installers.sh"
+      ],
+      "first_seen": "2026-12-21 22:35",
+      "last_seen": "2026-12-21 22:35",
+      "status": "open",
+      "recurrence": 0,
+      "count": 1,
+      "last_report": "20261221-213752-5e9bd3",
+      "last_fp": "5e3ab396b0daa2ba1193393b349ef2eb",
+      "clean_rounds": 0
+    },
+    {
+      "class": "cleanup-里-rm--rf-\"$ROOT/$RG_BUILD\"-的变量来源未在-diff",
+      "files": [
+        "scripts/test-installers.sh"
+      ],
+      "first_seen": "2026-12-21 22:35",
+      "last_seen": "2026-12-21 22:35",
+      "status": "open",
+      "recurrence": 0,
+      "count": 1,
+      "last_report": "20261221-213752-5e9bd3",
+      "last_fp": "5e3ab396b0daa2ba1193393b349ef2eb",
+      "clean_rounds": 0
+    },
+    {
+      "class": "官方文档把-setup-pk-action-引用从固定-tag(@v1.10.0)改成移动分支",
+      "files": [
+        "README.md"
+      ],
+      "first_seen": "2026-12-21 22:35",
+      "last_seen": "2026-12-21 22:35",
+      "status": "closed",
+      "recurrence": 0,
+      "count": 1,
+      "last_report": "20261221-213752-5e9bd3",
+      "last_fp": "5e3ab396b0daa2ba1193393b349ef2eb",
+      "clean_rounds": 2,
+      "closed_at": "2026-12-21 23:46",
+      "sweep_done": false
+    },
+    {
+      "class": "同上：英文文档-setup-pk-示例从固定-tag-改为-@main-移动分支",
+      "files": [
+        "README.en.md"
+      ],
+      "first_seen": "2026-12-21 22:35",
+      "last_seen": "2026-12-21 22:35",
+      "status": "closed",
+      "recurrence": 0,
+      "count": 1,
+      "last_report": "20261221-213752-5e9bd3",
+      "last_fp": "5e3ab396b0daa2ba1193393b349ef2eb",
+      "clean_rounds": 2,
+      "closed_at": "2026-12-21 23:46",
+      "sweep_done": false
+    },
+    {
+      "class": "awk-escape-mawk-incompat",
+      "files": [
+        ".github/workflows/ci.yml"
+      ],
+      "first_seen": "2026-12-21 21:03",
+      "last_seen": "2026-12-21 21:03",
+      "status": "closed",
+      "recurrence": 0,
+      "count": 1,
+      "last_report": "20261221-191949-fad9cd",
+      "last_fp": "16194fa249c7cdeeacd20da6e299f958",
+      "clean_rounds": 2,
+      "closed_at": "2026-12-21 23:36",
+      "sweep_done": false
+    },
+    {
+      "class": "writer-backpressure-shutdown-hang",
+      "files": [
+        "cmd/pk-mcp/pk.go",
+        "cmd/pk-mcp/main.go"
+      ],
+      "first_seen": "2026-12-21 21:03",
+      "last_seen": "2026-12-21 21:03",
+      "status": "closed",
+      "recurrence": 0,
+      "count": 1,
+      "last_report": "20261221-191949-fad9cd",
+      "last_fp": "16194fa249c7cdeeacd20da6e299f958",
+      "clean_rounds": 2,
+      "closed_at": "2026-12-21 23:36",
+      "sweep_done": false
+    },
+    {
+      "class": "enum-case-relax",
+      "files": [
+        "cmd/pk-mcp/tools.go",
+        "docs/agents.md",
+        "docs/en/agents.md",
+        "cmd/pk/present/help.go",
+        "cmd/pk/cmd_env.go",
+        "cmd/pk-mcp/main_test.go"
+      ],
+      "first_seen": "2026-12-20 03:08",
+      "last_seen": "2026-12-20 03:09",
+      "status": "closed",
+      "recurrence": 0,
+      "count": 2,
+      "last_report": "20261220-015830-cc96a6",
+      "last_fp": "36bff554bde791dbe4ab0c9f3fed633d",
+      "closed_at": "2026-12-20 04:02"
+    },
+    {
+      "class": "sysbin-userwritable",
+      "files": [
+        "scripts/install.sh",
+        "scripts/install-gui.sh",
+        "scripts/mcp-smoke.sh",
+        "scripts/lib/sign.sh",
+        "scripts/verify-release.sh",
+        "scripts/install.ps1",
+        "scripts/install-gui.ps1",
+        "cmd/pk-desktop/internal/update/apply.go"
+      ],
+      "first_seen": "2026-12-20 03:08",
+      "last_seen": "2026-12-20 03:09",
+      "status": "closed",
+      "recurrence": 0,
+      "count": 2,
+      "last_report": "20261220-015830-cc96a6",
+      "last_fp": "36bff554bde791dbe4ab0c9f3fed633d",
+      "closed_at": "2026-12-20 04:02"
+    },
+    {
+      "class": "sysbin-user-writable",
+      "files": [
+        "scripts/release-gui.sh",
+        "scripts/install-gui.sh",
+        "scripts/verify-release.sh"
+      ],
+      "first_seen": "2026-12-20 03:08",
+      "last_seen": "2026-12-20 03:09",
+      "status": "closed",
+      "recurrence": 0,
+      "count": 2,
+      "last_report": "20261220-015830-cc96a6",
+      "last_fp": "36bff554bde791dbe4ab0c9f3fed633d",
+      "closed_at": "2026-12-20 04:02"
+    },
+    {
+      "class": "error-handling-gap",
+      "files": [
+        "scripts/verify-release.sh",
+        "scripts/release-gui.sh",
+        ".github/workflows/smoke.yml"
+      ],
+      "first_seen": "2026-12-20 03:08",
+      "last_seen": "2026-12-20 03:09",
+      "status": "closed",
+      "recurrence": 0,
+      "count": 2,
+      "last_report": "20261220-015830-cc96a6",
+      "last_fp": "36bff554bde791dbe4ab0c9f3fed633d",
+      "closed_at": "2026-12-20 04:02"
+    },
+    {
+      "class": "unbounded-concurrency",
+      "files": [
+        "cmd/pk-mcp/main.go",
+        "internal/install/parallel.go",
+        "internal/install/artifact.go",
+        "internal/mirror/mirror.go",
+        "internal/provider/index.go",
+        "cmd/pk-desktop/page_queue.go",
+        "cmd/pk-mcp/main_test.go",
+        "internal/install/companion.go",
+        "internal/install/prefetch_multi_test.go",
+        "internal/mirror/mirror_test.go",
+        "internal/provider/index_test.go"
+      ],
+      "first_seen": "2026-12-19 22:58",
+      "last_seen": "2026-12-20 01:17",
+      "status": "closed",
+      "recurrence": 2,
+      "count": 3,
+      "last_report": "20261220-003927-8d4976",
+      "last_fp": "57e460f24739adb2705fbbcab8b3d7b7",
+      "closed_at": "2026-12-20 03:08"
+    },
+    {
+      "class": "path-string-compare",
+      "files": [
+        "scripts/release-gui.sh",
+        "internal/selfupdate/selfupdate.go",
+        "scripts/test-installers.sh",
+        "cmd/pk-desktop/internal/update/apply.go",
+        "cmd/pk/uninstall_self_windows.go",
+        "internal/env/winpath_windows.go"
+      ],
+      "first_seen": "2026-12-19 22:58",
+      "last_seen": "2026-12-20 01:17",
+      "status": "closed",
+      "recurrence": 2,
+      "count": 3,
+      "last_report": "20261220-003927-8d4976",
+      "last_fp": "57e460f24739adb2705fbbcab8b3d7b7",
+      "closed_at": "2026-12-20 03:08"
+    },
+    {
+      "class": "silent-write-fail",
+      "files": [
+        "cmd/pk-mcp/main.go",
+        "cmd/pk/cmd_install.go",
+        "cmd/pk/cmd_env.go",
+        "cmd/pk-desktop/prefs.go"
+      ],
+      "first_seen": "2026-12-20 01:17",
+      "last_seen": "2026-12-20 01:17",
+      "status": "closed",
+      "recurrence": 0,
+      "count": 1,
+      "last_report": "20261220-003927-8d4976",
+      "last_fp": "57e460f24739adb2705fbbcab8b3d7b7",
+      "closed_at": "2026-12-20 03:08"
+    },
+    {
+      "class": "mcp-enum-narrower-than-cli",
+      "files": [
+        "cmd/pk-mcp/tools.go",
+        "cmd/pk-mcp/main_test.go"
+      ],
+      "first_seen": "2026-12-20 01:17",
+      "last_seen": "2026-12-20 01:17",
+      "status": "closed",
+      "recurrence": 0,
+      "count": 1,
+      "last_report": "20261220-003927-8d4976",
+      "last_fp": "57e460f24739adb2705fbbcab8b3d7b7",
+      "closed_at": "2026-12-20 03:08"
+    },
+    {
+      "class": "systemroot-abs-check",
+      "files": [
+        "cmd/pk/uninstall_self_windows.go",
+        "internal/env/winpath_windows.go",
+        "scripts/install.ps1",
+        "scripts/install-gui.ps1"
+      ],
+      "first_seen": "2026-12-20 01:17",
+      "last_seen": "2026-12-20 01:17",
+      "status": "closed",
+      "recurrence": 0,
+      "count": 1,
+      "last_report": "20261220-003927-8d4976",
+      "last_fp": "57e460f24739adb2705fbbcab8b3d7b7",
+      "closed_at": "2026-12-20 03:08"
+    },
+    {
+      "class": "untrusted-path-lookup",
+      "files": [
+        "scripts/install.sh",
+        "scripts/install-gui.sh",
+        "scripts/verify-release.sh",
+        "scripts/mcp-smoke.sh",
+        "scripts/lib/sign.sh",
+        "scripts/release-gui.sh"
+      ],
+      "first_seen": "2026-12-20 01:17",
+      "last_seen": "2026-12-20 01:17",
+      "status": "closed",
+      "recurrence": 0,
+      "count": 1,
+      "last_report": "20261220-003927-8d4976",
+      "last_fp": "57e460f24739adb2705fbbcab8b3d7b7",
+      "closed_at": "2026-12-20 03:08"
+    },
+    {
+      "class": "misleading-fail-message",
+      "files": [
+        "scripts/install.ps1"
+      ],
+      "first_seen": "2026-12-20 01:17",
+      "last_seen": "2026-12-20 01:17",
+      "status": "closed",
+      "recurrence": 0,
+      "count": 1,
+      "last_report": "20261220-003927-8d4976",
+      "last_fp": "57e460f24739adb2705fbbcab8b3d7b7",
+      "closed_at": "2026-12-20 03:08"
+    },
+    {
+      "class": "path-guard-incomplete",
+      "files": [
+        "scripts/install-gui.sh",
+        "scripts/test-installers.sh"
+      ],
+      "first_seen": "2026-12-20 01:17",
+      "last_seen": "2026-12-20 01:17",
+      "status": "closed",
+      "recurrence": 0,
+      "count": 1,
+      "last_report": "20261220-003927-8d4976",
+      "last_fp": "57e460f24739adb2705fbbcab8b3d7b7",
+      "closed_at": "2026-12-20 03:08"
+    },
+    {
+      "class": "pipe-verify-newline",
+      "files": [
+        "scripts/install-gui.ps1"
+      ],
+      "first_seen": "2026-12-20 01:17",
+      "last_seen": "2026-12-20 01:17",
+      "status": "closed",
+      "recurrence": 0,
+      "count": 1,
+      "last_report": "20261220-003927-8d4976",
+      "last_fp": "57e460f24739adb2705fbbcab8b3d7b7",
+      "closed_at": "2026-12-20 03:08"
+    },
+    {
+      "class": "验签器解析残留-PATH-回退：install.ps1-的-Find-SshKeygen-可命中",
+      "files": [
+        "scripts/install.ps1"
+      ],
+      "first_seen": "2026-12-20 01:17",
+      "last_seen": "2026-12-20 01:17",
+      "status": "closed",
+      "recurrence": 0,
+      "count": 1,
+      "last_report": "20261220-003927-8d4976",
+      "last_fp": "57e460f24739adb2705fbbcab8b3d7b7",
+      "closed_at": "2026-12-20 03:08"
+    },
+    {
+      "class": "验签器解析残留-PATH-回退：install-gui.ps1-的-Find-SshKeygen",
+      "files": [
+        "scripts/install-gui.ps1"
+      ],
+      "first_seen": "2026-12-20 01:17",
+      "last_seen": "2026-12-20 01:17",
+      "status": "closed",
+      "recurrence": 0,
+      "count": 1,
+      "last_report": "20261220-003927-8d4976",
+      "last_fp": "57e460f24739adb2705fbbcab8b3d7b7",
+      "closed_at": "2026-12-20 03:08"
+    },
+    {
+      "class": "系统工具执行残留-PATH-查找：runPowerShell-在固定路径未命中时退回-exec.",
+      "files": [
+        "internal/env/winpath_windows.go",
+        "scripts/install.ps1"
+      ],
+      "first_seen": "2026-12-20 01:17",
+      "last_seen": "2026-12-20 01:17",
+      "status": "closed",
+      "recurrence": 0,
+      "count": 1,
+      "last_report": "20261220-003927-8d4976",
+      "last_fp": "57e460f24739adb2705fbbcab8b3d7b7",
+      "closed_at": "2026-12-20 03:08"
+    },
+    {
+      "class": "MCP-工具位置参数未拦截-\"-\"-前缀，可向-pk-CLI-注入旗标",
+      "files": [
+        "cmd/pk-mcp/tools.go",
+        "cmd/pk-mcp/main_test.go"
+      ],
+      "first_seen": "2026-12-20 01:17",
+      "last_seen": "2026-12-20 01:17",
+      "status": "closed",
+      "recurrence": 0,
+      "count": 1,
+      "last_report": "20261220-003927-8d4976",
+      "last_fp": "57e460f24739adb2705fbbcab8b3d7b7",
+      "closed_at": "2026-12-20 03:08"
+    },
+    {
+      "class": "shutdown-cancel-missing",
+      "files": [
+        "cmd/pk-mcp/main.go",
+        "cmd/pk-desktop/page_queue.go",
+        "cmd/pk-desktop/view.go",
+        "cmd/pk-mcp/main_test.go"
+      ],
+      "first_seen": "2026-12-19 22:58",
+      "last_seen": "2026-12-20 00:22",
+      "status": "closed",
+      "recurrence": 1,
+      "count": 2,
+      "last_report": "20261219-235406-b0e302",
+      "last_fp": "2556efc80ef04b233afd6885925073cc",
+      "closed_at": "2026-12-20 01:17"
+    },
+    {
+      "class": "mcp-param-validation-bypass",
+      "files": [
+        "cmd/pk-mcp/tools.go",
+        "cmd/pk-mcp/main_test.go",
+        "docs/en/agents.md"
+      ],
+      "first_seen": "2026-12-19 22:58",
+      "last_seen": "2026-12-20 00:22",
+      "status": "closed",
+      "recurrence": 1,
+      "count": 2,
+      "last_report": "20261219-235406-b0e302",
+      "last_fp": "2556efc80ef04b233afd6885925073cc",
+      "closed_at": "2026-12-20 01:17"
+    },
+    {
+      "class": "silent-verify-skip",
+      "files": [
+        "scripts/mcp-smoke.sh",
+        ".github/workflows/smoke.yml",
+        "scripts/install.ps1",
+        "scripts/install-gui.ps1",
+        "scripts/verify-release.sh"
+      ],
+      "first_seen": "2026-12-20 00:22",
+      "last_seen": "2026-12-20 00:22",
+      "status": "closed",
+      "recurrence": 0,
+      "count": 1,
+      "last_report": "20261219-235406-b0e302",
+      "last_fp": "2556efc80ef04b233afd6885925073cc",
+      "closed_at": "2026-12-20 01:17"
+    },
+    {
+      "class": "签名校验-fail-open：ssh-keygen-缺失或-install.sh-内变量解析失败",
+      "files": [
+        "scripts/mcp-smoke.sh",
+        "scripts/install.sh",
+        "scripts/install-gui.sh",
+        "scripts/install.ps1",
+        "scripts/install-gui.ps1",
+        "scripts/verify-release.sh",
+        "scripts/test-installers.sh",
+        "scripts/lib/sign.sh",
+        "docs/publishing.md"
+      ],
+      "first_seen": "2026-12-20 00:22",
+      "last_seen": "2026-12-20 00:22",
+      "status": "closed",
+      "recurrence": 0,
+      "count": 1,
+      "last_report": "20261219-235406-b0e302",
+      "last_fp": "2556efc80ef04b233afd6885925073cc",
+      "closed_at": "2026-12-20 01:17"
+    },
+    {
+      "class": "缓存恢复面扩大可能引入归档缓存投毒（Actions-cache-poisoning-既有攻击面）",
+      "files": [
+        ".github/actions/setup-pk/action.yml",
+        ".github/workflows/ci.yml"
+      ],
+      "first_seen": "2026-12-20 00:22",
+      "last_seen": "2026-12-20 00:22",
+      "status": "closed",
+      "recurrence": 0,
+      "count": 1,
+      "last_report": "20261219-235406-b0e302",
+      "last_fp": "2556efc80ef04b233afd6885925073cc",
+      "closed_at": "2026-12-20 01:17"
+    },
+    {
+      "class": "被执行二进制路径受-SystemRoot-环境变量影响",
+      "files": [
+        "cmd/pk-mcp/proc_windows.go",
+        "internal/env/winpath_windows.go",
+        "cmd/pk/uninstall_self_windows.go",
+        "cmd/pk-desktop/internal/update/apply.go",
+        "scripts/install.ps1",
+        "scripts/install-gui.ps1"
+      ],
+      "first_seen": "2026-12-20 00:22",
+      "last_seen": "2026-12-20 00:22",
+      "status": "closed",
+      "recurrence": 0,
+      "count": 1,
+      "last_report": "20261219-235406-b0e302",
+      "last_fp": "2556efc80ef04b233afd6885925073cc",
+      "closed_at": "2026-12-20 01:17"
+    },
+    {
+      "class": "cd-失败时路径规范化守卫退化为真，rm--rf-目标可偏离预期",
+      "files": [
+        "scripts/release-gui.sh",
+        "scripts/install-gui.sh"
+      ],
+      "first_seen": "2026-12-20 00:22",
+      "last_seen": "2026-12-20 00:22",
+      "status": "closed",
+      "recurrence": 0,
+      "count": 1,
+      "last_report": "20261219-235406-b0e302",
+      "last_fp": "2556efc80ef04b233afd6885925073cc",
+      "closed_at": "2026-12-20 01:17"
+    },
+    {
+      "class": "cancel-result-race",
+      "files": [
+        "cmd/pk-mcp/main.go"
+      ],
+      "first_seen": "2026-12-19 22:58",
+      "last_seen": "2026-12-19 22:58",
+      "status": "closed",
+      "recurrence": 0,
+      "count": 1,
+      "last_report": "20261219-223238-7e7f8f",
+      "last_fp": "2bb0d6bee9f570b82e3a05e030236f44",
+      "closed_at": "2026-12-20 00:22"
+    },
+    {
+      "class": "doc-sync-zh-en",
+      "files": [
+        "docs/en/agents.md"
+      ],
+      "first_seen": "2026-12-19 22:58",
+      "last_seen": "2026-12-19 22:58",
+      "status": "closed",
+      "recurrence": 0,
+      "count": 1,
+      "last_report": "20261219-223238-7e7f8f",
+      "last_fp": "2bb0d6bee9f570b82e3a05e030236f44",
+      "closed_at": "2026-12-20 00:22"
+    },
+    {
+      "class": "产物来源可被-base-url-输入重定向，安全性完全依赖-diff-外的-install.sh",
+      "files": [
+        ".github/actions/setup-pk/action.yml"
+      ],
+      "first_seen": "2026-12-19 22:58",
+      "last_seen": "2026-12-19 22:58",
+      "status": "closed",
+      "recurrence": 0,
+      "count": 1,
+      "last_report": "20261219-223238-7e7f8f",
+      "last_fp": "2bb0d6bee9f570b82e3a05e030236f44",
+      "closed_at": "2026-12-20 00:22"
+    },
+    {
+      "class": "缓存-restore-keys-前缀回退可能命中内容不同的归档缓存",
+      "files": [
+        ".github/actions/setup-pk/action.yml"
+      ],
+      "first_seen": "2026-12-19 22:58",
+      "last_seen": "2026-12-19 22:58",
+      "status": "closed",
+      "recurrence": 0,
+      "count": 1,
+      "last_report": "20261219-223238-7e7f8f",
+      "last_fp": "2bb0d6bee9f570b82e3a05e030236f44",
+      "closed_at": "2026-12-20 00:22"
+    },
+    {
+      "class": "版本输入未做格式白名单，直接拼进下载-URL-与缓存-key",
+      "files": [
+        ".github/actions/setup-pk/action.yml"
+      ],
+      "first_seen": "2026-12-19 22:58",
+      "last_seen": "2026-12-19 22:58",
+      "status": "closed",
+      "recurrence": 0,
+      "count": 1,
+      "last_report": "20261219-223238-7e7f8f",
+      "last_fp": "2bb0d6bee9f570b82e3a05e030236f44",
+      "closed_at": "2026-12-20 00:22"
+    },
+    {
+      "class": "Windows-取消路径经-PATH-查找调用外部-taskkill",
+      "files": [
+        "cmd/pk-mcp/proc_windows.go"
+      ],
+      "first_seen": "2026-12-19 22:58",
+      "last_seen": "2026-12-19 22:58",
+      "status": "closed",
+      "recurrence": 0,
+      "count": 1,
+      "last_report": "20261219-223238-7e7f8f",
+      "last_fp": "2bb0d6bee9f570b82e3a05e030236f44",
+      "closed_at": "2026-12-20 00:22"
+    },
+    {
+      "class": "tar/zip-解包后直接执行解包产物，路径与来源均为本仓构建物",
+      "files": [
+        "scripts/mcp-smoke.sh"
+      ],
+      "first_seen": "2026-12-19 22:58",
+      "last_seen": "2026-12-19 22:58",
+      "status": "closed",
+      "recurrence": 0,
+      "count": 1,
+      "last_report": "20261219-223238-7e7f8f",
+      "last_fp": "2bb0d6bee9f570b82e3a05e030236f44",
+      "closed_at": "2026-12-20 00:22"
+    }
+  ]
+}
