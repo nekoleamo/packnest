@@ -919,7 +919,8 @@ SH
   # 响应截断（curl rc 非 0 但 HTTP 200、有半截正文）：不能断言成「列表里没有 gui-v tag」
   gui_gitee_probe trunc 200 '[{"tag_name":"gui-v0.10' 18
   expect_exit "GUI gitee API 响应截断：exit 3" 3 "$c"
-  expect_in "GUI gitee API 响应截断：报响应可能不完整 + curl rc" "$WORK/gui.gitee-trunc.log" "响应可能不完整" "curl rc=18"
+  expect_in "GUI gitee API 响应截断：报响应可能不完整" "$WORK/gui.gitee-trunc.log" "响应可能不完整"
+  expect_in "GUI gitee API 响应截断：带 curl rc" "$WORK/gui.gitee-trunc.log" "curl rc=18"
   expect_not_in "GUI gitee API 响应截断：不误报列表没有 gui-v tag" "$WORK/gui.gitee-trunc.log" "没有 gui-vX.Y.Z tag"
 
   # PK_CURL_BIN 门禁（三因子）：不带 PK_TEST=1 / curl|sh / 脚本目录无哨兵都必须忽略环境变量
