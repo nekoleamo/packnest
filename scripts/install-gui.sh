@@ -155,9 +155,28 @@ if [ -z "$VER" ]; then
       exit 3
     fi
   else
-    VER=$("$CURLBIN" -fsSL --max-time 20 "https://gitee.com/api/v5/repos/${GITEE_REPO}/releases?per_page=50&page=1" 2>/dev/null \
-      | "$TRBIN" ',' '\n' | "$SEDBIN" -n 's/.*"tag_name":"gui-v\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)".*/\1/p' | "$SORTBIN" -t. -k1,1n -k2,2n -k3,3n | "$TAILBIN" -1 || true)
-    [ -n "$VER" ] || { echo "拿不到 GUI 版本；用 --version 指定，或 --base 指向一个含 latest 的目录" >&2; exit 3; }
+    # 带 -w 拿状态码：区分「网络/限流拉不到（000）」「HTTP 非 200」与「列表里没有 gui-vX.Y.Z」（与 install-gui.ps1 同口径）
+    _gresp=$("$CURLBIN" -fsSL --max-time 20 -w '\n%{http_code}' "https://gitee.com/api/v5/repos/${GITEE_REPO}/releases?per_page=50&page=1" 2>/dev/null || true)
+    _gcode=${_gresp##*'
+'}
+    _graw=${_gresp%'
+'*}
+    case "$_gcode" in [0-9][0-9][0-9]) ;; *) _gcode=000; _graw=$_gresp ;; esac
+    VER=$(printf '%s\n' "$_graw" | "$TRBIN" ',' '\n' | "$SEDBIN" -n 's/.*"tag_name":"gui-v\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)".*/\1/p' | "$SORTBIN" -t. -k1,1n -k2,2n -k3,3n | "$TAILBIN" -1 || true)
+    if [ -z "$VER" ]; then
+      _gtrim=$(printf '%s' "$_graw" | "$TRBIN" -d '[:space:]')
+      if [ -n "$_gtrim" ] && [ "$_gtrim" != '[]' ]; then
+        _gwhy="gitee release 列表里没有 gui-vX.Y.Z tag（HTTP ${_gcode}）"
+      else
+        case "$_gcode" in
+          000) _gwhy="gitee API 拉取失败（连接失败/无 HTTP 响应）" ;;
+          200) _gwhy="gitee release 列表为空" ;;
+          *) _gwhy="gitee API 请求失败（HTTP ${_gcode}）" ;;
+        esac
+      fi
+      echo "拿不到 GUI 版本（${_gwhy}，退出码 3）；用 --version 指定，或 --base 指向一个含 latest 的目录" >&2
+      exit 3
+    fi
   fi
 fi
 valid_ver "$VER" || { echo "--version 必须是纯数字三段 X.Y.Z：${VER}" >&2; exit 2; }
