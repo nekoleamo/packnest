@@ -127,8 +127,8 @@ make verify-release                                     # 缺 .sig 或无法验�
 
 - GUI 的 Scoop 清单（`packaging/scoop/packnest-desktop.json`）由 `gen-manifests.sh` 在**有** `dist/gui/checksums.txt` 时一起生成，
   与 CLI 清单同批推 bucket；预检是"子集"判据（清单只管 windows 产物，hash 必须都能在 GUI checksums 里找到）。
-- `sh scripts/release-gitee.sh` 建/复用 tag 对应的 release，逐个上传 `dist/v<ver>/packnest_*`、`provenance.json`、`sbom.cdx.json`、`checksums.txt` 与 `checksums.txt.sig`（同名文件已存在则跳过）；
-- 同名文件**不会**被替换：重发同一版本必须先删掉旧附件（或换版本号），否则线上还是旧字节；
+- `sh scripts/release-gitee.sh` 建/复用 tag 对应的 release，逐个上传 `dist/v<ver>/packnest_*`、`provenance.json`、`sbom.cdx.json`、`checksums.txt` 与 `checksums.txt.sig`；任何非 2xx（含 gitee 同名附件报错）都计入上传失败并 exit 3，没有"已存在则跳过"；
+- 同名附件**不会**被替换：重发同一版本必须先删掉旧附件（或换版本号），否则线上还是旧字节、脚本也以 exit 3 结束；
 - `install.sh` / `install.ps1` 默认从 `https://gitee.com/<owner>/<repo>/releases/download/v<ver>/<文件>` 取，
   版本号从 gitee release API → 仓库里的 `scripts/latest`（`make release` 自动更新，记得提交）。
 - **1 GB 是"整个仓库"的附件配额，CLI 与 GUI 共用**（2026-11-18 v1.9.2 实测：6 个 CLI 归档全返
@@ -136,7 +136,8 @@ make verify-release                                     # 缺 .sig 或无法验�
   ① `sh scripts/release-gui.sh --prune-only --prune 3`（删最旧 `gui-v*`，gitee + GitHub 一起，腾 ~50MB）；
   ② 还不够就只能清更老的 `v1.x` release —— 附件挂在 tag 上，删掉的那些版本从此装不到，
   所以**别把这件事留到发版当天**；③ 腾完重跑 `sh scripts/release-gitee.sh`：同名附件**不会被替换**（见上一条），
-  这里之所以安全，是因为本机还是同一批产物、字节一致 —— "线上已存在"就等于"已经是正确的字节"。
+  线上已存在的那几个会报非 2xx 并让脚本 exit 3（不打印"完成"）；本机仍是同一批产物时字节一致、不会变成坏字节，
+  但上传结果应以 `sh scripts/verify-release.sh` 复核线上字节；若换了本机产物就得先删旧附件。
   反过来，腾完**别**再跑 `make release`：重建会换掉 sha256，而旧附件仍挂在 release 上，线上就对不上了。
 
 ## 四点五、归档内容（v1.10.0 起）
@@ -158,7 +159,7 @@ make verify-release                                     # 缺 .sig 或无法验�
 - `scripts/verify-release.sh` 对清单里的每个归档都核成员（CLI 归档要 `packnest`+`pk-mcp`，GUI 归档要
   `packnest.app/...` 或 `pk-desktop(.exe)`）；改名/未知归档名直接判核对不通过，非归档只放行
   `provenance.json`/`sbom.cdx.json`/`checksums.txt(.sig)`/`latest`；
-- `.github/workflows/smoke.yml` 的平台矩阵（3 个必备平台 + 3 个 `optional` 平台，见 matrix）解包真发布产物后断言同目录 `pk-mcp` 可执行，且 initialize
+- `.github/workflows/smoke.yml` 的平台矩阵（4 个必备平台 + 2 个 `optional` 平台，共 6 个，见 matrix）解包真发布产物后断言同目录 `pk-mcp` 可执行，且 initialize
   的 `serverInfo.version` 精确匹配该 release 版本（验签/哈希/解包/成员解析工具全部走固定系统目录）；
   `scripts/mcp-smoke.sh`（`make mcp-smoke`）优先解包 `dist/v<ver>/` 官方归档并跑完整协议断言（版本、
   10 名称集合、inputSchema、`pk_list`），缺归档时默认退回源码现编（只测协议行为、不覆盖打包）并打印
