@@ -267,7 +267,12 @@ func newIndexCache() *indexCache {
 }
 
 // prefetchWorkers 是索引后台预取的**同时拉取数**上限（每个工具仍各起一个 goroutine，在信号量上排队；受限的是并发拉取数，不是 goroutine 数）。
-const prefetchWorkers = 3
+// 与下载/准备 worker 池共用同一个并发上限，避免三处硬编码漂移。
+// maxDownloadWorkers 是下载/准备/预取共用的并发上限（固定 worker 池大小）。
+const maxDownloadWorkers = 3
+
+// prefetchWorkers 与下载 worker 池共用同一并发上限。
+const prefetchWorkers = maxDownloadWorkers
 
 // indexFuture 是一次后台索引加载的结果槽。
 type indexFuture struct {

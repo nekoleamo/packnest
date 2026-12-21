@@ -103,8 +103,9 @@ func TestPrefetchIndexesBoundedConcurrency(t *testing.T) {
 			t.Fatalf("%s: %v", id, err)
 		}
 	}
-	if got := atomic.LoadInt32(&peak); got < 1 || got > prefetchWorkers {
-		t.Fatalf("预取并发应在 [1,%d]，实际 %d", prefetchWorkers, got)
+	// 10 个工具、上限 3：真实预取必然出现 ≥2 并发；peak=1 说明完全串行退化（预取没起作用）
+	if got := atomic.LoadInt32(&peak); got < 2 || got > prefetchWorkers {
+		t.Fatalf("预取并发应在 [2,%d]（peak=1 说明串行退化），实际 %d", prefetchWorkers, got)
 	}
 }
 

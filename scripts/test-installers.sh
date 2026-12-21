@@ -103,6 +103,10 @@ mkdir -p "$VDIR"
 # 运行时测试哨兵：PK_CURL_BIN 钩子仅在 PK_TEST=1 + 路径调用 + 同目录存在此文件（内容锚）时生效；
 # 正常仓库检出没有它，仅本脚本运行期间创建、退出清理，防仅控环境变量替换固定目录 curl。
 HOOK_FILE="$ROOT/scripts/.pk-test-curl-hook"
+# 受追踪的 scripts/latest-gui 在 release-gui 真跑用例里会被改写：备份放 WORK 外，中断也能在 cleanup 还原
+LATEST_GUI_BAK="${TMPDIR:-/tmp}/pk-test-latest-gui.$$"
+cp "$ROOT/scripts/latest-gui" "$LATEST_GUI_BAK"
+RG_BUILD=""
 fresh_hook() { printf '%s\n' 'pk-test-curl-hook-v1' > "$HOOK_FILE"; }
 fresh_hook
 
@@ -112,7 +116,13 @@ stop_server() {
   if [ -n "$SERVER_PID" ]; then kill "$SERVER_PID" 2>/dev/null || true; wait "$SERVER_PID" 2>/dev/null || true; fi
   if [ -n "$BADSIG_PID" ]; then kill "$BADSIG_PID" 2>/dev/null || true; wait "$BADSIG_PID" 2>/dev/null || true; fi
 }
-cleanup() { stop_server; rm -f "$HOOK_FILE" "$HOOK_FILE.off"; rm -rf "$WORK"; }
+cleanup() {
+  stop_server
+  [ -f "$LATEST_GUI_BAK" ] && cp "$LATEST_GUI_BAK" "$ROOT/scripts/latest-gui" && rm -f "$LATEST_GUI_BAK"
+  [ -n "${RG_BUILD:-}" ] && rm -rf "$ROOT/$RG_BUILD"
+  rm -f "$HOOK_FILE" "$HOOK_FILE.off"
+  rm -rf "$WORK"
+}
 trap cleanup EXIT INT TERM
 
 # ── 假产物：内容由代码造（不存二进制）；`packnest --version` 会被 install.sh 调用
@@ -306,21 +316,37 @@ done
 curl -fsS --max-time 2 "$BASE/latest" >/dev/null 2>&1 || {
   say "✘ 本地静态源起不来（${BASE}）"; cat "$WORK/server.log" >&2; exit 1
 }
-# .sig 返回 500 的静态源（仅 ps1 侧用于区分下载失败与缺签名）
+# 专用故障源（不论平台都要：sh 侧 410 分流 + ps1 侧 .sig 500 / 粘性 404 / 清单 410 都用它）
 BADSIG_BASE=""
-if [ "$WANT_PS1" = "1" ]; then
-  cat > "$WORK/badsig_server.py" <<'PY'
+cat > "$WORK/badsig_server.py" <<'PY'
 import http.server, os, sys
 os.chdir(sys.argv[1])
+STICKY = {'hits': 0, 'per': {}}
 class H(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
+        if self.path == '/stickyhits':
+            self.send_response(200)
+            self.send_header('Content-Type', 'text/plain')
+            self.end_headers()
+            self.wfile.write(str(STICKY['hits']).encode())
+            return
         if self.path.endswith('/checksums.txt.sig'):
             self.send_response(500); self.end_headers(); self.wfile.write(b'boom'); return
+        if '/gone410sums/' in self.path:
+            # 产物正常 200，只有 checksums.txt 回 410（测 gui ps1 清单 410 分支）
+            if self.path.endswith('/checksums.txt'):
+                self.send_response(410); self.end_headers(); self.wfile.write(b'gone'); return
+            self.path = self.path.replace('/gone410sums', '', 1)
+        if '/gone410/' in self.path:
+            # 整目录已下线：任何请求都是 410
+            self.send_response(410); self.end_headers(); self.wfile.write(b'gone'); return
         if '/sticky404/' in self.path:
-            # WebClient 模式（自定义 UA）回 404；其余模式直接断连接（无状态码）。
-            # 用于验证 Download-File 的 404/410 粘性：前序 404 不得被后一跳无状态码错误抹掉。
-            ua = self.headers.get('User-Agent', '')
-            if 'packnest-gui-installer' in ua:
+            # 每个路径首次回 404（WebClient 跳），后续请求直接断连接（无状态码）：
+            # 验证 Download-File 把 404 粘住、不被后一跳无状态码错误抹掉。
+            STICKY['hits'] += 1
+            n = STICKY['per'].get(self.path, 0) + 1
+            STICKY['per'][self.path] = n
+            if n == 1:
                 self.send_response(404); self.end_headers(); self.wfile.write(b'nf'); return
             self.close_connection = True
             try: self.connection.shutdown(2)
@@ -332,20 +358,19 @@ class H(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
 http.server.ThreadingHTTPServer(('127.0.0.1', int(sys.argv[2])), H).serve_forever()
 PY
-  BPORT=$("$PY" -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')
-  "$PY" "$WORK/badsig_server.py" "$SRV" "$BPORT" >"$WORK/badsig_server.log" 2>&1 &
-  BADSIG_PID=$!
-  BADSIG_BASE="http://127.0.0.1:$BPORT"
-  i=0
-  while [ "$i" -lt 50 ]; do
-    curl -fsS --max-time 2 "$BADSIG_BASE/v$VERSION/checksums.txt" >/dev/null 2>&1 && break
-    i=$((i + 1)); sleep 0.1
-  done
-  # 就绪探测超时不得静默继续（否则 badsig 用例会被误诊成「报错文案不对」）
-  curl -fsS --max-time 2 "$BADSIG_BASE/v$VERSION/checksums.txt" >/dev/null 2>&1 || {
-    say "✘ badsig 静态源起不来（${BADSIG_BASE}）"; cat "$WORK/badsig_server.log" 2>/dev/null >&2; exit 1
-  }
-fi
+BPORT=$("$PY" -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')
+"$PY" "$WORK/badsig_server.py" "$SRV" "$BPORT" >"$WORK/badsig_server.log" 2>&1 &
+BADSIG_PID=$!
+BADSIG_BASE="http://127.0.0.1:$BPORT"
+i=0
+while [ "$i" -lt 50 ]; do
+  curl -fsS --max-time 2 "$BADSIG_BASE/v$VERSION/checksums.txt" >/dev/null 2>&1 && break
+  i=$((i + 1)); sleep 0.1
+done
+# 就绪探测超时不得静默继续（否则故障源用例会被误诊成「报错文案不对」）
+curl -fsS --max-time 2 "$BADSIG_BASE/v$VERSION/checksums.txt" >/dev/null 2>&1 || {
+  say "✘ badsig 静态源起不来（${BADSIG_BASE}）"; cat "$WORK/badsig_server.log" 2>/dev/null >&2; exit 1
+}
 
 # 现场复位 + 三种篡改
 #
@@ -616,6 +641,29 @@ PY
   expect_in "install.sh 源上无此版本：报「在此源不存在」+ HTTP 404" "$WORK/sh.dl404.log" "在此源不存在"
   expect_in "install.sh 源上无此版本：给出 --version / 换源建议" "$WORK/sh.dl404.log" "--version"
   expect_not_in "install.sh 源上无此版本：不误报「重试一次」网络抖动" "$WORK/sh.dl404.log" "重试一次"
+
+  # 410 与 404 同属确定性缺失，走同一分流分支（分流条件只写 404 时这条必红）
+  restore
+  c=$(run_sh dl410 --version "$VERSION" --base "$BADSIG_BASE/gone410")
+  expect_exit "install.sh 源返回 410：exit 3" 3 "$c"
+  expect_in "install.sh 源返回 410：报「在此源不存在」" "$WORK/sh.dl410.log" "在此源不存在"
+  expect_in "install.sh 源返回 410：带 HTTP 410" "$WORK/sh.dl410.log" "HTTP 410"
+  expect_not_in "install.sh 源返回 410：不误报「重试一次」网络抖动" "$WORK/sh.dl410.log" "重试一次"
+
+  # 连接失败（curl 无响应时 %{http_code}=000）不得把「HTTP 000」当谜语丢给用户
+  set +e
+  PK_ROOT="$WORK/root-sh-connfail" sh "$WORK/install-it.sh" --base "http://127.0.0.1:1" --version "$VERSION" --dir "$WORK/bin-sh-connfail" > "$WORK/sh.connfail.log" 2>&1
+  c=$?
+  set -e
+  expect_exit "install.sh 连接失败：exit 3" 3 "$c"
+  expect_in "install.sh 连接失败：报连接失败/无 HTTP 响应" "$WORK/sh.connfail.log" "连接失败/无 HTTP 响应"
+  expect_not_in "install.sh 连接失败：不把 HTTP 000 当谜语丢给用户" "$WORK/sh.connfail.log" "HTTP 000"
+
+  # --base latest 失败原因要分开：404 / 网络 / 内容非法（不再一律说成「缺失或不是 X.Y.Z」）
+  restore
+  c=$(run_sh nolatest404 --base "$BADSIG_BASE/nolatest-http")
+  expect_exit "install.sh --base 无 latest（HTTP 404）：exit 3" 3 "$c"
+  expect_in "install.sh --base 无 latest：报该源没有 latest（HTTP 404）" "$WORK/sh.nolatest404.log" "该源没有 latest（HTTP 404）"
 fi
 
 # ─────────────────────────── install-gui.sh（GUI，mac arm64）
@@ -803,6 +851,25 @@ if [ "$WANT_SH" = "1" ]; then
   done
   expect_in "GUI x86_64：提示只有 Apple Silicon" "$WORK/gui.arch-x86_64.log" "只有 Apple Silicon"
   expect_in "GUI 未知架构：报不支持" "$WORK/gui.arch-riscv64.log" "不支持的架构"
+
+  # 主产物 410 = 该源没发布这一版：与 404 同走确定性缺失分流（只认 404 时必红）
+  restore
+  c=$(run_gui dl410 --base "$BADSIG_BASE/gone410/v$VERSION")
+  expect_exit "GUI 源返回 410：exit 3" 3 "$c"
+  expect_in "GUI 源返回 410：报「在此源不存在」" "$WORK/gui.dl410.log" "在此源不存在"
+  expect_in "GUI 源返回 410：带 HTTP 410" "$WORK/gui.dl410.log" "HTTP 410"
+  expect_not_in "GUI 源返回 410：不误报「重试一次」" "$WORK/gui.dl410.log" "重试一次"
+
+  # --base latest HTTP 404：报「该源没有 latest（HTTP 404）」，不再说成「不是 X.Y.Z」
+  set +e
+  PATH="$WORK/fakebin:$PATH" PK_ROOT="$WORK/root-gui-latest404" \
+    sh "$WORK/install-gui-it.sh" --base "$BADSIG_BASE/nolatest-http" --dir "$WORK/gui-latest404" \
+    > "$WORK/gui.latest404.log" 2>&1
+  c=$?
+  set -e
+  expect_exit "GUI --base 无 latest（HTTP 404）：exit 3" 3 "$c"
+  expect_in "GUI --base 无 latest：报该源没有 latest（HTTP 404）" "$WORK/gui.latest404.log" "该源没有 latest（HTTP 404）"
+  expect_not_in "GUI --base 无 latest：不误报内容不是 X.Y.Z" "$WORK/gui.latest404.log" "不是 X.Y.Z 纯数字三段"
 fi
 
 # ── gui-v* release 回收排序（release-gui.sh 的 --prune 依据，纯离线）──
@@ -3096,13 +3163,13 @@ exit 0
 SH
   chmod +x "$WORK/rg-ghbin/gh"
   : > "$WORK/rg-gh.log"
-  cp "$ROOT/scripts/latest-gui" "$WORK/rg-latest-gui.save"
+  cp "$ROOT/scripts/latest-gui" "$LATEST_GUI_BAK"; cp "$LATEST_GUI_BAK" "$WORK/rg-latest-gui.save"
   set +e
   out=$(cd "$ROOT" && PATH="$WORK/rg-ghbin:$PATH" PK_TEST=1 PK_CURL_BIN="$WORK/fakecurl/curl" FAKE_CURL_MODE=ok \
     PK_SIGNING_KEY="$WORK/key" FAKE_GH_LOG="$WORK/rg-gh.log" DIST="$RG_UP" \
     GITEE_TOKEN=dummy PK_SECRETS_FILE="$WORK/nonexistent" \
     sh scripts/release-gui.sh --version "$RG_VER" --from-dir "$RG_UP/gui" 2>&1); c=$?
-  cp "$WORK/rg-latest-gui.save" "$ROOT/scripts/latest-gui"
+  cp "$LATEST_GUI_BAK" "$ROOT/scripts/latest-gui"
   set -e
   _ghlog=$(cat "$WORK/rg-gh.log" 2>/dev/null || true)
   if [ "$c" = 0 ] && contains "$_ghlog" "packnest-desktop_${RG_VER}_windows_amd64.zip" \
@@ -3131,7 +3198,7 @@ SH
   chmod +x "$RG_GHBAD/gh"
   RG_SLEEP="$WORK/rg-sleepbin"; mkdir -p "$RG_SLEEP"
   printf '#!/bin/sh\nexit 0\n' > "$RG_SLEEP/sleep"; chmod +x "$RG_SLEEP/sleep"
-  cp "$ROOT/scripts/latest-gui" "$WORK/rg-latest-gui.save"
+  cp "$ROOT/scripts/latest-gui" "$LATEST_GUI_BAK"; cp "$LATEST_GUI_BAK" "$WORK/rg-latest-gui.save"
   _rg_run() { # $1=mode $2=extra args（republish/空）
     : > "$WORK/rg-ghbad.log"
     cd "$ROOT" && PATH="$RG_GHBAD:$RG_SLEEP:$PATH" PK_TEST=1 PK_CURL_BIN="$WORK/fakecurl/curl" FAKE_CURL_MODE=ok \
@@ -3140,21 +3207,21 @@ SH
       sh scripts/release-gui.sh --version "$RG_VER" --from-dir "$RG_SD/gui" $2 2>&1
   }
   set +e; out=$(_rg_run viewfail_deletefail --republish); c=$?; set -e
-  cp "$WORK/rg-latest-gui.save" "$ROOT/scripts/latest-gui"
+  cp "$LATEST_GUI_BAK" "$ROOT/scripts/latest-gui"
   if [ "$c" = 3 ] && contains "$out" "拒绝继续 --republish" && ! contains "$out" "已上传 GitHub"; then
     ok "release-gui --republish：gh view/delete 均失败 exit 3 拒绝上传（不退化成 --clobber）"
   else
     bad "release-gui --republish view/delete 失败处理不对（exit ${c}）：${out}"
   fi
   set +e; out=$(_rg_run viewok_deletefail --republish); c=$?; set -e
-  cp "$WORK/rg-latest-gui.save" "$ROOT/scripts/latest-gui"
+  cp "$LATEST_GUI_BAK" "$ROOT/scripts/latest-gui"
   if [ "$c" = 3 ] && contains "$out" "删除旧 GitHub release" && contains "$out" "拒绝继续 --republish"; then
     ok "release-gui --republish：删除旧 GitHub release 失败 exit 3"
   else
     bad "release-gui --republish 删除失败处理不对（exit ${c}）：${out}"
   fi
   set +e; out=$(_rg_run view404_allok ""); c=$?; set -e
-  cp "$WORK/rg-latest-gui.save" "$ROOT/scripts/latest-gui"
+  cp "$LATEST_GUI_BAK" "$ROOT/scripts/latest-gui"
   _badlog=$(cat "$WORK/rg-ghbad.log" 2>/dev/null || true)
   if [ "$c" = 0 ] && contains "$_badlog" "release create" && ! contains "$_badlog" "release delete"; then
     ok "release-gui --republish 不存在旧 release：view 404 跳过删除并继续建"
@@ -3162,7 +3229,7 @@ SH
     bad "release-gui view 404 分类不对（exit ${c}）：${out} ghlog=${_badlog}"
   fi
   set +e; out=$(_rg_run retryfail ""); c=$?; set -e
-  cp "$WORK/rg-latest-gui.save" "$ROOT/scripts/latest-gui"
+  cp "$LATEST_GUI_BAK" "$ROOT/scripts/latest-gui"
   if [ "$c" = 3 ] && contains "$out" "GitHub 建/查 release" && contains "$out" "重试 5 次"; then
     ok "release-gui：GitHub 建/查 release 重试 5 次失败 exit 3"
   else
@@ -3477,6 +3544,17 @@ if [ "$WANT_PS1" = "1" ]; then
   expect_in "ps1 源上无此版本：报 No packnest artifact for version" "$WORK/ps.dl404.log" "No packnest artifact for version"
   expect_not_in "ps1 源上无此版本：不误报通用网络失败" "$WORK/ps.dl404.log" "retry once"
 
+  # 410 与 404 同属确定性缺失（分流条件只写 404 时这条必红）
+  set +e
+  PROCESSOR_ARCHITECTURE="${PS_ARCH:-AMD64}" SystemRoot="${PS_SYSROOT:-${SystemRoot:-}}" PATH="${PS_PATH_PREFIX:-}$PATH" PK_ROOT="$(W "$WORK/root-ps-dl410")" \
+    pwsh -NoProfile -NonInteractive -File "$(W "$WORK/install-it.ps1")" -Base "$BADSIG_BASE/gone410" -Version "$VERSION" -Dir "$(W "$WORK/bin-ps-dl410")" \
+    > "$WORK/ps.dl410.log" 2>&1
+  c=$?
+  set -e
+  if [ "$c" = "0" ]; then bad "ps1 源返回 410 应失败"; else ok "ps1 源返回 410 拒绝（exit ${c}）"; fi
+  expect_in "ps1 源返回 410：报 No packnest artifact for version" "$WORK/ps.dl410.log" "No packnest artifact for version"
+  expect_in "ps1 源返回 410：带 HTTP 410" "$WORK/ps.dl410.log" "HTTP 410"
+
   # PATH 成员判定：按 ';' 分段整段比较（不是子串），前缀相似的其它目录不误判为已在 PATH
   { awk '/^function Test-UserPathHasDir \{/,/^\}/' "$ROOT/scripts/install.ps1"
     cat <<'PS'
@@ -3546,14 +3624,18 @@ if [ "$WANT_PS1" = "1" ]; then
   expect_not_in "GUI ps1 .sig HTTP 500：不误报 Missing release signature" "$WORK/psgui.badsig.log" "Missing release signature"
   if [ "$c" = "0" ]; then bad "GUI ps1 .sig HTTP 500 应失败"; else ok "GUI ps1 .sig HTTP 500 拒绝安装（exit ${c}）"; fi
 
-  # Download-File 粘性 404：第一模式（WebClient）404、第二模式（IWR）无状态码断连接时，
-  # 抛出的 HttpStatus 仍必须是 404（非 404/410 的后续错误不得抹掉）；
-  # 同时覆盖 PS7 的 WebException 嵌在 InnerException.Response 的包装差异。
-  { cat <<'PS'
+  # Download-File 粘性 404（install-gui.ps1 与 install.ps1 两份实现同测）：
+  # 首跳（WebClient）回 404，后续跳（WebClient/IWR）无状态码直接断连接 —— 抛出的 HttpStatus
+  # 仍必须是 404（后续无状态码错误不得抹掉它）；同时断言真的跑了第二跳（hops>=2），
+  # 不只测到单跳解包；也覆盖 PS7 的 WebException 嵌在 InnerException.Response 的包装差异。
+  for dlfn_spec in "install-gui.ps1:gui.zip" "install.ps1:ps1.zip"; do
+    dlfn_file=${dlfn_spec%%:*}
+    dlfn_res=${dlfn_spec#*:}
+    { cat <<'PS'
 param([string]$url, [string]$out)
 PS
-    awk '/^function Download-File \{/,/^\}/' "$ROOT/scripts/install-gui.ps1"
-    cat <<'PS'
+      awk '/^function Download-File \{/,/^\}/' "$ROOT/scripts/$dlfn_file"
+      cat <<'PS'
 try {
   Download-File -url $url -out $out -rounds 1
   Write-Output 'NO-THROW'
@@ -3564,16 +3646,20 @@ try {
   if ($st -ne 404) { exit 1 }
 }
 PS
-  } > "$WORK/ps.dlfn.ps1"
-  set +e
-  pwsh -NoProfile -NonInteractive -File "$(W "$WORK/ps.dlfn.ps1")" -url "$BADSIG_BASE/sticky404/x.zip" -out "$(W "$WORK/dlfn.out")" > "$WORK/ps.dlfn.log" 2>&1
-  c=$?
-  set -e
-  if [ "$c" = "0" ] && grep -qF "STATUS=404" "$WORK/ps.dlfn.log"; then
-    ok "Download-File 粘性 404：WebClient 404 后被无状态码断连仍报 HttpStatus=404"
-  else
-    bad "Download-File 粘性 404 不对（exit ${c}）：$(tail -2 "$WORK/ps.dlfn.log" | tr '\n' ' ')"
-  fi
+    } > "$WORK/ps.dlfn.ps1"
+    before_hits=$(curl -fsS --max-time 2 "$BADSIG_BASE/stickyhits" || echo 0)
+    set +e
+    pwsh -NoProfile -NonInteractive -File "$(W "$WORK/ps.dlfn.ps1")" -url "$BADSIG_BASE/sticky404/$dlfn_res" -out "$(W "$WORK/dlfn-$dlfn_res.out")" > "$WORK/ps.dlfn-$dlfn_res.log" 2>&1
+    c=$?
+    set -e
+    after_hits=$(curl -fsS --max-time 2 "$BADSIG_BASE/stickyhits" || echo 0)
+    hops=$((after_hits - before_hits))
+    if [ "$c" = "0" ] && grep -qF "STATUS=404" "$WORK/ps.dlfn-$dlfn_res.log" && [ "$hops" -ge 2 ]; then
+      ok "$dlfn_file Download-File 粘性 404：首跳 404 后无状态码断连跳（共 ${hops} 跳）仍报 HttpStatus=404"
+    else
+      bad "$dlfn_file Download-File 粘性 404 不对（exit ${c}，hops=${hops}）：$(tail -2 "$WORK/ps.dlfn-$dlfn_res.log" | tr '\n' ' ')"
+    fi
+  done
 
   # 主产物 404 = 该源没发布这一版：分流成确定性缺失，不得误报网络抖动
   restore
@@ -3582,6 +3668,23 @@ PS
   if [ "$c" = "0" ]; then bad "GUI ps1 源上无此版本应失败"; else ok "GUI ps1 源上无此版本拒绝（exit ${c}）"; fi
   expect_in "GUI ps1 源上无此版本：报 No packnest desktop artifact for version" "$WORK/psgui.dl404.log" "No packnest desktop artifact for version"
   expect_not_in "GUI ps1 源上无此版本：不误报通用网络失败" "$WORK/psgui.dl404.log" "retry once"
+
+  # 主产物 410：与 404 同走确定性缺失分流
+  restore
+  PS_GUI_BASE="$BADSIG_BASE/gone410/v$VERSION" c=$(run_ps_gui dl410)
+  PS_GUI_BASE=
+  if [ "$c" = "0" ]; then bad "GUI ps1 源返回 410 应失败"; else ok "GUI ps1 源返回 410 拒绝（exit ${c}）"; fi
+  expect_in "GUI ps1 源返回 410：报 No packnest desktop artifact for version" "$WORK/psgui.dl410.log" "No packnest desktop artifact for version"
+  expect_in "GUI ps1 源返回 410：带 HTTP 410" "$WORK/psgui.dl410.log" "HTTP 410"
+
+  # 清单 410（产物正常）：报 No checksums.txt for version + HTTP 410，不得误报成缺签名
+  restore
+  PS_GUI_BASE="$BADSIG_BASE/gone410sums/v$VERSION" c=$(run_ps_gui sums410)
+  PS_GUI_BASE=
+  if [ "$c" = "0" ]; then bad "GUI ps1 清单 410 应失败"; else ok "GUI ps1 清单 410 拒绝安装（exit ${c}）"; fi
+  expect_in "GUI ps1 清单 410：报 No checksums.txt for version" "$WORK/psgui.sums410.log" "No checksums.txt for version"
+  expect_in "GUI ps1 清单 410：带 HTTP 410" "$WORK/psgui.sums410.log" "HTTP 410"
+  expect_not_in "GUI ps1 清单 410：不误报 Missing release signature" "$WORK/psgui.sums410.log" "Missing release signature"
 
   # 清单 404：同样分流成「该源没发布这一版」，不得误报成「缺签名」或通用 Cannot fetch
   restore

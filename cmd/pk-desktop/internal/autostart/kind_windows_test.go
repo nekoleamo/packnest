@@ -11,6 +11,9 @@ import (
 // TestWindowsRegistryAutostart：Windows 自启走 HKCU\...\Run 一条值（不是文件），
 // 覆盖 enabled / add / remove 与重复 remove 的幂等；先备份旧值，测完原样恢复。
 func TestWindowsRegistryAutostart(t *testing.T) {
+	// 先探键是否已存在：干净系统上测完要把自建的 Run 键也删掉，不留空键。
+	_, existedErr := registry.OpenKey(registry.CURRENT_USER, runKey, registry.QUERY_VALUE|registry.SET_VALUE)
+	keyExisted := existedErr == nil
 	k, _, err := registry.CreateKey(registry.CURRENT_USER, runKey, registry.QUERY_VALUE|registry.SET_VALUE)
 	if err != nil {
 		t.Fatalf("打开 Run 键失败: %v", err)
@@ -24,6 +27,9 @@ func TestWindowsRegistryAutostart(t *testing.T) {
 			_ = k.DeleteValue(Label)
 		}
 		_ = k.Close()
+		if !keyExisted {
+			_ = registry.DeleteKey(registry.CURRENT_USER, runKey)
+		}
 	}
 	t.Cleanup(restore)
 

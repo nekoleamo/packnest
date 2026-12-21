@@ -160,14 +160,33 @@ if [ -z "$FROM" ]; then
 fi
 
 if [ -z "$VERSION" ] && [ -n "$BASE" ]; then
-  VERSION=$("$CURLBIN" -fsSL --max-time 15 "$BASE/latest" 2>/dev/null | "$SEDBIN" 's/^[[:space:]]*//; s/[[:space:]]*$//' || true)
+  # 带 -w 拿状态码：区分「源上没有 latest（404/410）」「网络拉不到（000）」与「内容不是 X.Y.Z」，
+  # 不再把三种都说成「缺失或不是 X.Y.Z」。-f 让 404 的错误页不污染正文，靠状态码归类。
+  _lresp=$("$CURLBIN" -fsSL --max-time 15 -w '\n%{http_code}' "$BASE/latest" 2>/dev/null || true)
+  _lcode=${_lresp##*'
+'}
+  _lraw=${_lresp%'
+'*}
+  case "$_lcode" in [0-9][0-9][0-9]) ;; *) _lcode=000; _lraw=$_lresp ;; esac
+  VERSION=$(printf '%s\n' "$_lraw" | "$SEDBIN" 's/^[[:space:]]*//; s/[[:space:]]*$//' || true)
   case "$VERSION" in v*) VERSION=${VERSION#v} ;; esac
   # --base 是权威源：查不到就当场失败，**绝不**回退到 gitee 的最新版本号
   # （那会拼出该源上不存在的目录 → 下载 404，极难看出原因）。
-  [ -n "$VERSION" ] && valid_ver "$VERSION" || {
-    echo "读不到 ${BASE}/latest（缺失或不是 X.Y.Z 纯数字三段，退出码 3）；请用 --version 指定版本（--base 是权威源，不会回退到 gitee）" >&2
+  if [ -n "$VERSION" ] && valid_ver "$VERSION"; then :
+  else
+    if [ -n "$VERSION" ]; then
+      _lshow=$(printf '%s' "$VERSION" | "$TRBIN" -dc 'A-Za-z0-9._-' | "$HEADBIN" -c 40 || true)
+      _lwhy="内容不是 X.Y.Z 纯数字三段（${_lshow}）"
+    else
+      case "$_lcode" in
+        404|410) _lwhy="该源没有 latest（HTTP ${_lcode}）" ;;
+        000) _lwhy="拉取失败（连接失败/无 HTTP 响应）" ;;
+        *) _lwhy="拉取失败（HTTP ${_lcode}）" ;;
+      esac
+    fi
+    echo "读不到 ${BASE}/latest（${_lwhy}，退出码 3）；请用 --version 指定版本（--base 是权威源，不会回退到 gitee）" >&2
     exit 3
-  }
+  fi
 fi
 
 if [ -z "$VERSION" ]; then
@@ -241,7 +260,7 @@ trap '"$RMBIN" -rf "$tmp"' EXIT
 # 读取 HTTP 状态码：404/410 是该源没有这个版本/文件（确定性缺失，重试无用），
 # 与网络抖动分开报，别让用户误以为是网络问题。
 # 注意 curl 的行为坑：带 `--retry` 时 `-f` 对 404 **不再**非零退出（实测 curl 8.14：
-# `-fsSL --retry 3` 对 404 返回 rc=0 且不写文件），所以不能只信退出码，必须自己判状态码。
+# 带 --retry 时 404 返回 rc=0 且不写文件），所以不能只信退出码，必须自己判状态码。
 _dl_ok=0
 _dl_http=$("$CURLBIN" -fsSL --retry 3 --retry-delay 1 --retry-connrefused --max-time 300 \
   -o "$tmp/pk.tar.gz" -w '%{http_code}' "$url" 2>/dev/null || true)
@@ -257,9 +276,13 @@ if [ "$_dl_ok" = 0 ]; then
   · 用 --version 指定该源上已有的版本，或换源（--base）
 MSG
       exit 3 ;;
+    ''|000)
+      _dl_prefix="连接失败/无 HTTP 响应" ;;
+    *)
+      _dl_prefix="HTTP ${_dl_http}" ;;
   esac
   "$CATBIN" >&2 <<MSG
-下载失败（HTTP ${_dl_http:-无响应}）：${url}
+下载失败（${_dl_prefix}）：${url}
   · 重试一次（gitee 国内偶发连接重置）
   · 换网络 / 开代理后再试
   · 或改用自托管源：sh install.sh --base https://你的静态源/packnest

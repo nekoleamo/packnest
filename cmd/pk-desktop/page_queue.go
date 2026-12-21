@@ -181,7 +181,7 @@ func (g *gui) enqueue(spec string) {
 	}
 	if pending >= maxQueueItems {
 		g.flashErr = true
-		g.flash = g.t("队列已满（最多 32 项）：等当前批跑完或先清掉已完成项", "Queue is full (max 32 items): wait for the current batch or clear finished items")
+		g.flash = g.t("队列已满（最多 32 项）：等当前批跑完或移除队列中的等待项", "Queue is full (max 32 items): wait for the current batch or remove waiting items")
 		return
 	}
 	g.queue = append(g.queue, &queueItem{Spec: spec, State: "wait"})

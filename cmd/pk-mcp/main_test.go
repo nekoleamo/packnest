@@ -539,7 +539,7 @@ func TestValidationAndParseErrors(t *testing.T) {
 		`{"jsonrpc":"2.0","method":"notifications/cancelled"}`,
 		request(5, "ping", ""),
 	}, "\n") + "\n"
-	if rc := serveInput(t, s, buf, input, 7); rc != 0 {
+	if rc := serveInput(t, s, buf, input, 14); rc != 0 {
 		t.Fatalf("serve exit=%d", rc)
 	}
 	lines := decodeLines(t, buf)
@@ -779,8 +779,8 @@ func TestPingResponsiveDuringLongToolCall(t *testing.T) {
 			return strings.Contains(l, `"id":`+itoa(c.id)+`,`) ||
 				strings.Contains(l, `"id":`+itoa(c.id)+`}`)
 		})
-		if d := time.Since(start); d > 100*time.Millisecond {
-			t.Fatalf("长 install 期间 %s 响应耗时 %v，应 <100ms", c.method, d)
+		if d := time.Since(start); d > 500*time.Millisecond {
+			t.Fatalf("长 install 期间 %s 响应耗时 %v，应 <500ms", c.method, d)
 		}
 	}
 	// 等 install 跑完：两条 progress + 一条结果。

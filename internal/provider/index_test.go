@@ -391,7 +391,7 @@ func TestParseRegistryIndexEngineObjects(t *testing.T) {
 
 // TestLoadAllConcurrent：多个工具的索引要并发拉（串行时总耗时是"所有工具之和"），
 // 且样本数大于 loadAllWorkers：并发必须封顶（不能按工具数无界起 goroutine）。
-// 主断言是最大并发计数（不看墙钟）；末尾 700ms 墙钟只作「没有串行化」的兜底。
+// 主断言是最大并发计数（[2,loadAllWorkers]）；末尾 700ms 墙钟断言只作「没有串行化」的宽松兜底。
 func TestLoadAllConcurrent(t *testing.T) {
 	index := []byte(`[{"version":"v22.22.2","lts":"Jod"}]`)
 	var cur, maxSeen int32

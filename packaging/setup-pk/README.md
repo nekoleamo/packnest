@@ -14,7 +14,7 @@
 
 | 输入 | 默认 | 说明 |
 |---|---|---|
-| `version` | `1.7.0` | packnest（`pk` CLI）的版本，不带 `v` |
+| `version` | `1.10.0` | packnest（`pk` CLI）的版本，不带 `v` |
 | `installer-sha256` | **必填** | 该版本 `scripts/install.sh` 的 sha256 |
 | `install-dir` | `$RUNNER_TOOL_CACHE/pk/<ver>/bin` | pk 装到哪 |
 | `cache` | `true` | 是否缓存 `PK_CACHE` |
@@ -31,7 +31,7 @@
 安装脚本会随每个 tag 发布，值必须**跟着版本换**：
 
 ```bash
-V=1.10.0   # 换成你要 pin 的版本（当前最新可从 git tag --list 'v[0-9]*' 取）
+V=1.10.0   # 换成你要 pin 的版本（当前最新按 ERE 过滤 X.Y.Z + 数值三段排序取：git tag --list 'v[0-9]*' | sed 's/^v//' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -t. -k1,1n -k2,2n -k3,3n | tail -1）
 curl -fsSL "https://gitee.com/null_593_5354/packnest/raw/v${V}/scripts/install.sh" | shasum -a 256
 # 输出就是 installer-sha256 的值（也记录在仓库 docs/publishing.md 的发版清单里）
 ```

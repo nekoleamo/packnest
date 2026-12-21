@@ -341,8 +341,10 @@ if [ "${build_gui}" = "1" ]; then
     # Windows 必须 -H windowsgui：否则 go build 默认是控制台子系统，
     # 双击 exe 会先弹一个黑色 cmd 窗口（而且退出后还留在任务栏）。
     ldf="-s -w"; [ "$os" = windows ] && ldf="-s -w -H windowsgui"
-    ( cd cmd/pk-desktop && CGO_ENABLED=0 GOOS=$os GOARCH=$arch \
-        go build -trimpath -buildvcs=false -ldflags "$ldf" -o "../../$tmp$ext" . ) || { echo "构建 $os/$arch 失败" >&2; exit 5; }
+    # 按脚本目录锚定 cmd/pk-desktop 与绝对输出路径：非仓库根 cwd 调用也能构建，cd 失败不被说成「构建失败」
+    tmp_abs="$(cd "$DIST/gui" && pwd)"
+    ( cd "$_sd/../cmd/pk-desktop" || { echo "找不到 $_sd/../cmd/pk-desktop（请确认脚本位于仓库 scripts/ 目录）" >&2; exit 5; };       CGO_ENABLED=0 GOOS=$os GOARCH=$arch \
+        go build -trimpath -buildvcs=false -ldflags "$ldf" -o "$tmp_abs/pk-desktop$ext" . ) || { echo "构建 $os/$arch 失败" >&2; exit 5; }
     "$TOUCHBIN" -t "$SRC_DATE" "$tmp$ext"
     if [ "$os" = windows ]; then
       out="$DIST/gui/packnest-desktop_${VER}_${os}_${arch}.zip"

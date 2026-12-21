@@ -364,7 +364,7 @@ $ pk uninstall --all --yes --purge --self   # 连 pk 二进制自己一起删（
 
 脚本（curl / iwr）安装时会写 `state/install.json` 记住装到哪个目录，所以 `--self` 能精确删除：
 macOS/Linux 直接 unlink 正在运行的二进制（合法），目录空了顺手收掉；
-Windows 不允许删运行中的 exe，会打印那条要你执行的 `Remove-Item`。
+Windows 不允许删运行中的 exe：会写 `%TEMP%` 下的 `.cmd` 交给系统 `cmd.exe` 安排延时自删（约 3 秒生效，日志在 `%TEMP%\packnest-self-remove.log`），只有延时删除启动失败时才打印手动 `Remove-Item` 命令。
 
 ```bash
 $ pk uninstall node@20.18.1
@@ -627,7 +627,7 @@ PK_LANG=en pk list
 
 - 命令行优先于 `PK_LANG`；**不跟随 `LANG`**（CI 里常是 `C`/`en_US`，自动跟随会让日志静默变英文）。
 - `--json` 的结构不随语言改变；`msg`/`message` 这类文案字段**尽量**跟语言走，但机器判断一律读 `code`/`ev`/退出码。
-- 1.8 起 `internal/*` **不再产出人话**：只给稳定码 + 参数，文案全部集中在 `cmd/pk/present` 的码表（zh/en 各一份），
+- 1.8 起 `internal/*` 只回稳定码 + 参数，文案集中在 `cmd/pk/present` 的码表（zh/en 各一份；个别 Windows 系统探测错误除外），
   所以 `--lang en` 连内部包的报错也是英文。见 `~/Documents/Plan/17-包管理器/pn-1.7-英文输出-方案.md`。
 
 ## 12. 全局开关与退出码

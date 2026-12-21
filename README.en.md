@@ -269,7 +269,7 @@ the lock and exits non-zero on any drift (aliases are rejected — pin them firs
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: nekoleamo/packnest/.github/actions/setup-pk@v1.10.0   # installs pk (version defaults to scripts/latest)
+- uses: nekoleamo/packnest/.github/actions/setup-pk@main   # installs pk (version defaults to scripts/latest)
   with:
     version: 1.10.0
 - run: pk install --frozen    # installs from pk.lock (caches the archive dir)

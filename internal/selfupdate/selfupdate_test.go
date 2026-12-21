@@ -1045,3 +1045,37 @@ func TestCacheBypassedWhenCurrentIsNewer(t *testing.T) {
 		t.Fatalf("同版本不该提示更新: %+v", info)
 	}
 }
+
+// TestReplaceSelfSameFileAlias：exe 经同一文件的别名路径调用 replaceSelf 时，
+// 同目录副本判定走 os.SameFile（不是字符串比较）：替换后主文件等于新二进制、不被二次拷贝/截断。
+func TestReplaceSelfSameFileAlias(t *testing.T) {
+	dir := t.TempDir()
+	exe := filepath.Join(dir, "pk.exe")
+	newBin := filepath.Join(t.TempDir(), "packnest.exe")
+	oldBody := []byte("old-binary-alias")
+	newBody := []byte("new-binary-alias")
+	if err := os.WriteFile(exe, oldBody, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(newBin, newBody, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	sub := filepath.Join(dir, "sub")
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// 不经过 filepath.Join（它会 Clean 掉 ..），造一个与 exe 指向同一文件的不同路径别名
+	alias := dir + string(os.PathSeparator) + "sub" + string(os.PathSeparator) + ".." + string(os.PathSeparator) + "pk.exe"
+	if err := replaceSelf(alias, newBin, "windows"); err != nil {
+		t.Fatalf("别名路径替换失败: %v", err)
+	}
+	if body, _ := os.ReadFile(exe); !bytes.Equal(body, newBody) {
+		t.Fatalf("主文件应等于新二进制: %q", body)
+	}
+	entries, _ := os.ReadDir(dir)
+	for _, e := range entries {
+		if strings.Contains(e.Name(), ".new.") {
+			t.Fatalf("不该残留临时文件: %s", e.Name())
+		}
+	}
+}

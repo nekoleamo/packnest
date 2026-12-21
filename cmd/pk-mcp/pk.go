@@ -25,6 +25,8 @@ type Server struct {
 	// writes 是 stdout 的唯一入口：所有响应/通知经 channel 交给 serve 的 writer goroutine，
 	// 并发 tools/call 不会交错写一行。
 	writes chan []byte
+	// shutdown 在 stdin 收尾时关闭：write 据此放弃发送，避免满载 writes 通道把 wg.Wait 永久挂死。
+	shutdown chan struct{}
 	// calls 登记进行中的 tools/call（key=request id），notifications/cancelled 用它杀子进程。
 	mu    sync.Mutex
 	calls map[string]context.CancelFunc
@@ -36,7 +38,7 @@ func newServer(ctx context.Context, getenv func(string) string, out io.Writer) *
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	s := &Server{ctx: ctx, out: out, writes: make(chan []byte, 64), calls: map[string]context.CancelFunc{}}
+	s := &Server{ctx: ctx, out: out, writes: make(chan []byte, 64), shutdown: make(chan struct{}), calls: map[string]context.CancelFunc{}}
 	pk, err := locatePk(getenv)
 	if err != nil {
 		s.handshakeErr = err

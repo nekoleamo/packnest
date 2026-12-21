@@ -282,7 +282,8 @@ rm -rf ~/.packnest      # 回到"没装过"，这是"无损"的最强定义（�
 
 | 现象 | 含义 | 怎么办 |
 |---|---|---|
-| `签名校验失败：… 与内置公钥不匹配`（install.sh / install-gui.sh）或 `Signature verification failed for …`（install.ps1 / install-gui.ps1） | 清单被改过，或密钥已轮换而你的安装脚本是旧的；脚本不检查 ssh-keygen 版本，但旧版（<8.2）不支持 `-Y verify`，执行验签命令会失败并落到这一行 | 重新从官方地址拉一次安装脚本再跑；核对官方公布的密钥指纹；装 OpenSSH 8.2+ |
+| `签名校验失败：… 与内置公钥不匹配`（install.sh / install-gui.sh）或 `Signature verification failed for …`（install.ps1 / install-gui.ps1） | 清单被改过，或密钥已轮换而你的安装脚本是旧的；脚本不检查 ssh-keygen 版本，但旧版（<8.0）不支持 `-Y verify`，执行验签命令会失败并落到这一行 | 重新从官方地址拉一次安装脚本再跑；核对官方公布的密钥指纹；装 OpenSSH 8.0+ |
+| `拿不到校验清单 …`（install.sh / install-gui.sh 退出码 4；install.ps1 / install-gui.ps1 原文 `No checksums.txt for version …` / `Cannot fetch …`，未捕获 throw → `$?` 非 0） | 校验清单 `checksums.txt` 拉不到（网络不通或该版本没有这个文件）：默认 fail-closed 拒绝安装 | 确认该源上有 `checksums.txt`、修网络后重跑；确认来源可信时可显式加 `--skip-verify` / `-SkipVerify` |
 | `有发布签名 … 但无法验签`（install.sh / install-gui.sh 退出码 4；install.ps1 / install-gui.ps1 原文 `Release signature … present but cannot be verified`，未捕获 throw → `$?` 非 0） | 固定系统目录里没有 `ssh-keygen`（或没有内置公钥）：脚本只按固定路径查工具是否存在、不检查 OpenSSH 版本，默认 fail-closed 拒绝安装 | 装 OpenSSH 客户端（8.2+）后重跑；确认来源可信时可显式加 `--skip-verify` |
 | `缺少发布签名`（install.sh / install-gui.sh 退出码 4；install.ps1 / install-gui.ps1 原文 `Missing release signature`） | 发布物缺 `.sig`（install.ps1 / install-gui.ps1 按 HTTP 状态码 404/410 分流；install.sh / install-gui.sh 不读状态码，`curl -f` 拉不到内容即按缺签名退出 4，网络错误/5xx 也落到这一行）：默认 fail-closed 拒绝安装（没有"兼容期照装"） | 从官方地址重拉；自托管源要把 `.sig` 一起放上去，或显式加 `--skip-verify` |
 | `Failed to download release signature … (network/HTTP error: …)`（install.ps1 / install-gui.ps1，未捕获 throw → `$?` 非 0） | `.sig` 确实存在但下载失败（网络错误/HTTP 5xx 等非 404/410）：不误报成「发布物缺签名」 | 修网络/代理后重跑，或换镜像；确认来源可信时可 `-SkipVerify` / `PK_SKIP_VERIFY=1` |

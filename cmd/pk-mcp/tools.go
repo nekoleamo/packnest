@@ -140,10 +140,14 @@ func positionalValues(m map[string]any, key, wantType string) ([]string, error) 
 	default:
 		return nil, fmt.Errorf("%s must be a string or array of strings", key)
 	}
-	if len(out) == 1 && out[0] == "" {
+	if len(out) == 0 {
 		return nil, nil
 	}
 	for _, s := range out {
+		// 空串位置参数按非法参数拒（CLI `pk install ""` 也是报错），不折叠成“未传”走全量安装。
+		if s == "" {
+			return nil, fmt.Errorf("%s must not contain an empty string", key)
+		}
 		// 位置参数以 '-' 开头会被 pk CLI 当成开关（如 spec="--all"），一律按非法参数拒。
 		if strings.HasPrefix(s, "-") {
 			return nil, fmt.Errorf("%s must not start with '-' (got %q)", key, s)

@@ -48,7 +48,45 @@ func TestRunPowerShellRefusesUntrustedPath(t *testing.T) {
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
 	t.Setenv("SystemRoot", `C:\Windows\..\evil`)
 	_, err := runPowerShell("Write-Host x")
-	if err == nil || !strings.Contains(err.Error(), "refusing untrusted PATH") {
+	if err == nil || !strings.Contains(err.Error(), "SystemRoot untrusted") {
 		t.Fatalf("不可信 SystemRoot 下的 PATH 命中应拒绝：%v", err)
+	}
+}
+
+// resolvePowerShell 正例：可信 SystemRoot 下命中 System32 里的 powershell.exe；
+// System32 缺文件时只有落在 SystemRoot\System32 下的 PATH 命中才准回退。
+func TestResolvePowerShellTrustedRoot(t *testing.T) {
+	root := t.TempDir()
+	psDir := filepath.Join(root, "System32", "WindowsPowerShell", "v1.0")
+	if err := os.MkdirAll(psDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	want := filepath.Join(psDir, "powershell.exe")
+	if err := os.WriteFile(want, []byte("fake"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("SystemRoot", root)
+	t.Setenv("PATH", t.TempDir())
+	got, err := resolvePowerShell()
+	if err != nil || got != want {
+		t.Fatalf("可信 root 应命中 System32 下的 powershell.exe：got=%q err=%v", got, err)
+	}
+
+	// System32\WindowsPowerShell 缺文件，PATH 命中在 root\System32 下 → 允许回退
+	if err := os.Remove(want); err != nil {
+		t.Fatal(err)
+	}
+	fallbackDir := filepath.Join(root, "System32", "fakebin")
+	if err := os.MkdirAll(fallbackDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	fallback := filepath.Join(fallbackDir, "powershell.exe")
+	if err := os.WriteFile(fallback, []byte("fake"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", fallbackDir)
+	got, err = resolvePowerShell()
+	if err != nil || got != fallback {
+		t.Fatalf("SystemRoot\\System32 下的 PATH 回退应被采信：got=%q err=%v", got, err)
 	}
 }

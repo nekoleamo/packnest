@@ -55,7 +55,8 @@ jobs:
               /^[[:space:]]+go-version:/ {
                 v=$0
                 sub(/^[[:space:]]+go-version:[[:space:]]*/, "", v)
-                gsub(/["\047[:space:]]/, "", v)
+                gsub(/["[:space:]]/, "", v)
+                gsub(/['"'"'"']/, "", v)
                 print job "\t" v
               }' "$f")
             setup_n=$(grep -cE '^[[:space:]]*-?[[:space:]]*uses:[[:space:]]+actions/setup-go' "$f" || true)

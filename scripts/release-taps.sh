@@ -212,10 +212,11 @@ remote_hashes() { # 读远端两处清单里的 sha256（tap 的 .rb + bucket �
   printf '%s\n' "$_rh"
 }
 
-verify_pushed_gui() { # GUI 清单单独回读（不与 CLI 的 hash 集合混在一起比较）
-  [ -f "$GUI_JSON" ] || return 0
-  want=$(grep_hashes_sorted "读取本地 GUI 清单 hash 失败" "$GUI_JSON") || return 4
+verify_pushed_gui() ( # GUI 清单单独回读（不与 CLI 的 hash 集合混在一起比较）
+  [ -f "$GUI_JSON" ] || exit 0
+  want=$(grep_hashes_sorted "读取本地 GUI 清单 hash 失败" "$GUI_JSON") || exit 4
   work=$("$MKTEMPBIN" -d)
+  trap '"$RMBIN" -rf "$work"' EXIT HUP INT TERM
   i=0; cloned=0
   while [ "$i" -lt 4 ]; do
     "$RMBIN" -rf "$work/b"
@@ -244,8 +245,8 @@ verify_pushed_gui() { # GUI 清单单独回读（不与 CLI 的 hash 集合混�
     return 2
   fi
   echo "⚠ 远端 GUI 清单与本地不一致（推送没生效，或推的是旧清单）" >&2
-  return 1
-}
+  exit 1
+)
 
 verify_pushed() { # 推完回读：远端 hash 必须与本地**归档**清单逐条一致（防"推了旧文件"）
   # 注意比的是 $ARCHIVES 而不是 ${WANT}：checksums.txt 里还有 provenance/sbom，它们不进渠道清单。
@@ -300,14 +301,15 @@ ensure_repo() { # $1=repo名
   esac
 }
 
-push_dir() { # $1=repo名 $2=本地待推目录
+push_dir() ( # $1=repo名 $2=本地待推目录
   work=$("$MKTEMPBIN" -d)
+  trap '"$RMBIN" -rf "$work"' EXIT HUP INT TERM
   _pd_rc=0
   repo_view_state "$1" || _pd_rc=$?
-  if [ "$_pd_rc" = 3 ]; then "$RMBIN" -rf "$work"; exit 3; fi
+  if [ "$_pd_rc" = 3 ]; then exit 3; fi
   if [ "$_pd_rc" = 0 ]; then
     git clone -q "https://github.com/${OWNER}/$1.git" "$work/repo" \
-      || { echo "无法 clone 远端仓库 ${OWNER}/$1（网络/权限）" >&2; "$RMBIN" -rf "$work"; return 1; }
+      || { echo "无法 clone 远端仓库 ${OWNER}/$1（网络/权限）" >&2; exit 1; }
   else
     "$MKDIRBIN" -p "$work/repo" && ( cd "$work/repo" && git init -q )
   fi
@@ -324,12 +326,13 @@ push_dir() { # $1=repo名 $2=本地待推目录
         git remote add origin "https://github.com/${OWNER}/$1.git"
     fi
     git push -q -u origin main )
-  "$RMBIN" -rf "$work"
   echo "已推送 ${OWNER}/$1"
-}
+)
 
 # 1) Homebrew tap：仓库名必须是 homebrew-<tap>，formula 放 Formula/
-tap_dir=$("$MKTEMPBIN" -d); "$MKDIRBIN" -p "$tap_dir/Formula"
+tap_dir=$("$MKTEMPBIN" -d); bucket_dir=$("$MKTEMPBIN" -d)
+trap '"$RMBIN" -rf "$tap_dir" "$bucket_dir"' EXIT HUP INT TERM
+"$MKDIRBIN" -p "$tap_dir/Formula"
 "$CPBIN" packaging/brew/packnest.rb "$tap_dir/Formula/packnest.rb"
 "$CATBIN" > "$tap_dir/README.md" <<MD
 # homebrew-packnest

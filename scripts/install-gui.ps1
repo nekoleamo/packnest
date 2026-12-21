@@ -127,7 +127,8 @@ function Download-File {
   $last = $null
   $lastStatus = $null
   # 粘性的确定性缺失状态码：404/410 重试不会变，一旦取到就记住，
-  # 不被后面某一跳「无状态码的网络错误」抹掉（否则调用方的分流分支永不可达）。
+  # 不被后续跳「无状态码的网络错误」抹掉（否则调用方的分流分支永不可达）；
+  # 本轮剩余模式照跑（验证粘性跨跳），下一轮起不再重试。
   $missingStatus = $null
   for ($i = 1; $i -le $rounds -and -not $missingStatus; $i++) {
     foreach ($mode in @('webclient-noproxy', 'iwr')) {
@@ -159,7 +160,7 @@ function Download-File {
           if ($st) { break }
         }
         if ($st) { $lastStatus = $st }
-        if (($st -eq 404) -or ($st -eq 410)) { $missingStatus = $st; break }
+        if (($st -eq 404) -or ($st -eq 410)) { $missingStatus = $st }
       }
     }
     if (-not $missingStatus) { Start-Sleep -Seconds $i }

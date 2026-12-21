@@ -25,6 +25,7 @@
 - [11. version / help](#11-version--help)
 - [12. Global flags and exit codes](#12-global-flags-and-exit-codes)
 - [13. Common recipes](#13-common-recipes)
+- [14. Troubleshooting](#14-troubleshooting)
 
 ---
 
@@ -229,8 +230,10 @@ pk uninstall --all [--self] [--purge] [--keep-cache] [--yes]
 ```
 
 `--self` also removes the `pk` binary itself (the installer scripts record their target directory in
-`state/install.json`): on macOS/Linux it unlinks the running binary; on Windows it prints the
-`Remove-Item` command, because a running exe cannot be deleted.
+`state/install.json`): on macOS/Linux it unlinks the running binary; on Windows, since a running exe
+cannot be deleted, it writes a `.cmd` script under `%TEMP%` and hands it to `cmd.exe` for a delayed
+self-delete (effective in ~3s, log at `%TEMP%\packnest-self-remove.log`); it only prints the manual
+`Remove-Item` command when starting the delayed deletion fails.
 
 `--all` removes everything pk installed: every tool directory, the shims in `~/.packnest/bin`, the
 managed block in your shell rc (on Windows also the user Path registry entries), and prints the
@@ -427,9 +430,9 @@ Chinese is the default. `--lang=en` (or `export PK_LANG=en`) switches the CLI ou
 
 `--json` structure never depends on the language: `code`, `ev` and exit codes are the contract;
 `msg`/`message` text follows the language where possible, but machine checks always read
-`code`/`ev`/exit code. Since 1.8 `internal/*` emits no human text at all: only stable codes + args,
-with all wording in `cmd/pk/present` tables (zh/en), so `--lang en` also gets English errors from
-internal packages.
+`code`/`ev`/exit code. Since 1.8 `internal/*` mostly returns stable codes + args, with wording in
+`cmd/pk/present` tables (zh/en; a few Windows system-probe errors still carry raw text), so
+`--lang en` also gets English errors from internal packages.
 
 
 ## 14. Troubleshooting

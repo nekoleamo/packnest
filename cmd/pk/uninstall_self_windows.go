@@ -23,12 +23,6 @@ import (
 // 现在的做法：把要执行的命令写成 %TEMP% 下的一个 .cmd 文件，只把**文件路径**交给 cmd.exe。
 // 路径里没有引号可拼错，脚本内部自己引用路径；脚本还会写一行日志到
 // %TEMP%\packnest-self-remove.log，方便tr("到底删没删", "whether it was deleted")有据可查。
-// fileExists：Windows 上确认系统二进制在位（不可见/目录一概算不在）。
-func fileExists(p string) bool {
-	st, err := os.Stat(p)
-	return err == nil && !st.IsDir()
-}
-
 func removeSelf(exe, goos string) (bool, string) {
 	if exe == "" {
 		return false, tr("拿不到自身路径", "cannot determine own path")
@@ -52,6 +46,10 @@ func removeSelf(exe, goos string) (bool, string) {
 			cmdExe = p
 		}
 	}
+	if !fileExists(cmdExe) {
+		_ = os.Remove(bat)
+		return false, tr("找不到可用的 cmd.exe：", "no usable cmd.exe found: ") + cmdExe
+	}
 	c := exec.Command(cmdExe, "/d", "/c", bat)
 	c.SysProcAttr = &syscall.SysProcAttr{
 		HideWindow:    true,
@@ -64,4 +62,10 @@ func removeSelf(exe, goos string) (bool, string) {
 	_ = c.Process.Release()
 	return true, tr("已安排延时删除 ", "scheduled delayed removal ") + filepath.Join(dir, "pk.exe") +
 		tr("（约 3 秒后生效；结果记在 %TEMP%\\packnest-self-remove.log）", "(effective in ~3s; result logged to %TEMP%\\packnest-self-remove.log)")
+}
+
+// fileExists：Windows 上确认系统二进制在位（不可见/目录一概算不在）。
+func fileExists(p string) bool {
+	st, err := os.Stat(p)
+	return err == nil && !st.IsDir()
 }

@@ -453,11 +453,12 @@ func TestFindSshKeygen_FixedPathNotGatedByPATH(t *testing.T) {
 // TestSSHKeygenPaths_DefaultTable：默认候选表只能落在固定系统目录白名单内（无用户可写前缀，且不读 SystemRoot/PATH）。
 func TestSSHKeygenPaths_DefaultTable(t *testing.T) {
 	allowed := map[string]bool{
-		`C:\Windows\System32\OpenSSH\ssh-keygen.exe`: true,
-		"/usr/bin/ssh-keygen":                        true,
-		"/bin/ssh-keygen":                            true,
-		"/sbin/ssh-keygen":                           true,
-		"/usr/sbin/ssh-keygen":                       true,
+		`C:\Windows\System32\OpenSSH\ssh-keygen.exe`:  true,
+		`C:\Windows\Sysnative\OpenSSH\ssh-keygen.exe`: true,
+		"/usr/bin/ssh-keygen":                         true,
+		"/bin/ssh-keygen":                             true,
+		"/sbin/ssh-keygen":                            true,
+		"/usr/sbin/ssh-keygen":                        true,
 	}
 	got := sshKeygenPaths()
 	if len(got) == 0 {
@@ -493,7 +494,8 @@ func TestSSHKeygenPaths_DefaultTable(t *testing.T) {
 	}
 }
 
-// TestFindSshKeygen_RejectsUntrustedPATH：固定表空 + PATH 上的 ssh-keygen 在系统目录外 → 必须拒绝。
+// TestFindSshKeygen_RejectsUntrustedPATH：固定表非空（但都不存在）且 PATH 上有可执行的 ssh-keygen →
+// findSshKeygen 只认固定表、不读 PATH，必须返回空并报错（回归：将来误加回 LookPath 会被这条拦住）。
 func TestFindSshKeygen_RejectsUntrustedPATH(t *testing.T) {
 	dir := t.TempDir()
 	fake := filepath.Join(dir, "ssh-keygen")
@@ -501,11 +503,11 @@ func TestFindSshKeygen_RejectsUntrustedPATH(t *testing.T) {
 		t.Fatal(err)
 	}
 	oldPaths := sshKeygenPaths
-	sshKeygenPaths = func() []string { return nil }
+	sshKeygenPaths = func() []string { return []string{filepath.Join(t.TempDir(), "not-there-ssh-keygen")} }
 	t.Cleanup(func() { sshKeygenPaths = oldPaths })
 	t.Setenv("PATH", dir)
 	if got, err := findSshKeygen(); err == nil || got != "" {
-		t.Fatalf("系统目录外的 PATH 命中必须被拒：got=%q err=%v", got, err)
+		t.Fatalf("PATH 上的 ssh-keygen 不得被采信：got=%q err=%v", got, err)
 	}
 }
 

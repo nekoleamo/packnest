@@ -77,7 +77,10 @@ fi
 # GUI 版本号单独注入（取自 cmd/pk-desktop/main.go 的 guiVersion）：GUI 有独立版本、独立 tag。
 GUI_VER=$("$GREPBIN" -oE 'guiVersion = "[0-9.]+"' cmd/pk-desktop/main.go 2>/dev/null | "$HEADBIN" -1 | "$GREPBIN" -oE '[0-9]+\.[0-9]+\.[0-9]+' || true)
 if [ -n "$GUI_VER" ] && ! valid_ver "$GUI_VER"; then GUI_VER=""; fi
-[ -n "$GUI_VER" ] || GUI_VER=dev
+if [ -z "$GUI_VER" ]; then
+  echo "警告：guiVersion 解析失败/非法，GUI 版本落为 dev" >&2
+  GUI_VER=dev
+fi
 
 OUT=site/dist
 "$RMBIN" -rf "$OUT"

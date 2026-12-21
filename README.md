@@ -291,7 +291,7 @@ CI 里 `pk install --frozen` 严格按锁安装，清单与锁不一致即非 0 
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: nekoleamo/packnest/.github/actions/setup-pk@v1.10.0   # 装 pk（版本默认读 scripts/latest，可传 version）
+- uses: nekoleamo/packnest/.github/actions/setup-pk@main   # 装 pk（版本默认读 scripts/latest，可传 version）
   with:
     version: 1.10.0
 - run: pk install --frozen    # 按 pk.lock 装（会缓存归档目录）

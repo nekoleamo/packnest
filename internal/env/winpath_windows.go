@@ -3,7 +3,7 @@
 package env
 
 import (
-	"errors"
+	"fmt"
 	"github.com/packnest/packnest/internal/coded"
 	"os"
 	"os/exec"
@@ -221,33 +221,39 @@ func TrustedWindowsRoot(root string) bool {
 	return true
 }
 
-// runPowerShell 以 -NoProfile 调用系统自带的 Windows PowerShell（不加载任何 profile）。
-func runPowerShell(script string) (string, error) {
-	// 系统自带的 Windows PowerShell 固定在 %SystemRoot%\System32\WindowsPowerShell\v1.0；
-	// SystemRoot 为空回退 C:\Windows（与 uninstall_self_windows.go 同口径），不可信值一律拒绝；
-	// PATH 命中也只有落在 %SystemRoot%\System32 下才准回退（防同名 exe 劫持）。
+// resolvePowerShell 解析系统自带 Windows PowerShell 的绝对路径（不读 PATH 上的任意同名 exe）：
+// 先看 %SystemRoot%\System32\WindowsPowerShell\v1.0；PATH 命中只在 SystemRoot 可信且落在 SystemRoot\System32 下时采信。
+func resolvePowerShell() (string, error) {
 	root := os.Getenv("SystemRoot")
 	if root == "" {
 		root = `C:\Windows`
 	}
 	abs := TrustedWindowsRoot(root)
-	ps := ""
 	if abs {
 		p := filepath.Join(root, "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
 		if st, err := os.Stat(p); err == nil && !st.IsDir() {
-			ps = p
+			return p, nil
 		}
 	}
-	if ps == "" {
-		p, err := exec.LookPath("powershell.exe")
-		if err != nil {
-			return "", err
-		}
-		low := strings.ToLower(filepath.Clean(p))
-		if !abs || !strings.HasPrefix(low, strings.ToLower(filepath.Join(root, "System32")+string(os.PathSeparator))) {
-			return "", errors.New("powershell.exe not found under %SystemRoot%\\System32 (refusing untrusted PATH hit)")
-		}
-		ps = p
+	p, err := exec.LookPath("powershell.exe")
+	if err != nil {
+		return "", err
+	}
+	if !abs {
+		return "", fmt.Errorf("SystemRoot untrusted: %q (refusing PATH-resolved powershell.exe %q)", root, p)
+	}
+	low := strings.ToLower(filepath.Clean(p))
+	if !strings.HasPrefix(low, strings.ToLower(filepath.Join(root, "System32")+string(os.PathSeparator))) {
+		return "", fmt.Errorf("powershell.exe not found under %s\\System32 (refusing untrusted PATH hit %q)", root, p)
+	}
+	return p, nil
+}
+
+// runPowerShell 以 -NoProfile 调用系统自带的 Windows PowerShell（不加载任何 profile）。
+func runPowerShell(script string) (string, error) {
+	ps, err := resolvePowerShell()
+	if err != nil {
+		return "", err
 	}
 	cmd := exec.Command(ps, "-NoProfile", "-NonInteractive", "-Command", script)
 	out, err := cmd.Output()

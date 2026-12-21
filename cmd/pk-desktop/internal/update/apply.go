@@ -103,10 +103,10 @@ func ApplyGUI(ctx context.Context, opt ApplyOptions) (string, error) {
 }
 
 // sshKeygenPaths 返回 ssh-keygen 的固定系统候选（测试可整体替换；不经 PATH 查，防同名 exe 劫持）。
-// 白名单与 scripts/lib/sign.sh 的 sysbin 五目录同源（Unix 四目录 + Windows OpenSSH），只含 root 属主的
+// 白名单与 scripts/lib/sign.sh 的 sysbin 五目录同源（Unix 四目录 + Windows OpenSSH，含 Sysnative 以兼容 32 位进程），只含 root 属主的
 // 系统目录：不读 SystemRoot（防环境变量指到 UNC/任意目录），也不含 /usr/local/bin、/opt/homebrew/bin 这类用户可写前缀。
 var sshKeygenPaths = func() []string {
-	return []string{`C:\Windows\System32\OpenSSH\ssh-keygen.exe`, "/usr/bin/ssh-keygen", "/bin/ssh-keygen", "/sbin/ssh-keygen", "/usr/sbin/ssh-keygen"}
+	return []string{`C:\Windows\System32\OpenSSH\ssh-keygen.exe`, `C:\Windows\Sysnative\OpenSSH\ssh-keygen.exe`, "/usr/bin/ssh-keygen", "/bin/ssh-keygen", "/sbin/ssh-keygen", "/usr/sbin/ssh-keygen"}
 }
 
 // findSshKeygen 只从系统固定位置取 ssh-keygen（不依赖 PATH 是否命中；没有就拒绝自更新。

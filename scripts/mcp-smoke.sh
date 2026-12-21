@@ -39,6 +39,7 @@ if [ -n "$VER" ]; then
   VER=${VER#v}
   valid_ver "$VER" || { echo "mcp-smoke: PK_VERSION 必须是纯数字三段 X.Y.Z：${PK_VERSION}" >&2; exit 2; }
 else
+  [ -f scripts/latest ] || { echo "mcp-smoke: 缺 scripts/latest" >&2; exit 2; }
   VER=$("$SEDBIN" 's/^[[:space:]]*//; s/[[:space:]]*$//' < scripts/latest)
   [ -n "$VER" ] || { echo "mcp-smoke: 拿不到期望版本（scripts/latest 为空）" >&2; exit 2; }
   valid_ver "$VER" || { echo "mcp-smoke: scripts/latest 不是纯数字三段 X.Y.Z（内部空白/非法字符直接拒）：${VER}" >&2; exit 2; }
@@ -113,8 +114,10 @@ elif [ -f "dist/v${VER}/packnest_${VER}_${os}_${arch}.tar.gz" ] || [ -f "dist/v$
 		[ -n "$UNZIPBIN" ] || { echo "mcp-smoke: 固定系统位置找不到 unzip，无法解包" >&2; exit 4; }
 		"$UNZIPBIN" -q "$arch" -d "$tmp/bin"
 	fi
-	mcp="$tmp/bin/pk-mcp"; pk="$tmp/bin/packnest"
+	if [ "$ext" = zip ]; then _suf=.exe; else _suf=""; fi
+	mcp="$tmp/bin/pk-mcp${_suf}"; pk="$tmp/bin/packnest${_suf}"
 	[ -x "$mcp" ] || { echo "mcp-smoke: 发布归档里没有可执行的 pk-mcp（打包漏文件？）" >&2; exit 4; }
+	[ -x "$pk" ] || { echo "mcp-smoke: 发布归档里没有可执行的 packnest（打包漏文件？）" >&2; exit 4; }
 	src=archive
 else
 	# 严格模式：CI/发布核对要测真归档时可开 PK_MCP_REQUIRE_ARCHIVE=1 —— 缺归档直接失败，不静默退化。

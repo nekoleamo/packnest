@@ -1308,7 +1308,7 @@ warn 消失。
 | 发布 | 新增 `scripts/sign-release.sh`（私钥离线、人工触发、自验）；`release-*.sh` 带上 `.sig`；`verify-release.sh` 缺 `.sig` 或无法验签即核对失败（fail-closed） |
 | 边界 | brew/scoop 不验签名（只认清单 sha256），已在方案与文档写明；私钥若常驻发布机则本条零增益 |
 | 验收 | `TestVerifySSHSIG*` / `TestParseAllowedSigners*`（代码构造夹具，不存二进制） |
-| 待办 | 正式发版前生成离线密钥，把公钥同时填进 `internal/verify/keys/allowed_signers` 与 `scripts/install.sh` 的 `ALLOWED_SIGNERS`、`scripts/install.ps1` 的 `$AllowedSigners` |
+| 待办 | 正式发版前生成离线密钥，按 `docs/publishing.md:113` 的六处清单填入公钥（`internal/verify/keys/allowed_signers`、`scripts/install.sh` / `install.ps1` / `install-gui.sh` / `install-gui.ps1`、`cmd/pk-desktop/internal/update/allowed_signers`；`make keys` 逐处核对） |
 
 ### #9 CLI 英文输出（L0 + L1）
 
@@ -2810,6 +2810,10 @@ H4 的 #1（起窗口读到 CLI 版本）与 #4（单实例）**没在 1.0.1 产
   - brew formula 模板（`scripts/gen-manifests.sh` heredoc）与已生成 `packaging/brew/packnest.rb` 的 `test do` 补 `pk-mcp` initialize 断言（name + version 等于 formula 版本）；**2026-12-20 复核更正**：version 断言曾用 Ruby 单引号（不插值 → 恒失败），已改双引号插值并用 ruby stub 跑 test 块验证通过；ci.yml 增 gen-manifests 回归步（假 dist 重跑，生成 test 块须与仓库一致）；
   - `scripts/release-taps.sh` 推送前新增归档成员预检：按 `checksums.txt` 归档清单逐个核文件存在 + 成员含 `packnest` + `pk-mcp`（Windows 为 `.exe`；缺件负向样例实测 exit 1）；`scripts/verify-release.sh` 对清单里的每个归档都核成员（改名/未知归档直接判不通过，不再 `*) return 0` 跳过）；
   - `.github/workflows/smoke.yml` 6 平台解包后断言同目录 `pk-mcp` 可执行且 initialize 的 `serverInfo.version` 匹配该 release（依赖 push 后 Actions 实跑）；
-  - `Makefile` 补 `mcp-smoke` 目标（不进 `make check` 14 项：要 jq；ci.yml 已有独立 `mcp-smoke` job）；`docs/publishing.md` 归档章节补测试/核对口径；
+  - `Makefile` 补 `mcp-smoke` 目标（不进 `make check` 14 项：要固定系统目录里的 python3，缺工具 exit 4，且优先解包 `dist/v<ver>` 发布归档；ci.yml 已有独立 `mcp-smoke` job）；`docs/publishing.md` 归档章节补测试/核对口径；
   - 已复核无需再改：`scripts/mcp-smoke.sh`（发布归档优先 + sha256/sshsig + 版本精确 + 10 名称集合）、`scripts/test-installers.sh`（真跑安装后的 pk-mcp / 断言 pk-mcp.exe 内容为本版）。
 - **review-20261219 同类（scope 内部分）**：`scripts/mcp-smoke.sh` 被测二进制改成优先解包 `dist/v<ver>/` 官方归档（其次 `PK_MCP_BIN`/`PK_BIN`，最后才源码现编带 `-X main.Version`），`serverInfo.version` 精确等于 `scripts/latest`、tools/list 断言 10 个 tool 名称集合 + `inputSchema`；`scripts/test-installers.sh` 的 install.sh 路径真执行安装后的 `pk-mcp` 断言输出、install.ps1 路径断言 `pk-mcp.exe` 非空且内容为本版；`docs/agents.md:53` 补 `tools[]` 字段。范围外的同类点（formula 模板 / scoop / release-taps 预检 / verify-release 成员 / smoke.yml / Makefile / docs/publishing.md）留给 review 卡 `review-20261219-215536-83c9b7`。
+
+- **review-20261221-191949 清理（2026-12-21）**：
+  - 修 critical `awk \047`（mawk 兼容拆两条 gsub）；`cmd/pk-mcp` 收尾关闭 shutdown 通道避免满载 writes 挂死、位置参数空串拒收；`internal/env` 拆分 `SystemRoot untrusted` 错误并补 Windows 正例；`internal/install` 统一 `maxDownloadWorkers`；`cmd/pk-desktop` 退出前提前 cancel、队满提示纠正、prefs 日志带步骤/路径；`internal/selfupdate` 补 SameFile 别名回归。
+  - `tools/loc-budgets.txt`：`cmd/pk-mcp` 1000→1020、`cmd/pk-desktop` 3050→3070（均因本轮安全/可诊断性修补增行）。

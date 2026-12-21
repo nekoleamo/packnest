@@ -11,6 +11,11 @@ pick_pk() {   # 从文本里挑出 ssh-ed25519 <base64> 对，排序去重
   sed -n 's/.*\(ssh-ed25519[[:space:]][A-Za-z0-9+/=]\{20,\}\).*/\1/p' "$1" 2>/dev/null | sort -u
 }
 
+# 文件缺失是配置错误，不能当成「没有公钥」的源码构建场景跳过
+for _kf in internal/verify/keys/allowed_signers scripts/install.sh scripts/install.ps1 scripts/install-gui.sh scripts/install-gui.ps1 cmd/pk-desktop/internal/update/allowed_signers; do
+  [ -f "$_kf" ] || { echo "✘ 缺文件：${_kf}（无法核对公钥，拒绝当作源码构建跳过）" >&2; exit 1; }
+done
+
 a=$(pick_pk internal/verify/keys/allowed_signers)
 b=$(pick_pk scripts/install.sh)
 c=$(pick_pk scripts/install.ps1)

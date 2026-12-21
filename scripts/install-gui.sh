@@ -130,9 +130,30 @@ if [ -z "$VER" ]; then
   if [ -n "$BASE" ]; then
     # --base 是权威源（与 install.sh 同口径）：先问它要 latest；查不到当场 exit 3，**绝不**回退 gitee 的版本号
     #（否则拼出该源上不存在的目录 → 下载 404）。gitee 的 gui-v* 列表只在没给 --base 时才问。
-    VER=$("$CURLBIN" -fsSL --max-time 15 "${BASE%/}/latest" 2>/dev/null | "$SEDBIN" 's/^[[:space:]]*//; s/[[:space:]]*$//' || true)
+    # 带 -w 拿状态码：区分「源上没有 latest（404/410）」「网络拉不到（000）」与「内容不是 X.Y.Z」（与 install.sh 同口径）。
+    _lresp=$("$CURLBIN" -fsSL --max-time 15 -w '\n%{http_code}' "${BASE%/}/latest" 2>/dev/null || true)
+    _lcode=${_lresp##*'
+'}
+    _lraw=${_lresp%'
+'*}
+    case "$_lcode" in [0-9][0-9][0-9]) ;; *) _lcode=000; _lraw=$_lresp ;; esac
+    VER=$(printf '%s\n' "$_lraw" | "$SEDBIN" 's/^[[:space:]]*//; s/[[:space:]]*$//' || true)
     case "$VER" in v*) VER=${VER#v} ;; esac
-    [ -n "$VER" ] && valid_ver "$VER" || { echo "读不到 ${BASE%/}/latest（缺失或不是 X.Y.Z 纯数字三段，退出码 3）；请用 --version 指定版本（--base 是权威源，不会回退到 gitee）" >&2; exit 3; }
+    if [ -n "$VER" ] && valid_ver "$VER"; then :
+    else
+      if [ -n "$VER" ]; then
+        _lshow=$(printf '%s' "$VER" | "$TRBIN" -dc 'A-Za-z0-9._-' | "$CUTBIN" -c 1-40 || true)
+        _lwhy="内容不是 X.Y.Z 纯数字三段（${_lshow}）"
+      else
+        case "$_lcode" in
+          404|410) _lwhy="该源没有 latest（HTTP ${_lcode}）" ;;
+          000) _lwhy="拉取失败（连接失败/无 HTTP 响应）" ;;
+          *) _lwhy="拉取失败（HTTP ${_lcode}）" ;;
+        esac
+      fi
+      echo "读不到 ${BASE%/}/latest（${_lwhy}，退出码 3）；请用 --version 指定版本（--base 是权威源，不会回退到 gitee）" >&2
+      exit 3
+    fi
   else
     VER=$("$CURLBIN" -fsSL --max-time 20 "https://gitee.com/api/v5/repos/${GITEE_REPO}/releases?per_page=50&page=1" 2>/dev/null \
       | "$TRBIN" ',' '\n' | "$SEDBIN" -n 's/.*"tag_name":"gui-v\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)".*/\1/p' | "$SORTBIN" -t. -k1,1n -k2,2n -k3,3n | "$TAILBIN" -1 || true)
@@ -164,9 +185,30 @@ for _p in "$UNZIP" "$MKDIRBIN" "$RMBIN" "$MVBIN"; do
 done
 tmp=$("$MKTEMPBIN" -d)
 trap '"$RMBIN" -rf "$tmp"' EXIT
-if ! "$CURLBIN" -fsSL --retry 3 --retry-delay 1 --retry-connrefused --max-time 600 -o "$tmp/gui.zip" "$url"; then
+# 读取 HTTP 状态码：404/410 是该源没有这个版本/文件（确定性缺失，重试无用），
+# 与网络抖动分开报；带 --retry 时 curl 对 404 返回 rc=0 且不写文件，不能只信退出码。
+_dl_ok=0
+_dl_http=$("$CURLBIN" -fsSL --retry 3 --retry-delay 1 --retry-connrefused --max-time 600 \
+  -o "$tmp/gui.zip" -w '%{http_code}' "$url" 2>/dev/null || true)
+case "$_dl_http" in
+  2*|3*) [ -s "$tmp/gui.zip" ] && _dl_ok=1 ;;
+esac
+if [ "$_dl_ok" = 0 ]; then
+  case "$_dl_http" in
+    404|410)
+      "$CATBIN" >&2 <<MSG
+下载失败（HTTP ${_dl_http}）：${url}
+  · 该版本/该文件在此源不存在（版本号或平台名不对，重试无用）
+  · 用 --version 指定该源上已有的版本，或换源（--base）
+MSG
+      exit 3 ;;
+    ''|000)
+      _dl_prefix="连接失败/无 HTTP 响应" ;;
+    *)
+      _dl_prefix="HTTP ${_dl_http}" ;;
+  esac
   "$CATBIN" >&2 <<MSG
-下载失败：${url}
+下载失败（${_dl_prefix}）：${url}
   · 重试一次（gitee 国内偶发连接重置）
   · 或换自托管源：sh install-gui.sh --base https://你的静态源/packnest/gui-v${VER}
 MSG
@@ -176,7 +218,7 @@ fi
 if [ "$SKIP_VERIFY" -eq 0 ]; then
   sums=$("$CURLBIN" -fsSL --retry 2 --retry-connrefused --max-time 60 "$sums_url" 2>/dev/null || true)
   if [ -z "$sums" ]; then
-    echo "拿不到校验清单 ${sums_url}（该版本没有清单？）；确认来源可信后可加 --skip-verify" >&2
+    echo "拿不到校验清单 ${sums_url}（网络不通或该版本没有这个文件）；确认来源可信后可加 --skip-verify" >&2
     exit 4
   fi
   # ① 先验清单的 sshsig：镜像站换不了清单，也就换不掉产物。

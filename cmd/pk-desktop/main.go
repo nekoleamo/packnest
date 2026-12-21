@@ -213,6 +213,11 @@ func (g *gui) markQuitting() {
 	}
 	g.quitting = true
 	g.prefsSave() // 窗口关掉之后再写就晚了
+	// 先取消后台安装/取数的根 context（pk 子进程随 ctx 退出），不要等下一帧 view()：
+	// 窗口隐藏/托盘退出时 view() 可能不再被调度，3 秒硬结束会把 pk 子进程变孤儿。
+	if g.appCancel != nil {
+		g.appCancel()
+	}
 
 	// 兜底：各平台的退出流程都可能被"托盘"/"窗口关闭被拦"拖住（macOS 实测过一次：
 	// 托盘点退出 → 窗口关闭被 OnClose 拦住 → 进程留在后台）。

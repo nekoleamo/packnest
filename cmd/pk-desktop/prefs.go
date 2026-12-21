@@ -57,15 +57,15 @@ func (g *gui) prefsSave() {
 		return
 	}
 	if err := os.MkdirAll(appDir(), 0o755); err != nil {
-		log.Printf("pk-desktop: save prefs: %v", err)
+		log.Printf("pk-desktop: save prefs: mkdir %s: %v", appDir(), err)
 		return
 	}
 	b, err := json.Marshal(prefs{Schema: prefsSchema, Theme: g.themeMode, Lang: g.lang, Page: g.page})
 	if err != nil {
-		log.Printf("pk-desktop: save prefs: %v", err)
+		log.Printf("pk-desktop: save prefs: marshal: %v", err)
 		return
 	}
 	if err := os.WriteFile(prefsPath(), b, 0o644); err != nil {
-		log.Printf("pk-desktop: save prefs: %v", err)
+		log.Printf("pk-desktop: save prefs: write %s: %v", prefsPath(), err)
 	} // 写盘失败至少留一条可诊断日志
 }

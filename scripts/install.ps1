@@ -95,7 +95,10 @@ function Download-File {
   try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 -bor [Net.SecurityProtocolType]::Tls11 } catch { }
   $last = $null
   $lastStatus = $null
-  for ($i = 1; $i -le $rounds; $i++) {
+  # 粘性的确定性缺失状态码（与 install-gui.ps1 同口径）：404/410 重试不会变，
+  # 一旦取到就记住，不被后续跳的无状态码网络错误抹掉；下一轮起不再重试。
+  $missingStatus = $null
+  for ($i = 1; $i -le $rounds -and -not $missingStatus; $i++) {
     foreach ($mode in @('webclient-noproxy', 'webclient', 'iwr')) {
       try {
         if (Test-Path $out) { Remove-Item $out -Force -ErrorAction SilentlyContinue }
@@ -117,23 +120,34 @@ function Download-File {
         }
         if ((Test-Path $out) -and ((Get-Item $out).Length -gt 0)) { return }
         $last = "$mode produced an empty file"
-        $lastStatus = $null
       } catch {
         $last = "$mode : $($_.Exception.Message)"
-        $lastStatus = $null
-        try {
-          $resp = $_.Exception.Response
-          if ($resp -and $resp.StatusCode) { $lastStatus = [int]$resp.StatusCode }
-        } catch { }
+        $st = $null
+        # 状态码解包兼容两种包装：PS7 的 WebClient 异常外层是 MethodInvocationException
+        #（真正的 WebException 在 InnerException）；IWR 异常自带 .Response / .StatusCode。
+        $exc = $_.Exception
+        for ($depth = 0; $depth -lt 3 -and $null -ne $exc -and -not $st; $depth++) {
+          try {
+            $resp = $exc.Response
+            if ($resp -and $resp.StatusCode) { $st = [int]$resp.StatusCode }
+          } catch { }
+          if (-not $st) {
+            try { if ($exc.StatusCode) { $st = [int]$exc.StatusCode } } catch { }
+          }
+          try { $exc = $exc.InnerException } catch { $exc = $null }
+        }
+        if ($st) { $lastStatus = $st }
+        if (($st -eq 404) -or ($st -eq 410)) { $missingStatus = $st }
       }
     }
-    if ($i -lt $rounds) {
+    if (-not $missingStatus -and $i -lt $rounds) {
       Write-Host "  download failed ($last); retry $i/$rounds"
       Start-Sleep -Seconds $i
     }
   }
   $ex = New-Object System.Exception("Download failed after $rounds attempts ($url). Last error: $last")
-  if ($lastStatus) { $ex.Data['HttpStatus'] = $lastStatus }
+  $finalStatus = if ($missingStatus) { $missingStatus } else { $lastStatus }
+  if ($finalStatus) { $ex.Data['HttpStatus'] = $finalStatus }
   throw $ex
 }
 
@@ -156,25 +170,42 @@ function Get-LatestVersion {
   if ($Base) {
     # -Base 是权威源：本地/自托管源上查不到版本就直接失败，**绝不**回退到 gitee 的
     # 最新版本号（那会拼出一个该源上不存在的目录，表现为下载 404，极难看出原因）。
+    # 失败原因要分清「网络拉不到」与「内容不是 X.Y.Z」，别把网络错误说成内容缺失（与 install-gui.ps1 同口径）。
+    $why = 'no attempt reached the verifier'
     try {
       $v = (Get-Text -url "$($Base.TrimEnd('/'))/latest").TrimStart('v')
       if ($v -and $v -match '^[0-9]+\.[0-9]+\.[0-9]+\z') { return $v }
-    } catch { }
-    throw "Cannot read $($Base.TrimEnd('/'))/latest (missing or not plain X.Y.Z); pass -Version explicitly (a -Base source is authoritative, gitee is never used as a fallback)."
+      if ($v) {
+        $show = ($v -replace '[^0-9A-Za-z._-]', '?')
+        if ($show.Length -gt 40) { $show = $show.Substring(0, 40) }
+        $why = "content is not plain X.Y.Z (got '$show')"
+      } else { $why = 'the file is empty' }
+    } catch {
+      $why = "fetch failed: $($_.Exception.Message)"
+    }
+    throw "Cannot read $($Base.TrimEnd('/'))/latest ($why); pass -Version explicitly (a -Base source is authoritative, gitee is never used as a fallback)."
   }
+  $gwhy = 'no attempt reached the release list'
   try {
     $release = Invoke-RestMethod -Uri "https://gitee.com/api/v5/repos/$GiteeRepo/releases/latest" -TimeoutSec 15
     # releases/latest can point at the GUI's own tag (gui-vX.Y.Z), which has no CLI artifacts —
     # relying on it produced a "vgui-v0.10.4" download URL (404). Only accept plain vX.Y.Z.
     if ($release.tag_name -match '^v\d+\.\d+\.\d+\z') { return $release.tag_name.TrimStart('v') }
-  } catch { }
+    $gwhy = "gitee releases/latest tag is not vX.Y.Z (got '$($release.tag_name)')"
+  } catch {
+    $gwhy = "gitee API request failed: $($_.Exception.Message)"
+  }
   # gitee's API occasionally answers 401 anonymously: fall back to the single source of truth
   # in the repo (scripts/latest, bumped by `make release` and checked by verify-release).
+  $lwhy = 'no attempt reached scripts/latest'
   try {
     $v = (Get-Text -url "https://gitee.com/$GiteeRepo/raw/main/scripts/latest").TrimStart('v')
     if ($v -and $v -match '^[0-9]+\.[0-9]+\.[0-9]+\z') { return $v }
-  } catch { }
-  throw 'Cannot detect the latest version; pass -Version explicitly.'
+    $lwhy = if ($v) { 'scripts/latest content is not plain X.Y.Z' } else { 'scripts/latest is empty' }
+  } catch {
+    $lwhy = "scripts/latest fetch failed: $($_.Exception.Message)"
+  }
+  throw "Cannot detect the latest version ($gwhy; $lwhy); pass -Version explicitly."
 }
 
 # `iwr | iex` 传不了开关，用环境变量代替；与 sh 侧同口径归一（1/true/yes 开，0/false/no/空 关，其它 fail-closed）
@@ -235,13 +266,21 @@ try {
   }
 
   if (-not $SkipVerify) {
+    $sumsErr = $null
     $sums = try {
       $sumsTmp = Join-Path $tmp.FullName 'checksums.txt'
       Download-File -url $sumsUrl -out $sumsTmp -rounds 2
       Get-Content -Raw $sumsTmp
-    } catch { $null }
+    } catch { $sumsErr = $_; $null }
     if (-not $sums) {
-      throw "Cannot fetch $sumsUrl (network down or this version has no checksums.txt); re-run with `$env:PK_SKIP_VERIFY=1 (or -SkipVerify when running the script directly) only if you trust the source."
+      # 清单下载失败也按状态码分流（404/410 = 该源没发布这一版；其余才是网络）；保留 Cannot fetch 字样供文档/测试匹配
+      $sumsStatus = $null
+      $sumsWhy = if ($sumsErr) { $sumsErr.Exception.Message } else { 'empty response body' }
+      try { if ($sumsErr -and $sumsErr.Exception.Data.Contains('HttpStatus')) { $sumsStatus = $sumsErr.Exception.Data['HttpStatus'] } } catch { }
+      if (($sumsStatus -eq 404) -or ($sumsStatus -eq 410)) {
+        throw "Cannot fetch $sumsUrl (HTTP ${sumsStatus}: this source does not publish version $Version); re-run with `$env:PK_SKIP_VERIFY=1 (or -SkipVerify when running the script directly) only if you trust the source."
+      }
+      throw "Cannot fetch $sumsUrl (network/HTTP error: $sumsWhy); re-run with `$env:PK_SKIP_VERIFY=1 (or -SkipVerify when running the script directly) only if you trust the source."
     }
 
     # (1) 签名：默认 fail-closed —— 缺 .sig 或前提（ssh-keygen / 内置公钥）不满足就拒绝安装，

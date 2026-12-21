@@ -337,7 +337,7 @@ func (i *Installer) InstallMany(ctx context.Context, targets []Target) []Outcome
 		}
 		close(jobs)
 		var wg sync.WaitGroup
-		for w := 0; w < 3 && w < len(lvl); w++ {
+		for w := 0; w < maxDownloadWorkers && w < len(lvl); w++ {
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
@@ -479,7 +479,7 @@ func (i *Installer) installAtomic(ctx context.Context, targets []Target, out []O
 		}
 		close(jobs)
 		var wg sync.WaitGroup
-		for w := 0; w < 3 && w < len(lvl); w++ {
+		for w := 0; w < maxDownloadWorkers && w < len(lvl); w++ {
 			wg.Add(1)
 			go func() {
 				defer wg.Done()

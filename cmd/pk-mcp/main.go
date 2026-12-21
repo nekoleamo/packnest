@@ -71,6 +71,7 @@ func (s *Server) serve(in io.Reader) int {
 	rc := s.readLoop(in)
 	// stdin EOF/读错 = 客户端走了：先取消所有在跑调用（杀 pk 子进程）再等收尾，不然会带着全局锁跑几分钟。
 	s.cancelByKey("")
+	close(s.shutdown) // 收尾开始：write 不再阻塞在满载的 writes 通道上，wg.Wait 必定返回
 	s.wg.Wait()
 	close(s.writes)
 	<-writerDone
@@ -280,5 +281,9 @@ func (s *Server) write(v any) {
 		fmt.Fprintf(os.Stderr, "pk-mcp: marshal response: %v\n", err)
 		return
 	}
-	s.writes <- append(b, '\n')
+	select {
+	case s.writes <- append(b, '\n'):
+	case <-s.shutdown:
+		// 收尾中：丢弃尚未写出的响应，保证调用方 goroutine 能退出
+	}
 }
