@@ -160,27 +160,34 @@ if [ -z "$FROM" ]; then
 fi
 
 if [ -z "$VERSION" ] && [ -n "$BASE" ]; then
-  # 带 -w 拿状态码：区分「源上没有 latest（404/410）」「网络拉不到（000）」与「内容不是 X.Y.Z」，
-  # 不再把三种都说成「缺失或不是 X.Y.Z」。-f 让 404 的错误页不污染正文，靠状态码归类。
-  _lresp=$("$CURLBIN" -fsSL --max-time 15 -w '\n%{http_code}' "$BASE/latest" 2>/dev/null || true)
+  # 带 -w 拿状态码、另存 curl 退出码：区分「源上没有 latest（404/410）」「网络拉不到（000）」
+  # 「响应截断（200 但 curl rc≠0）」与「内容不是 X.Y.Z」，不再把几种都说成「缺失或不是 X.Y.Z」。
+  _lrc=0
+  _lresp=$("$CURLBIN" -fsSL --max-time 15 -w '\n%{http_code}' "$BASE/latest" 2>/dev/null) || _lrc=$?
   _lcode=${_lresp##*'
 '}
   _lraw=${_lresp%'
 '*}
   case "$_lcode" in [0-9][0-9][0-9]) ;; *) _lcode=000; _lraw=$_lresp ;; esac
-  VERSION=$(printf '%s\n' "$_lraw" | "$SEDBIN" 's/^[[:space:]]*//; s/[[:space:]]*$//' || true)
-  case "$VERSION" in v*) VERSION=${VERSION#v} ;; esac
+  if [ "$_lrc" != 0 ] && [ "$_lcode" = 200 ]; then
+    VERSION="" # 传输被截断，半截正文即使恰似 X.Y.Z 也不可信任
+  else
+    VERSION=$(printf '%s\n' "$_lraw" | "$SEDBIN" 's/^[[:space:]]*//; s/[[:space:]]*$//' || true)
+    case "$VERSION" in v*) VERSION=${VERSION#v} ;; esac
+  fi
   # --base 是权威源：查不到就当场失败，**绝不**回退到 gitee 的最新版本号
   # （那会拼出该源上不存在的目录 → 下载 404，极难看出原因）。
   if [ -n "$VERSION" ] && valid_ver "$VERSION"; then :
   else
-    if [ -n "$VERSION" ]; then
+    if [ "$_lrc" != 0 ] && [ "$_lcode" = 200 ]; then
+      _lwhy="拉取失败（响应可能不完整，curl rc=${_lrc}）"
+    elif [ -n "$VERSION" ]; then
       _lshow=$(printf '%s' "$VERSION" | "$TRBIN" -dc 'A-Za-z0-9._-' | "$HEADBIN" -c 40 || true)
       _lwhy="内容不是 X.Y.Z 纯数字三段（${_lshow}）"
     else
       case "$_lcode" in
         404|410) _lwhy="该源没有 latest（HTTP ${_lcode}）" ;;
-        000) _lwhy="拉取失败（连接失败/无 HTTP 响应）" ;;
+        000) _lwhy="拉取失败（连接失败/无 HTTP 响应）"; [ "$_lrc" = 0 ] || _lwhy="${_lwhy}，curl rc=${_lrc}" ;;
         *) _lwhy="拉取失败（HTTP ${_lcode}）" ;;
       esac
     fi
@@ -191,7 +198,19 @@ fi
 
 if [ -z "$VERSION" ]; then
   # 版本号跟着下载渠道走：gitee release API → 仓库里的单一真源 scripts/latest。
-  _resp=$("$CURLBIN" -fsSL --max-time 15 "https://gitee.com/api/v5/repos/${GITEE_REPO}/releases/latest" 2>/dev/null || true)
+  # 带 -w 状态码与 curl rc：200 但 rc≠0 表示响应被截断，半截 tag 不可信，直接 exit 3。
+  _rc=0
+  _respf=$("$CURLBIN" -fsSL --max-time 15 -w '\n%{http_code}' "https://gitee.com/api/v5/repos/${GITEE_REPO}/releases/latest" 2>/dev/null) || _rc=$?
+  _code=${_respf##*'
+'}
+  _resp=${_respf%'
+'*}
+  case "$_code" in [0-9][0-9][0-9]) ;; *) _code=000; _resp="" ;; esac
+  if [ "$_rc" != 0 ] && [ "$_code" = 200 ]; then
+    echo "gitee releases/latest 拉取失败（响应可能不完整，curl rc=${_rc}，退出码 3）；请用 --version 指定" >&2
+    exit 3
+  fi
+  [ "$_code" = 200 ] || _resp=""
   _raw=""
   [ -z "$_resp" ] || _raw=$(printf '%s\n' "$_resp" | "$SEDBIN" -n 's/.*"tag_name":"\([^"]*\)".*/\1/p' | "$HEADBIN" -1 || true)
   # 远端 tag 参与版本判定：不再删改原值（内部空白/控制字符原样交给格式闸拒绝），

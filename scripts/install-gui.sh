@@ -151,24 +151,32 @@ if [ -z "$VER" ]; then
   if [ -n "$BASE" ]; then
     # --base 是权威源（与 install.sh 同口径）：先问它要 latest；查不到当场 exit 3，**绝不**回退 gitee 的版本号
     #（否则拼出该源上不存在的目录 → 下载 404）。gitee 的 gui-v* 列表只在没给 --base 时才问。
-    # 带 -w 拿状态码：区分「源上没有 latest（404/410）」「网络拉不到（000）」与「内容不是 X.Y.Z」（与 install.sh 同口径）。
-    _lresp=$("$CURLBIN" -fsSL --max-time 15 -w '\n%{http_code}' "${BASE%/}/latest" 2>/dev/null || true)
+    # 带 -w 拿状态码、另存 curl 退出码：区分「源上没有 latest（404/410）」「网络拉不到（000）」
+    # 「响应截断（200 但 curl rc≠0）」与「内容不是 X.Y.Z」（与 install.sh 同口径）。
+    _lrc=0
+    _lresp=$("$CURLBIN" -fsSL --max-time 15 -w '\n%{http_code}' "${BASE%/}/latest" 2>/dev/null) || _lrc=$?
     _lcode=${_lresp##*'
 '}
     _lraw=${_lresp%'
 '*}
     case "$_lcode" in [0-9][0-9][0-9]) ;; *) _lcode=000; _lraw=$_lresp ;; esac
-    VER=$(printf '%s\n' "$_lraw" | "$SEDBIN" 's/^[[:space:]]*//; s/[[:space:]]*$//' || true)
-    case "$VER" in v*) VER=${VER#v} ;; esac
+    if [ "$_lrc" != 0 ] && [ "$_lcode" = 200 ]; then
+      VER="" # 传输被截断，半截正文即使恰似 X.Y.Z 也不可信任
+    else
+      VER=$(printf '%s\n' "$_lraw" | "$SEDBIN" 's/^[[:space:]]*//; s/[[:space:]]*$//' || true)
+      case "$VER" in v*) VER=${VER#v} ;; esac
+    fi
     if [ -n "$VER" ] && valid_ver "$VER"; then :
     else
-      if [ -n "$VER" ]; then
+      if [ "$_lrc" != 0 ] && [ "$_lcode" = 200 ]; then
+        _lwhy="拉取失败（响应可能不完整，curl rc=${_lrc}）"
+      elif [ -n "$VER" ]; then
         _lshow=$(printf '%s' "$VER" | "$TRBIN" -dc 'A-Za-z0-9._-' | "$CUTBIN" -c 1-40 || true)
         _lwhy="内容不是 X.Y.Z 纯数字三段（${_lshow}）"
       else
         case "$_lcode" in
           404|410) _lwhy="该源没有 latest（HTTP ${_lcode}）" ;;
-          000) _lwhy="拉取失败（连接失败/无 HTTP 响应）" ;;
+          000) _lwhy="拉取失败（连接失败/无 HTTP 响应）"; [ "$_lrc" = 0 ] || _lwhy="${_lwhy}，curl rc=${_lrc}" ;;
           *) _lwhy="拉取失败（HTTP ${_lcode}）" ;;
         esac
       fi
@@ -185,17 +193,22 @@ if [ -z "$VER" ]; then
     _graw=${_gresp%'
 '*}
     case "$_gcode" in [0-9][0-9][0-9]) ;; *) _gcode=000; _graw=$_gresp ;; esac
-    VER=$(printf '%s\n' "$_graw" | "$TRBIN" ',' '\n' | "$SEDBIN" -n 's/.*"tag_name":"gui-v\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)".*/\1/p' | "$SORTBIN" -t. -k1,1n -k2,2n -k3,3n | "$TAILBIN" -1 || true)
+    if [ "$_grc" != 0 ] && [ "$_gcode" = 200 ]; then
+      # 响应被截断：半截正文里的 tag 不可信，直接按不完整报错（不能落入「列表里没有 gui-v」
+      VER=""
+    else
+      VER=$(printf '%s\n' "$_graw" | "$TRBIN" ',' '\n' | "$SEDBIN" -n 's/.*"tag_name":"gui-v\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)".*/\1/p' | "$SORTBIN" -t. -k1,1n -k2,2n -k3,3n | "$TAILBIN" -1 || true)
+    fi
     if [ -z "$VER" ]; then
       _gtrim=$(printf '%s' "$_graw" | "$TRBIN" -d '[:space:]')
-      if [ "$_gcode" = 000 ]; then
+      if [ "$_grc" != 0 ] && [ "$_gcode" = 200 ]; then
+        _gwhy="gitee API 拉取失败（响应可能不完整，curl rc=${_grc}）"
+      elif [ "$_gcode" = 000 ]; then
         _gwhy="gitee API 拉取失败（连接失败/无 HTTP 响应"
         [ "$_grc" = 0 ] || _gwhy="${_gwhy}，curl rc=${_grc}"
         _gwhy="${_gwhy}）"
       elif [ "$_gcode" != 200 ]; then
         _gwhy="gitee API 请求失败（HTTP ${_gcode}）"
-      elif [ "$_grc" != 0 ]; then
-        _gwhy="gitee API 拉取失败（响应可能不完整，curl rc=${_grc}）"
       elif [ -z "$_gtrim" ] || [ "$_gtrim" = '[]' ]; then
         _gwhy="gitee release 列表为空"
       elif [ "${_gtrim#\[}" = "$_gtrim" ]; then
@@ -264,16 +277,51 @@ MSG
 fi
 
 if [ "$SKIP_VERIFY" -eq 0 ]; then
-  sums=$("$CURLBIN" -fsSL --retry 2 --retry-connrefused --max-time 60 "$sums_url" 2>/dev/null || true)
+  # 带 -w 状态码与 curl rc：404/410（该源没有清单）与网络失败、响应截断分开报，不吞 curl 错误。
+  _src=0
+  _sresp=$("$CURLBIN" -fsSL --retry 2 --retry-connrefused --max-time 60 -w '\n%{http_code}' "$sums_url" 2>/dev/null) || _src=$?
+  _scode=${_sresp##*'
+'}
+  sums=${_sresp%'
+'*}
+  case "$_scode" in [0-9][0-9][0-9]) ;; *) _scode=000; sums=$_sresp ;; esac
+  # 还原命令替换对尾随换行的剥离：清单/签名的字节必须与原始响应完全一致
+  sums=$(printf '%s' "$sums")
+  if [ "$_src" != 0 ] && [ "$_scode" = 200 ]; then
+    echo "拿不到校验清单 ${sums_url}（响应可能不完整，curl rc=${_src}）；确认来源可信后可加 --skip-verify" >&2
+    exit 4
+  fi
   if [ -z "$sums" ]; then
-    echo "拿不到校验清单 ${sums_url}（网络不通或该版本没有这个文件）；确认来源可信后可加 --skip-verify" >&2
+    case "$_scode" in
+      404|410) _swhy="该源没有这个文件（HTTP ${_scode}）" ;;
+      000) _swhy="网络不通/无 HTTP 响应"; [ "$_src" = 0 ] || _swhy="${_swhy}，curl rc=${_src}" ;;
+      *) _swhy="HTTP ${_scode}"; [ "$_src" = 0 ] || _swhy="${_swhy}，curl rc=${_src}" ;;
+    esac
+    echo "拿不到校验清单 ${sums_url}（${_swhy}）；确认来源可信后可加 --skip-verify" >&2
     exit 4
   fi
   # ① 先验清单的 sshsig：镜像站换不了清单，也就换不掉产物。
   # 默认 fail-closed：缺 .sig 或前提（ssh-keygen / 内置公钥）不满足就拒绝安装。
-  sig=$("$CURLBIN" -fsSL --retry 2 --retry-connrefused --max-time 60 "${sums_url}.sig" 2>/dev/null || true)
+  _sigrc=0
+  _sigresp=$("$CURLBIN" -fsSL --retry 2 --retry-connrefused --max-time 60 -w '\n%{http_code}' "${sums_url}.sig" 2>/dev/null) || _sigrc=$?
+  _sigcode=${_sigresp##*'
+'}
+  sig=${_sigresp%'
+'*}
+  case "$_sigcode" in [0-9][0-9][0-9]) ;; *) _sigcode=000; sig=$_sigresp ;; esac
+  sig=$(printf '%s' "$sig")
+  if [ "$_sigrc" != 0 ] && [ "$_sigcode" = 200 ]; then
+    echo "缺少发布签名 ${sums_url}.sig：拉取失败（响应可能不完整，curl rc=${_sigrc}），默认 fail-closed 拒绝安装" >&2
+    echo "  确认来源可信后可显式加 --skip-verify 或设 PK_SKIP_VERIFY=1（跳过签名与 sha256 校验，不再校验任何完整性）" >&2
+    exit 4
+  fi
   if [ -z "$sig" ]; then
-    echo "缺少发布签名 ${sums_url}.sig：默认 fail-closed 拒绝安装（该版本未签名，或 .sig 下载失败）" >&2
+    case "$_sigcode" in
+      404|410) _sigwhy="该源没有签名文件（HTTP ${_sigcode}）" ;;
+      000) _sigwhy="拉取失败（连接失败/无 HTTP 响应）"; [ "$_sigrc" = 0 ] || _sigwhy="${_sigwhy}，curl rc=${_sigrc}" ;;
+      *) _sigwhy="拉取失败（HTTP ${_sigcode}）"; [ "$_sigrc" = 0 ] || _sigwhy="${_sigwhy}，curl rc=${_sigrc}" ;;
+    esac
+    echo "缺少发布签名 ${sums_url}.sig：默认 fail-closed 拒绝安装（${_sigwhy}；该版本未签名，或 .sig 下载失败）" >&2
     echo "  确认来源可信后可显式加 --skip-verify 或设 PK_SKIP_VERIFY=1（跳过签名与 sha256 校验，不再校验任何完整性）" >&2
     exit 4
   fi

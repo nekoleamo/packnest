@@ -736,6 +736,27 @@ if [ "$WANT_SH" = "1" ]; then
   expect_in "GUI 缺 .sig + --skip-verify：显式打校验跳过警告" "$WORK/gui.nosigskip.log" "已跳过"
   if [ -d "$WORK/gui-nosigskip/packnest.app" ]; then ok "GUI 缺 .sig + --skip-verify：packnest.app 落地"; else bad "GUI 缺 .sig + --skip-verify：--dir 里没有 packnest.app"; fi
 
+  # 清单/签名下载失败按状态码与 curl 错误分流（不再一律「网络不通或没有这个文件」/吞掉原因）
+  restore
+  set +e
+  PATH="$WORK/fakebin:$PATH" PK_ROOT="$WORK/root-gui-sig500" \
+    sh "$WORK/install-gui-it.sh" --base "$BADSIG_BASE/v$VERSION" --version "$VERSION" --dir "$WORK/gui-sig500" \
+    > "$WORK/gui.sig500.log" 2>&1
+  c=$?
+  set -e
+  expect_exit "GUI .sig 返回 HTTP 500：exit 4" 4 "$c"
+  expect_in "GUI .sig 500：报缺少发布签名" "$WORK/gui.sig500.log" "缺少发布签名"
+  expect_in "GUI .sig 500：带 HTTP 500 与 curl rc=22" "$WORK/gui.sig500.log" "HTTP 500"
+  set +e
+  PATH="$WORK/fakebin:$PATH" PK_ROOT="$WORK/root-gui-sums410" \
+    sh "$WORK/install-gui-it.sh" --base "$BADSIG_BASE/gone410sums/v$VERSION" --version "$VERSION" --dir "$WORK/gui-sums410" \
+    > "$WORK/gui.sums410.log" 2>&1
+  c=$?
+  set -e
+  expect_exit "GUI checksums.txt 返回 HTTP 410：exit 4" 4 "$c"
+  expect_in "GUI 清单 410：报拿不到校验清单" "$WORK/gui.sums410.log" "拿不到校验清单"
+  expect_in "GUI 清单 410：带 HTTP 410（不误报网络不通）" "$WORK/gui.sums410.log" "HTTP 410"
+
   restore
   swap_gui
   c=$(run_gui skip --skip-verify)
@@ -879,7 +900,9 @@ if [ "$WANT_SH" = "1" ]; then
 #!/bin/sh
 # 假 curl：模拟 install-gui.sh 的 gitee API 探测（含 -w '\n%{http_code}' 语义）
 printf '%s' "${FAKE_GUI_BODY:-}"
-printf '\n%s' "${FAKE_GUI_CODE:-200}"
+case "$*" in
+  *-w*) printf '\n%s' "${FAKE_GUI_CODE:-200}" ;;
+esac
 exit "${FAKE_GUI_RC:-0}"
 SH
   chmod +x "$GGC/curl"
@@ -923,6 +946,38 @@ SH
   expect_in "GUI gitee API 响应截断：带 curl rc" "$WORK/gui.gitee-trunc.log" "curl rc=18"
   expect_not_in "GUI gitee API 响应截断：不误报列表没有 gui-v tag" "$WORK/gui.gitee-trunc.log" "没有 gui-vX.Y.Z tag"
 
+  # 截断响应即使半截正文里恰好有完整合法 tag，也不可信任（必须按 rc≠0 报不完整并 exit 3）
+  gui_gitee_probe truncvalid 200 '[{"tag_name":"gui-v9.9.9","id":1}]' 18
+  expect_exit "GUI gitee API 截断但 tag 完整：exit 3" 3 "$c"
+  expect_in "GUI gitee API 截断但 tag 完整：报响应可能不完整" "$WORK/gui.gitee-truncvalid.log" "响应可能不完整"
+  expect_not_in "GUI gitee API 截断但 tag 完整：不采信半截 tag" "$WORK/gui.gitee-truncvalid.log" "将安装 packnest 桌面端 9.9.9"
+
+  # 成功解析：正文含乱序多个 gui-v tag（补零比较陷阱 0.10.10/0.10.2/0.9.0），选出最大并走到安装路径
+  set +e
+  PATH="$WORK/fakebin:$PATH" PK_TEST=1 PK_CURL_BIN="$GGC/curl" \
+    FAKE_GUI_CODE=200 FAKE_GUI_RC=0 \
+    FAKE_GUI_BODY='[{"tag_name":"gui-v0.9.0","id":1},{"tag_name":"gui-v0.10.2","id":2},{"tag_name":"v1.6.0","id":3},{"tag_name":"gui-v0.10.10","id":4}]' \
+    sh "$WORK/install-gui-it.sh" --dry-run --dir "$WORK/gui-gitee-success" \
+    > "$WORK/gui.gitee-success.log" 2>&1
+  c=$?
+  set -e
+  expect_exit "GUI gitee API 成功解析多 tag：exit 0" 0 "$c"
+  expect_in "GUI gitee API 成功：选出最大 gui-v0.10.10" "$WORK/gui.gitee-success.log" "将安装 packnest 桌面端 0.10.10"
+  expect_in "GUI gitee API 成功：下载 URL 指向 gui-v0.10.10" "$WORK/gui.gitee-success.log" "releases/download/gui-v0.10.10/"
+
+  # --base latest 截断（HTTP 200 + curl rc=18，半截正文恰是合法版本）：exit 3，不继续安装
+  set +e
+  PATH="$WORK/fakebin:$PATH" PK_TEST=1 PK_CURL_BIN="$GGC/curl" \
+    FAKE_GUI_CODE=200 FAKE_GUI_RC=18 FAKE_GUI_BODY='1.2.3' \
+    sh "$WORK/install-gui-it.sh" --base http://fake.invalid --dry-run \
+    > "$WORK/gui.base-trunc.log" 2>&1
+  c=$?
+  set -e
+  expect_exit "GUI --base latest 响应截断（200+rc=18）：exit 3" 3 "$c"
+  expect_in "GUI --base latest 截断：报响应可能不完整" "$WORK/gui.base-trunc.log" "响应可能不完整"
+  expect_in "GUI --base latest 截断：带 curl rc=18" "$WORK/gui.base-trunc.log" "curl rc=18"
+  expect_not_in "GUI --base latest 截断：不采信半截正文 1.2.3" "$WORK/gui.base-trunc.log" "将安装 packnest 桌面端 1.2.3"
+
   # PK_CURL_BIN 门禁（三因子）：不带 PK_TEST=1 / curl|sh / 脚本目录无哨兵都必须忽略环境变量
   mkdir -p "$WORK/gui-base-nokt"
   printf '1.2.3\n' > "$WORK/gui-base-nokt/latest"
@@ -963,6 +1018,26 @@ SH
   else
     bad "install-gui.sh 运行时哨兵门禁未生效：exit=${c} out=$(cat "$WORK/gui.gate-nosentinel.log")"
   fi
+  # 哨兵锚不符 / 陈旧（>24h）：同样必须禁用钩子
+  for gmode in wrong stale; do
+    case "$gmode" in
+      wrong) printf 'bogus-anchor\n' > "$WORK/.pk-test-curl-hook" ;;
+      stale) printf '%s\n' 'pk-test-curl-hook-v1' > "$WORK/.pk-test-curl-hook"; touch -t 200001010000 "$WORK/.pk-test-curl-hook" ;;
+    esac
+    set +e
+    PATH="$WORK/fakebin:$PATH" PK_TEST=1 PK_CURL_BIN="$GGC/curl" \
+      sh "$WORK/install-gui-it.sh" --base "file://$WORK/gui-base-nokt" --dry-run \
+      > "$WORK/gui.gate-$gmode.log" 2>&1
+    c=$?
+    set -e
+    if [ "$c" = 0 ] && grep -qF "将安装 packnest 桌面端 1.2.3" "$WORK/gui.gate-$gmode.log" \
+       && ! grep -qF "使用测试指定的 curl" "$WORK/gui.gate-$gmode.log"; then
+      ok "install-gui.sh：哨兵 ${gmode} 时 PK_CURL_BIN 被忽略"
+    else
+      bad "install-gui.sh 哨兵 ${gmode} 未禁用钩子：exit=${c} out=$(cat "$WORK/gui.gate-$gmode.log")"
+    fi
+  done
+  rm -f "$WORK/.pk-test-curl-hook"
 fi
 
 # ── gui-v* release 回收排序（release-gui.sh 的 --prune 依据，纯离线）──
@@ -1325,7 +1400,7 @@ def go_roots():
     out = []
     for a, b in re.findall(r'"([^"]+)"|`([^`]+)`', m.group(1)):
         v = a or b
-        if v.lower().startswith("c:\\windows\\system32\\openssh"):
+        if v.lower().startswith("c:\\windows\\system32\\openssh") or v.lower().startswith("c:\\windows\\sysnative\\openssh"):
             out.append("/c/Windows/System32/OpenSSH")
         else:
             out.append(os.path.dirname(v))
@@ -1960,18 +2035,24 @@ if [ "$WANT_SH" = "1" ]; then
   GC="$WORK/gitee-curl"; mkdir -p "$GC"
   cat > "$GC/curl" <<'SH'
 #!/bin/sh
-# 假 curl：只服务 install.sh 的 gitee 版本探测（releases/latest 与 raw/main/scripts/latest 两个 URL）
-url=""
+# 假 curl：服务 install.sh 的 gitee 版本探测（releases/latest / raw/main/scripts/latest）与 --base latest；
+# 仅在参数含 -w 时追加 '\n%{http_code}' 尾行，并返回 FAKE_*_RC 指定的 curl rc。
+url=""; w=0
+case "$*" in *-w*) w=1 ;; esac
 for a in "$@"; do case "$a" in http://*|https://*) url="$a" ;; esac; done
+body=""; code=200; rc=0
 case "$url" in
   *releases/latest*)
-    [ "${FAKE_API_FAIL:-0}" = 1 ] && exit 22
-    printf '%s' "${FAKE_API_BODY:-}" ;;
+    if [ "${FAKE_API_FAIL:-0}" = 1 ]; then rc=22; code=500; else body="${FAKE_API_BODY:-}"; code="${FAKE_API_CODE:-200}"; rc="${FAKE_API_RC:-0}"; fi ;;
   *raw/main/scripts/latest*)
-    [ "${FAKE_LATEST_FAIL:-0}" = 1 ] && exit 22
-    printf '%s' "${FAKE_LATEST_BODY:-}" ;;
-  *) exit 22 ;;
+    if [ "${FAKE_LATEST_FAIL:-0}" = 1 ]; then rc=22; code=500; else body="${FAKE_LATEST_BODY:-}"; code="${FAKE_LATEST_CODE:-200}"; rc="${FAKE_LATEST_RC:-0}"; fi ;;
+  *latest*)
+    body="${FAKE_BASE_BODY:-}"; code="${FAKE_BASE_CODE:-200}"; rc="${FAKE_BASE_RC:-0}" ;;
+  *) rc=22; code=000 ;;
 esac
+printf '%s' "$body"
+[ "$w" = 0 ] || printf '\n%s' "$code"
+exit "$rc"
 SH
   chmod +x "$GC/curl"
   gitee_probe() { # $1=API 响应体 $2=scripts/latest 响应体 $3=API 是否失败(1/0)；结果落 $out / $c
@@ -2144,6 +2225,30 @@ SH
       bad "install.sh 哨兵 ${hmode} 未禁用钩子：exit=${c} out=${out}"
     fi
   done
+  # --base latest 截断（HTTP 200 + curl rc=18，半截正文恰是合法版本）：必须 exit 3，不采信半截正文
+  set +e
+  out=$(env FAKE_BASE_BODY='1.2.3' FAKE_BASE_CODE=200 FAKE_BASE_RC=18 \
+    PK_TEST=1 PK_CURL_BIN="$GC/curl" PK_ROOT="$WORK/root-gitee" sh "$ROOT/scripts/install.sh" --base http://fake.invalid --dry-run 2>&1)
+  c=$?
+  set -e
+  if [ "$c" = 3 ] && printf '%s\n' "$out" | grep -qF "响应可能不完整" && printf '%s\n' "$out" | grep -qF "curl rc=18" \
+     && ! printf '%s\n' "$out" | grep -qF "将要安装 packnest 1.2.3"; then
+    ok "install.sh --base latest 截断（200+rc=18）：exit 3 报响应可能不完整，不采信 1.2.3"
+  else
+    bad "install.sh --base latest 截断处理不对：exit=${c} out=${out}"
+  fi
+  # gitee API 截断（HTTP 200 + curl rc=18，半截正文里 tag 完整）：必须 exit 3，不回退也不采信
+  set +e
+  out=$(env FAKE_API_BODY='{"tag_name":"v1.9.3"}' FAKE_API_CODE=200 FAKE_API_RC=18 \
+    PK_TEST=1 PK_CURL_BIN="$GC/curl" PK_ROOT="$WORK/root-gitee" sh "$ROOT/scripts/install.sh" --dry-run 2>&1)
+  c=$?
+  set -e
+  if [ "$c" = 3 ] && printf '%s\n' "$out" | grep -qF "响应可能不完整" && printf '%s\n' "$out" | grep -qF "curl rc=18" \
+     && ! printf '%s\n' "$out" | grep -qF "将要安装 packnest 1.9.3"; then
+    ok "install.sh gitee API 截断（200+rc=18）：exit 3 报响应可能不完整，不采信 tag"
+  else
+    bad "install.sh gitee API 截断处理不对：exit=${c} out=${out}"
+  fi
   mkdir -p "$WORK/sh-nolatest"
   c=$(run_sh shnolatest --base "file://$WORK/sh-nolatest")
   expect_exit "install.sh --base 缺 latest 拒绝" 3 "$c"
@@ -2542,7 +2647,8 @@ PY
   # repo_view_state 分类（404 vs DNS/网络）+ ensure_repo 不误建 + require_members / push_dir 失败路径
   RT_CORE="$WORK/rt_core_helpers.sh"; : > "$RT_CORE"
   for fn in members_have require_members repo_view_state ensure_repo push_dir; do
-    awk "/^${fn}\(\\)/,/^}/" "$ROOT/scripts/release-taps.sh" >> "$RT_CORE"
+    # 函数可能以 } 或 )（push_dir 用子 shell 形式定义）收尾；只取到所在函数结束行，防把顶层代码抽进来
+    awk "/^${fn}\(\\)/,/^[})]/" "$ROOT/scripts/release-taps.sh" >> "$RT_CORE"
   done
   RT_GHBIN="$WORK/rt-ghbin"; mkdir -p "$RT_GHBIN"
   cat > "$RT_GHBIN/gh" <<'SH'
