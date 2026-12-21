@@ -316,6 +316,18 @@ class H(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
         if self.path.endswith('/checksums.txt.sig'):
             self.send_response(500); self.end_headers(); self.wfile.write(b'boom'); return
+        if '/sticky404/' in self.path:
+            # WebClient 模式（自定义 UA）回 404；其余模式直接断连接（无状态码）。
+            # 用于验证 Download-File 的 404/410 粘性：前序 404 不得被后一跳无状态码错误抹掉。
+            ua = self.headers.get('User-Agent', '')
+            if 'packnest-gui-installer' in ua:
+                self.send_response(404); self.end_headers(); self.wfile.write(b'nf'); return
+            self.close_connection = True
+            try: self.connection.shutdown(2)
+            except Exception: pass
+            try: self.connection.close()
+            except Exception: pass
+            return
         super().do_GET()
     def log_message(self, *a): pass
 http.server.ThreadingHTTPServer(('127.0.0.1', int(sys.argv[2])), H).serve_forever()
@@ -596,6 +608,14 @@ PY
   check_sh_baddir 换行 "$(printf 'bad\ndir')"
   check_sh_baddir Tab "$(printf 'bad\tdir')"
   check_sh_baddir CR "$(printf 'bad\rdir')"
+
+  # 404/410 = 该源没有这个版本（确定性缺失）：分流成「版本不存在」，不得误报成网络抖动（与 ps1 同口径）
+  restore
+  c=$(run_sh dl404 --version 9.9.9)
+  expect_exit "install.sh 源上无此版本：exit 3" 3 "$c"
+  expect_in "install.sh 源上无此版本：报「在此源不存在」+ HTTP 404" "$WORK/sh.dl404.log" "在此源不存在"
+  expect_in "install.sh 源上无此版本：给出 --version / 换源建议" "$WORK/sh.dl404.log" "--version"
+  expect_not_in "install.sh 源上无此版本：不误报「重试一次」网络抖动" "$WORK/sh.dl404.log" "重试一次"
 fi
 
 # ─────────────────────────── install-gui.sh（GUI，mac arm64）
@@ -2661,9 +2681,11 @@ for badlatest in '1.2.3;x' '1. 2.3'; do
 done
 
 # sign-release.sh 读 dist/latest 走固定目录 cat/tr（PATH 上的假 cat/tr 不得被采信）
-SRV="$WORK/sign-dist-valid"; mkdir -p "$SRV"; printf '1.2.3\n' > "$SRV/latest"
+# 用独立变量名：不能叫 SRV——那是本地 http.server 的根目录，改名之前这里把它覆盖了，
+# 后面的 ps-/gui- badlatest、nolatest、guibase 夹具全建到了错的目录（测试假绿/误报）
+SGN_DIST="$WORK/sign-dist-valid"; mkdir -p "$SGN_DIST"; printf '1.2.3\n' > "$SGN_DIST/latest"
 set +e
-out=$(cd "$ROOT" && PATH="$RLFAKE:$PATH" DIST="$SRV" PK_SIGNING_KEY= sh scripts/sign-release.sh 2>&1); c=$?
+out=$(cd "$ROOT" && PATH="$RLFAKE:$PATH" DIST="$SGN_DIST" PK_SIGNING_KEY= sh scripts/sign-release.sh 2>&1); c=$?
 set -e
 if [ "$c" = 2 ] && printf '%s\n' "$out" | grep -qF "需要 PK_SIGNING_KEY"; then
   ok "sign-release.sh PATH 劫持：假 cat/tr 不被采信（仍读到 dist/latest，后续才因缺私钥 exit 2）"
@@ -3419,7 +3441,9 @@ if [ "$WANT_PS1" = "1" ]; then
   if [ "$c" = "0" ]; then bad "ps1 非法 -Version 应失败，实际 exit 0"; else ok "ps1 非法 -Version 拒绝（exit ${c}）"; fi
   expect_in "ps1 非法 -Version：报 plain X.Y.Z" "$WORK/ps.badver.log" "plain X.Y.Z"
   # 末尾换行不得绕过白名单（.NET 正则 $ 会放过末尾换行，必须用 \z）
-  badnl="1.2.3$(printf '\n')"
+  # 必须写**字面换行**：`$(printf '\n')` 的命令替换会剥掉末尾换行，夹具退化成合法 1.2.3（假绿/必红）
+  badnl='1.2.3
+'
   c=$(run_ps badver-nl -Version "$badnl")
   if [ "$c" = "0" ]; then bad "ps1 带末尾换行的 -Version 应失败，实际 exit 0"; else ok "ps1 带末尾换行的 -Version 拒绝（exit ${c}）"; fi
   expect_in "ps1 带末尾换行的 -Version：报 plain X.Y.Z" "$WORK/ps.badver-nl.log" "plain X.Y.Z"
@@ -3446,6 +3470,13 @@ if [ "$WANT_PS1" = "1" ]; then
   if [ "$c" = "0" ]; then bad "ps1 -Base 缺 latest 应失败"; else ok "ps1 -Base 缺 latest 拒绝（exit ${c}）"; fi
   expect_in "ps1 -Base 缺 latest：报 Cannot read" "$WORK/ps.ps-nolatest.log" "Cannot read"
 
+  # 404 = 该源上没有这个产物：报「artifact for version」确定性缺失，不得误报「retry once」网络抖动
+  restore
+  c=$(run_ps dl404 -Version 9.9.9)
+  if [ "$c" = "0" ]; then bad "ps1 源上无此版本应失败"; else ok "ps1 源上无此版本拒绝（exit ${c}）"; fi
+  expect_in "ps1 源上无此版本：报 No packnest artifact for version" "$WORK/ps.dl404.log" "No packnest artifact for version"
+  expect_not_in "ps1 源上无此版本：不误报通用网络失败" "$WORK/ps.dl404.log" "retry once"
+
   # PATH 成员判定：按 ';' 分段整段比较（不是子串），前缀相似的其它目录不误判为已在 PATH
   { awk '/^function Test-UserPathHasDir \{/,/^\}/' "$ROOT/scripts/install.ps1"
     cat <<'PS'
@@ -3455,7 +3486,12 @@ $cases = @(
   @('c:\X\.PACKNEST\BIN', 'C:\x\.packnest\bin', $true),
   @('"C:\x\.packnest\bin\";C:\y', 'C:\x\.packnest\bin', $true),
   @('', 'C:\x\.packnest\bin', $false),
-  @('C:\x\.packnest\bin-x;C:\x\.packnest\bin', 'C:\x\.packnest\bin', $true)
+  @('C:\x\.packnest\bin-x;C:\x\.packnest\bin', 'C:\x\.packnest\bin', $true),
+  # 正斜杠等价（本次 Replace('\','/') 归一的场景）：段用正斜杠/含尾分隔符，仍须命中
+  @('C:/x/.packnest/bin;C:\y', 'C:\x\.packnest\bin', $true),
+  @('C:\x\.packnest\bin', 'C:/x/.packnest/bin', $true),
+  @('C:/x/.packnest/bin/;C:\y', 'C:\x\.packnest\bin\', $true),
+  @('C:/x/.packnest/bin-x', 'C:\x\.packnest\bin', $false)
 )
 foreach ($c in $cases) {
   $got = Test-UserPathHasDir -UserPath $c[0] -Dir $c[1]
@@ -3510,6 +3546,52 @@ if [ "$WANT_PS1" = "1" ]; then
   expect_not_in "GUI ps1 .sig HTTP 500：不误报 Missing release signature" "$WORK/psgui.badsig.log" "Missing release signature"
   if [ "$c" = "0" ]; then bad "GUI ps1 .sig HTTP 500 应失败"; else ok "GUI ps1 .sig HTTP 500 拒绝安装（exit ${c}）"; fi
 
+  # Download-File 粘性 404：第一模式（WebClient）404、第二模式（IWR）无状态码断连接时，
+  # 抛出的 HttpStatus 仍必须是 404（非 404/410 的后续错误不得抹掉）；
+  # 同时覆盖 PS7 的 WebException 嵌在 InnerException.Response 的包装差异。
+  { cat <<'PS'
+param([string]$url, [string]$out)
+PS
+    awk '/^function Download-File \{/,/^\}/' "$ROOT/scripts/install-gui.ps1"
+    cat <<'PS'
+try {
+  Download-File -url $url -out $out -rounds 1
+  Write-Output 'NO-THROW'
+  exit 1
+} catch {
+  $st = if ($_.Exception.Data.Contains('HttpStatus')) { $_.Exception.Data['HttpStatus'] } else { 'NONE' }
+  Write-Output "STATUS=$st"
+  if ($st -ne 404) { exit 1 }
+}
+PS
+  } > "$WORK/ps.dlfn.ps1"
+  set +e
+  pwsh -NoProfile -NonInteractive -File "$(W "$WORK/ps.dlfn.ps1")" -url "$BADSIG_BASE/sticky404/x.zip" -out "$(W "$WORK/dlfn.out")" > "$WORK/ps.dlfn.log" 2>&1
+  c=$?
+  set -e
+  if [ "$c" = "0" ] && grep -qF "STATUS=404" "$WORK/ps.dlfn.log"; then
+    ok "Download-File 粘性 404：WebClient 404 后被无状态码断连仍报 HttpStatus=404"
+  else
+    bad "Download-File 粘性 404 不对（exit ${c}）：$(tail -2 "$WORK/ps.dlfn.log" | tr '\n' ' ')"
+  fi
+
+  # 主产物 404 = 该源没发布这一版：分流成确定性缺失，不得误报网络抖动
+  restore
+  PS_GUI_BASE="$BASE/v9.9.9" c=$(run_ps_gui dl404)
+  PS_GUI_BASE=
+  if [ "$c" = "0" ]; then bad "GUI ps1 源上无此版本应失败"; else ok "GUI ps1 源上无此版本拒绝（exit ${c}）"; fi
+  expect_in "GUI ps1 源上无此版本：报 No packnest desktop artifact for version" "$WORK/psgui.dl404.log" "No packnest desktop artifact for version"
+  expect_not_in "GUI ps1 源上无此版本：不误报通用网络失败" "$WORK/psgui.dl404.log" "retry once"
+
+  # 清单 404：同样分流成「该源没发布这一版」，不得误报成「缺签名」或通用 Cannot fetch
+  restore
+  mv "$VDIR/checksums.txt" "$WORK/checksums.saved"
+  c=$(run_ps_gui nomani)
+  mv "$WORK/checksums.saved" "$VDIR/checksums.txt"
+  if [ "$c" = "0" ]; then bad "GUI ps1 清单 404 应失败"; else ok "GUI ps1 清单 404 拒绝安装（exit ${c}）"; fi
+  expect_in "GUI ps1 清单 404：报 No checksums.txt for version" "$WORK/psgui.nomani.log" "No checksums.txt for version"
+  expect_not_in "GUI ps1 清单 404：不误报 Missing release signature" "$WORK/psgui.nomani.log" "Missing release signature"
+
   restore_star
   c=$(run_ps_gui star)
   expect_in "GUI ps1 清单 * 文件名兼容：哈希通过" "$WORK/psgui.star.log" "verify: sha256 OK"
@@ -3526,6 +3608,8 @@ if [ "$WANT_PS1" = "1" ]; then
   expect_in "GUI ps1 -Base 缺 latest：报 Cannot read" "$WORK/psgui.nolatest.log" "Cannot read"
   expect_in "GUI ps1 -Base 缺 latest：提示显式 -Version" "$WORK/psgui.nolatest.log" "pass -Version explicitly"
   expect_not_in "GUI ps1 -Base 缺 latest：不回退 gitee API" "$WORK/psgui.nolatest.log" "gitee.com/api/v5"
+  expect_in "GUI ps1 -Base 缺 latest：报拉取失败原因（不说成内容非法）" "$WORK/psgui.nolatest.log" "fetch failed"
+  expect_not_in "GUI ps1 -Base 缺 latest：不误报内容非法" "$WORK/psgui.nolatest.log" "content is not plain X.Y.Z"
   if [ "$c" = "0" ]; then bad "GUI ps1 -Base 缺 latest 应失败，实际 exit 0"; else ok "GUI ps1 -Base 缺 latest 拒绝（exit ${c}）"; fi
   if [ -f "$WORK/gui-ps-nolatest/pk-desktop.exe" ]; then bad "GUI ps1 -Base 缺 latest：不该落地产物"; else ok "GUI ps1 -Base 缺 latest：无产物落地"; fi
 
@@ -3632,7 +3716,9 @@ if [ "$WANT_PS1" = "1" ]; then
   c=$(run_ps_gui_ver badver '1.2.3;x')
   if [ "$c" = "0" ]; then bad "GUI ps1 非法 -Version 应失败，实际 exit 0"; else ok "GUI ps1 非法 -Version 拒绝（exit ${c}）"; fi
   expect_in "GUI ps1 非法 -Version：报 plain X.Y.Z" "$WORK/psgui.badver.log" "plain X.Y.Z"
-  badnl="1.2.3$(printf '\n')"
+  # 同 CLI 段：带末尾换行的版本夹具用字面换行（命令替换会吃掉末尾换行 → 退化成合法值）
+  badnl='1.2.3
+'
   c=$(run_ps_gui_ver badver-nl "$badnl")
   if [ "$c" = "0" ]; then bad "GUI ps1 带末尾换行的 -Version 应失败，实际 exit 0"; else ok "GUI ps1 带末尾换行的 -Version 拒绝（exit ${c}）"; fi
   expect_in "GUI ps1 带末尾换行的 -Version：报 plain X.Y.Z" "$WORK/psgui.badver-nl.log" "plain X.Y.Z"

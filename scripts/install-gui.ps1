@@ -68,13 +68,24 @@ function Get-Text {
 function Get-GuiVersion {
   if ($Base) {
     # -Base 是权威源（与 install.ps1 同口径）：读不到 latest 直接失败，绝不回退 gitee。
+    # 失败原因要分清「网络拉不到」与「内容不是 X.Y.Z」，别把网络错误说成内容缺失。
+    $why = 'no attempt reached the verifier'
     try {
       $v = (Get-Text -url "$($Base.TrimEnd('/'))/latest").TrimStart('v')
       if ($v -and $v -match '^[0-9]+\.[0-9]+\.[0-9]+\z') { return $v }
-    } catch { }
-    throw "Cannot read $($Base.TrimEnd('/'))/latest (missing or not plain X.Y.Z); pass -Version explicitly (a -Base source is authoritative, gitee is never used as a fallback)."
+      if ($v) {
+        # 回显远端内容前过一道字符白名单并截断（防控制字符/换行注入终端）
+        $show = ($v -replace '[^0-9A-Za-z._-]', '?')
+        if ($show.Length -gt 40) { $show = $show.Substring(0, 40) }
+        $why = "content is not plain X.Y.Z (got '$show')"
+      } else { $why = 'the file is empty' }
+    } catch {
+      $why = "fetch failed: $($_.Exception.Message)"
+    }
+    throw "Cannot read $($Base.TrimEnd('/'))/latest ($why); pass -Version explicitly (a -Base source is authoritative, gitee is never used as a fallback)."
   }
   # gitee 的 releases/latest 指向 CLI 的 v*，GUI 是 gui-v*，只能自己挑最大的
+  $gwhy = 'no attempt reached the tag list'
   try {
     $list = Invoke-RestMethod -Uri "https://gitee.com/api/v5/repos/$GiteeRepo/releases?per_page=50&page=1" -TimeoutSec 20
     $tags = @($list | ForEach-Object { $_.tag_name } | Where-Object { $_ -match '^gui-v\d+\.\d+\.\d+\z' })
@@ -82,8 +93,11 @@ function Get-GuiVersion {
       $best = $tags | Sort-Object { [version]($_ -replace '^gui-v', '') } | Select-Object -Last 1
       return ($best -replace '^gui-v', '')
     }
-  } catch { }
-  throw 'Cannot detect the GUI version; pass -Version explicitly.'
+    $gwhy = if (@($list).Count -gt 0) { 'the release list has no gui-vX.Y.Z tag' } else { 'the release list is empty' }
+  } catch {
+    $gwhy = "gitee API request failed: $($_.Exception.Message)"
+  }
+  throw "Cannot detect the GUI version ($gwhy); pass -Version explicitly."
 }
 
 # 系统 OpenSSH 的 ssh-keygen：不采信任意 PATH 中的同名工具（工作区同名 exe 可被劫持）——
@@ -112,7 +126,10 @@ function Download-File {
   param([string]$url, [string]$out, [int]$rounds = 3)
   $last = $null
   $lastStatus = $null
-  for ($i = 1; $i -le $rounds; $i++) {
+  # 粘性的确定性缺失状态码：404/410 重试不会变，一旦取到就记住，
+  # 不被后面某一跳「无状态码的网络错误」抹掉（否则调用方的分流分支永不可达）。
+  $missingStatus = $null
+  for ($i = 1; $i -le $rounds -and -not $missingStatus; $i++) {
     foreach ($mode in @('webclient-noproxy', 'iwr')) {
       try {
         if (Test-Path $out) { Remove-Item $out -Force -ErrorAction SilentlyContinue }
@@ -127,18 +144,30 @@ function Download-File {
         if ((Test-Path $out) -and ((Get-Item $out).Length -gt 0)) { return }
       } catch {
         $last = $_
-        $lastStatus = $null
-        try {
-          $resp = $_.Exception.Response
-          if ($resp -and $resp.StatusCode) { $lastStatus = [int]$resp.StatusCode }
-        } catch { }
+        $st = $null
+        # 取状态码要兼容两种包装：PS7 的 WebClient 异常外层是 MethodInvocationException
+        #（真正的 WebException 在 InnerException）；IWR 异常自带 .Response / .StatusCode。
+        foreach ($e in @($_.Exception, $(if ($_.Exception) { $_.Exception.InnerException } else { $null }))) {
+          if ($null -eq $e) { continue }
+          try {
+            $resp = $e.Response
+            if ($resp -and $resp.StatusCode) { $st = [int]$resp.StatusCode }
+          } catch { }
+          if (-not $st) {
+            try { if ($e.StatusCode) { $st = [int]$e.StatusCode } } catch { }
+          }
+          if ($st) { break }
+        }
+        if ($st) { $lastStatus = $st }
+        if (($st -eq 404) -or ($st -eq 410)) { $missingStatus = $st; break }
       }
     }
-    Start-Sleep -Seconds $i
+    if (-not $missingStatus) { Start-Sleep -Seconds $i }
   }
   $msg = if ($last) { $last.Exception.Message } else { 'no attempt succeeded' }
   $ex = New-Object System.Exception("Download failed: $url ($msg)")
-  if ($lastStatus) { $ex.Data['HttpStatus'] = $lastStatus }
+  $finalStatus = if ($missingStatus) { $missingStatus } else { $lastStatus }
+  if ($finalStatus) { $ex.Data['HttpStatus'] = $finalStatus }
   throw $ex
 }
 
@@ -168,15 +197,36 @@ if ($DryRun) { return }
 $tmp = New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ("pk-gui-" + [guid]::NewGuid())) -Force
 try {
   $zip = Join-Path $tmp.FullName 'gui.zip'
-  Download-File -url $url -out $zip
+  try {
+    Download-File -url $url -out $zip
+  } catch {
+    # 状态码分流：404/410 = 该源上没有这个版本/产物（确定性缺失，别让用户以为是网络抖动）；
+    # 其余（无状态码/5xx/超时）才按网络失败给重试/自托管建议。与 install.ps1 同口径。
+    $dlStatus = $null
+    try { if ($_.Exception.Data.Contains('HttpStatus')) { $dlStatus = $_.Exception.Data['HttpStatus'] } } catch { }
+    if (($dlStatus -eq 404) -or ($dlStatus -eq 410)) {
+      throw "No packnest desktop artifact for version $ver at $url (HTTP $dlStatus): this source does not publish that version or that file. Pass an existing -Version, or omit it to use the source latest. ($($_.Exception.Message))"
+    }
+    throw "Download failed: $url -- retry once, fix the network, or self-host with -Base. ($($_.Exception.Message))"
+  }
 
   if (-not $SkipVerify) {
+    $sumsErr = $null
     $sums = try {
       $sumsTmp = Join-Path $tmp.FullName 'checksums.txt'
       Download-File -url $sumsUrl -out $sumsTmp -rounds 2
       Get-Content -Raw $sumsTmp
-    } catch { '' }
-    if (-not $sums) { throw "Cannot fetch $sumsUrl; re-run with `$env:PK_SKIP_VERIFY=1 (or -SkipVerify when running the script directly) only if you trust the source." }
+    } catch { $sumsErr = $_; '' }
+    if (-not $sums) {
+      # 清单同理分流：404/410 是「该源没发布这一版」，其余才是网络问题（异常原因不再被吞）
+      $sumsStatus = $null
+      try { if ($sumsErr -and $sumsErr.Exception.Data.Contains('HttpStatus')) { $sumsStatus = $sumsErr.Exception.Data['HttpStatus'] } } catch { }
+      if (($sumsStatus -eq 404) -or ($sumsStatus -eq 410)) {
+        throw "No checksums.txt for version $ver at $sumsUrl (HTTP $sumsStatus): this source does not publish that version. Pass an existing -Version; re-run with `$env:PK_SKIP_VERIFY=1 or -SkipVerify only if you trust the source."
+      }
+      $sumsWhy = if ($sumsErr) { $sumsErr.Exception.Message } else { 'empty response body' }
+      throw "Cannot fetch $sumsUrl ($sumsWhy); re-run with `$env:PK_SKIP_VERIFY=1 (or -SkipVerify when running the script directly) only if you trust the source."
+    }
 
     $sigTmp = Join-Path $tmp.FullName 'checksums.txt.sig'
     $haveSig = $false

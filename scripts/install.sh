@@ -238,9 +238,28 @@ for _p in "$TARBIN" "$MKDIRBIN" "$INSTALLBIN" "$LNBIN" "$RMBIN"; do
 done
 tmp=$("$MKTEMPBIN" -d)
 trap '"$RMBIN" -rf "$tmp"' EXIT
-if ! "$CURLBIN" -fsSL --retry 3 --retry-delay 1 --retry-connrefused --max-time 300 -o "$tmp/pk.tar.gz" "$url"; then
+# 读取 HTTP 状态码：404/410 是该源没有这个版本/文件（确定性缺失，重试无用），
+# 与网络抖动分开报，别让用户误以为是网络问题。
+# 注意 curl 的行为坑：带 `--retry` 时 `-f` 对 404 **不再**非零退出（实测 curl 8.14：
+# `-fsSL --retry 3` 对 404 返回 rc=0 且不写文件），所以不能只信退出码，必须自己判状态码。
+_dl_ok=0
+_dl_http=$("$CURLBIN" -fsSL --retry 3 --retry-delay 1 --retry-connrefused --max-time 300 \
+  -o "$tmp/pk.tar.gz" -w '%{http_code}' "$url" 2>/dev/null || true)
+case "$_dl_http" in
+  2*|3*) [ -s "$tmp/pk.tar.gz" ] && _dl_ok=1 ;;
+esac
+if [ "$_dl_ok" = 0 ]; then
+  case "$_dl_http" in
+    404|410)
+      "$CATBIN" >&2 <<MSG
+下载失败（HTTP ${_dl_http}）：${url}
+  · 该版本/该文件在此源不存在（版本号或平台名不对，重试无用）
+  · 用 --version 指定该源上已有的版本，或换源（--base）
+MSG
+      exit 3 ;;
+  esac
   "$CATBIN" >&2 <<MSG
-下载失败：${url}
+下载失败（HTTP ${_dl_http:-无响应}）：${url}
   · 重试一次（gitee 国内偶发连接重置）
   · 换网络 / 开代理后再试
   · 或改用自托管源：sh install.sh --base https://你的静态源/packnest
