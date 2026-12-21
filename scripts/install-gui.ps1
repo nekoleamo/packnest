@@ -111,6 +111,7 @@ function Find-SshKeygen {
 function Download-File {
   param([string]$url, [string]$out, [int]$rounds = 3)
   $last = $null
+  $lastStatus = $null
   for ($i = 1; $i -le $rounds; $i++) {
     foreach ($mode in @('webclient-noproxy', 'iwr')) {
       try {
@@ -124,11 +125,21 @@ function Download-File {
           Invoke-WebRequest -Uri $url -OutFile $out -UseBasicParsing -TimeoutSec 600
         }
         if ((Test-Path $out) -and ((Get-Item $out).Length -gt 0)) { return }
-      } catch { $last = $_ }
+      } catch {
+        $last = $_
+        $lastStatus = $null
+        try {
+          $resp = $_.Exception.Response
+          if ($resp -and $resp.StatusCode) { $lastStatus = [int]$resp.StatusCode }
+        } catch { }
+      }
     }
     Start-Sleep -Seconds $i
   }
-  throw "Download failed: $url ($($last.Exception.Message))"
+  $msg = if ($last) { $last.Exception.Message } else { 'no attempt succeeded' }
+  $ex = New-Object System.Exception("Download failed: $url ($msg)")
+  if ($lastStatus) { $ex.Data['HttpStatus'] = $lastStatus }
+  throw $ex
 }
 
 $ver = $Version.TrimStart('v')
@@ -170,9 +181,16 @@ try {
     $sigTmp = Join-Path $tmp.FullName 'checksums.txt.sig'
     $haveSig = $false
     $sigDlErr = $null
-    try { Download-File -url "$sumsUrl.sig" -out $sigTmp -rounds 1; $haveSig = $true } catch { $haveSig = $false; $sigDlErr = $_.Exception.Message }
+    $sigDlStatus = $null
+    try { Download-File -url "$sumsUrl.sig" -out $sigTmp -rounds 1; $haveSig = $true } catch {
+      $haveSig = $false
+      $sigDlErr = $_.Exception.Message
+      $sigDlStatus = if ($_.Exception.Data.Contains('HttpStatus')) { $_.Exception.Data['HttpStatus'] } else { $null }
+    }
     if (-not $haveSig) {
-      if ($sigDlErr -and ($sigDlErr -notmatch '(404|410|NotFound|Not Found)')) {
+      # 404/410 才当「发布物缺 .sig」；其余（网络错误/5xx/无状态码）按下载失败报，
+      # 不拿异常消息（内嵌 URL，版本段可能含 404 子串）做子串匹配。
+      if ($sigDlErr -and -not (($sigDlStatus -eq 404) -or ($sigDlStatus -eq 410))) {
         throw "Failed to download release signature $sumsUrl.sig (network/HTTP error: $sigDlErr); re-run with `$env:PK_SKIP_VERIFY=1 or -SkipVerify only if you trust the source."
       }
       throw "Missing release signature $sumsUrl.sig (fail-closed; re-run with `$env:PK_SKIP_VERIFY=1 or -SkipVerify only if you trust the source)."

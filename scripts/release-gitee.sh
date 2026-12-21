@@ -18,14 +18,15 @@ PYBIN=$(sysbin python3 || true)
 MKTEMPBIN=$(sysbin mktemp || true); RMBIN=$(sysbin rm || true); CATBIN=$(sysbin cat || true)
 BASENAMEBIN=$(sysbin basename || true); DUBIN=$(sysbin du || true); CUTBIN=$(sysbin cut || true)
 __bins "$PYBIN" "$MKTEMPBIN" "$RMBIN" "$CATBIN" "$BASENAMEBIN" "$DUBIN" "$CUTBIN"
-# 上传/查询都走固定目录 curl；测试钩子 PK_CURL_BIN 需三因子同时满足：PK_TEST=1、
+# 上传/查询都走固定目录 curl；测试钩子 PK_CURL_BIN 需同时满足：PK_TEST=1、
 # 以路径形式调用（非 stdin 管道）、脚本同目录存在运行时测试哨兵 .pk-test-curl-hook
-# （仅 test-installers.sh 在跑测试时创建，内容固定，正常仓库检出不存在），防仅控环境变量替换 curl（否则被替换二进制能经 stdin 拿到 GITEE_TOKEN），缺工具 exit 4
-CURLBIN=$(sysbin curl || true)
+# 且内容锚匹配且非陈旧（>24h 的 kill -9 残留视为不存在），防仅控环境变量替换 curl（否则被替换二进制能经 stdin 拿到 GITEE_TOKEN），缺工具 exit 4
+CURLBIN=$(sysbin curl || true); FINDBIN=$(sysbin find || true)
 _hook_ok=0
 case "$0" in
   */*)
-    if [ "${PK_TEST:-0}" = "1" ] && [ -n "${PK_CURL_BIN:-}" ] && [ -f "$_sd/.pk-test-curl-hook" ]; then
+    if [ "${PK_TEST:-0}" = "1" ] && [ -n "${PK_CURL_BIN:-}" ] && [ -f "$_sd/.pk-test-curl-hook" ] \
+       && [ -n "$FINDBIN" ] && [ -z "$("$FINDBIN" "$_sd/.pk-test-curl-hook" -mtime +0 2>/dev/null)" ]; then
       while IFS= read -r _hl || [ -n "$_hl" ]; do
         [ "$_hl" = "pk-test-curl-hook-v1" ] && { _hook_ok=1; break; }
       done < "$_sd/.pk-test-curl-hook"

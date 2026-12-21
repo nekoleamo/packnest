@@ -64,13 +64,14 @@ __bins "$SEDBIN" "$GREPBIN" "$SORTBIN" "$CUTBIN" "$HEADBIN" "$TAILBIN" "$TRBIN" 
   "$XARGSBIN"
 # 上传/查询都走固定目录 curl；测试钩子 PK_CURL_BIN 需同时满足：PK_TEST=1、以路径形式调用
 # （非 stdin 管道，$0 不含 / 直接禁用）、PK_CURL_BIN 非空、脚本同目录存在运行时测试哨兵
-# .pk-test-curl-hook 且内容为固定锚（仅 test-installers.sh 运行期间创建，正常仓库检出不存在）。
+# .pk-test-curl-hook 且内容为固定锚且非陈旧（>24h 的 kill -9 残留视为不存在，正常仓库检出不存在）。
 # 多因子防止生产环境仅控制环境变量就替换固定目录 curl；缺工具 exit 4。
 CURLBIN=$(sysbin curl || true)
 _hook_ok=0
 case "$0" in
   */*)
-    if [ "${PK_TEST:-0}" = "1" ] && [ -n "${PK_CURL_BIN:-}" ] && [ -f "$_sd/.pk-test-curl-hook" ]; then
+    if [ "${PK_TEST:-0}" = "1" ] && [ -n "${PK_CURL_BIN:-}" ] && [ -f "$_sd/.pk-test-curl-hook" ] \
+       && [ -n "$FINDBIN" ] && [ -z "$("$FINDBIN" "$_sd/.pk-test-curl-hook" -mtime +0 2>/dev/null)" ]; then
       while IFS= read -r _hl || [ -n "$_hl" ]; do
         [ "$_hl" = "pk-test-curl-hook-v1" ] && { _hook_ok=1; break; }
       done < "$_sd/.pk-test-curl-hook"

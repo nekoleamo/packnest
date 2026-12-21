@@ -76,7 +76,11 @@ runs:
         set -eu
         # 写 GITHUB_OUTPUT 前校验单行（拒控制字符/换行，防伪造下游输出项）
         _chk_line() { case "$2" in *[[:cntrl:]]*) echo "::error::$1 含换行/控制字符，拒绝写入输出"; exit 2 ;; esac; }
-        ver="${INPUT_VERSION#v}"
+        _in_ver="${INPUT_VERSION:-}"
+        ver="${_in_ver#v}"
+        if [ -z "$ver" ] && [ -n "$_in_ver" ]; then
+          echo "::error::version 为空：INPUT_VERSION 剥掉 v 前缀后为空" >&2; exit 2
+        fi
         [ -n "$ver" ] || { echo "::error::version 不能为空（必须形如 X.Y.Z）" >&2; exit 2; }
         case "$ver" in *[[:cntrl:]]*) echo "::error::version 含换行/控制字符，拒绝" >&2; exit 2 ;; esac
         # 版本号进下载 URL 与缓存 key：纯数字三段白名单（与 .github/actions/setup-pk 同口径），不合规 exit 2

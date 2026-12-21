@@ -23,12 +23,13 @@ DIST="${DIST:-dist}"
 __bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少本脚本需要的文本工具（/usr/bin：grep/tr/cat/sed），拒绝继续" >&2; exit 4; }; done; }
 GREPBIN=$(sysbin grep || true); TRBIN=$(sysbin tr || true); CATBIN=$(sysbin cat || true); SEDBIN=$(sysbin sed || true)
 __bins "$GREPBIN" "$TRBIN" "$CATBIN" "$SEDBIN"
-# 拉取 .sig / 产物也走固定目录 curl；测试钩子 PK_CURL_BIN 需三因子同时满足：PK_TEST=1、
+# 拉取 .sig / 产物也走固定目录 curl；测试钩子 PK_CURL_BIN 需同时满足：PK_TEST=1、
 # 以路径形式调用（非 stdin 管道）、脚本目录存在运行时测试哨兵 .pk-test-curl-hook
-# （仅 test-installers.sh 在跑测试时创建，内容固定，正常仓库检出不存在）；PATH 劫持不影响核对输入
-CURLBIN=$(sysbin curl || true)
+# 且内容锚匹配且非陈旧（>24h 的 kill -9 残留视为不存在，正常仓库检出不存在）；PATH 劫持不影响核对输入
+CURLBIN=$(sysbin curl || true); FINDBIN=$(sysbin find || true)
 _hook_ok=0
-if [ "${PK_TEST:-0}" = "1" ] && [ -n "${PK_CURL_BIN:-}" ] && [ -n "$_hook" ]; then
+if [ "${PK_TEST:-0}" = "1" ] && [ -n "${PK_CURL_BIN:-}" ] && [ -n "$_hook" ] \
+   && [ -n "$FINDBIN" ] && [ -z "$("$FINDBIN" "$_hook" -mtime +0 2>/dev/null)" ]; then
   while IFS= read -r _hl || [ -n "$_hl" ]; do
     [ "$_hl" = "pk-test-curl-hook-v1" ] && { _hook_ok=1; break; }
   done < "$_hook"

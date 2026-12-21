@@ -103,7 +103,8 @@ mkdir -p "$VDIR"
 # 运行时测试哨兵：PK_CURL_BIN 钩子仅在 PK_TEST=1 + 路径调用 + 同目录存在此文件（内容锚）时生效；
 # 正常仓库检出没有它，仅本脚本运行期间创建、退出清理，防仅控环境变量替换固定目录 curl。
 HOOK_FILE="$ROOT/scripts/.pk-test-curl-hook"
-printf '%s\n' 'pk-test-curl-hook-v1' > "$HOOK_FILE"
+fresh_hook() { printf '%s\n' 'pk-test-curl-hook-v1' > "$HOOK_FILE"; }
+fresh_hook
 
 SERVER_PID=""
 BADSIG_PID=""
@@ -111,7 +112,7 @@ stop_server() {
   if [ -n "$SERVER_PID" ]; then kill "$SERVER_PID" 2>/dev/null || true; wait "$SERVER_PID" 2>/dev/null || true; fi
   if [ -n "$BADSIG_PID" ]; then kill "$BADSIG_PID" 2>/dev/null || true; wait "$BADSIG_PID" 2>/dev/null || true; fi
 }
-cleanup() { stop_server; rm -f "$HOOK_FILE"; rm -rf "$WORK"; }
+cleanup() { stop_server; rm -f "$HOOK_FILE" "$HOOK_FILE.off"; rm -rf "$WORK"; }
 trap cleanup EXIT INT TERM
 
 # ── 假产物：内容由代码造（不存二进制）；`packnest --version` 会被 install.sh 调用
@@ -320,7 +321,7 @@ class H(http.server.SimpleHTTPRequestHandler):
 http.server.ThreadingHTTPServer(('127.0.0.1', int(sys.argv[2])), H).serve_forever()
 PY
   BPORT=$("$PY" -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')
-  "$PY" "$WORK/badsig_server.py" "$SRV" "$BPORT" >/dev/null 2>&1 &
+  "$PY" "$WORK/badsig_server.py" "$SRV" "$BPORT" >"$WORK/badsig_server.log" 2>&1 &
   BADSIG_PID=$!
   BADSIG_BASE="http://127.0.0.1:$BPORT"
   i=0
@@ -328,6 +329,10 @@ PY
     curl -fsS --max-time 2 "$BADSIG_BASE/v$VERSION/checksums.txt" >/dev/null 2>&1 && break
     i=$((i + 1)); sleep 0.1
   done
+  # 就绪探测超时不得静默继续（否则 badsig 用例会被误诊成「报错文案不对」）
+  curl -fsS --max-time 2 "$BADSIG_BASE/v$VERSION/checksums.txt" >/dev/null 2>&1 || {
+    say "✘ badsig 静态源起不来（${BADSIG_BASE}）"; cat "$WORK/badsig_server.log" 2>/dev/null >&2; exit 1
+  }
 fi
 
 # 现场复位 + 三种篡改
@@ -857,12 +862,14 @@ for entry in \
   "verify-release.sh|固定系统位置缺少本脚本需要的工具（/usr/bin：curl）" \
   "sign-release.sh|固定系统位置缺少本脚本需要的工具（/usr/bin：cat/sed）" \
   "lib/secrets.sh|固定系统位置缺少凭据解析需要的工具（/usr/bin：" \
+  "packaging/setup-pk/publish.sh|固定系统位置缺少本脚本需要的工具（/usr/bin：curl/mktemp/rm/tr/cut/sed/grep/sort/tail/cp/mkdir/cat）" \
   "lib/sign.sh|固定系统位置缺少本脚本需要的工具（/usr/bin：mktemp/rm/cat）"; do
   s=${entry%%|*}; want=${entry#*|}
-  if grep -qF -- "$want" "$ROOT/scripts/$s"; then
-    ok "scripts/${s} 含原文：${want}"
+  if [ -f "$ROOT/$s" ]; then sp="$ROOT/$s"; else sp="$ROOT/scripts/$s"; fi
+  if grep -qF -- "$want" "$sp"; then
+    ok "${s} 含原文：${want}"
   else
-    bad "scripts/${s} 缺原文（脚本消息与文档对不上）：${want}"
+    bad "${s} 缺原文（脚本消息与文档对不上）：${want}"
   fi
   for doc in "$ROOT/docs/troubleshooting.md" "$ROOT/docs/en/troubleshooting.md"; do
     if grep -qF -- "$want" "$doc"; then
@@ -1088,22 +1095,24 @@ for s in ps1_files:
         if got != want:
             sys.exit(f"{s} 版本正则对 {sample!r} 应 {want}，实际 {got}（pattern={ver_pats[0]}）")
 
-# action.yml bash 正则（paths / install 两处均为同一 ^...$ 白名单）
-act = (root / ".github/actions/setup-pk/action.yml").read_text(encoding="utf-8")
-act_pats = set(re.findall(r'\[\[ "\$ver" =~ ([^ ]+) \]\]', act))
-if len(act_pats) != 1:
-    sys.exit(f"setup-pk action.yml 的 version 白名单正则应唯一，实得 {act_pats}")
-act_pat = act_pats.pop()
-for sample, want in [(x, True) for x in valid] + [(x, False) for x in invalid]:
-    r = subprocess.run(["bash", "-c", '[[ "$1" =~ $2 ]]', "_", sample, act_pat], capture_output=True, text=True)
-    got = r.returncode == 0
-    if got != want:
-        sys.exit(f"setup-pk action.yml 正则对 {sample!r} 应 {want}，实际 {got}（pattern={act_pat}）")
+# action.yml bash 正则（paths / install 多处手抄均为同一 ^...$ 白名单）
+act_files = [".github/actions/setup-pk/action.yml", "packaging/setup-pk/action.yml"]
+for act_rel in act_files:
+    act = (root / act_rel).read_text(encoding="utf-8")
+    act_pats = set(re.findall(r'\[\[ "\$ver" =~ ([^ ]+) \]\]', act))
+    if len(act_pats) != 1:
+        sys.exit(f"{act_rel} 的 version 白名单正则应唯一，实得 {act_pats}")
+    act_pat = act_pats.pop()
+    for sample, want in [(x, True) for x in valid] + [(x, False) for x in invalid]:
+        r = subprocess.run(["bash", "-c", '[[ "$1" =~ $2 ]]', "_", sample, act_pat], capture_output=True, text=True)
+        got = r.returncode == 0
+        if got != want:
+            sys.exit(f"{act_rel} 正则对 {sample!r} 应 {want}，实际 {got}（pattern={act_pat}）")
 
-print(f"OK {len(scripts)} sh + {len(ps1_files)} ps1 + 1 action.yml")
+print(f"OK {len(scripts)} sh + {len(ps1_files)} ps1 + {len(act_files)} action.yml")
 PY
 then
-  ok "12 个 sh 副本 + 2 份 ps1 正则 + setup-pk action.yml bash 正则对同一样本集判定一致"
+  ok "12 个 sh 副本 + 2 份 ps1 正则 + 2 份 setup-pk action.yml bash 正则对同一样本集判定一致"
 else
   bad "版本白名单 parity 漂移（sh 副本 / ps1 正则 / action.yml 正则）"
 fi
@@ -1263,6 +1272,9 @@ start_down = next(i for i, l in enumerate(lines) if l.strip() == "- name: 缓存
 down = "\n".join(lines[start_down:])
 if text.count("inputs.version") != 1:
     sys.exit(f"原始 inputs.version 应只在解析步骤引用 1 次，实际 {text.count('inputs.version')}")
+# 输出映射：pk-version 必须来自校验后的 steps.install.outputs.version（self-test install-dir-space 靠它）
+if "pk-version:" not in text or "value: ${{ steps.install.outputs.version }}" not in text:
+    sys.exit("packaging/setup-pk/action.yml 的 pk-version 输出未绑定 steps.install.outputs.version")
 if "inputs.version" in down or "INPUT_VERSION" in down:
     sys.exit("下游仍在重读原始 inputs.version/INPUT_VERSION")
 if down.count("steps.paths.outputs.version") < 4:
@@ -1288,6 +1300,11 @@ for bad in ("1.2", "1.2.3-rc1", "1.2.3;x", ""):
     r = subprocess.run(["bash", gate], env=dict(env, INPUT_VERSION=bad), capture_output=True, text=True)
     if r.returncode != 2 or "X.Y.Z" not in (r.stderr + r.stdout):
         sys.exit(f"version={bad!r} 应 exit 2 且报 X.Y.Z：rc={r.returncode} out={r.stderr}{r.stdout}")
+# 区分「传了 v 剥完为空」与「没传且 latest 缺失」：前者不得报成后者
+pathlib.Path(gho).write_text("", encoding="utf-8")
+r = subprocess.run(["bash", gate], env=dict(env, INPUT_VERSION="v"), capture_output=True, text=True)
+if r.returncode != 2 or "INPUT_VERSION" not in (r.stderr + r.stdout) or "不能为空" in (r.stderr + r.stdout):
+    sys.exit(f"INPUT_VERSION=v 应单独报剥 v 后为空：rc={r.returncode} out={r.stderr}{r.stdout}")
 # GITHUB_OUTPUT 注入防线：install-dir 含换行/控制字符必须 exit 2，不得写进输出
 r = subprocess.run(["bash", gate], env=dict(env, INPUT_VERSION="1.2.3", INPUT_DIR="bad\ndir"), capture_output=True, text=True)
 if r.returncode != 2 or "控制字符" not in (r.stderr + r.stdout):
@@ -1421,6 +1438,11 @@ for j in sorted(want):
         sys.exit(f"publish.sh 的 DoD 文案漏列 job：{j}")
 if "五个 job" not in pub:
     sys.exit("publish.sh DoD 未写五个 job")
+# 新增自测用例的接线不能漂：install-dir-space 读 pk-version 输出；version-gate-negative 正/负对照都在
+if "steps.pk.outputs.pk-version" not in ym:
+    sys.exit("self-test.yml install-dir-space 未引用 steps.pk.outputs.pk-version")
+if "INPUT_VERSION=1.2 " not in ym or "INPUT_VERSION=v1.2.3" not in ym:
+    sys.exit("self-test.yml version-gate-negative 缺少负向/正向对照")
 print("OK")
 PY
 then
@@ -1649,6 +1671,24 @@ PY
   else
     bad "verify-release PK_CURL_BIN 正例未生效：exit=${c} out=${out}"
   fi
+  # 哨兵内容错误/为空/陈旧（>24h）都必须禁用钩子（防内容锚退化或 kill -9 残留）
+  for hmode in wrong empty stale; do
+    case "$hmode" in
+      wrong) printf 'bogus-anchor\n' > "$HOOK_FILE" ;;
+      empty) : > "$HOOK_FILE" ;;
+      stale) fresh_hook; touch -t 200001010000 "$HOOK_FILE" ;;
+    esac
+    set +e
+    out=$(DIST="$VRD" PK_TEST=1 PK_CURL_BIN="$WORK/nonexistent-curl" sh "$ROOT/scripts/verify-release.sh" --gui --base "file://$VRGUI" --signers "$WORK/vr-signers" 2>&1)
+    c=$?
+    set -e
+    fresh_hook
+    if [ "$c" = 0 ] && ! printf '%s\n' "$out" | grep -qF "使用测试指定的 curl"; then
+      ok "verify-release：哨兵 ${hmode} 时钩子禁用"
+    else
+      bad "verify-release 哨兵 ${hmode} 未禁用钩子：exit=${c} out=${out}"
+    fi
+  done
   VRC="$WORK/vr-nomarker"; mkdir -p "$VRC/scripts/lib"
   cp "$ROOT/scripts/verify-release.sh" "$VRC/scripts/"
   cp "$ROOT/scripts/lib/sign.sh" "$VRC/scripts/lib/"
@@ -1662,7 +1702,7 @@ PY
     bad "verify-release PK_CURL_BIN 哨兵门禁未生效：exit=${c} out=${out}"
   fi
   # 与同族脚本口径统一：第二因子看 $_sd（脚本自身目录），不看 cwd 的 scripts/test-installers.sh
-  mv "$HOOK_FILE" "$HOOK_FILE.off"
+  rm -f "$HOOK_FILE"
   VRC2="$WORK/vr-cwdmarker"; mkdir -p "$VRC2/scripts" "$VRC2/scripts/lib"
   cp "$ROOT/scripts/verify-release.sh" "$VRC2/scripts/"
   cp "$ROOT/scripts/lib/sign.sh" "$VRC2/scripts/lib/"
@@ -1672,7 +1712,7 @@ PY
   out=$(cd "$VRC2" && DIST="$VRD" PK_TEST=1 PK_CURL_BIN="$WORK/nonexistent-curl" sh scripts/verify-release.sh --gui --base "file://$VRGUI" --signers "$WORK/vr-signers" 2>&1)
   c=$?
   set -e
-  mv "$HOOK_FILE.off" "$HOOK_FILE"
+  fresh_hook
   if [ "$c" = 0 ] && ! printf '%s\n' "$out" | grep -qF "使用测试指定的 curl"; then
     ok "verify-release：cwd 有 scripts/test-installers.sh 但无运行时哨兵时不启用 PK_CURL_BIN"
   else
@@ -1886,24 +1926,44 @@ SH
   set -e
   if [ "$c" = 0 ] && printf '%s\n' "$out" | grep -qF "将要安装 packnest 1.2.3（" \
      && ! printf '%s\n' "$out" | grep -qF "使用测试指定的 curl"; then
-    ok "install.sh：curl|sh（$0 无斜杠）时 PK_CURL_BIN 被禁用（即使 cwd 有哨兵）"
+    ok "install.sh：curl|sh（\$0 无斜杠）时 PK_CURL_BIN 被禁用（即使 cwd 有哨兵）"
   else
     bad "install.sh curl|sh 仍启用 PK_CURL_BIN：exit=${c} out=${out}"
   fi
   # 仓库检出但无运行时哨兵：PK_TEST=1 也不得启用（哨兵仅测试运行期存在）
-  mv "$HOOK_FILE" "$HOOK_FILE.off"
+  rm -f "$HOOK_FILE"
   set +e
   out=$(PK_TEST=1 PK_CURL_BIN="$WORK/nonexistent-curl" PK_ROOT="$WORK/root-gitee" \
     sh "$ROOT/scripts/install.sh" --base "file://$WORK/base-nokt" --dry-run 2>&1)
   c=$?
   set -e
-  mv "$HOOK_FILE.off" "$HOOK_FILE"
+  fresh_hook
   if [ "$c" = 0 ] && printf '%s\n' "$out" | grep -qF "将要安装 packnest 1.2.3（" \
      && ! printf '%s\n' "$out" | grep -qF "使用测试指定的 curl"; then
     ok "install.sh：仓库检出无运行时哨兵时 PK_TEST=1 也不启用 PK_CURL_BIN"
   else
     bad "install.sh 运行时哨兵门禁未生效：exit=${c} out=${out}"
   fi
+  # 哨兵内容错误/为空/陈旧（>24h）都必须禁用钩子
+  for hmode in wrong empty stale; do
+    case "$hmode" in
+      wrong) printf 'bogus-anchor\n' > "$HOOK_FILE" ;;
+      empty) : > "$HOOK_FILE" ;;
+      stale) fresh_hook; touch -t 200001010000 "$HOOK_FILE" ;;
+    esac
+    set +e
+    out=$(PK_TEST=1 PK_CURL_BIN="$WORK/nonexistent-curl" PK_ROOT="$WORK/root-gitee" \
+      sh "$ROOT/scripts/install.sh" --base "file://$WORK/base-nokt" --dry-run 2>&1)
+    c=$?
+    set -e
+    fresh_hook
+    if [ "$c" = 0 ] && printf '%s\n' "$out" | grep -qF "将要安装 packnest 1.2.3（" \
+       && ! printf '%s\n' "$out" | grep -qF "使用测试指定的 curl"; then
+      ok "install.sh：哨兵 ${hmode} 时钩子禁用"
+    else
+      bad "install.sh 哨兵 ${hmode} 未禁用钩子：exit=${c} out=${out}"
+    fi
+  done
   mkdir -p "$WORK/sh-nolatest"
   c=$(run_sh shnolatest --base "file://$WORK/sh-nolatest")
   expect_exit "install.sh --base 缺 latest 拒绝" 3 "$c"
@@ -2044,23 +2104,47 @@ SH
   cat > "$GHF/gh" <<'SH'
 #!/bin/sh
 printf '%s\n' "$*" >> "$FAKE_GH_LOG"
-case "$1" in
-  release) case "$2" in
-    view) echo 'HTTP 401: Bad credentials' >&2; exit 1 ;;
-    create) echo 'should not create' >&2; exit 99 ;;
-  esac ;;
+case "$1 $2" in
+  "release view")
+    case "${FAKE_GH_MODE:-authfail}" in
+      authfail) echo 'HTTP 401: Bad credentials' >&2; exit 1 ;;
+      notfound) echo 'HTTP 404: Not Found' >&2; exit 1 ;;
+      cmdnotfound) echo 'gh: command not found' >&2; exit 1 ;;
+    esac ;;
+  "release create") exit 0 ;;
 esac
 exit 0
 SH
   chmod +x "$GHF/gh"
   : > "$WORK/rg-ghfake.log"
   set +e
-  out=$(cd "$ROOT" && PATH="$GHF:$PATH" DIST="$RGD" FAKE_GH_LOG="$WORK/rg-ghfake.log" sh scripts/release-github.sh 2>&1); c=$?
+  out=$(cd "$ROOT" && PATH="$GHF:$PATH" FAKE_GH_MODE=authfail DIST="$RGD" FAKE_GH_LOG="$WORK/rg-ghfake.log" sh scripts/release-github.sh 2>&1); c=$?
   set -e
-  if [ "$c" != "0" ] && printf '%s\n' "$out" | grep -qF "鉴权/网络" && ! grep -qF "release create" "$WORK/rg-ghfake.log"; then
-    ok "release-github：gh release view 鉴权/网络失败报错退出，不误入 create"
+  if [ "$c" = "3" ] && printf '%s\n' "$out" | grep -qF "鉴权/网络" && ! grep -qF "release create" "$WORK/rg-ghfake.log"; then
+    ok "release-github：gh release view 鉴权/网络失败 exit 3 且不误入 create"
   else
     bad "release-github gh release view 失败归类不对：exit=${c} out=${out} ghlog=$(cat "$WORK/rg-ghfake.log" 2>/dev/null || true)"
+  fi
+  # “command not found” 含 not found 子串，不得被裸通配吞进 create 路径
+  : > "$WORK/rg-ghfake.log"
+  set +e
+  out=$(cd "$ROOT" && PATH="$GHF:$PATH" FAKE_GH_MODE=cmdnotfound DIST="$RGD" FAKE_GH_LOG="$WORK/rg-ghfake.log" sh scripts/release-github.sh 2>&1); c=$?
+  set -e
+  if [ "$c" = "3" ] && printf '%s\n' "$out" | grep -qF "鉴权/网络" && ! grep -qF "release create" "$WORK/rg-ghfake.log"; then
+    ok "release-github：command not found 不被当 release 不存在（exit 3 不进 create）"
+  else
+    bad "release-github command not found 归类不对：exit=${c} out=${out} ghlog=$(cat "$WORK/rg-ghfake.log" 2>/dev/null || true)"
+  fi
+  # view 明确 404 → 必须走 create 正路径，并继续 edit/upload
+  : > "$WORK/rg-ghfake.log"
+  set +e
+  out=$(cd "$ROOT" && PATH="$GHF:$PATH" FAKE_GH_MODE=notfound DIST="$RGD" FAKE_GH_LOG="$WORK/rg-ghfake.log" sh scripts/release-github.sh 2>&1); c=$?
+  set -e
+  if [ "$c" = "0" ] && grep -qF "release create" "$WORK/rg-ghfake.log" \
+     && grep -qF "release edit" "$WORK/rg-ghfake.log" && grep -qF "release upload" "$WORK/rg-ghfake.log"; then
+    ok "release-github：view 404 → create 正路径并继续 edit/upload"
+  else
+    bad "release-github 404→create 正路径不对：exit=${c} out=${out} ghlog=$(cat "$WORK/rg-ghfake.log" 2>/dev/null || true)"
   fi
 
   # verify-release.sh：--version / --tag / --base 白名单
@@ -2855,6 +2939,34 @@ if [ "$c" = 0 ] && printf '%s\n' "$out" | grep -qF "使用测试指定的 curl";
 else
   bad "release-gitee PK_CURL_BIN 正例未生效：exit=${c} out=${out}"
 fi
+# 哨兵内容错误/为空/陈旧（>24h）都必须禁用钩子
+for hmode in wrong empty stale; do
+  case "$hmode" in
+    wrong) printf 'bogus-anchor\n' > "$HOOK_FILE" ;;
+    empty) : > "$HOOK_FILE" ;;
+    stale) fresh_hook; touch -t 200001010000 "$HOOK_FILE" ;;
+  esac
+  set +e
+  out=$(DIST="$GD" PK_TEST=1 PK_CURL_BIN="$WORK/nonexistent-curl" sh "$ROOT/scripts/release-gitee.sh" --dry-run 2>&1)
+  c=$?
+  set -e
+  fresh_hook
+  if [ "$c" = 0 ] && ! printf '%s\n' "$out" | grep -qF "使用测试指定的 curl"; then
+    ok "release-gitee：哨兵 ${hmode} 时钩子禁用"
+  else
+    bad "release-gitee 哨兵 ${hmode} 未禁用钩子：exit=${c} out=${out}"
+  fi
+done
+# curl|sh（$0 无斜杠）时即使 cwd 有哨兵也必须禁用钩子
+set +e
+out=$(cd "$ROOT/scripts" && DIST="$GD" PK_TEST=1 PK_CURL_BIN="$WORK/nonexistent-curl" sh -s -- --dry-run < "$ROOT/scripts/release-gitee.sh" 2>&1)
+c=$?
+set -e
+if [ "$c" = 0 ] && ! printf '%s\n' "$out" | grep -qF "使用测试指定的 curl"; then
+  ok "release-gitee：curl|sh（\$0 无斜杠）时 PK_CURL_BIN 被禁用（即使 cwd 有哨兵）"
+else
+  bad "release-gitee curl|sh 仍启用 PK_CURL_BIN：exit=${c} out=${out}"
+fi
 RG_NOM="$WORK/rg-nomarker"; mkdir -p "$RG_NOM/scripts/lib"
 cp "$ROOT/scripts/release-gitee.sh" "$RG_NOM/scripts/"
 cp "$ROOT/scripts/lib/sign.sh" "$ROOT/scripts/lib/secrets.sh" "$RG_NOM/scripts/lib/"
@@ -2868,12 +2980,12 @@ else
   bad "release-gitee PK_CURL_BIN 哨兵门禁未生效：exit=${c} out=${out}"
 fi
 # 正常仓库检出（有 test-installers.sh）但无运行时哨兵：PK_TEST=1 不得退化为单因子
-mv "$HOOK_FILE" "$HOOK_FILE.off"
+rm -f "$HOOK_FILE"
 set +e
 out=$(DIST="$GD" PK_TEST=1 PK_CURL_BIN="$WORK/nonexistent-curl" sh "$ROOT/scripts/release-gitee.sh" --dry-run 2>&1)
 c=$?
 set -e
-mv "$HOOK_FILE.off" "$HOOK_FILE"
+fresh_hook
 if [ "$c" = 0 ] && ! printf '%s\n' "$out" | grep -qF "使用测试指定的 curl"; then
   ok "release-gitee：仓库检出无哨兵时 PK_TEST=1 也不启用 PK_CURL_BIN"
 else
@@ -2922,11 +3034,28 @@ if [ -n "$RG_VER" ]; then
   else
     bad "release-gui PK_CURL_BIN 正例未生效：exit=${c} out=${out}"
   fi
-  mv "$HOOK_FILE" "$HOOK_FILE.off"
+  # 哨兵内容错误/为空/陈旧（>24h）都必须禁用钩子
+  for hmode in wrong empty stale; do
+    case "$hmode" in
+      wrong) printf 'bogus-anchor\n' > "$HOOK_FILE" ;;
+      empty) : > "$HOOK_FILE" ;;
+      stale) fresh_hook; touch -t 200001010000 "$HOOK_FILE" ;;
+    esac
+    set +e
+    out=$(cd "$ROOT" && DIST="$RG_SD" PK_TEST=1 PK_CURL_BIN="$WORK/nonexistent-curl" sh scripts/release-gui.sh --version "$RG_VER" --from-dir "$RG_SD/gui" --dry-run 2>&1); c=$?
+    set -e
+    fresh_hook
+    if [ "$c" = 0 ] && ! contains "$out" "使用测试指定的 curl"; then
+      ok "release-gui：哨兵 ${hmode} 时钩子禁用"
+    else
+      bad "release-gui 哨兵 ${hmode} 未禁用钩子（exit ${c}）：${out}"
+    fi
+  done
+  rm -f "$HOOK_FILE"
   set +e
   out=$(cd "$ROOT" && PK_TEST=1 PK_CURL_BIN="$WORK/nonexistent-curl" DIST="$RG_SD" sh scripts/release-gui.sh --version "$RG_VER" --from-dir "$RG_SD/gui" --dry-run 2>&1); c=$?
   set -e
-  mv "$HOOK_FILE.off" "$HOOK_FILE"
+  fresh_hook
   if [ "$c" = 0 ] && ! contains "$out" "使用测试指定的 curl"; then
     ok "release-gui：仓库检出无运行时哨兵时 PK_TEST=1 也不启用 PK_CURL_BIN"
   else

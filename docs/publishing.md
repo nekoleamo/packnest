@@ -127,7 +127,7 @@ make verify-release                                     # 缺 .sig 或无法验�
 
 - GUI 的 Scoop 清单（`packaging/scoop/packnest-desktop.json`）由 `gen-manifests.sh` 在**有** `dist/gui/checksums.txt` 时一起生成，
   与 CLI 清单同批推 bucket；预检是"子集"判据（清单只管 windows 产物，hash 必须都能在 GUI checksums 里找到）。
-- `sh scripts/release-gitee.sh` 建/复用 tag 对应的 release，逐个上传 `dist/v<ver>/packnest_*` 与 `checksums.txt`；
+- `sh scripts/release-gitee.sh` 建/复用 tag 对应的 release，逐个上传 `dist/v<ver>/packnest_*`、`provenance.json`、`sbom.cdx.json`、`checksums.txt` 与 `checksums.txt.sig`（同名文件已存在则跳过）；
 - 同名文件**不会**被替换：重发同一版本必须先删掉旧附件（或换版本号），否则线上还是旧字节；
 - `install.sh` / `install.ps1` 默认从 `https://gitee.com/<owner>/<repo>/releases/download/v<ver>/<文件>` 取，
   版本号从 gitee release API → 仓库里的 `scripts/latest`（`make release` 自动更新，记得提交）。
@@ -158,12 +158,12 @@ make verify-release                                     # 缺 .sig 或无法验�
 - `scripts/verify-release.sh` 对清单里的每个归档都核成员（CLI 归档要 `packnest`+`pk-mcp`，GUI 归档要
   `packnest.app/...` 或 `pk-desktop(.exe)`）；改名/未知归档名直接判核对不通过，非归档只放行
   `provenance.json`/`sbom.cdx.json`/`checksums.txt(.sig)`/`latest`；
-- `.github/workflows/smoke.yml` 在 6 平台解包真发布产物后断言同目录 `pk-mcp` 可执行，且 initialize
+- `.github/workflows/smoke.yml` 的平台矩阵（3 个必备平台 + 3 个 `optional` 平台，见 matrix）解包真发布产物后断言同目录 `pk-mcp` 可执行，且 initialize
   的 `serverInfo.version` 精确匹配该 release 版本（验签/哈希/解包/成员解析工具全部走固定系统目录）；
   `scripts/mcp-smoke.sh`（`make mcp-smoke`）优先解包 `dist/v<ver>/` 官方归档并跑完整协议断言（版本、
   10 名称集合、inputSchema、`pk_list`），缺归档时默认退回源码现编（只测协议行为、不覆盖打包）并打印
   提示；`PK_MCP_REQUIRE_ARCHIVE=1` 时缺归档直接 exit 4；ci.yml 的 `mcp-smoke` job 没有 dist，用源码
-  现编跑协议断言，官方归档断言由 `smoke.yml` 6 平台与本地有 dist 的 `make mcp-smoke` 覆盖。
+  现编跑协议断言，官方归档断言由 `smoke.yml` 平台矩阵与本地有 dist 的 `make mcp-smoke` 覆盖。
 
 ## 五、Homebrew tap / Scoop bucket
 
@@ -175,11 +175,11 @@ make verify-release                                     # 缺 .sig 或无法验�
 
 ## 五点五、GUI（pk-desktop）的产物
 
-GUI 是**独立产物**（0.12 起纯 Go、`CGO_ENABLED=0`、无 webview；本机交叉编四份 + mac 打 `.app.zip`），但有两条硬规则：
+GUI 是**独立产物**（0.12 起纯 Go、`CGO_ENABLED=0`、无 webview；五份产物 = mac `.app.zip` + windows/linux 各 2 份，全部在本机构建），但有两条硬规则：
 
 1. **必须先装 CLI**：GUI 只通过子进程调 `pk <cmd> --json` 干活（`docs/progress.md` 的"GUI 定位"）；
-2. **发布仍守"本机唯一发布者"**：CI 只构建、不发布；上传动作全部在本机（mac 本机构建，
-   Windows/Linux 下载 CI 产物后原样上传，字节与 CI 一致）。
+2. **发布仍守"本机唯一发布者"**：CI 只构建、不发布；上传动作全部在本机（默认 `release-gui.sh`
+   本机构建/打包五份产物；`--from-dir` 可复用外部/CI 预构建的同一批文件原样上传）。
 
 ### 产物与 tag 约定
 
@@ -191,18 +191,19 @@ GUI 是**独立产物**（0.12 起纯 Go、`CGO_ENABLED=0`、无 webview；本�
 | 配额 | gitee **单仓库附件总量 1GB**（单文件 100MB），GUI 每版 ≈25–40MB → 用 `--prune N` 只保留最近 N 个 `gui-v*`（默认 3，回收前会打印清单，`--dry-run` 只打印不删） |
 | 用户怎么装 | `sh scripts/install-gui.sh`（macOS，验签+校验后解压到 `~/Applications`）· `iwr …/install-gui.ps1 -UseB \| iex`（Windows）· 手动下载 zip。**GUI 必须先装 CLI** |
 
-### 本机打包（macOS，arm64 单架构）
+### 本机打包（macOS 上构建五份产物）
 
 ```bash
-sh scripts/release-gui.sh                         # 构建 arm64 .app.zip 并上传（版本取自 main.go 的 guiVersion）
-sh scripts/release-gui.sh --from-dir dist/gui --prune 3   # 收 CI 产物上传并只留最近 3 个 gui-v*
-# 只打包不上传：
+sh scripts/release-gui.sh                         # 构建五份产物并上传（版本取自 main.go 的 guiVersion）
+sh scripts/release-gui.sh --prune 3               # 构建上传后只留最近 3 个 gui-v*
+sh scripts/release-gui.sh --from-dir dist/gui --prune 3   # 复用已有五份产物上传（不重编）并只留最近 3 个
+# 只打包 mac .app 不上传：
 sh cmd/pk-desktop/packaging/build-macos.sh <版本> arm64   # → dist/gui/packnest.app
 ```
 
-打包逻辑只有一处（`cmd/pk-desktop/packaging/build-macos.sh`）：图标（`sips`/`iconutil` → `icon.icns`）、
-`Info.plist` 版本注入、签名都在里面；`release-gui.sh` 只是打 zip + 上传（**mac intel/amd64 已放弃**，
-2026-11-12 拍板；Intel Mac 要 GUI 就自己 `make gui-app` 出本机构建）。
+mac `.app` 打包逻辑只有一处（`cmd/pk-desktop/packaging/build-macos.sh`）：图标（`sips`/`iconutil` → `icon.icns`）、
+`Info.plist` 版本注入、签名都在里面；`release-gui.sh` 负责本机构建/打包五份产物（win/linux 交叉编四份 + mac `.app.zip`）并上传
+（**mac intel/amd64 已放弃**，2026-11-12 拍板；Intel Mac 要 GUI 就自己 `make gui-app` 出本机构建）。
 
 ### 签名与公证（2026-11-12 拍板：不做）
 
@@ -241,7 +242,7 @@ Windows 靠 `CGO_ENABLED=0` 在 x64 runner 上交叉出 arm64。
   之前用 CLI 版本命名，`release-gui.sh --version 0.10.3` 按 0.10.3 找 CI 产物自然一个都找不到。
 - **`release-gui.sh` 只上传真实存在的产物**：早先把 `*.tar.gz` 等通配符直接写进 `gh release upload`，
   只构建了 mac 时整条命令每次都失败、重试 5 次后仍打印“已上传”，结果 GitHub release 上一个附件都没有。
-  现在先 `ls` 出文件再传，失败以退出码 5 报出。
+  现在先按 `[ -f ]` 只收集真实存在的产物文件构造参数列表再传，重试 5 次仍失败以退出码 5 报出。
 
 ### 重发同一个 GUI 版本：必须 `--republish`（2026-11-17，gui-v0.12.2 实测）
 
@@ -262,7 +263,9 @@ Windows 靠 `CGO_ENABLED=0` 在 x64 runner 上交叉出 arm64。
 - **`checksums.txt` 里一个产物都没有**：脚本在 `cd $DIST/gui` 之后又去 glob `$DIST/gui/packnest-desktop_*`
   （路径失效 → 文件列表为空），而 `shasum -a 256`（无参数）会读 stdin 得到一行 `e3b0c442…  -`。
   结果是"清单有内容、签名也有效、但没有任何产物的哈希"，用户侧 `install-gui.sh` 必然报"拿不到 sha256"。
-  现在改成**在 `cd` 之后重新列出、并校验行数 == 产物数**，还会写 `dist/gui/latest`（`verify-release --gui` 靠它取版本）。
+  现在先按 `$DIST/gui` 产出清单并校验五份齐全/空清单直接 exit 4，再用 basename+sort -u 归一名单，
+  最后 `cd "$DIST/gui"` 用 xargs 算哈希并校验行数 == 产物数；全部上传成功后才写 `dist/gui/latest` 与 `scripts/latest-gui`
+  （`verify-release --gui` 靠它取版本）。
   ⚠️ 同一 bug 让 **gui-v0.11.0 及更早的 release 没有 `checksums.txt`**：0.11.0 已按"删 release 重建"补上
   （三个产物从 GitHub 原样取回 → 重新算清单 → 用同一把密钥签名 → 复核通过）。
 - **`verify-release --gui` 要看本地清单的版本**：不传 `--version` 时它读 `dist/gui/latest`；以前没有这个文件
@@ -291,14 +294,10 @@ GUI 的「检查更新」需要"最新 GUI 版本号"，所以发布流程多了
 
 ### 重发同一版本
 
-gitee 不允许替换同名附件，所以**先删 release 再重建**：
+gitee 不允许替换同名附件，所以**先删整条 release 再重建**；直接用脚本的 `--republish`（它会对 gitee 与 GitHub 都先删后建，删除失败即 exit 3 拒绝继续，避免旧附件残留）：
 
 ```bash
-# 取 id：curl -s "https://gitee.com/api/v5/repos/<owner>/<repo>/releases/tags/gui-v<版本>"
-# 凭据经 stdin 配置传入（不落 argv）：
-printf 'header = "Authorization: token %s"\n' "$GITEE_TOKEN" | curl -s -X DELETE --config - "https://gitee.com/api/v5/repos/<owner>/<repo>/releases/<id>"
-gh release delete gui-v<版本> --repo nekoleamo/packnest --yes
-sh scripts/release-gui.sh                            # 重建 + 上传（版本取自 main.go 的 guiVersion）
+sh scripts/release-gui.sh --republish   # 删旧 release（gitee + GitHub）→ 重建 → 上传（版本取自 main.go 的 guiVersion）
 ```
 
 ## 六、官网

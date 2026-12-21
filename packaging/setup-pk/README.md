@@ -5,7 +5,7 @@
 ```yaml
 - uses: nekoleamo/setup-pk@v1
   with:
-    version: 1.7.0
+    version: 1.10.0
     installer-sha256: 9f2c…（见下）
 - run: node -v && pnpm -v      # 版本都来自你的 pk.toml
 ```
@@ -31,7 +31,7 @@
 安装脚本会随每个 tag 发布，值必须**跟着版本换**：
 
 ```bash
-V=1.7.0
+V=1.10.0   # 换成你要 pin 的版本（当前最新可从 git tag --list 'v[0-9]*' 取）
 curl -fsSL "https://gitee.com/null_593_5354/packnest/raw/v${V}/scripts/install.sh" | shasum -a 256
 # 输出就是 installer-sha256 的值（也记录在仓库 docs/publishing.md 的发版清单里）
 ```
@@ -102,9 +102,11 @@ git add -A && git commit -qm "setup-packnest action" && git branch -M main
 git remote add origin git@github.com:nekoleamo/setup-pk.git && git push -q -u origin main
 
 # 3) 仓库变量（Settings → Variables，或 gh api）：self-test 会用它们
-gh variable set PK_VERSION --repo nekoleamo/setup-pk --body 1.7.0
+#    PK_VERSION 必须 ≥ 1.8（warm 断言依赖 PK_CACHE/alias 上游摘要别名），示例取当前 1.10.0
+V=1.10.0
+gh variable set PK_VERSION --repo nekoleamo/setup-pk --body "${V}"
 gh variable set PK_INSTALLER_SHA256 --repo nekoleamo/setup-pk \
-  --body "$(curl -fsSL https://gitee.com/null_593_5354/packnest/raw/v1.7.0/scripts/install.sh | shasum -a 256 | cut -d' ' -f1)"
+  --body "$(curl -fsSL "https://gitee.com/null_593_5354/packnest/raw/v${V}/scripts/install.sh" | shasum -a 256 | cut -d' ' -f1)"
 
 # 4) 打 tag 让外部仓库能按主版本引用（`uses: nekoleamo/setup-pk@v1`）
 git tag -a v1 -m "setup-packnest v1" && git push -q origin v1
@@ -119,8 +121,7 @@ git tag -a v1 -m "setup-packnest v1" && git push -q origin v1
 1. 冷路径要 `install: 'false'` 自己跑 `pk install --json`，否则 action 已经装完，事件里只有 resolve；
 2. 两个 job 都必须传 `cache-key-extra: ${{ github.run_id }}`，否则第二次运行 cold 就命中缓存，"冷"不冷。
 
-⚠️ 已知边界（R-CACHE-1）：`PK_CACHE` 里是内容寻址归档，要按摘要找回来得先有 `state/known.json`（TOFU）；
-CI 上新 runner 的 state 是空的，所以**只挂 PK_CACHE 不挂 state** 时仍会重新下载产物（缓存白存）。
+⚠️ 已知边界（R-CACHE-1）：pk ≥ 1.8 靠 `PK_CACHE/alias` 上游摘要别名，新 runner 删掉 `state/` 后只挂 `PK_CACHE` 也能热命中（warm job 正断言零 `download`）；只有 pk < 1.8 或 alias 缺失时才会退回重新下载产物。
 
 > 为什么 `installer-sha256` 用仓库变量而不是写死在 action 里：变量可以按版本改，而 action 代码不变；
 > 且换版本时 pin 值必须跟着换（tag 下的脚本内容变了），写死会静默失效。
