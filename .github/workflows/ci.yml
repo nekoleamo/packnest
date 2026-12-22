@@ -123,6 +123,8 @@ jobs:
           normalize "$tmp/packaging/scoop/packnest.json" > "$tmp/gen.scoop"
           normalize packaging/scoop/packnest.json > "$tmp/repo.scoop"
           diff -u "$tmp/repo.scoop" "$tmp/gen.scoop"
+          # scoop 清单的 bin 必须同时装 pk 与伴生 pk-mcp（不能只有 CLI，也不能丢别名）
+          grep -qF '"bin": [["packnest.exe", "pk"], "packnest.exe", ["pk-mcp.exe", "pk-mcp"]]' packaging/scoop/packnest.json
           normalize "$tmp/packaging/scoop/packnest-desktop.json" > "$tmp/gen.gui.json"
           normalize packaging/scoop/packnest-desktop.json > "$tmp/repo.gui.json"
           diff -u "$tmp/repo.gui.json" "$tmp/gen.gui.json"

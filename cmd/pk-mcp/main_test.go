@@ -1170,7 +1170,9 @@ func TestToolArgMappingNegative(t *testing.T) {
 		lines := decodeLines(t, buf)
 		var errObj map[string]any
 		if len(lines) == 1 {
-			errObj, _ = lines[0]["error"].(map[string]any)
+			if e, ok := lines[0]["error"].(map[string]any); ok {
+				errObj = e
+			}
 		}
 		if errObj == nil {
 			t.Errorf("%s %s: 应回 error，得到 %v", c.tool, c.args, lines)

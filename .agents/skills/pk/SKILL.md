@@ -7,7 +7,7 @@ description: Install, switch, inspect, and clean up Node/npm/pnpm/bun/Go/Python 
 
 当任务涉及**多语言运行时安装与管理**（node / npm / pnpm / bun / go / python）时使用本技能。
 
-1. 先读完整 agent 口径：仓库内 `docs/agents.md`（本机路径 `~/Documents/Working/packnest/docs/agents.md`；
+1. 先读完整 agent 口径：仓库内 `docs/agents.md`（
    英文版 `docs/en/agents.md`）。那里有 10 个命令的适用场景、退出码 0/1/2/3/4/5 语义、`--json` 字段表、
    install NDJSON 按 `tool` 分组还原的方法，以及四个常见任务样例。
 2. 调用原则：**一律带 `--json`**，先看退出码再读 JSON，不要对中文人话做字符串匹配；
