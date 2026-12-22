@@ -63,6 +63,7 @@ jobs:
           module WfScan
             MAX_WALK_DEPTH = 16
             MAX_WALK_ENTRIES = 4096
+            MAX_FILE_BYTES = 10 * 1024 * 1024
 
             class Scanner
               def initialize(&fail_cb)
@@ -129,7 +130,7 @@ jobs:
                     end
                     unless nxt.stat.directory?
                       nxt.close
-                      fail!("读取失败：#{display_path} 不是普通文件（fail-closed）")
+                      fail!("读取失败：#{display_path} 路径段不是目录（fail-closed）")
                     end
                     owned << nxt
                     parent = nxt
@@ -233,7 +234,16 @@ jobs:
                   if lst && (st.dev != lst.dev || st.ino != lst.ino)
                     fail!("读取失败：#{display_path} 在枚举与打开之间被替换（fail-closed，拒绝 TOCTOU）")
                   end
-                  f.read
+                  if st.size > MAX_FILE_BYTES
+                    fail!("读取失败：#{display_path} 文件过大（#{st.size} > #{MAX_FILE_BYTES} 字节，fail-closed）")
+                  end
+                  content = f.read(MAX_FILE_BYTES + 1)
+                  content = '' if content.nil?
+                  content.force_encoding(Encoding::UTF_8)
+                  if content.bytesize > MAX_FILE_BYTES
+                    fail!("读取失败：#{display_path} 文件过大（> #{MAX_FILE_BYTES} 字节，fail-closed）")
+                  end
+                  content
                 rescue SystemCallError => e
                   fail!("读取失败：#{display_path}（#{e.class}，fail-closed）")
                 ensure
@@ -273,7 +283,7 @@ jobs:
           end
           RB
           ruby -c "$RUNNER_TEMP/wf-scan-lib.rb" >/dev/null
-          echo "WF_SCAN_LIB=$RUNNER_TEMP/wf-scan-lib.rb" >> "$GITHUB_ENV"
+          # 不经 GITHUB_ENV 传递路径：两个守卫步骤在自身脚本内按 $RUNNER_TEMP 固定文件名直接加载。
       - name: Go 工具链版本门禁（各 workflow setup-go 逐块对齐 go.mod）
         run: |
           set -eu
@@ -284,7 +294,7 @@ jobs:
           fx=$(mktemp -d)
           trap 'rm -rf "$gate" "$fx"' EXIT
           cat > "$gate" <<'RB'
-          require ENV.fetch('WF_SCAN_LIB')
+          require File.expand_path(File.join(ENV.fetch('RUNNER_TEMP'), 'wf-scan-lib.rb'))
 
           def fail_gate(msg)
             warn msg
@@ -437,6 +447,18 @@ jobs:
               *) echo "版本门禁判红原因不符（$1）：$out"; exit 1 ;;
             esac
           }
+          walk_entries() {
+            ruby -e '
+              def count_dir(d)
+                return 0 unless File.directory?(d)
+                Dir.children(d).sum do |n|
+                  p = File.join(d, n)
+                  1 + (File.directory?(p) && !File.symlink?(p) ? count_dir(p) : 0)
+                end
+              end
+              puts ARGV.sum { |d| count_dir(d) }
+            ' "$1/.github/workflows" "$1/.github/actions"
+          }
           expect_gate_fail '没有 workflow 时仍放行' '找不到 workflow/action 文件'
           cat > "$fx/.github/workflows/ci.yml" <<'EOF'
           jobs:
@@ -532,10 +554,14 @@ jobs:
           expect_gate_fail '扫描目录根符号链接仍放行' '扫描目录是符号链接'
           rm -f "$fx/.github/actions"
           mv "$fx/.github/actions.real" "$fx/.github/actions"
-          # 代码侧 walk 条目数上限 fail-closed + 4096 恰好放行边界
+          # 代码侧 walk 条目数上限 fail-closed + 4096 恰好放行边界（动态测基线条目数，不写死夹具总数）
+          base=$(walk_entries "$fx")
+          [ "$base" -lt 4096 ] || { echo "版本门禁夹具基线条目数异常：${base}"; exit 1; }
           many="$fx/.github/actions/many"
           mkdir -p "$many"
-          ruby -e 'ARGV[1].to_i.times { |i| File.write(File.join(ARGV[0], "f#{i}"), "") }' "$many" 4094
+          fill=$((4096 - base - 1))
+          ruby -e 'ARGV[1].to_i.times { |i| File.write(File.join(ARGV[0], "f#{i}"), "") }' "$many" "$fill"
+          [ "$(walk_entries "$fx")" -eq 4096 ] || { echo "版本门禁条目边界夹具未构建到恰好 4096"; exit 1; }
           ruby "$gate" "$fx"
           ruby -e 'File.write(File.join(ARGV[0], "overflow"), "")' "$many"
           expect_gate_fail '扫描条目数超过上限仍放行' '扫描条目数超过上限'
@@ -566,7 +592,7 @@ jobs:
                     go-version: 1.30
           EOF
           expect_gate_fail '浮点样未加引号 go-version 仍放行' '未加引号'
-          # go.mod 是符号链接必须 fail-closed（go_ver 与文件侧 read_regular 同 O_NOFOLLOW 口径）
+          # go.mod 是符号链接必须 fail-closed（go_ver 与文件侧 read_under_root 同 O_NOFOLLOW 口径）
           mv "$fx/go.mod" "$fx/go.mod.real"
           ln -s "$fx/go.mod.real" "$fx/go.mod"
           expect_gate_fail 'go.mod 符号链接仍放行' '扫描范围含符号链接'
@@ -584,7 +610,40 @@ jobs:
           expect_gate_fail '扫描目录位置是普通文件仍放行' '不是目录'
           rm -f "$fx/.github/actions"
           mkdir -p "$fx/.github/actions"
-          echo "Go 工具链版本门禁正反向用例通过（块式/流式/引号键/缺版本/引号/浮点样未加引号/未登记 job/大小写/复合 action/根 action/symlink/中间目录 symlink/go.mod symlink/非目录均判红且原因准确）"
+          # 根目录参数是普通文件 / 符号链接（open_root_dir fail-closed 分支）必须判红
+          if out=$(ruby "$gate" "$fx/go.mod" 2>&1); then echo "守卫漏检：根目录参数为普通文件仍放行"; exit 1; fi
+          case "$out" in
+            *'不是目录'*) ;;
+            *) echo "根目录非目录判红原因不对：${out}"; exit 1 ;;
+          esac
+          ln -s "$fx" "$fx.rootlink"
+          if out=$(ruby "$gate" "$fx.rootlink" 2>&1); then echo "守卫漏检：根目录符号链接仍放行"; exit 1; fi
+          case "$out" in
+            *'扫描目录是符号链接'*) ;;
+            *) echo "根目录符号链接判红原因不对：${out}"; exit 1 ;;
+          esac
+          rm -f "$fx.rootlink"
+          # read_under_root 中间路径段不是目录 / 是符号链接必须判红
+          mv "$fx/cmd" "$fx/cmd.real"
+          printf 'not a dir\n' > "$fx/cmd"
+          expect_gate_fail '中间路径段不是目录仍放行' '路径段不是目录'
+          rm -f "$fx/cmd"
+          ln -s "$fx/cmd.real" "$fx/cmd"
+          expect_gate_fail '中间路径段符号链接仍放行' '扫描范围含符号链接'
+          rm -f "$fx/cmd"
+          mv "$fx/cmd.real" "$fx/cmd"
+          # read_under_root 叶子不是普通文件（目录）必须判红
+          mv "$fx/go.mod" "$fx/go.mod.real"
+          mkdir "$fx/go.mod"
+          expect_gate_fail 'go.mod 是目录仍放行' '不是普通文件'
+          rmdir "$fx/go.mod"
+          mv "$fx/go.mod.real" "$fx/go.mod"
+          # 单文件大小上限：超大 workflow 文件必须 fail-closed（稀疏文件不占磁盘）
+          huge="$fx/.github/workflows/huge.yml"
+          ruby -e 'File.open(ARGV[0], "w") { |f| f.truncate(10 * 1024 * 1024 + 1) }' "$huge"
+          expect_gate_fail '超大 workflow 文件仍放行' '文件过大'
+          rm -f "$huge"
+          echo "Go 工具链版本门禁正反向用例通过（块式/流式/引号键/缺版本/引号/浮点样未加引号/未登记 job/大小写/复合 action/根 action/symlink/中间目录 symlink/go.mod symlink/非目录/根目录非目录与 symlink/中间路径段非目录与 symlink/叶子非普通文件/超大文件均判红且原因准确）"
       - name: 第三方 action 必须钉 commit SHA（防 tag 劫持）
         run: |
           set -eu
@@ -602,7 +661,7 @@ jobs:
           fx=$(mktemp -d)
           trap 'rm -rf "$guard" "$fx"' EXIT
           cat > "$guard" <<'RB'
-          require ENV.fetch('WF_SCAN_LIB')
+          require File.expand_path(File.join(ENV.fetch('RUNNER_TEMP'), 'wf-scan-lib.rb'))
 
           root = ARGV[0]
           if root.nil? || root.empty?
@@ -701,7 +760,9 @@ jobs:
 
           # 扫 markdown 的 ```yaml / ```yml 围栏（CommonMark 围栏规则；未闭合/嵌套/列表内/歧义围栏一律 fail-closed）。
           def scan_markdown(scan, file, text, bad, stats)
-            lines = text.split("\n", -1)
+            # 去 UTF-8 BOM 并按 CRLF/CR/LF 统一切行：CR-only 或 BOM 开头文档不得静默跳过围栏。
+            text = text.sub(/\A\xEF\xBB\xBF/, '')
+            lines = text.split(/\r\n|\r|\n/, -1)
             # 顶层合法开围栏：≤3 空格 + 3+ 个 ` 或 ~；反引号围栏的 info 串不得含反引号（CommonMark）。
             open_re = /\A {0,3}(`{3,}|~{3,})(.*)\z/
             # 含缩进/引用/列表前缀（-/\*/+/N. 等）的围栏标记都不会被顶层状态机识别 → 一律 fail-closed，不得静默跳过。
@@ -712,7 +773,7 @@ jobs:
               m = open_re.match(line)
               unless m && !(m[1].start_with?('`') && m[2].include?('`'))
                 if line =~ fence_like_re
-                  if line =~ /(?:`{3,}|~{3,})[ \t]*ya?ml(?:[ \t]|\z)/i
+                  if line =~ /(?:`{3,}|~{3,})[ \t\r]*ya?ml(?:[ \t\r]|\z)/i
                     fail_closed("#{file}:#{i + 1} yaml 代码围栏位于缩进/嵌套块内或列表前缀内（会静默跳过，fail-closed）")
                   else
                     fail_closed("#{file}:#{i + 1} 代码围栏位于缩进/嵌套块内或列表前缀内（会静默跳过，fail-closed）")
@@ -778,6 +839,18 @@ jobs:
           end
           RB
           check_pins() { ruby "$guard" "$1"; }
+          walk_entries() {
+            ruby -e '
+              def count_dir(d)
+                return 0 unless File.directory?(d)
+                Dir.children(d).sum do |n|
+                  p = File.join(d, n)
+                  1 + (File.directory?(p) && !File.symlink?(p) ? count_dir(p) : 0)
+                end
+              end
+              puts ARGV.sum { |d| count_dir(d) }
+            ' "$1/.github/workflows" "$1/.github/actions"
+          }
           check_pins .
           echo "钉 SHA 守卫正向通过（workflows + actions + 根 action.yml + README/docs 代码块）"
           # 反向用例：同一解析器对 fixture 复跑，裸/带引号键(单/双)/流式 {uses}、流式序列 [{uses}]、
@@ -907,7 +980,12 @@ jobs:
           done
           # 流式序列整行写法单独一份 fixture（steps 与 [{uses: ...}] 同行）
           printf '%s\n' "steps: [{uses: actions/checkout@${sha}}]" > "$fx/.github/workflows/fixture.yml"
-          check_pins "$fx"
+          out=$(check_pins "$fx")
+          for want in '文档围栏统计 README.md fences=1 uses=3' '文档围栏统计 README.en.md fences=1 uses=3' '文档围栏统计 docs/guide.md fences=1 uses=1'; do
+            if ! printf '%s\n' "$out" | grep -Fxq -- "$want"; then
+              echo "流式序列正例文档围栏统计整行不符（期望 ${want}）：${out}"; exit 1
+            fi
+          done
           # 文档侧回归：README/docs 的 yaml 代码块里未钉 tag 必须判红（action-tag-pinning 类补齐文档门禁）。
           printf '%s\n' '```yaml' '- uses: actions/checkout@v4' '```' > "$fx/README.md"
           if out=$(check_pins "$fx" 2>&1); then echo "守卫漏检：README 代码块 tag 引用"; exit 1; fi
@@ -974,6 +1052,14 @@ jobs:
             *) echo "list 围栏后 col0 收栏判红原因不对：${out}"; exit 1 ;;
           esac
           rm -f "$fx/docs/guide2.md" "$fx/docs/nested.md"
+          # CRLF 下嵌套 yaml 围栏仍走 yaml 专属判红原因（不能退化为通用消息）
+          printf '    ```yaml\r\n    - uses: actions/checkout@v4\r\n    ```\r\n' > "$fx/docs/nested.md"
+          if out=$(check_pins "$fx" 2>&1); then echo "守卫漏检：CRLF 嵌套 yaml 围栏"; exit 1; fi
+          case "$out" in
+            *docs/nested.md:*'yaml 代码围栏位于缩进/嵌套块内'*) ;;
+            *) echo "CRLF 嵌套 yaml 围栏判红原因不对：${out}"; exit 1 ;;
+          esac
+          rm -f "$fx/docs/nested.md"
           # 文档示例同样要求 40 位全 SHA；非 yaml 围栏里的文字不误报。
           printf '%s\n' '```yaml' '- uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262' '```' \
             '```text' '- uses: actions/checkout@v4' '```' > "$fx/README.md"
@@ -1023,6 +1109,24 @@ jobs:
             *) echo "文档目标缺失判红原因不对：${out}"; exit 1 ;;
           esac
           cp "$fx/README.en.md" "$fx/README.md"
+          # 文档目标是目录（非普通文件）必须判红
+          mv "$fx/README.md" "$fx/README.md.real"
+          mkdir "$fx/README.md"
+          if out=$(check_pins "$fx" 2>&1); then echo "守卫漏检：README.md 是目录仍放行"; exit 1; fi
+          case "$out" in
+            *文档扫描目标缺失*) ;;
+            *) echo "README 目录判红原因不对：${out}"; exit 1 ;;
+          esac
+          rmdir "$fx/README.md"
+          mv "$fx/README.md.real" "$fx/README.md"
+          # 单文件大小上限：超大 README 必须 fail-closed（稀疏文件不占磁盘）
+          ruby -e 'File.open(ARGV[0], "w") { |f| f.truncate(10 * 1024 * 1024 + 1) }' "$fx/README.md"
+          if out=$(check_pins "$fx" 2>&1); then echo "守卫漏检：超大 README 仍放行"; exit 1; fi
+          case "$out" in
+            *文件过大*) ;;
+            *) echo "超大文档判红原因不对：${out}"; exit 1 ;;
+          esac
+          cp "$fx/README.en.md" "$fx/README.md"
           # dwalk 深度/条目数上限 fail-closed（防超深层级/海量条目拖垮 CI）
           deep="$fx/docs/deep"
           mkdir -p "$deep"
@@ -1061,6 +1165,19 @@ jobs:
           esac
           rm -f "$fx/docs"
           mv "$fx/docs.real" "$fx/docs"
+          # 根目录参数是普通文件 / 符号链接（open_root_dir fail-closed 分支）必须判红
+          if out=$(check_pins "$fx/README.md" 2>&1); then echo "守卫漏检：根目录参数为普通文件仍放行"; exit 1; fi
+          case "$out" in
+            *'不是目录'*) ;;
+            *) echo "根目录非目录判红原因不对：${out}"; exit 1 ;;
+          esac
+          ln -s "$fx" "$fx.rootlink"
+          if out=$(check_pins "$fx.rootlink" 2>&1); then echo "守卫漏检：根目录符号链接仍放行"; exit 1; fi
+          case "$out" in
+            *'扫描目录是符号链接'*) ;;
+            *) echo "根目录符号链接判红原因不对：${out}"; exit 1 ;;
+          esac
+          rm -f "$fx.rootlink"
           # 代码侧 walk 深度上限 fail-closed（docs 侧已有同类夹具）
           deep_root="$fx/.github/actions/deep"
           mkdir -p "$deep_root"
@@ -1074,11 +1191,16 @@ jobs:
             *) echo "代码侧目录层级超限判红原因不对：${out}"; exit 1 ;;
           esac
           rm -rf "$deep_root"
-          # 代码侧 walk 条目数上限 fail-closed + 4096 恰好放行边界
+          # 代码侧 walk 条目数上限 fail-closed + 4096 恰好放行边界（动态测基线条目数，不写死夹具总数）
+          base=$(walk_entries "$fx")
+          [ "$base" -lt 4096 ] || { echo "守卫夹具基线条目数异常：${base}"; exit 1; }
           many="$fx/.github/actions/many"
           mkdir -p "$many"
-          ruby -e 'ARGV[1].to_i.times { |i| File.write(File.join(ARGV[0], "f#{i}"), "") }' "$many" 4092
-          check_pins "$fx"
+          fill=$((4096 - base - 1))
+          ruby -e 'ARGV[1].to_i.times { |i| File.write(File.join(ARGV[0], "f#{i}"), "") }' "$many" "$fill"
+          [ "$(walk_entries "$fx")" -eq 4096 ] || { echo "守卫条目边界夹具未构建到恰好 4096"; exit 1; }
+          out=$(check_pins "$fx")
+          printf '%s\n' "$out" | grep -Fxq -- '文档围栏统计 README.md fences=1 uses=3' || { echo "边界放行文档围栏统计不符：${out}"; exit 1; }
           ruby -e 'File.write(File.join(ARGV[0], "overflow"), "")' "$many"
           if out=$(check_pins "$fx" 2>&1); then echo "守卫漏检：代码侧条目数超限仍放行"; exit 1; fi
           case "$out" in
@@ -1122,13 +1244,34 @@ jobs:
           cp "$fx/README.en.md" "$fx/README.md"
           # CRLF 文档：收栏行带尾部 \r 必须正常识别（不能误报未闭合），并仍按 yaml 内容判红
           printf '%s\r\n' '```yaml' "- uses: actions/checkout@${sha}" '```' '```text' '- uses: actions/checkout@v4' '```' > "$fx/README.md"
-          check_pins "$fx"
+          out=$(check_pins "$fx")
+          printf '%s\n' "$out" | grep -Fxq -- '文档围栏统计 README.md fences=1 uses=1' || { echo "CRLF 文档围栏统计整行不符：${out}"; exit 1; }
           printf '%s\r\n' '```yaml' '- uses: actions/checkout@v4' '```' > "$fx/README.md"
           if out=$(check_pins "$fx" 2>&1); then echo "守卫漏检：CRLF 文档未钉 tag"; exit 1; fi
           case "$out" in
             *"README.md:"*"uses=\"actions/checkout@v4\""*) ;;
             *) echo "CRLF 文档判红原因不对：${out}"; exit 1 ;;
           esac
+          # CR-only 文档：整篇 \r 换行也必须切行扫描（不能整篇成单行静默跳过）
+          printf '```yaml\r- uses: actions/checkout@v4\r```\r' > "$fx/README.md"
+          if out=$(check_pins "$fx" 2>&1); then echo "守卫漏检：CR-only 文档未钉 tag"; exit 1; fi
+          case "$out" in
+            *"README.md:"*"uses=\"actions/checkout@v4\""*) ;;
+            *) echo "CR-only 文档判红原因不对：${out}"; exit 1 ;;
+          esac
+          printf '```yaml\r- uses: actions/checkout@%s\r```\r' "$sha" > "$fx/README.md"
+          out=$(check_pins "$fx")
+          printf '%s\n' "$out" | grep -Fxq -- '文档围栏统计 README.md fences=1 uses=1' || { echo "CR-only 文档围栏统计整行不符：${out}"; exit 1; }
+          # BOM 开头首行围栏：先去 BOM 再识别，不能静默跳过
+          printf '\xEF\xBB\xBF```yaml\n- uses: actions/checkout@v4\n```\n' > "$fx/README.md"
+          if out=$(check_pins "$fx" 2>&1); then echo "守卫漏检：BOM 开头围栏未钉 tag"; exit 1; fi
+          case "$out" in
+            *"README.md:"*"uses=\"actions/checkout@v4\""*) ;;
+            *) echo "BOM 文档判红原因不对：${out}"; exit 1 ;;
+          esac
+          printf '\xEF\xBB\xBF```yaml\n- uses: actions/checkout@%s\n```\n' "$sha" > "$fx/README.md"
+          out=$(check_pins "$fx")
+          printf '%s\n' "$out" | grep -Fxq -- '文档围栏统计 README.md fences=1 uses=1' || { echo "BOM 文档围栏统计整行不符：${out}"; exit 1; }
           cp "$fx/README.en.md" "$fx/README.md"
           # 扫描目录位置换成普通文件（不是目录分支）必须判红
           rm -rf "$fx/.github/actions"
