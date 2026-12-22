@@ -24,7 +24,7 @@ jobs:
   version-gate-negative:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: 非法 version 应以 exit 2 失败
         id: bad
         continue-on-error: true
@@ -75,7 +75,7 @@ jobs:
   cold:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: 最小 pk.toml
         run: |
           cat > pk.toml <<'TOML'
@@ -111,7 +111,7 @@ jobs:
     needs: cold
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: 同一份 pk.toml（key 才会一致）
         run: |
           cat > pk.toml <<'TOML'
@@ -150,7 +150,7 @@ jobs:
   sha256-gate-negative:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: 提取下载校验步骤并验证错误 installer-sha256 均 exit 4
         run: |
           set -eu
@@ -208,7 +208,7 @@ jobs:
   install-dir-space:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: ./
         id: pk
         with:

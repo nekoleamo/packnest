@@ -109,7 +109,7 @@ runs:
     - name: 缓存归档目录（可前缀回退）
       id: cache
       if: inputs.cache == 'true' && inputs.restore-keys == 'true'
-      uses: actions/cache@v4
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
       with:
         path: ${{ steps.paths.outputs.archives }}
         key: pk-archives-${{ runner.os }}-${{ runner.arch }}-${{ steps.paths.outputs.version }}-${{ hashFiles('pk.toml', 'pk.lock', 'package.json') }}-${{ inputs.cache-key-extra }}
@@ -119,7 +119,7 @@ runs:
     - name: 缓存归档目录（仅精确 key）
       id: cache-exact
       if: inputs.cache == 'true' && inputs.restore-keys != 'true'
-      uses: actions/cache@v4
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
       with:
         path: ${{ steps.paths.outputs.archives }}
         key: pk-archives-${{ runner.os }}-${{ runner.arch }}-${{ steps.paths.outputs.version }}-${{ hashFiles('pk.toml', 'pk.lock', 'package.json') }}-${{ inputs.cache-key-extra }}

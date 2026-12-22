@@ -78,11 +78,70 @@ jobs:
         run: |
           set -eu
           # 第三方 uses 一律 owner/repo@<40 位 commit SHA>（行尾注释保留版本号）；本仓 ./ 路径豁免。
-          # 只扫 .github/workflows（action 被改指向即能在持有 repo token 的 CI 里执行任意代码）。
-          bad=$(grep -rnE '^[[:space:]]*(-[[:space:]]+)?uses:[[:space:]]+' .github/workflows \
-            | grep -vE 'uses:[[:space:]]+\./' \
-            | grep -vE 'uses:[[:space:]]+[A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+@[0-9a-f]{40}([[:space:]]|$)' || true)
-          [ -z "$bad" ] || { echo "以下 uses 未钉 40 位 commit SHA："; echo "$bad"; exit 1; }
+          # 扫描范围：.github/workflows + .github/actions/** + 根 action.yml（本地 composite action 同样在闸内）。
+          # YAML 任意写法（裸/带引号/流式 {uses: ...}）都走同一白名单；读文件失败 fail-closed。
+          # 现钉的 checkout/setup-go/upload-artifact/configure-pages/upload-pages-artifact/deploy-pages/cache
+          # SHA 已于 2026-12-22 用 git ls-remote 对官方 repo 对应 tag 核验；新增/升级 pin 时同法核对。
+          check_pins() {
+            root="$1"
+            bad=""
+            targets=()
+            while IFS= read -r f; do targets+=("$f"); done < <(
+              find "$root/.github/workflows" "$root/.github/actions" -type f \( -name '*.yml' -o -name '*.yaml' \) 2>/dev/null | sort
+            )
+            for f in "$root/action.yml" "$root/action.yaml"; do
+              if [ -f "$f" ]; then targets+=("$f"); fi
+            done
+            [ "${#targets[@]}" -gt 0 ] || { echo "找不到 workflow/action 文件，拒绝空跑通过" >&2; return 1; }
+            for f in "${targets[@]}"; do
+              out=$(grep -nE '^[[:space:]]*(-[[:space:]]+)?(\{[[:space:]]*)?"?uses"?[[:space:]]*:' "$f") || {
+                rc=$?
+                if [ "$rc" = 1 ]; then continue; fi
+                echo "读取失败：${f}（grep rc=${rc}）" >&2; return 1
+              }
+              while IFS= read -r ln; do
+                val=$(printf '%s\n' "$ln" \
+                  | sed -E 's/^[0-9]+://; s/.*"?uses"?[[:space:]]*:[[:space:]]*//; s/#.*$//' \
+                  | tr -d '"'\''{}' \
+                  | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//; s/,$//')
+                case "$val" in ./*) continue ;; esac
+                printf '%s\n' "$val" | grep -qE '^[A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+@[0-9a-f]{40}$' \
+                  || bad="${bad}${f}:${ln}"$'\n'
+              done <<< "$out"
+            done
+            if [ -n "$bad" ]; then
+              printf '以下 uses 未钉 40 位 commit SHA：\n%s' "$bad" >&2
+              return 1
+            fi
+          }
+          check_pins .
+          echo "钉 SHA 守卫正向通过（workflows + actions + 根 action.yml）"
+          # 反向用例：同一函数对 fixture 复跑，裸/带引号/流式 tag 与 actions 目录内漏网都必须判红，
+          # 已钉 SHA / 本地 ./ 放行（防正则回归成恒放行）。
+          fx=$(mktemp -d)
+          mkdir -p "$fx/.github/workflows" "$fx/.github/actions/a"
+          for badline in \
+            '      - uses: actions/checkout@v4' \
+            '      - uses: "actions/checkout@v4"' \
+            '      - {uses: actions/checkout@v4}'; do
+            printf '%s\n' "$badline" > "$fx/.github/workflows/fixture.yml"
+            if check_pins "$fx" >/dev/null 2>&1; then
+              echo "守卫漏检：${badline}"; exit 1
+            fi
+          done
+          rm -rf "$fx/.github"
+          printf '%s\n' 'inputs: {}' > "$fx/action.yml"
+          printf '%s\n' '  - uses: actions/cache@v4' >> "$fx/action.yml"
+          if check_pins "$fx" >/dev/null 2>&1; then echo "守卫漏检根 action.yml 的 tag 引用"; exit 1; fi
+          rm -rf "$fx/action.yml"
+          mkdir -p "$fx/.github/workflows" "$fx/.github/actions/a"
+          printf '%s\n' 'steps:' \
+            '  - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4' \
+            '  - uses: ./.github/actions/setup-pk' > "$fx/.github/workflows/fixture.yml"
+          printf '%s\n' '  - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4' > "$fx/.github/actions/a/action.yml"
+          check_pins "$fx"
+          rm -rf "$fx"
+          echo "钉 SHA 守卫反向用例通过（tag/引号/流式/根 action 均判红，已钉与 ./ 放行）"
       - name: make check（14 项门禁）
         run: make check
       # Windows 专用文件（winpath_windows.go / uninstall_self_windows.go 等）在这里做 GOOS=windows 类型检查
