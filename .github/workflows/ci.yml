@@ -86,22 +86,36 @@ jobs:
             root="$1"
             bad=""
             targets=()
-            while IFS= read -r f; do targets+=("$f"); done < <(
-              find "$root/.github/workflows" "$root/.github/actions" -type f \( -name '*.yml' -o -name '*.yaml' \) 2>/dev/null | sort
-            )
+            # fail-closed：两个扫描目录缺失/不可读即报错，不能静默跳过整个子树。
+            for d in "$root/.github/workflows" "$root/.github/actions"; do
+              if [ ! -d "$d" ] || [ ! -r "$d" ] || [ ! -x "$d" ]; then
+                echo "扫描目录缺失或不可读：${d}（fail-closed）" >&2
+                return 1
+              fi
+            done
+            # find 退出码非 0（权限/IO）同样 fail-closed，不能拿部分结果继续。
+            raw=$(find "$root/.github/workflows" "$root/.github/actions" -type f \( -name '*.yml' -o -name '*.yaml' \) -print) || {
+              rc=$?
+              echo "扫描 find 失败（rc=${rc}），拒绝部分扫描（fail-closed）" >&2
+              return 1
+            }
+            while IFS= read -r f; do
+              if [ -n "$f" ]; then targets+=("$f"); fi
+            done < <(printf '%s\n' "$raw" | sort)
             for f in "$root/action.yml" "$root/action.yaml"; do
               if [ -f "$f" ]; then targets+=("$f"); fi
             done
             [ "${#targets[@]}" -gt 0 ] || { echo "找不到 workflow/action 文件，拒绝空跑通过" >&2; return 1; }
             for f in "${targets[@]}"; do
-              out=$(grep -nE '^[[:space:]]*(-[[:space:]]+)?(\{[[:space:]]*)?"?uses"?[[:space:]]*:' "$f") || {
+              # 允许流式映射里 uses 前有前置键（{name: x, uses: ...}）、键与冒号间空白（uses :）
+              out=$(grep -nE '^[[:space:]]*(-[[:space:]]+)?(\{[[:space:]]*|\{[^}]*[,[:space:]][[:space:]]*)?"?uses"?[[:space:]]*:' "$f") || {
                 rc=$?
                 if [ "$rc" = 1 ]; then continue; fi
                 echo "读取失败：${f}（grep rc=${rc}）" >&2; return 1
               }
               while IFS= read -r ln; do
                 val=$(printf '%s\n' "$ln" \
-                  | sed -E 's/^[0-9]+://; s/.*"?uses"?[[:space:]]*:[[:space:]]*//; s/#.*$//' \
+                  | sed -E 's/^[0-9]+://; s/.*"?uses"?[[:space:]]*:[[:space:]]*//; s/#.*$//; s/,.*$//' \
                   | tr -d '"'\''{}' \
                   | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//; s/,$//')
                 case "$val" in ./*) continue ;; esac
@@ -116,32 +130,44 @@ jobs:
           }
           check_pins .
           echo "钉 SHA 守卫正向通过（workflows + actions + 根 action.yml）"
-          # 反向用例：同一函数对 fixture 复跑，裸/带引号/流式 tag 与 actions 目录内漏网都必须判红，
-          # 已钉 SHA / 本地 ./ 放行（防正则回归成恒放行）。
+          # 反向用例：同一函数对 fixture 复跑，裸/带引号/流式 tag、冒号前空白、name 在前的流式写法、
+          # 扫描目录缺失都必须判红；已钉 SHA / 本地 ./ 放行（防正则回归成恒放行）。
           fx=$(mktemp -d)
           mkdir -p "$fx/.github/workflows" "$fx/.github/actions/a"
           for badline in \
             '      - uses: actions/checkout@v4' \
             '      - uses: "actions/checkout@v4"' \
-            '      - {uses: actions/checkout@v4}'; do
+            '      - {uses: actions/checkout@v4}' \
+            '      - uses : actions/checkout@v4' \
+            '      - uses : "actions/checkout@v4"' \
+            '      - {name: x, uses: actions/checkout@v4}' \
+            '      - {name: x, uses : actions/checkout@v4}' \
+            '      - {uses: actions/checkout@v4, name: x}'; do
             printf '%s\n' "$badline" > "$fx/.github/workflows/fixture.yml"
             if check_pins "$fx" >/dev/null 2>&1; then
               echo "守卫漏检：${badline}"; exit 1
             fi
           done
-          rm -rf "$fx/.github"
+          # 目录缺失 fail-closed：删掉 actions 目录后，仅剩 workflows 文件也不能放行。
+          rm -rf "$fx/.github/actions"
+          printf '%s\n' '      - uses: actions/checkout@v4' > "$fx/.github/workflows/fixture.yml"
+          if check_pins "$fx" >/dev/null 2>&1; then echo "守卫漏检：扫描目录缺失仍放行"; exit 1; fi
+          mkdir -p "$fx/.github/actions/a"
+          # 根 action.yml：保留 .github 目录，确保判红来自根 action 扫描而不是目录缺失。
+          rm -f "$fx/.github/workflows/fixture.yml"
           printf '%s\n' 'inputs: {}' > "$fx/action.yml"
           printf '%s\n' '  - uses: actions/cache@v4' >> "$fx/action.yml"
           if check_pins "$fx" >/dev/null 2>&1; then echo "守卫漏检根 action.yml 的 tag 引用"; exit 1; fi
-          rm -rf "$fx/action.yml"
-          mkdir -p "$fx/.github/workflows" "$fx/.github/actions/a"
+          rm -f "$fx/action.yml"
+          # 正向：已钉 SHA、本地 ./、name 在前的流式已钉写法都必须放行。
           printf '%s\n' 'steps:' \
             '  - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4' \
-            '  - uses: ./.github/actions/setup-pk' > "$fx/.github/workflows/fixture.yml"
+            '  - uses: ./.github/actions/setup-pk' \
+            '  - {name: pinned, uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262} # v4' > "$fx/.github/workflows/fixture.yml"
           printf '%s\n' '  - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4' > "$fx/.github/actions/a/action.yml"
           check_pins "$fx"
           rm -rf "$fx"
-          echo "钉 SHA 守卫反向用例通过（tag/引号/流式/根 action 均判红，已钉与 ./ 放行）"
+          echo "钉 SHA 守卫反向用例通过（tag/引号/流式/冒号空白/前置键/目录缺失/根 action 均判红，已钉与 ./ 放行）"
       - name: make check（14 项门禁）
         run: make check
       # Windows 专用文件（winpath_windows.go / uninstall_self_windows.go 等）在这里做 GOOS=windows 类型检查
