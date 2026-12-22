@@ -9,6 +9,7 @@
 set -eu
 # 固定目录工具解析复用 scripts/lib/sign.sh 的共享 sysbin（固定 5 目录，白名单见该文件）
 _sd=${0%/*}; [ "$_sd" = "$0" ] && _sd=.
+_sd_abs=$(cd "$_sd" 2>/dev/null && pwd) || _sd_abs=$_sd
 . "$_sd/lib/sign.sh"
 . "$_sd/lib/secrets.sh"
 
@@ -45,6 +46,15 @@ valid_ver() { # 与安装脚本 / setup-pk 同口径：纯数字三段 X.Y.Z（�
   _vv=${1#*.}; _vv=${_vv#*.}
   case "$_vv" in ''|*.*) return 1 ;; esac
   return 0
+}
+shq() { # POSIX 单引号 shell 引用（内部 ' → '\''），把可粘贴命令里的路径包成字面量
+  _q_in=$1; _q_out=
+  while :; do
+    case "$_q_in" in
+      *"'"*) _q_out=${_q_out}${_q_in%%"'"*}"'\\''"; _q_in=${_q_in#*"'"} ;;
+      *) printf "'%s'" "${_q_out}${_q_in}"; return 0 ;;
+    esac
+  done
 }
 valid_repo() { # owner/name：只允许字母数字与 _.-，拒路径分隔/查询串/空白与纯点段（"."/".." 会成 URL 路径遍历）
   case "$1" in */*) ;; *) return 1 ;; esac
@@ -96,7 +106,7 @@ if [ -z "${GITEE_TOKEN:-}" ]; then
   [ ! -r "$TOKEN_FILE" ] && { echo "凭据文件不可读：${TOKEN_FILE}" >&2; exit 3; }
 fi
 TOKEN="${GITEE_TOKEN:-$(secret_from_file "$TOKEN_FILE" GITEE_TOKEN GITEE_ACCESS_TOKEN)}"
-[ -n "$TOKEN" ] || { echo "凭据文件 ${TOKEN_FILE} 里没有 GITEE_TOKEN（或设 GITEE_TOKEN=xxx）；查看键名：sh -c '. ${_sd}/lib/secrets.sh; secret_diagnose \"${TOKEN_FILE}\"'" >&2; exit 3; }
+[ -n "$TOKEN" ] || { _diag="sh -c $(shq '. "$1/lib/secrets.sh"; secret_diagnose "$2"') _ $(shq "$_sd_abs") $(shq "$TOKEN_FILE")"; echo "凭据文件 ${TOKEN_FILE} 里没有 GITEE_TOKEN（或设 GITEE_TOKEN=xxx）；查看键名：${_diag}" >&2; exit 3; }
 # 凭据不落 argv：经 curl --config stdin 传 Authorization 头（令牌不得含破坏配置行的引号/反斜杠/换行）
 case "$TOKEN" in
   *'"'*|*\\*|*'

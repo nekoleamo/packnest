@@ -1284,6 +1284,39 @@ for entry in \
   done
 done
 
+# PK_CURL_BIN 测试钩子：故障表列的脚本清单必须与真正实现 hook 的脚本一致（漏列 install*.sh 会漂移）
+say ""
+say "== PK_CURL_BIN 支持清单与故障表同步"
+if "$PY" - "$ROOT" <<'PY'
+import os, re, sys
+root = sys.argv[1]
+line = ''
+for l in open(os.path.join(root, 'docs/troubleshooting.md'), encoding='utf-8'):
+    if 'PK_CURL_BIN' in l:
+        line = l
+        break
+if not line:
+    sys.exit('docs/troubleshooting.md 没有 PK_CURL_BIN 说明')
+before = line.split('PK_CURL_BIN', 1)[0]
+m = re.search(r'（([^（）]*\.sh[^（）]*)，仅', before)
+if not m:
+    sys.exit('无法定位 PK_CURL_BIN 前的脚本支持清单')
+listed = set(re.findall(r'[A-Za-z0-9_-]+\.sh', m.group(1)))
+impl = set()
+for n in ('install.sh', 'install-gui.sh', 'release-gitee.sh', 'release-gui.sh', 'verify-release.sh'):
+    body = open(os.path.join(root, 'scripts', n), encoding='utf-8').read()
+    if 'pk-test-curl-hook-v1' in body and 'PK_CURL_BIN' in body:
+        impl.add(n)
+if listed != impl:
+    sys.exit(f'故障表 PK_CURL_BIN 清单={sorted(listed)} 实际实现={sorted(impl)}')
+print('OK')
+PY
+then
+  ok "故障表 PK_CURL_BIN 支持清单与实现脚本一致（含 install.sh/install-gui.sh）"
+else
+  bad "故障表 PK_CURL_BIN 支持清单与实现脚本不一致"
+fi
+
 # 哈希工具执行失败/空输出必须显式报「执行失败/输出为空」而非被管道末端 cut 掩盖成「哈希不符」
 say ""
 say "== 哈希工具失败判别（sha256_of）"
@@ -2538,6 +2571,36 @@ SH
     fi
   done
   printf '%s\n' "$VERSION" > "$RGD/latest"
+
+  # release-gitee 缺 token：「查看键名」提示必须是粘贴即用、路径已展开引用的命令（换 cwd 也能跑）
+  RGS="$WORK/rg secrets dir"; mkdir -p "$RGS"
+  printf 'OTHER_KEY=SECRET_SENTINEL_VALUE\n' > "$RGS/secrets.env"
+  set +e
+  out=$(cd "$ROOT" && GITEE_TOKEN= PK_SECRETS_FILE="$RGS/secrets.env" DIST="$RGD" \
+    sh scripts/release-gitee.sh 2>&1); c=$?
+  set -e
+  if [ "$c" = 3 ] && printf '%s\n' "$out" | grep -qF "查看键名：" \
+     && ! printf '%s\n' "$out" | grep -qF "SECRET_SENTINEL_VALUE"; then
+    ok "release-gitee 缺 token：exit 3 并提示查看键名（不泄漏值）"
+  else
+    bad "release-gitee 缺 token 提示不对：exit=${c} out=${out}"
+  fi
+  diag=$(printf '%s\n' "$out" | sed -n 's/^.*查看键名：//p' | head -n1)
+  if [ -n "$diag" ] && printf '%s\n' "$diag" | grep -qF "$ROOT/scripts"; then
+    ok "release-gitee 查看键名命令已展开脚本绝对路径"
+  else
+    bad "release-gitee 查看键名命令缺绝对路径：${diag}"
+  fi
+  set +e
+  diag_out=$(cd / && eval "$diag" 2>&1); dc=$?
+  set -e
+  if [ "$dc" = 0 ] && printf '%s\n' "$diag_out" | grep -qF "文件存在且可读" \
+     && printf '%s\n' "$diag_out" | grep -qF "OTHER_KEY" \
+     && ! printf '%s\n' "$diag_out" | grep -qF "SECRET_SENTINEL_VALUE"; then
+    ok "release-gitee 查看键名命令从 / 直接可执行且只列键名"
+  else
+    bad "release-gitee 查看键名命令执行不对：exit=${dc} out=${diag_out} cmd=${diag}"
+  fi
 
   # release-github.sh
   for tagbad in 'v1.2.4' '1.2.3' 'bad' 'v1..2' 'v.1.2' 'v1.2.' 'v1. 2.3'; do
