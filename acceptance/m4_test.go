@@ -16,7 +16,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 
@@ -185,14 +184,18 @@ func TestAcceptance_M4_CtrlCNoPartial(t *testing.T) {
 	if _, err := inst.Install(ctx, "node", "22.99.99"); err == nil {
 		t.Fatal("被取消的安装应失败")
 	}
-	// 没有版本目录、没有临时目录、台账为空
-	entries, err := os.ReadDir(p.Tool("node"))
-	if err != nil && !os.IsNotExist(err) {
-		t.Fatal(err)
-	}
-	for _, e := range entries {
-		if strings.Contains(e.Name(), ".tmp.") {
-			t.Fatalf("取消后不该留临时目录: %s", e.Name())
+	// 没有版本目录、没有临时/半成品残留、台账为空
+	for _, pat := range []string{
+		filepath.Join(p.Tools(), "*", "*.tmp.*"),
+		filepath.Join(p.Tools(), "*", "*.old"),
+		filepath.Join(p.CacheArchives(), "*.part*"),
+	} {
+		matches, err := filepath.Glob(pat)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(matches) != 0 {
+			t.Fatalf("取消后不该留半成品残留: %v", matches)
 		}
 	}
 	if _, err := os.Stat(p.ToolVersion("node", "22.99.99")); !os.IsNotExist(err) {
@@ -208,11 +211,9 @@ func TestAcceptance_M4_CtrlCNoPartial(t *testing.T) {
 	if len(ledger.Installs) != 0 {
 		t.Fatalf("台账不该有记录: %+v", ledger.Installs)
 	}
-	// 下一次写操作前清扫会把 .part 当残留处理（这里只验证不残留版本目录）
-	if res, err := inst.SweepStale(); err != nil {
+	// 调用 SweepStale 只是确认清扫不会报错；真正的「不留半成品」已在上方直接扫盘断言
+	if _, err := inst.SweepStale(); err != nil {
 		t.Fatalf("SweepStale: %v", err)
-	} else if len(res.Removed) != 0 {
-		t.Fatalf("失败安装不该留下可清扫残留: %+v", res.Removed)
 	}
 }
 

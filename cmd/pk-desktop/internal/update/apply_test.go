@@ -33,7 +33,11 @@ func makeZip(t *testing.T, dst string, entries ...arcEntry) {
 	if err != nil {
 		t.Fatalf("建 zip 失败: %v", err)
 	}
-	defer f.Close()
+	defer func() {
+		if err := f.Close(); err != nil {
+			t.Errorf("关闭 zip 文件失败: %v", err)
+		}
+	}()
 	zw := zip.NewWriter(f)
 	for _, e := range entries {
 		h := &zip.FileHeader{Name: e.name, Method: zip.Deflate}
@@ -65,7 +69,11 @@ func makeTarGz(t *testing.T, dst string, entries ...arcEntry) {
 	if err != nil {
 		t.Fatalf("建 tar.gz 失败: %v", err)
 	}
-	defer f.Close()
+	defer func() {
+		if err := f.Close(); err != nil {
+			t.Errorf("关闭 tar.gz 文件失败: %v", err)
+		}
+	}()
 	gz := gzip.NewWriter(f)
 	tw := tar.NewWriter(gz)
 	for _, e := range entries {
@@ -233,10 +241,7 @@ func TestApplyGUI_Windows(t *testing.T) {
 }
 
 func TestApplyGUI_Darwin(t *testing.T) {
-	// macOS：替换整个 packnest.app（旧目录改名挪开，新的复制进来）
-	exe := prepared(t, filepath.Join("packnest.app", "Contents", "MacOS", "pk-desktop"), "OLD")
 	const art = "packnest-desktop_0.13.0_darwin_arm64.app.zip"
-
 	artDir := t.TempDir()
 	artPath := filepath.Join(artDir, art)
 	makeZip(t, artPath,
@@ -252,27 +257,41 @@ func TestApplyGUI_Darwin(t *testing.T) {
 		"checksums.txt.sig": "SIG",
 	})
 
-	if runtime.GOOS != "darwin" {
-		t.Skip("这条用例只验证 darwin 的 .app 替换路径（由 GOOS 平台分支决定，与实现一致）")
+	cases := []struct {
+		name string
+		goos string
+		skip string
+	}{
+		{name: "显式注入 GOOS=darwin", goos: "darwin"},
+		{name: "runtimeGOOS", goos: "", skip: "runtimeGOOS() 仅在 macOS 上是 darwin"},
 	}
-	// GOOS 留空 → 走 runtimeGOOS()
-	if _, err := ApplyGUI(context.Background(), ApplyOptions{
-		ArtifactURL: "https://ex/gui-v0.13.0/" + art,
-		Exe:         exe,
-		Download:    dl,
-		VerifySignature: func(string, string) error {
-			return nil
-		},
-	}); err != nil {
-		t.Fatalf("ApplyGUI(darwin) 失败: %v", err)
-	}
-	b, err := os.ReadFile(exe)
-	if err != nil || string(b) != "NEW" {
-		t.Fatalf(".app 里的可执行文件没被替换: %q err=%v", b, err)
-	}
-	app := filepath.Dir(filepath.Dir(filepath.Dir(exe)))
-	if _, err := os.Stat(filepath.Join(app, "Contents", "Info.plist")); err != nil {
-		t.Fatalf("Info.plist 没跟着换过来: %v", err)
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if c.skip != "" && runtime.GOOS != "darwin" {
+				t.Skip(c.skip)
+			}
+			// macOS：替换整个 packnest.app（旧目录改名挪开，新的复制进来）
+			exe := prepared(t, filepath.Join("packnest.app", "Contents", "MacOS", "pk-desktop"), "OLD")
+			if _, err := ApplyGUI(context.Background(), ApplyOptions{
+				ArtifactURL: "https://ex/gui-v0.13.0/" + art,
+				Exe:         exe,
+				GOOS:        c.goos,
+				Download:    dl,
+				VerifySignature: func(string, string) error {
+					return nil
+				},
+			}); err != nil {
+				t.Fatalf("ApplyGUI(darwin) 失败: %v", err)
+			}
+			b, err := os.ReadFile(exe)
+			if err != nil || string(b) != "NEW" {
+				t.Fatalf(".app 里的可执行文件没被替换: %q err=%v", b, err)
+			}
+			app := filepath.Dir(filepath.Dir(filepath.Dir(exe)))
+			if _, err := os.Stat(filepath.Join(app, "Contents", "Info.plist")); err != nil {
+				t.Fatalf("Info.plist 没跟着换过来: %v", err)
+			}
+		})
 	}
 }
 
@@ -742,6 +761,11 @@ func TestSSHKeygenVerify_ForgedSignature(t *testing.T) {
 	sig := filepath.Join(dir, "checksums.txt.sig")
 	cmd := exec.Command(kg, "-Y", "sign", "-f", key, "-n", "pk-release", sums)
 	if out, err := cmd.CombinedOutput(); err != nil {
+		msg := strings.ToLower(string(out))
+		if strings.Contains(msg, "unknown option") || strings.Contains(msg, "usage") ||
+			strings.Contains(msg, "illegal option") || strings.Contains(msg, "unrecognized") {
+			t.Skipf("固定路径 ssh-keygen 不支持 -Y sign（OpenSSH <8.0）：%v：%s", err, out)
+		}
 		t.Fatalf("已有 ssh-keygen 却签名失败（%v）：%s", err, out)
 	}
 	if _, err := os.Stat(sig); err != nil {

@@ -130,6 +130,11 @@ jobs:
   windows-go-test:
     runs-on: windows-latest
     timeout-minutes: 25
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash   # Windows runner 的 run 默认是 pwsh；job 级 shell: 是非法键，必须放 defaults.run
     env:
       GOTOOLCHAIN: local   # 工具链只认 setup-go 装的版本，与 go.mod 不匹配就立刻失败
     steps:

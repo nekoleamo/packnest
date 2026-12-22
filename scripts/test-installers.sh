@@ -664,6 +664,73 @@ PY
   c=$(run_sh nolatest404 --base "$BADSIG_BASE/nolatest-http")
   expect_exit "install.sh --base 无 latest（HTTP 404）：exit 3" 3 "$c"
   expect_in "install.sh --base 无 latest：报该源没有 latest（HTTP 404）" "$WORK/sh.nolatest404.log" "该源没有 latest（HTTP 404）"
+
+  # 产物下载截断（HTTP 200 + curl rc=18 + 非空半截）与清单/.sig 截断（200+rc=18）分开报，均不可放行
+  T_SH="$WORK/trunc-sh-curl"; mkdir -p "$T_SH"
+  cat > "$T_SH/curl" <<'SH'
+#!/bin/sh
+out=""; url=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -o) out="$2"; shift 2 ;;
+    -w) shift 2 ;;
+    http://*|https://*) url="$1"; shift ;;
+    *) shift ;;
+  esac
+done
+case "$url" in
+  *.tar.gz)
+    if [ "${FAKE_TRUNC_ART:-0}" = 1 ]; then
+      printf '%s' 'partial-art' > "$out"
+      printf 200; exit 18
+    fi
+    [ -z "$out" ] || cat "$FAKE_REAL_ART" > "$out"
+    printf 200; exit 0 ;;
+  *checksums.txt.sig)
+    if [ "${FAKE_TRUNC_SIG:-0}" = 1 ]; then printf '%s' 'partial-sig-body'; printf '\n%s' 200; exit 18; fi
+    cat "$FAKE_REAL_SIG"; printf '\n%s' 200; exit 0 ;;
+  *checksums.txt)
+    if [ "${FAKE_TRUNC_SUMS:-0}" = 1 ]; then printf '%s' 'partial-sums-body'; printf '\n%s' 200; exit 18; fi
+    cat "$FAKE_REAL_SUMS"; printf '\n%s' 200; exit 0 ;;
+esac
+exit 22
+SH
+  chmod +x "$T_SH/curl"
+  printf '%s\n' 'pk-test-curl-hook-v1' > "$WORK/.pk-test-curl-hook"
+  T_REAL_ART="$VDIR/packnest_${VERSION}_${OS}_${ARCH}.tar.gz"
+  T_REAL_SUMS="$VDIR/checksums.txt"
+  T_REAL_SIG="$VDIR/checksums.txt.sig"
+  set +e
+  PK_TEST=1 PK_CURL_BIN="$T_SH/curl" FAKE_TRUNC_ART=1 FAKE_REAL_ART="$T_REAL_ART" \
+    FAKE_REAL_SUMS="$T_REAL_SUMS" FAKE_REAL_SIG="$T_REAL_SIG" \
+    PK_ROOT="$WORK/root-sh-art-trunc" sh "$WORK/install-it.sh" --base "$BASE" --version "$VERSION" --dir "$WORK/bin-sh-art-trunc" \
+    > "$WORK/sh.art-trunc.log" 2>&1
+  c=$?
+  set -e
+  expect_exit "install.sh 产物截断（200+rc=18）：exit 3" 3 "$c"
+  expect_in "install.sh 产物截断：报响应可能不完整" "$WORK/sh.art-trunc.log" "响应可能不完整"
+  expect_in "install.sh 产物截断：回显 curl rc=18" "$WORK/sh.art-trunc.log" "curl rc=18"
+  expect_not_in "install.sh 产物截断：不误报成 sha256 篡改" "$WORK/sh.art-trunc.log" "sha256 校验失败"
+  set +e
+  PK_TEST=1 PK_CURL_BIN="$T_SH/curl" FAKE_TRUNC_SUMS=1 FAKE_REAL_ART="$T_REAL_ART" \
+    FAKE_REAL_SUMS="$T_REAL_SUMS" FAKE_REAL_SIG="$T_REAL_SIG" \
+    PK_ROOT="$WORK/root-sh-sums-trunc" sh "$WORK/install-it.sh" --base "$BASE" --version "$VERSION" --dir "$WORK/bin-sh-sums-trunc" \
+    > "$WORK/sh.sums-trunc.log" 2>&1
+  c=$?
+  set -e
+  expect_exit "install.sh 清单截断（200+rc=18）：exit 4" 4 "$c"
+  expect_in "install.sh 清单截断：报响应可能不完整" "$WORK/sh.sums-trunc.log" "响应可能不完整"
+  expect_in "install.sh 清单截断：回显 curl rc=18" "$WORK/sh.sums-trunc.log" "curl rc=18"
+  set +e
+  PK_TEST=1 PK_CURL_BIN="$T_SH/curl" FAKE_TRUNC_SIG=1 FAKE_REAL_ART="$T_REAL_ART" \
+    FAKE_REAL_SUMS="$T_REAL_SUMS" FAKE_REAL_SIG="$T_REAL_SIG" \
+    PK_ROOT="$WORK/root-sh-sig-trunc" sh "$WORK/install-it.sh" --base "$BASE" --version "$VERSION" --dir "$WORK/bin-sh-sig-trunc" \
+    > "$WORK/sh.sig-trunc.log" 2>&1
+  c=$?
+  set -e
+  expect_exit "install.sh .sig 截断（200+rc=18）：exit 4" 4 "$c"
+  expect_in "install.sh .sig 截断：报缺少发布签名 + 响应可能不完整" "$WORK/sh.sig-trunc.log" "响应可能不完整"
+  expect_in "install.sh .sig 截断：回显 curl rc=18" "$WORK/sh.sig-trunc.log" "curl rc=18"
 fi
 
 # ─────────────────────────── install-gui.sh（GUI，mac arm64）
@@ -808,6 +875,36 @@ SH
   expect_exit "GUI .sig 截断（200+rc=18）：exit 4" 4 "$c"
   expect_in "GUI .sig 截断：报响应可能不完整" "$WORK/gui.sig-trunc.log" "响应可能不完整"
   expect_in "GUI .sig 截断：回显 curl rc=18" "$WORK/gui.sig-trunc.log" "curl rc=18"
+
+  # 产物下载截断（HTTP 200 + curl rc=18 + 非空半截）：exit 3 报响应可能不完整，不落到 sha256 误报
+  T_GART="$WORK/trunc-gui-art-curl"; mkdir -p "$T_GART"
+  cat > "$T_GART/curl" <<'SH'
+#!/bin/sh
+out=""; url=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -o) out="$2"; shift 2 ;;
+    -w) shift 2 ;;
+    http://*|https://*) url="$1"; shift ;;
+    *) shift ;;
+  esac
+done
+case "$url" in
+  *.app.zip) printf '%s' 'not-a-zip-partial' > "$out"; printf 200; exit 18 ;;
+esac
+exit 22
+SH
+  chmod +x "$T_GART/curl"
+  set +e
+  PATH="$WORK/fakebin:$PATH" PK_TEST=1 PK_CURL_BIN="$T_GART/curl" \
+    sh "$WORK/install-gui-it.sh" --base "$BADSIG_BASE/v$VERSION" --version "$VERSION" --dir "$WORK/gui-art-trunc" \
+    > "$WORK/gui.art-trunc.log" 2>&1
+  c=$?
+  set -e
+  expect_exit "GUI 产物截断（200+rc=18）：exit 3" 3 "$c"
+  expect_in "GUI 产物截断：报响应可能不完整" "$WORK/gui.art-trunc.log" "响应可能不完整"
+  expect_in "GUI 产物截断：回显 curl rc=18" "$WORK/gui.art-trunc.log" "curl rc=18"
+  expect_not_in "GUI 产物截断：不误报成 sha256 篡改" "$WORK/gui.art-trunc.log" "sha256 校验失败"
 
   restore
   swap_gui
@@ -2114,6 +2211,13 @@ SH
     c=$?
     set -e
   }
+  gitee_probe_latest() { # $1=scripts/latest 响应体 $2=HTTP 码 $3=curl rc；结果落 $out / $c
+    set +e
+    out=$(env FAKE_API_FAIL=1 FAKE_LATEST_BODY="$1" FAKE_LATEST_CODE="$2" FAKE_LATEST_RC="$3" \
+      PK_TEST=1 PK_CURL_BIN="$GC/curl" PK_ROOT="$WORK/root-gitee" sh "$ROOT/scripts/install.sh" --dry-run 2>&1)
+    c=$?
+    set -e
+  }
   # 1) API 返回合法 vX.Y.Z：直接用它（不走回退）
   gitee_probe '{"tag_name":"v1.9.3"}' '' 0
   if [ "$c" = 0 ] && printf '%s\n' "$out" | grep -qF "将要安装 packnest 1.9.3（" && ! printf '%s\n' "$out" | grep -qF "警告："; then
@@ -2187,6 +2291,41 @@ SH
     ok "install.sh gitee 回退 scripts/latest 带 v 前缀：剥掉后等价接受"
   else
     bad "install.sh gitee 回退 scripts/latest v 前缀处理不对：exit=${c} out=${out}"
+  fi
+  # 6c) scripts/latest 回退源的状态码 / 截断分流
+  gitee_probe_latest '2.3.4
+' 200 18
+  if [ "$c" = 3 ] && printf '%s\n' "$out" | grep -qF "响应可能不完整" && printf '%s\n' "$out" | grep -qF "curl rc=18" \
+     && ! printf '%s\n' "$out" | grep -qF "将要安装 packnest 2.3.4"; then
+    ok "install.sh gitee 回退 scripts/latest 截断（200+rc=18）：exit 3 不采信半截正文"
+  else
+    bad "install.sh gitee 回退 scripts/latest 截断处理不对：exit=${c} out=${out}"
+  fi
+  for lcode in 404 410; do
+    gitee_probe_latest '' "$lcode" 22
+    if [ "$c" = 3 ] && printf '%s\n' "$out" | grep -qF "scripts/latest 不存在（HTTP ${lcode}）"; then
+      ok "install.sh gitee 回退 scripts/latest HTTP ${lcode}：报不存在（exit 3）"
+    else
+      bad "install.sh gitee 回退 scripts/latest HTTP ${lcode} 处理不对：exit=${c} out=${out}"
+    fi
+  done
+  gitee_probe_latest '' 000 7
+  if [ "$c" = 3 ] && printf '%s\n' "$out" | grep -qF "拉取失败（连接失败/无 HTTP 响应）" && printf '%s\n' "$out" | grep -qF "curl rc=7"; then
+    ok "install.sh gitee 回退 scripts/latest 连接失败（000+rc=7）：exit 3 带原因"
+  else
+    bad "install.sh gitee 回退 scripts/latest 000 处理不对：exit=${c} out=${out}"
+  fi
+  gitee_probe_latest '' 200 0
+  if [ "$c" = 3 ] && printf '%s\n' "$out" | grep -qF "scripts/latest 为空（HTTP 200）"; then
+    ok "install.sh gitee 回退 scripts/latest 200 空内容：exit 3 报为空"
+  else
+    bad "install.sh gitee 回退 scripts/latest 200 空内容处理不对：exit=${c} out=${out}"
+  fi
+  gitee_probe_latest 'whatever' 500 22
+  if [ "$c" = 3 ] && printf '%s\n' "$out" | grep -qF "scripts/latest 拉取失败（HTTP 500）"; then
+    ok "install.sh gitee 回退 scripts/latest 其它非 200（500）：exit 3 带 HTTP 码"
+  else
+    bad "install.sh gitee 回退 scripts/latest HTTP 500 处理不对：exit=${c} out=${out}"
   fi
   # 7) 远端 tag / latest 里的控制字符（ESC ANSI）必须被清洗，不进 stderr/CI 日志
   esc=$(printf '\033')
@@ -3049,6 +3188,53 @@ if [ "$c" = 0 ] && printf '%s\n' "$out" | grep -qF -- "--dir"; then
 else
   bad "sign.sh --help PATH 劫持失败（exit ${c}）：${out}"
 fi
+
+# scripts/lib/sign.sh 失败路径：读不到私钥/路径不对/签名失败都要回显原因并返回非 0
+SF_DIR="$WORK/sign-fail"; mkdir -p "$SF_DIR"; printf 'x  x\n' > "$SF_DIR/checksums.txt"
+set +e
+out=$(PK_SIGNING_KEY="$SF_DIR/nope" sh "$ROOT/scripts/lib/sign.sh" --dir "$SF_DIR" 2>&1); c=$?
+set -e
+if [ "$c" = 2 ] && printf '%s\n' "$out" | grep -qF "私钥不存在"; then
+  ok "sign.sh 私钥不存在：exit 2 报私钥不存在"
+else
+  bad "sign.sh 私钥不存在处理不对：exit=${c} out=${out}"
+fi
+set +e
+out=$(PK_SIGNING_KEY="$SF_DIR" sh "$ROOT/scripts/lib/sign.sh" --dir "$SF_DIR" 2>&1); c=$?
+set -e
+if [ "$c" = 2 ] && printf '%s\n' "$out" | grep -qF "私钥路径不是普通文件"; then
+  ok "sign.sh 私钥是目录：exit 2 报路径不是普通文件"
+else
+  bad "sign.sh 私钥是目录处理不对：exit=${c} out=${out}"
+fi
+case "$OS" in
+  darwin|linux)
+    SF_KEY="$WORK/sign-fail-key"; mkdir -p "$SF_KEY"
+    "$SSHKEYGEN" -t ed25519 -N '' -f "$SF_KEY/key" -q
+    SF_RO="$WORK/sign-fail-ro"; mkdir -p "$SF_RO"; printf 'x  x\n' > "$SF_RO/checksums.txt"; chmod 000 "$SF_RO/checksums.txt"
+    if [ "$(id -u)" != "0" ]; then
+      set +e
+      out=$(PK_SIGNING_KEY="$SF_KEY/key" sh "$ROOT/scripts/lib/sign.sh" --dir "$SF_RO" 2>&1); c=$?
+      set -e
+      if [ "$c" = 1 ] && printf '%s\n' "$out" | grep -qF "ssh-keygen 签名失败" && [ -n "$(printf '%s\n' "$out" | sed -n '1p' | cut -d'：' -f2-)" ]; then
+        ok "sign.sh 签名失败：exit 1 回显 ssh-keygen 真实 stderr"
+      else
+        bad "sign.sh 签名失败处理不对：exit=${c} out=${out}"
+      fi
+    fi
+    chmod 644 "$SF_RO/checksums.txt"
+    SF_ENC="$WORK/sign-fail-enc"; mkdir -p "$SF_ENC"; printf 'x  x\n' > "$SF_ENC/checksums.txt"
+    "$SSHKEYGEN" -t ed25519 -N 'passphrase' -f "$SF_ENC/key" -q
+    set +e
+    out=$(SSH_ASKPASS=/bin/false SSH_ASKPASS_REQUIRE=force PK_SIGNING_KEY="$SF_ENC/key" sh "$ROOT/scripts/lib/sign.sh" --dir "$SF_ENC" 2>&1); c=$?
+    set -e
+    if [ "$c" = 2 ] && printf '%s\n' "$out" | grep -qF "读不出私钥" && printf '%s\n' "$out" | grep -qF "常见原因"; then
+      ok "sign.sh 读不出私钥：exit 2 回显原因并给常见原因提示"
+    else
+      bad "sign.sh 读不出私钥处理不对：exit=${c} out=${out}"
+    fi
+    ;;
+esac
 
 # ── release-gui.sh 路径规范化（符号链接别名 / 归一分支，纯离线）──
 say ""

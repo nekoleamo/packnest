@@ -96,7 +96,7 @@ if [ -z "${GITEE_TOKEN:-}" ]; then
   [ ! -r "$TOKEN_FILE" ] && { echo "凭据文件不可读：${TOKEN_FILE}" >&2; exit 3; }
 fi
 TOKEN="${GITEE_TOKEN:-$(secret_from_file "$TOKEN_FILE" GITEE_TOKEN GITEE_ACCESS_TOKEN)}"
-[ -n "$TOKEN" ] || { echo "凭据文件 ${TOKEN_FILE} 里没有 GITEE_TOKEN（或设 GITEE_TOKEN=xxx）；可用 secret_diagnose 查看键名" >&2; exit 3; }
+[ -n "$TOKEN" ] || { echo "凭据文件 ${TOKEN_FILE} 里没有 GITEE_TOKEN（或设 GITEE_TOKEN=xxx）；查看键名：sh -c '. ${_sd}/lib/secrets.sh; secret_diagnose \"${TOKEN_FILE}\"'" >&2; exit 3; }
 # 凭据不落 argv：经 curl --config stdin 传 Authorization 头（令牌不得含破坏配置行的引号/反斜杠/换行）
 case "$TOKEN" in
   *'"'*|*\\*|*'

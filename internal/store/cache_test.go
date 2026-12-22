@@ -3,6 +3,7 @@ package store
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -255,6 +256,9 @@ func TestPruneCacheRemoveError(t *testing.T) {
 
 // 删不掉的缓存文件（Windows 进程占用是常态）不能算进"已释放"。
 func TestPruneCacheRemovalFailureNotCounted(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows 忽略目录只读属性，chmod 0555 挡不住删除")
+	}
 	if os.Geteuid() == 0 {
 		t.Skip("root 无视目录权限，这个用例不适用")
 	}

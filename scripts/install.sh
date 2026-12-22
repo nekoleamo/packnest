@@ -306,15 +306,16 @@ trap '"$RMBIN" -rf "$tmp"' EXIT
 _dl_ok=0; _dlrc=0
 _dl_http=$("$CURLBIN" -fsSL --retry 3 --retry-delay 1 --retry-connrefused --max-time 300 \
   -o "$tmp/pk.tar.gz" -w '%{http_code}' "$url" 2>/dev/null) || _dlrc=$?
+# 响应截断（HTTP 200 + curl rc≠0）即使已写入非空半截内容也不可信：先判截断，再判非空
+if [ "$_dlrc" != 0 ] && [ "$_dl_http" = 200 ]; then
+  echo "下载失败（响应可能不完整，curl rc=${_dlrc}）：${url}" >&2
+  echo "  · 重试一次；或换网络 / 开代理后再试" >&2
+  exit 3
+fi
 case "$_dl_http" in
   2*|3*) [ -s "$tmp/pk.tar.gz" ] && _dl_ok=1 ;;
 esac
 if [ "$_dl_ok" = 0 ]; then
-  if [ "$_dlrc" != 0 ] && [ "$_dl_http" = 200 ]; then
-    echo "下载失败（响应可能不完整，curl rc=${_dlrc}）：${url}" >&2
-    echo "  · 重试一次；或换网络 / 开代理后再试" >&2
-    exit 3
-  fi
   case "$_dl_http" in
     404|410)
       "$CATBIN" >&2 <<MSG
