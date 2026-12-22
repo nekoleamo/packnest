@@ -415,7 +415,7 @@ jobs:
           # 第三方 uses 一律 owner/repo@<40 位 commit SHA>（行尾注释保留版本号）；本仓 ./ 路径豁免。
           # 扫描范围：.github/workflows + .github/actions/** + 根 action.yml（本地 composite action 同样在闸内）
           # + 根 README.md/README.en.md 与 docs/**/*.md|.markdown（大小写不敏感）的 ```yaml 代码块（文档示例同样过闸；
-          # 文档侧允许 7~40 位 commit SHA 缩写，如 setup-pk@18456fb，仍拒绝 v1/main 等可变 tag）。
+          # 文档侧同样要求 40 位全 commit SHA（不允缩写），仍拒绝 v1/main 等可变 tag）。
           # 用真 YAML 解析（Ruby Psych 标准库）枚举所有映射里的 uses 键：块式/流式/引号键/锚点别名
           # 都走同一白名单，不在 run 脚本等标量文本里误报；目录/读取/解析/围栏未闭合/缩进嵌套 yaml 围栏一律 fail-closed。
           # 现钉的 checkout/setup-go/upload-artifact/configure-pages/upload-pages-artifact/deploy-pages/cache
@@ -555,19 +555,11 @@ jobs:
 
           PINNED = /\A[A-Za-z0-9_.-]+\/[A-Za-z0-9_.\/-]+@[0-9a-f]{40}\z/
 
-          # 文档示例允许 7~40 位 commit SHA 缩写（README 里 setup-pk@18456fb），路径段校验同 PINNED。
-          DOC_PINNED = /\A[A-Za-z0-9_.-]+\/[A-Za-z0-9_.\/-]+@[0-9a-f]{7,40}\z/
+          # 文档示例与 workflow 同口径：一律 40 位全 commit SHA（不允 7~39 位缩写）。
 
           # 除整体形状外还拒绝 '.'/'..'/空路径段（actions/../evil@sha 曾能命中 PINNED）
           def pinned?(val)
             return false unless val =~ PINNED
-            path = val.split('@', 2).first
-            segs = path.split('/', -1)
-            segs.length >= 2 && segs.all? { |s| !s.empty? && s != '.' && s != '..' }
-          end
-
-          def doc_pinned?(val)
-            return false unless val =~ DOC_PINNED
             path = val.split('@', 2).first
             segs = path.split('/', -1)
             segs.length >= 2 && segs.all? { |s| !s.empty? && s != '.' && s != '..' }
@@ -647,7 +639,7 @@ jobs:
                   end
                   anchors = {}
                   collect_anchors(stream, anchors)
-                  scan_uses(stream, anchors, file, bad, lambda { |v| doc_pinned?(v) }, stats, {}, i + 1)
+                  scan_uses(stream, anchors, file, bad, lambda { |v| pinned?(v) }, stats, {}, i + 1)
                 end
                 i = j
               end
@@ -676,7 +668,7 @@ jobs:
           fail_closed('README/docs 代码块里找不到任何 uses 行，拒绝空跑通过') if doc_stats.values.map { |s| s[:uses] }.sum.zero?
 
           unless bad.empty?
-            warn '以下 uses 未钉 commit SHA（workflow/action 要求 40 位；文档示例允许 7~40 位缩写）：'
+            warn '以下 uses 未钉 40 位 commit SHA（workflow/action 与文档示例同口径）：'
             bad.each { |b| warn b }
             exit 1
           end
@@ -699,7 +691,7 @@ jobs:
 
           ```yaml
           - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-          - uses: nekoleamo/packnest/.github/actions/setup-pk@18456fb # commit 缩写
+          - uses: nekoleamo/packnest/.github/actions/setup-pk@18456fbbb495095e79ac1e4fe31985f5691ded27 # 40 位全 SHA
           - uses: ./.github/actions/setup-pk
           ```
           MD
@@ -863,11 +855,20 @@ jobs:
             esac
           done
           rm -f "$fx/docs/nested.md"
-          # 短 SHA 缩写（7~40 位）在文档示例里允许；非 yaml 围栏里的文字不误报。
-          printf '%s\n' '```yaml' '- uses: actions/checkout@11d5960' '```' \
+          # 文档示例同样要求 40 位全 SHA；非 yaml 围栏里的文字不误报。
+          printf '%s\n' '```yaml' '- uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262' '```' \
             '```text' '- uses: actions/checkout@v4' '```' > "$fx/README.md"
           check_pins "$fx"
-          # 文档侧 doc_pinned? 同样必须拒绝 '.'/'..'/空路径段（补齐权威反向夹具）
+          # 短 SHA 缩写（7~39 位）在文档示例里同样判红（边界：7 位与 39 位判红，40 位放行）。
+          for shortsha in 11d5960 11d5960a326750d5838078e36cf38b85af67726; do
+            printf '%s\n' '```yaml' "- uses: actions/checkout@${shortsha}" '```' > "$fx/README.md"
+            if out=$(check_pins "$fx" 2>&1); then echo "守卫漏检文档短 SHA 缩写：${shortsha}"; exit 1; fi
+            case "$out" in
+              *"README.md:"*"uses=\"actions/checkout@${shortsha}\""*) ;;
+              *) echo "文档短 SHA 缩写判红原因不符（${shortsha}）：${out}"; exit 1 ;;
+            esac
+          done
+          # 文档侧 pinned? 同样必须拒绝 '.'/'..'/空路径段（补齐权威反向夹具）
           for baduses in \
             'actions/../checkout@11d5960a326750d5838078e36cf38b85af677262' \
             'actions/./checkout@11d5960a326750d5838078e36cf38b85af677262' \
