@@ -49,6 +49,231 @@ jobs:
       - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
           ruby-version: '3.4'
+      - name: 写共享 Ruby 扫描库（两份守卫共用单份实现，防同源漂移）
+        run: |
+          set -eu
+          command -v ruby >/dev/null 2>&1 || { echo "需要 ruby（stdlib YAML）做共享扫描库"; exit 1; }
+          cat > "$RUNNER_TEMP/wf-scan-lib.rb" <<'RB'
+          require 'yaml'
+
+          # 共享扫描库：Go 工具链版本门禁与钉 SHA 守卫共用同一份目录/文件读取与 YAML 节点解析实现，
+          # 不再靠两份 heredoc 注释互指同步（防漂移）。扫描全程以 O_NOFOLLOW 打开，逐级 fchdir 锚定
+          # 已持目录 fd，子路径只按最后一段相对打开；中间路径段不再被重新解析（防 symlink TOCTOU 逃逸），
+          # 且枚举后打开前校验 dev/ino 一致，被替换即 fail-closed。
+          module WfScan
+            MAX_WALK_DEPTH = 16
+            MAX_WALK_ENTRIES = 4096
+
+            class Scanner
+              def initialize(&fail_cb)
+                @fail = fail_cb
+              end
+
+              def fail!(msg)
+                @fail.call(msg)
+              end
+
+              # 打开扫描根目录（O_NOFOLLOW，拒绝根自身是 symlink）
+              def open_root_dir(path)
+                f = begin
+                  File.open(path, File::RDONLY | File::NOFOLLOW)
+                rescue Errno::ELOOP
+                  fail!("扫描目录是符号链接：#{path}（fail-closed，拒绝跟随 symlink）")
+                rescue SystemCallError => e
+                  fail!("扫描目录缺失或不可读：#{path}（#{e.class}，fail-closed）")
+                end
+                unless f.stat.directory?
+                  f.close
+                  fail!("扫描目录缺失或不可读：#{path} 不是目录（fail-closed）")
+                end
+                f
+              end
+
+              # 从已持目录 fd 逐段解析 root 下的目录（每段都以 O_NOFOLLOW 相对父 fd 打开）
+              def open_dir_segments(root_fd, segments, display_path)
+                cur = root_fd
+                owned = nil
+                segments.each do |seg|
+                  nxt = begin
+                    Dir.fchdir(cur.fileno) { File.open(seg, File::RDONLY | File::NOFOLLOW) }
+                  rescue Errno::ELOOP
+                    fail!("扫描目录是符号链接：#{display_path}（fail-closed，拒绝跟随 symlink）")
+                  rescue SystemCallError => e
+                    fail!("扫描目录缺失或不可读：#{display_path}（#{e.class}，fail-closed）")
+                  end
+                  unless nxt.stat.directory?
+                    nxt.close
+                    fail!("扫描目录缺失或不可读：#{display_path} 不是目录（fail-closed）")
+                  end
+                  owned.close if owned
+                  cur = nxt
+                  owned = nxt
+                end
+                cur
+              end
+
+              # 读取 root 下给定相对段的普通文件（每段逐级 O_NOFOLLOW，逐段锚定父目录 fd）。
+              # allow_missing: ENOENT 时返回 nil（缺省 fail-closed）；nonfile_ok: 非普通文件返回 nil。
+              def read_under_root(root_fd, segments, display_path,
+                                  allow_missing: false, nonfile_ok: false, missing_msg: nil)
+                parent = root_fd
+                owned = []
+                begin
+                  segments[0...-1].each do |seg|
+                    nxt = begin
+                      Dir.fchdir(parent.fileno) { File.open(seg, File::RDONLY | File::NOFOLLOW) }
+                    rescue Errno::ELOOP
+                      fail!("扫描范围含符号链接：#{display_path}（fail-closed，拒绝跟随 symlink 逃逸/无限递归）")
+                    rescue SystemCallError => e
+                      fail!("读取失败：#{display_path}（#{e.class}，fail-closed）")
+                    end
+                    unless nxt.stat.directory?
+                      nxt.close
+                      fail!("读取失败：#{display_path} 不是普通文件（fail-closed）")
+                    end
+                    owned << nxt
+                    parent = nxt
+                  end
+                  leaf = segments.last
+                  st = Dir.fchdir(parent.fileno) do
+                    begin
+                      File.lstat(leaf)
+                    rescue Errno::ENOENT
+                      nil
+                    rescue SystemCallError => e
+                      fail!("读取失败：#{display_path}（#{e.class}，fail-closed）")
+                    end
+                  end
+                  if st.nil?
+                    return nil if allow_missing
+                    fail!(missing_msg || "读取失败：#{display_path}（Errno::ENOENT，fail-closed）")
+                  end
+                  if st.symlink?
+                    fail!("扫描范围含符号链接：#{display_path}（fail-closed，拒绝跟随 symlink 逃逸/无限递归）")
+                  end
+                  unless st.file?
+                    return nil if nonfile_ok
+                    fail!(missing_msg || "读取失败：#{display_path} 不是普通文件（fail-closed）")
+                  end
+                  content = Dir.fchdir(parent.fileno) { read_leaf(leaf, display_path, st) }
+                  [st, content]
+                ensure
+                  owned.each(&:close)
+                end
+              end
+
+              # 递归扫描已打开目录 fd：cwd 锚定在当前目录 fd 上，条目只用单段名相对访问；
+              # match 回调接收 (name, rel_path) 决定是否收集普通文件，out 收集 [rel, display, content]。
+              def walk(dir_fd, rel_dir, display_dir, counter, out, depth: 0, &match)
+                if depth > MAX_WALK_DEPTH
+                  fail!("扫描目录层级超过上限 #{MAX_WALK_DEPTH}：#{display_dir}（fail-closed）")
+                end
+                Dir.fchdir(dir_fd.fileno) do
+                  entries = begin
+                    Dir.children('.')
+                  rescue SystemCallError => e
+                    fail!("读取目录失败：#{display_dir}（#{e.class}，fail-closed）")
+                  end
+                  entries.each do |name|
+                    counter[:n] += 1
+                    if counter[:n] > MAX_WALK_ENTRIES
+                      fail!("扫描条目数超过上限 #{MAX_WALK_ENTRIES}：#{File.join(display_dir, name)}（fail-closed）")
+                    end
+                    if name =~ /[\x00-\x1f\x7f]/
+                      fail!("路径含控制字符/换行：#{File.join(display_dir, name).inspect}（fail-closed，拒绝静默跳过）")
+                    end
+                    disp = File.join(display_dir, name)
+                    rel = rel_dir.empty? ? name : File.join(rel_dir, name)
+                    st = begin
+                      File.lstat(name)
+                    rescue SystemCallError => e
+                      fail!("读取失败：#{disp}（#{e.class}，fail-closed）")
+                    end
+                    if st.symlink?
+                      fail!("扫描范围含符号链接：#{disp}（fail-closed，拒绝跟随 symlink 逃逸/无限递归）")
+                    end
+                    if st.directory?
+                      child = begin
+                        File.open(name, File::RDONLY | File::NOFOLLOW)
+                      rescue Errno::ELOOP
+                        fail!("扫描范围含符号链接：#{disp}（fail-closed，拒绝跟随 symlink 逃逸/无限递归）")
+                      rescue SystemCallError => e
+                        fail!("读取目录失败：#{disp}（#{e.class}，fail-closed）")
+                      end
+                      begin
+                        cst = child.stat
+                        fail!("读取目录失败：#{disp} 不是目录（fail-closed）") unless cst.directory?
+                        unless cst.dev == st.dev && cst.ino == st.ino
+                          fail!("读取目录失败：#{disp} 在枚举与打开之间被替换（fail-closed，拒绝 TOCTOU）")
+                        end
+                        walk(child, rel, disp, counter, out, depth: depth + 1, &match)
+                      ensure
+                        child.close
+                      end
+                    elsif st.file? && match.call(name, rel)
+                      content = read_leaf(name, disp, st)
+                      out << [rel, disp, content]
+                    end
+                  end
+                end
+              end
+
+              # 调用前 cwd 已在目标父目录 fd 内，只按单段名打开普通文件并与枚举时 lstat 比对
+              def read_leaf(name, display_path, lst)
+                f = begin
+                  File.open(name, File::RDONLY | File::NOFOLLOW)
+                rescue Errno::ELOOP
+                  fail!("扫描范围含符号链接：#{display_path}（fail-closed，拒绝跟随 symlink 逃逸/无限递归）")
+                rescue SystemCallError => e
+                  fail!("读取失败：#{display_path}（#{e.class}，fail-closed）")
+                end
+                begin
+                  st = f.stat
+                  fail!("读取失败：#{display_path} 不是普通文件（fail-closed）") unless st.file?
+                  if lst && (st.dev != lst.dev || st.ino != lst.ino)
+                    fail!("读取失败：#{display_path} 在枚举与打开之间被替换（fail-closed，拒绝 TOCTOU）")
+                  end
+                  f.read
+                rescue SystemCallError => e
+                  fail!("读取失败：#{display_path}（#{e.class}，fail-closed）")
+                ensure
+                  f.close
+                end
+              end
+
+              # ---- YAML 节点遍历/锚点解析（两份守卫同口径） ----
+
+              def collect_anchors(node, anchors)
+                return if node.nil?
+                anchors[node.anchor] = node if node.respond_to?(:anchor) && node.anchor
+                return unless node.respond_to?(:children) && node.children
+                node.children.each { |c| collect_anchors(c, anchors) }
+              end
+
+              def resolve(node, anchors, seen = {})
+                while node.is_a?(Psych::Nodes::Alias)
+                  name = node.anchor
+                  fail!("YAML 别名 *#{name} 无法解析（fail-closed）") if seen[name] || anchors[name].nil?
+                  seen[name] = true
+                  node = anchors[name]
+                end
+                node
+              end
+
+              def map_get(node, anchors, key)
+                node = resolve(node, anchors)
+                return nil unless node.is_a?(Psych::Nodes::Mapping)
+                (node.children || []).each_slice(2) do |k, v|
+                  kk = resolve(k, anchors)
+                  return v if kk.is_a?(Psych::Nodes::Scalar) && kk.value == key
+                end
+                nil
+              end
+            end
+          end
+          RB
+          ruby -c "$RUNNER_TEMP/wf-scan-lib.rb" >/dev/null
+          echo "WF_SCAN_LIB=$RUNNER_TEMP/wf-scan-lib.rb" >> "$GITHUB_ENV"
       - name: Go 工具链版本门禁（各 workflow setup-go 逐块对齐 go.mod）
         run: |
           set -eu
@@ -59,51 +284,30 @@ jobs:
           fx=$(mktemp -d)
           trap 'rm -rf "$gate" "$fx"' EXIT
           cat > "$gate" <<'RB'
-          require 'yaml'
+          require ENV.fetch('WF_SCAN_LIB')
 
           def fail_gate(msg)
             warn msg
             exit 1
           end
 
-          MAX_WALK_DEPTH = 16
-          MAX_WALK_ENTRIES = 4096
-
-          # 同源重复：本脚本的 read_regular/read_dir_nofollow/walk 与「第三方 action 必须钉 commit SHA」
-          # 里的守卫脚本（fail_closed 版）逐段对应；改动必须两处同步（含 MAX_WALK_DEPTH/MAX_WALK_ENTRIES 常量）。
-          # 先以 O_NOFOLLOW 打开再 fstat 校验并读取，消除 symlink/存在性检查与读取之间的 TOCTOU 窗口。
-          def read_regular(path)
-            f = begin
-              File.open(path, File::RDONLY | File::NOFOLLOW)
-            rescue Errno::ELOOP
-              fail_gate("扫描范围含符号链接：#{path}（fail-closed，拒绝跟随 symlink 逃逸/无限递归）")
-            rescue SystemCallError => e
-              fail_gate("读取失败：#{path}（#{e.class}，fail-closed）")
-            end
-            begin
-              fail_gate("读取失败：#{path} 不是普通文件（fail-closed）") unless f.stat.file?
-              f.read
-            rescue SystemCallError => e
-              fail_gate("读取失败：#{path}（#{e.class}，fail-closed）")
-            ensure
-              f.close
-            end
-          end
-
           root_dir = ARGV[0] || '.'
           fail_gate('缺少 root 参数') if root_dir.empty?
 
-          def go_ver(path)
-            File.foreach(path) do |line|
-              return Regexp.last_match(1) if line =~ /\Ago\s+(\S+)/
+          scan = WfScan::Scanner.new { |msg| fail_gate(msg) }
+          root_fd = scan.open_root_dir(root_dir)
+
+          def go_ver(scan, root_fd, display, segments)
+            content = scan.read_under_root(root_fd, segments, display)[1]
+            content.each_line do |line|
+              m = /\Ago\s+(\S+)/.match(line)
+              return m[1] if m
             end
-            fail_gate("#{path} 缺 go 指令")
-          rescue SystemCallError => e
-            fail_gate("读取失败：#{path}（#{e.class}，fail-closed）")
+            fail_gate("#{display} 缺 go 指令")
           end
 
-          root_ver = go_ver(File.join(root_dir, 'go.mod'))
-          gui_ver = go_ver(File.join(root_dir, 'cmd/pk-desktop/go.mod'))
+          root_ver = go_ver(scan, root_fd, File.join(root_dir, 'go.mod'), ['go.mod'])
+          gui_ver = go_ver(scan, root_fd, File.join(root_dir, 'cmd/pk-desktop/go.mod'), ['cmd', 'pk-desktop', 'go.mod'])
           expect = {
             ['.github/workflows/ci.yml', 'check'] => gui_ver,
             ['.github/workflows/ci.yml', 'windows-go-test'] => gui_ver,
@@ -114,207 +318,94 @@ jobs:
             ['.github/workflows/ci.yml', 'mcp-smoke'] => root_ver,
           }
 
-          def collect_anchors(node, anchors)
-            return if node.nil?
-            anchors[node.anchor] = node if node.respond_to?(:anchor) && node.anchor
-            return unless node.respond_to?(:children) && node.children
-            node.children.each { |c| collect_anchors(c, anchors) }
-          end
-
-          def resolve(node, anchors, seen = {})
-            while node.is_a?(Psych::Nodes::Alias)
-              name = node.anchor
-              fail_gate("YAML 别名 *#{name} 无法解析（fail-closed）") if seen[name] || anchors[name].nil?
-              seen[name] = true
-              node = anchors[name]
-            end
-            node
-          end
-
-          def plain(node, anchors)
-            node = resolve(node, anchors)
-            case node
-            when Psych::Nodes::Scalar
-              node.value
-            when Psych::Nodes::Sequence
-              (node.children || []).map { |c| plain(c, anchors) }
-            when Psych::Nodes::Mapping
-              out = {}
-              (node.children || []).each_slice(2) do |k, v|
-                out[plain(k, anchors).to_s] = plain(v, anchors)
-              end
-              out
-            when Psych::Nodes::Document, Psych::Nodes::Stream
-              first = (node.children || []).first
-              first.nil? ? nil : plain(first, anchors)
-            else
-              fail_gate("不支持的 YAML 节点：#{node.class}")
-            end
-          end
-
-          def map_get(node, anchors, key)
-            node = resolve(node, anchors)
-            return nil unless node.is_a?(Psych::Nodes::Mapping)
-            (node.children || []).each_slice(2) do |k, v|
-              kk = resolve(k, anchors)
-              return v if kk.is_a?(Psych::Nodes::Scalar) && kk.value == key
-            end
-            nil
-          end
-
-          def collect_setup_go(node, anchors, acc, visited = {})
-            node = resolve(node, anchors)
+          def collect_setup_go(scan, node, anchors, acc, visited = {})
+            node = scan.resolve(node, anchors)
             return if node.nil? || visited[node.object_id]
             visited[node.object_id] = true
             if node.is_a?(Psych::Nodes::Mapping)
-              uses_node = resolve(map_get(node, anchors, 'uses'), anchors)
+              uses_node = scan.resolve(scan.map_get(node, anchors, 'uses'), anchors)
               if uses_node.is_a?(Psych::Nodes::Scalar) &&
                  uses_node.value.to_s.strip.downcase.start_with?('actions/setup-go@')
                 acc << node
               end
             end
             if node.respond_to?(:children) && node.children
-              node.children.each { |c| collect_setup_go(c, anchors, acc, visited) }
+              node.children.each { |c| collect_setup_go(scan, c, anchors, acc, visited) }
             end
           end
 
           # 与钉 SHA 守卫同口径：workflows + .github/actions/** + 根 action.yml；
           # 目录缺失/不可读/符号链接一律 fail-closed（拒绝 symlink 逃逸与无限递归）。
-          # 目录读取全程 O_NOFOLLOW：File.open 拿 fd 后直接 Dir.for_fd 列目（不再走 symlink?/directory?/Dir.children 路径二次解析），
-          # 路径被换成 symlink 时 open 即 ELOOP fail-closed（目录侧 TOCTOU 与文件侧 read_regular 同口径）。
-          def read_dir_nofollow(path)
-            f = begin
-              File.open(path, File::RDONLY | File::NOFOLLOW)
-            rescue Errno::ELOOP
-              fail_gate("扫描范围含符号链接：#{path}（fail-closed，拒绝跟随 symlink 逃逸/无限递归）")
-            rescue SystemCallError => e
-              fail_gate("读取目录失败：#{path}（#{e.class}，fail-closed）")
-            end
-            begin
-              unless f.stat.directory?
-                f.close
-                fail_gate("读取目录失败：#{path} 不是目录（fail-closed）")
-              end
-              f.autoclose = false
-              d = Dir.for_fd(f.fileno)
-              begin
-                d.children
-              ensure
-                d.close
-              end
-            rescue SystemCallError => e
-              fail_gate("读取目录失败：#{path}（#{e.class}，fail-closed）")
-            end
-          end
-
-          dirs = [File.join(root_dir, '.github/workflows'), File.join(root_dir, '.github/actions')]
-          dirs.each do |d|
-            begin
-              f = File.open(d, File::RDONLY | File::NOFOLLOW)
-            rescue Errno::ELOOP
-              fail_gate("扫描目录是符号链接：#{d}（fail-closed，拒绝跟随 symlink）")
-            rescue SystemCallError => e
-              fail_gate("扫描目录缺失或不可读：#{d}（fail-closed）")
-            end
-            st = f.stat
-            f.close
-            fail_gate("扫描目录缺失或不可读：#{d}（fail-closed）") unless st.directory?
-          end
+          # 扫描走共享 WfScan 库（O_NOFOLLOW + 逐级 fchdir 锚定目录 fd，无中间路径段重解析）。
+          dirs = ['.github/workflows', '.github/actions']
           targets = []
-          walk_count = 0
-          walk = lambda do |dir, depth|
-            if depth > MAX_WALK_DEPTH
-              fail_gate("扫描目录层级超过上限 #{MAX_WALK_DEPTH}：#{dir}（fail-closed）")
-            end
-            entries = read_dir_nofollow(dir)
-            entries.each do |name|
-              walk_count += 1
-              if walk_count > MAX_WALK_ENTRIES
-                fail_gate("扫描条目数超过上限 #{MAX_WALK_ENTRIES}：#{File.join(dir, name)}（fail-closed）")
+          walk_count = { n: 0 }
+          dirs.each do |rel_dir|
+            display_dir = File.join(root_dir, rel_dir)
+            dir_fd = scan.open_dir_segments(root_fd, rel_dir.split('/'), display_dir)
+            begin
+              scan.walk(dir_fd, rel_dir, display_dir, walk_count, targets) do |name, _rel|
+                name =~ /\.ya?ml\z/
               end
-              if name =~ /[\x00-\x1f\x7f]/
-                fail_gate("路径含控制字符/换行：#{File.join(dir, name).inspect}（fail-closed，拒绝静默跳过）")
-              end
-              p = File.join(dir, name)
-              st = begin
-                File.lstat(p)
-              rescue SystemCallError => e
-                fail_gate("读取失败：#{p}（#{e.class}，fail-closed）")
-              end
-              if st.symlink?
-                fail_gate("扫描范围含符号链接：#{p}（fail-closed，拒绝跟随 symlink 逃逸/无限递归）")
-              end
-              if st.directory?
-                walk.call(p, depth + 1)
-              elsif st.file? && name =~ /\.ya?ml\z/
-                targets << p
-              end
+            ensure
+              dir_fd.close
             end
           end
-          dirs.each { |d| walk.call(d, 0) }
-          [File.join(root_dir, 'action.yml'), File.join(root_dir, 'action.yaml')].each do |p|
-            st = begin
-              File.lstat(p)
-            rescue Errno::ENOENT
-              next
-            rescue SystemCallError => e
-              fail_gate("读取失败：#{p}（#{e.class}，fail-closed）")
-            end
-            fail_gate("扫描范围含符号链接：#{p}（fail-closed）") if st.symlink?
-            targets << p if st.file?
+          [['action.yml', 'action.yml'], ['action.yaml', 'action.yaml']].each do |leaf, rel|
+            display = File.join(root_dir, leaf)
+            got = scan.read_under_root(root_fd, [leaf], display, allow_missing: true, nonfile_ok: true)
+            targets << [rel, display, got[1]] if got
           end
-          targets.sort!
+          targets.sort_by! { |t| t[0] }
           fail_gate('找不到 workflow/action 文件，拒绝空跑通过') if targets.empty?
 
           found = 0
-          targets.each do |f|
-            rel = f.sub(/\A#{Regexp.escape(root_dir)}\/?/, '')
-            text = read_regular(f)
+          targets.each do |rel, display, text|
             stream = begin
-              Psych.parse_stream(text, filename: f)
+              Psych.parse_stream(text, filename: display)
             rescue Psych::SyntaxError => e
-              fail_gate("YAML 解析失败：#{f}（#{e.message}，fail-closed）")
+              fail_gate("YAML 解析失败：#{display}（#{e.message}，fail-closed）")
             end
             anchors = {}
-            collect_anchors(stream, anchors)
-            root = resolve(stream, anchors)
+            scan.collect_anchors(stream, anchors)
+            root = scan.resolve(stream, anchors)
             depth = 0
             while !root.is_a?(Psych::Nodes::Mapping) && root.respond_to?(:children) && root.children && depth < 8
-              root = resolve(root.children.first, anchors)
+              root = scan.resolve(root.children.first, anchors)
               depth += 1
             end
-            fail_gate("#{f}: 顶层不是映射") unless root.is_a?(Psych::Nodes::Mapping)
+            fail_gate("#{display}: 顶层不是映射") unless root.is_a?(Psych::Nodes::Mapping)
 
             all_steps = []
-            collect_setup_go(root, anchors, all_steps)
+            collect_setup_go(scan, root, anchors, all_steps)
             if rel.start_with?('.github/workflows/')
-              jobs = resolve(map_get(root, anchors, 'jobs'), anchors)
-              fail_gate("#{f}: 缺 jobs 映射") unless jobs.is_a?(Psych::Nodes::Mapping)
+              jobs = scan.resolve(scan.map_get(root, anchors, 'jobs'), anchors)
+              fail_gate("#{display}: 缺 jobs 映射") unless jobs.is_a?(Psych::Nodes::Mapping)
               validated = {}
               (jobs.children || []).each_slice(2) do |jk, jv|
-                jk = resolve(jk, anchors)
-                fail_gate("#{f}: jobs 的键不是标量（fail-closed）") unless jk.is_a?(Psych::Nodes::Scalar)
+                jk = scan.resolve(jk, anchors)
+                fail_gate("#{display}: jobs 的键不是标量（fail-closed）") unless jk.is_a?(Psych::Nodes::Scalar)
                 job = jk.value.to_s
                 steps = []
-                collect_setup_go(jv, anchors, steps)
+                collect_setup_go(scan, jv, anchors, steps)
                 steps.each do |st|
                   validated[st.object_id] = true
                   found += 1
-                  with_node = resolve(map_get(st, anchors, 'with'), anchors)
-                  ver_node = with_node.is_a?(Psych::Nodes::Mapping) ? resolve(map_get(with_node, anchors, 'go-version'), anchors) : nil
-                  fail_gate("#{f}：job #{job} 的 setup-go 缺 with.go-version") if ver_node.nil?
+                  with_node = scan.resolve(scan.map_get(st, anchors, 'with'), anchors)
+                  ver_node = with_node.is_a?(Psych::Nodes::Mapping) ? scan.resolve(scan.map_get(with_node, anchors, 'go-version'), anchors) : nil
+                  fail_gate("#{display}：job #{job} 的 setup-go 缺 with.go-version") if ver_node.nil?
                   unless ver_node.is_a?(Psych::Nodes::Scalar)
-                    fail_gate("#{f}：job #{job} 的 with.go-version 不是标量（fail-closed）")
+                    fail_gate("#{display}：job #{job} 的 with.go-version 不是标量（fail-closed）")
                   end
                   # 未加引号的数字会被 runner 按 YAML 1.1 浮点转换（如 1.30 -> 1.3），与 go.mod 原文对齐失真
                   if ver_node.plain
-                    fail_gate("#{f}：job #{job} 的 go-version=#{ver_node.value} 未加引号（会被 runner 按数字/浮点解析，必须写成引号字符串）")
+                    fail_gate("#{display}：job #{job} 的 go-version=#{ver_node.value} 未加引号（会被 runner 按数字/浮点解析，必须写成引号字符串）")
                   end
                   ver = ver_node.value.to_s.strip
-                  fail_gate("#{f}：job #{job} 的 setup-go 缺 with.go-version") if ver.empty?
+                  fail_gate("#{display}：job #{job} 的 setup-go 缺 with.go-version") if ver.empty?
                   want = expect[[rel, job]]
-                  fail_gate("#{f}：job #{job} 的 setup-go 未登记期望 go.mod 版本") if want.nil?
-                  fail_gate("#{f}：job #{job} 的 go-version=#{ver}，应为 #{want}") unless ver == want
+                  fail_gate("#{display}：job #{job} 的 setup-go 未登记期望 go.mod 版本") if want.nil?
+                  fail_gate("#{display}：job #{job} 的 go-version=#{ver}，应为 #{want}") unless ver == want
                 end
               end
               extra = all_steps.reject { |st| validated[st.object_id] }
@@ -465,7 +556,35 @@ jobs:
                     go-version: '1.27.3'
           EOF
           ruby "$gate" "$fx"
-          echo "Go 工具链版本门禁正反向用例通过（块式/流式/引号键/缺版本/引号/未登记 job/大小写/复合 action/根 action/symlink 均判红且原因准确）"
+          # go-version 写成浮点样未加引号（1.30 会被 runner 转 1.3）必须判红，原因须是加引号而非版本不符
+          cat > "$fx/.github/workflows/ci.yml" <<'EOF'
+          jobs:
+            mcp-smoke:
+              steps:
+                - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
+                  with:
+                    go-version: 1.30
+          EOF
+          expect_gate_fail '浮点样未加引号 go-version 仍放行' '未加引号'
+          # go.mod 是符号链接必须 fail-closed（go_ver 与文件侧 read_regular 同 O_NOFOLLOW 口径）
+          mv "$fx/go.mod" "$fx/go.mod.real"
+          ln -s "$fx/go.mod.real" "$fx/go.mod"
+          expect_gate_fail 'go.mod 符号链接仍放行' '扫描范围含符号链接'
+          rm -f "$fx/go.mod"
+          mv "$fx/go.mod.real" "$fx/go.mod"
+          # .github 本身是符号链接（中间路径段）必须 fail-closed，不能只钉最后一段被整体重定向
+          mv "$fx/.github" "$fx/.github.real"
+          ln -s "$fx/.github.real" "$fx/.github"
+          expect_gate_fail '.github 目录符号链接仍放行' '扫描目录是符号链接'
+          rm -f "$fx/.github"
+          mv "$fx/.github.real" "$fx/.github"
+          # 扫描目录位置换成普通文件（不是目录分支）必须判红
+          rm -rf "$fx/.github/actions"
+          printf 'not a dir\n' > "$fx/.github/actions"
+          expect_gate_fail '扫描目录位置是普通文件仍放行' '不是目录'
+          rm -f "$fx/.github/actions"
+          mkdir -p "$fx/.github/actions"
+          echo "Go 工具链版本门禁正反向用例通过（块式/流式/引号键/缺版本/引号/浮点样未加引号/未登记 job/大小写/复合 action/根 action/symlink/中间目录 symlink/go.mod symlink/非目录均判红且原因准确）"
       - name: 第三方 action 必须钉 commit SHA（防 tag 劫持）
         run: |
           set -eu
@@ -483,7 +602,7 @@ jobs:
           fx=$(mktemp -d)
           trap 'rm -rf "$guard" "$fx"' EXIT
           cat > "$guard" <<'RB'
-          require 'yaml'
+          require ENV.fetch('WF_SCAN_LIB')
 
           root = ARGV[0]
           if root.nil? || root.empty?
@@ -496,176 +615,51 @@ jobs:
             exit 1
           end
 
-          MAX_WALK_DEPTH = 16
-          MAX_WALK_ENTRIES = 4096
+          scan = WfScan::Scanner.new { |msg| fail_closed(msg) }
+          root_fd = scan.open_root_dir(root)
 
-          # 同源重复：本脚本的 read_regular/read_dir_nofollow/walk/dwalk 与「Go 工具链版本门禁」
-          # 里的脚本（fail_gate 版）逐段对应；改动必须两处同步（含 MAX_WALK_DEPTH/MAX_WALK_ENTRIES 常量）。
-          # 先以 O_NOFOLLOW 打开再 fstat 校验并读取，消除 symlink/存在性检查与读取之间的 TOCTOU 窗口。
-          def read_regular(path)
-            f = begin
-              File.open(path, File::RDONLY | File::NOFOLLOW)
-            rescue Errno::ELOOP
-              fail_closed("扫描范围含符号链接：#{path}（fail-closed，拒绝跟随 symlink 逃逸/无限递归）")
-            rescue SystemCallError => e
-              fail_closed("读取失败：#{path}（#{e.class}，fail-closed）")
-            end
-            begin
-              fail_closed("读取失败：#{path} 不是普通文件（fail-closed）") unless f.stat.file?
-              f.read
-            rescue SystemCallError => e
-              fail_closed("读取失败：#{path}（#{e.class}，fail-closed）")
-            ensure
-              f.close
-            end
-          end
-
-          # 目录读取全程 O_NOFOLLOW：File.open 拿 fd 后直接 Dir.for_fd 列目（不再走 symlink?/directory?/Dir.children 路径二次解析），
-          # 路径被换成 symlink 时 open 即 ELOOP fail-closed（目录侧 TOCTOU 与文件侧 read_regular 同口径）。
-          def read_dir_nofollow(path)
-            f = begin
-              File.open(path, File::RDONLY | File::NOFOLLOW)
-            rescue Errno::ELOOP
-              fail_closed("扫描范围含符号链接：#{path}（fail-closed，拒绝跟随 symlink 逃逸/无限递归）")
-            rescue SystemCallError => e
-              fail_closed("读取目录失败：#{path}（#{e.class}，fail-closed）")
-            end
-            begin
-              unless f.stat.directory?
-                f.close
-                fail_closed("读取目录失败：#{path} 不是目录（fail-closed）")
-              end
-              f.autoclose = false
-              d = Dir.for_fd(f.fileno)
-              begin
-                d.children
-              ensure
-                d.close
-              end
-            rescue SystemCallError => e
-              fail_closed("读取目录失败：#{path}（#{e.class}，fail-closed）")
-            end
-          end
-
-          dirs = [File.join(root, '.github/workflows'), File.join(root, '.github/actions')]
-          dirs.each do |d|
-            begin
-              f = File.open(d, File::RDONLY | File::NOFOLLOW)
-            rescue Errno::ELOOP
-              fail_closed("扫描目录是符号链接：#{d}（fail-closed，拒绝跟随 symlink）")
-            rescue SystemCallError => e
-              fail_closed("扫描目录缺失或不可读：#{d}（fail-closed）")
-            end
-            st = f.stat
-            f.close
-            fail_closed("扫描目录缺失或不可读：#{d}（fail-closed）") unless st.directory?
-          end
-
+          # 扫描范围：.github/workflows + .github/actions/** + 根 action.yml；文档侧 README.md/README.en.md + docs/**。
+          # 共享 WfScan 库统一走 O_NOFOLLOW + 逐级 fchdir 锚定目录 fd，无中间路径段重解析（防 symlink TOCTOU）。
           targets = []
-          walk_count = 0
-          walk = lambda do |dir, depth|
-            if depth > MAX_WALK_DEPTH
-              fail_closed("扫描目录层级超过上限 #{MAX_WALK_DEPTH}：#{dir}（fail-closed）")
-            end
-            entries = read_dir_nofollow(dir)
-            entries.each do |name|
-              walk_count += 1
-              if walk_count > MAX_WALK_ENTRIES
-                fail_closed("扫描条目数超过上限 #{MAX_WALK_ENTRIES}：#{File.join(dir, name)}（fail-closed）")
+          walk_count = { n: 0 }
+          %w[.github/workflows .github/actions].each do |rel_dir|
+            display_dir = File.join(root, rel_dir)
+            dir_fd = scan.open_dir_segments(root_fd, rel_dir.split('/'), display_dir)
+            begin
+              scan.walk(dir_fd, rel_dir, display_dir, walk_count, targets) do |name, _rel|
+                name =~ /\.ya?ml\z/
               end
-              if name =~ /[\x00-\x1f\x7f]/
-                fail_closed("路径含控制字符/换行：#{File.join(dir, name).inspect}（fail-closed，拒绝静默跳过）")
-              end
-              p = File.join(dir, name)
-              st = begin
-                File.lstat(p)
-              rescue SystemCallError => e
-                fail_closed("读取失败：#{p}（#{e.class}，fail-closed）")
-              end
-              if st.symlink?
-                fail_closed("扫描范围含符号链接：#{p}（fail-closed，拒绝跟随 symlink 逃逸/无限递归）")
-              end
-              if st.directory?
-                walk.call(p, depth + 1)
-              elsif st.file? && name =~ /\.ya?ml\z/
-                targets << p
-              end
+            ensure
+              dir_fd.close
             end
           end
-          dirs.each { |d| walk.call(d, 0) }
-          [File.join(root, 'action.yml'), File.join(root, 'action.yaml')].each do |p|
-            st = begin
-              File.lstat(p)
-            rescue Errno::ENOENT
-              next
-            rescue SystemCallError => e
-              fail_closed("读取失败：#{p}（#{e.class}，fail-closed）")
-            end
-            fail_closed("扫描范围含符号链接：#{p}（fail-closed）") if st.symlink?
-            targets << p if st.file?
+          %w[action.yml action.yaml].each do |leaf|
+            display = File.join(root, leaf)
+            got = scan.read_under_root(root_fd, [leaf], display, allow_missing: true, nonfile_ok: true)
+            targets << [leaf, display, got[1]] if got
           end
-          targets.sort!
+          targets.sort_by! { |t| t[0] }
           fail_closed('找不到 workflow/action 文件，拒绝空跑通过') if targets.empty?
 
           # 文档侧目标：根 README.md/README.en.md + docs/**/*.md|.markdown（大小写不敏感；missing/symlink 一律 fail-closed）。
           doc_targets = []
-          [File.join(root, 'README.md'), File.join(root, 'README.en.md')].each do |p|
-            st = begin
-              File.lstat(p)
-            rescue Errno::ENOENT
-              fail_closed("文档扫描目标缺失或不可读：#{p}（fail-closed）")
-            rescue SystemCallError => e
-              fail_closed("读取失败：#{p}（#{e.class}，fail-closed）")
-            end
-            fail_closed("扫描范围含符号链接：#{p}（fail-closed）") if st.symlink?
-            unless st.file?
-              fail_closed("文档扫描目标缺失或不可读：#{p}（fail-closed）")
-            end
-            doc_targets << p
+          %w[README.md README.en.md].each do |leaf|
+            display = File.join(root, leaf)
+            got = scan.read_under_root(root_fd, [leaf], display,
+                                       missing_msg: "文档扫描目标缺失或不可读：#{display}（fail-closed）")
+            doc_targets << [leaf, display, got[1]]
           end
-          docs_dir = File.join(root, 'docs')
+          docs_display = File.join(root, 'docs')
+          docs_fd = scan.open_dir_segments(root_fd, ['docs'], docs_display)
+          dwalk_count = { n: 0 }
           begin
-            f = File.open(docs_dir, File::RDONLY | File::NOFOLLOW)
-          rescue Errno::ELOOP
-            fail_closed("扫描目录是符号链接：#{docs_dir}（fail-closed，拒绝跟随 symlink）")
-          rescue SystemCallError => e
-            fail_closed("扫描目录缺失或不可读：#{docs_dir}（fail-closed）")
-          end
-          dst = f.stat
-          f.close
-          fail_closed("扫描目录缺失或不可读：#{docs_dir}（fail-closed）") unless dst.directory?
-          dwalk_count = 0
-          dwalk = lambda do |dir, depth|
-            if depth > MAX_WALK_DEPTH
-              fail_closed("扫描目录层级超过上限 #{MAX_WALK_DEPTH}：#{dir}（fail-closed）")
+            scan.walk(docs_fd, 'docs', docs_display, dwalk_count, doc_targets) do |name, _rel|
+              name =~ /\.(?:md|markdown)\z/i
             end
-            entries = read_dir_nofollow(dir)
-            entries.each do |name|
-              dwalk_count += 1
-              if dwalk_count > MAX_WALK_ENTRIES
-                fail_closed("扫描条目数超过上限 #{MAX_WALK_ENTRIES}：#{File.join(dir, name)}（fail-closed）")
-              end
-              if name =~ /[\x00-\x1f\x7f]/
-                fail_closed("路径含控制字符/换行：#{File.join(dir, name).inspect}（fail-closed，拒绝静默跳过）")
-              end
-              p = File.join(dir, name)
-              st = begin
-                File.lstat(p)
-              rescue SystemCallError => e
-                fail_closed("读取失败：#{p}（#{e.class}，fail-closed）")
-              end
-              if st.symlink?
-                fail_closed("扫描范围含符号链接：#{p}（fail-closed，拒绝跟随 symlink 逃逸/无限递归）")
-              end
-              if st.directory?
-                dwalk.call(p, depth + 1)
-              elsif st.file? && name =~ /\.(?:md|markdown)\z/i
-                doc_targets << p
-              end
-            end
+          ensure
+            docs_fd.close
           end
-          dwalk.call(docs_dir, 0)
-          doc_targets.sort!
+          doc_targets.sort_by! { |t| t[0] }
 
           PINNED = /\A[A-Za-z0-9_.-]+\/[A-Za-z0-9_.\/-]+@[0-9a-f]{40}\z/
 
@@ -679,34 +673,17 @@ jobs:
             segs.length >= 2 && segs.all? { |s| !s.empty? && s != '.' && s != '..' }
           end
 
-          def collect_anchors(node, anchors)
-            return if node.nil?
-            anchors[node.anchor] = node if node.respond_to?(:anchor) && node.anchor
-            return unless node.respond_to?(:children) && node.children
-            node.children.each { |c| collect_anchors(c, anchors) }
-          end
-
-          def resolve(node, anchors, seen = {})
-            while node.is_a?(Psych::Nodes::Alias)
-              name = node.anchor
-              fail_closed("YAML 别名 *#{name} 无法解析（fail-closed）") if seen[name] || anchors[name].nil?
-              seen[name] = true
-              node = anchors[name]
-            end
-            node
-          end
-
-          def scan_uses(node, anchors, file, bad, pred, stats = nil, visited = {}, line_offset = 0)
-            node = resolve(node, anchors)
+          def scan_uses(scan, node, anchors, file, bad, pred, stats = nil, visited = {}, line_offset = 0)
+            node = scan.resolve(node, anchors)
             return if node.nil? || visited[node.object_id]
             visited[node.object_id] = true
             case node
             when Psych::Nodes::Mapping
               node.children.each_slice(2) do |k, v|
-                kk = resolve(k, anchors)
+                kk = scan.resolve(k, anchors)
                 if kk.is_a?(Psych::Nodes::Scalar) && kk.value == 'uses'
                   stats[:uses] += 1 if stats
-                  vv = resolve(v, anchors)
+                  vv = scan.resolve(v, anchors)
                   val = vv.is_a?(Psych::Nodes::Scalar) ? vv.value.to_s.strip : nil
                   if val.nil?
                     bad << "#{file}:#{k.start_line + 1 + line_offset} uses 值不是标量（fail-closed）"
@@ -714,17 +691,16 @@ jobs:
                     bad << "#{file}:#{k.start_line + 1 + line_offset} uses=#{val.inspect}"
                   end
                 end
-                scan_uses(k, anchors, file, bad, pred, stats, visited, line_offset)
-                scan_uses(v, anchors, file, bad, pred, stats, visited, line_offset)
+                scan_uses(scan, k, anchors, file, bad, pred, stats, visited, line_offset)
+                scan_uses(scan, v, anchors, file, bad, pred, stats, visited, line_offset)
               end
             when Psych::Nodes::Sequence, Psych::Nodes::Document, Psych::Nodes::Stream
-              (node.children || []).each { |c| scan_uses(c, anchors, file, bad, pred, stats, visited, line_offset) }
+              (node.children || []).each { |c| scan_uses(scan, c, anchors, file, bad, pred, stats, visited, line_offset) }
             end
           end
 
           # 扫 markdown 的 ```yaml / ```yml 围栏（CommonMark 围栏规则；未闭合/嵌套/列表内/歧义围栏一律 fail-closed）。
-          def scan_markdown(file, bad, stats)
-            text = read_regular(file)
+          def scan_markdown(scan, file, text, bad, stats)
             lines = text.split("\n", -1)
             # 顶层合法开围栏：≤3 空格 + 3+ 个 ` 或 ~；反引号围栏的 info 串不得含反引号（CommonMark）。
             open_re = /\A {0,3}(`{3,}|~{3,})(.*)\z/
@@ -747,7 +723,8 @@ jobs:
               end
               fence = m[1]
               info = m[2].to_s
-              close_re = Regexp.new("\\A {0,3}#{Regexp.escape(fence[0])}{#{fence.length},}[ \\t]*\\z")
+              # 收栏行允许尾部 \r（CRLF 文档；open_re 的 info 已由 strip 容忍）
+              close_re = Regexp.new("\\A {0,3}#{Regexp.escape(fence[0])}{#{fence.length},}[ \\t\\r]*\\z")
               j = i + 1
               j += 1 while j < lines.length && lines[j] !~ close_re
               if j >= lines.length
@@ -763,30 +740,29 @@ jobs:
                   fail_closed("文档 YAML 代码块解析失败：#{file}:#{i + 1}（#{e.message}，fail-closed）")
                 end
                 anchors = {}
-                collect_anchors(stream, anchors)
-                scan_uses(stream, anchors, file, bad, lambda { |v| pinned?(v) }, stats, {}, i + 1)
+                scan.collect_anchors(stream, anchors)
+                scan_uses(scan, stream, anchors, file, bad, lambda { |v| pinned?(v) }, stats, {}, i + 1)
               end
               i = j + 1
             end
           end
 
           bad = []
-          targets.each do |f|
-            text = read_regular(f)
-            begin
-              stream = Psych.parse_stream(text, filename: f)
+          targets.each do |rel, display, text|
+            stream = begin
+              Psych.parse_stream(text, filename: display)
             rescue Psych::SyntaxError => e
-              fail_closed("YAML 解析失败：#{f}（#{e.message}，fail-closed）")
+              fail_closed("YAML 解析失败：#{display}（#{e.message}，fail-closed）")
             end
             anchors = {}
-            collect_anchors(stream, anchors)
-            scan_uses(stream, anchors, f, bad, lambda { |v| pinned?(v) })
+            scan.collect_anchors(stream, anchors)
+            scan_uses(scan, stream, anchors, rel, bad, lambda { |v| pinned?(v) })
           end
           doc_stats = {}
-          doc_targets.each do |f|
+          doc_targets.each do |rel, _display, text|
             st = { fences: 0, uses: 0 }
-            scan_markdown(f, bad, st)
-            doc_stats[f] = st
+            scan_markdown(scan, rel, text, bad, st)
+            doc_stats[rel] = st
           end
           fail_closed('README/docs 代码块里找不到任何 uses 行，拒绝空跑通过') if doc_stats.values.map { |s| s[:uses] }.sum.zero?
 
@@ -796,9 +772,8 @@ jobs:
             exit 1
           end
           puts "钉 SHA 守卫扫描 #{targets.size} 个 workflow/action 文件 + #{doc_targets.size} 个文档通过"
-          doc_targets.each do |f|
-            rel = f.sub(/\A#{Regexp.escape(root)}\/?/, '')
-            st = doc_stats[f]
+          doc_targets.each do |rel, _display, _text|
+            st = doc_stats[rel]
             puts "文档围栏统计 #{rel} fences=#{st[:fences]} uses=#{st[:uses]}"
           end
           RB
@@ -1111,8 +1086,62 @@ jobs:
             *) echo "代码侧条目数超限判红原因不对：${out}"; exit 1 ;;
           esac
           rm -rf "$many"
+          # 中间目录段（.github）是符号链接：逐级锚定打开，必须 fail-closed 不能只钉最后一段
+          mv "$fx/.github" "$fx/.github.real"
+          ln -s "$fx/.github.real" "$fx/.github"
+          if out=$(check_pins "$fx" 2>&1); then echo "守卫漏检：.github 目录符号链接仍放行"; exit 1; fi
+          case "$out" in
+            *扫描目录是符号链接*) ;;
+            *) echo ".github 目录符号链接判红原因不对：${out}"; exit 1 ;;
+          esac
+          rm -f "$fx/.github"
+          mv "$fx/.github.real" "$fx/.github"
+          # docs 子目录符号链接（递归中段）必须 fail-closed
+          mkdir -p "$fx/docs/sub"
+          ln -s "$fx" "$fx/docs/sub/link"
+          if out=$(check_pins "$fx" 2>&1); then echo "守卫漏检：docs 子目录符号链接仍放行"; exit 1; fi
+          case "$out" in
+            *扫描范围含符号链接*) ;;
+            *) echo "docs 子目录符号链接判红原因不对：${out}"; exit 1 ;;
+          esac
+          rm -rf "$fx/docs/sub"
+          # 反引号 info 串含反引号（CommonMark 歧义围栏）必须 fail-closed
+          printf '%s\n' '```yaml `x`' "- uses: actions/checkout@${sha}" '```' > "$fx/README.md"
+          if out=$(check_pins "$fx" 2>&1); then echo "守卫漏检：info 含反引号的歧义围栏仍放行"; exit 1; fi
+          case "$out" in
+            *'yaml 代码围栏位于缩进/嵌套块内'*) ;;
+            *) echo "歧义围栏判红原因不对：${out}"; exit 1 ;;
+          esac
+          # 非 yaml 缩进/列表前缀围栏（else fail-closed 分支）必须判红
+          printf '%s\n' '    ```python' 'print(1)' '    ```' > "$fx/README.md"
+          if out=$(check_pins "$fx" 2>&1); then echo "守卫漏检：非 yaml 缩进围栏仍放行"; exit 1; fi
+          case "$out" in
+            *'代码围栏位于缩进/嵌套块内或列表前缀内'*) ;;
+            *) echo "非 yaml 缩进围栏判红原因不对：${out}"; exit 1 ;;
+          esac
+          cp "$fx/README.en.md" "$fx/README.md"
+          # CRLF 文档：收栏行带尾部 \r 必须正常识别（不能误报未闭合），并仍按 yaml 内容判红
+          printf '%s\r\n' '```yaml' "- uses: actions/checkout@${sha}" '```' '```text' '- uses: actions/checkout@v4' '```' > "$fx/README.md"
+          check_pins "$fx"
+          printf '%s\r\n' '```yaml' '- uses: actions/checkout@v4' '```' > "$fx/README.md"
+          if out=$(check_pins "$fx" 2>&1); then echo "守卫漏检：CRLF 文档未钉 tag"; exit 1; fi
+          case "$out" in
+            *"README.md:"*"uses=\"actions/checkout@v4\""*) ;;
+            *) echo "CRLF 文档判红原因不对：${out}"; exit 1 ;;
+          esac
+          cp "$fx/README.en.md" "$fx/README.md"
+          # 扫描目录位置换成普通文件（不是目录分支）必须判红
+          rm -rf "$fx/.github/actions"
+          printf 'not a dir\n' > "$fx/.github/actions"
+          if out=$(check_pins "$fx" 2>&1); then echo "守卫漏检：扫描目录位置是普通文件仍放行"; exit 1; fi
+          case "$out" in
+            *'不是目录'*) ;;
+            *) echo "扫描目录非目录判红原因不对：${out}"; exit 1 ;;
+          esac
+          rm -f "$fx/.github/actions"
+          mkdir -p "$fx/.github/actions"
           rm -rf "$fx"
-          echo "钉 SHA 守卫反向用例通过（tag/引号键/流式/冒号空白/前置键/锚点/目录缺失/换行路径/根 action/README 与 docs 代码块/未闭合围栏/文档符号链接与缺失/.MD/.markdown/嵌套与列表围栏/文档非法路径段/深度与条目上限均判红，已钉与 ./ 放行）"
+          echo "钉 SHA 守卫反向用例通过（tag/引号键/流式/冒号空白/前置键/锚点/目录缺失/换行路径/根 action/README 与 docs 代码块/未闭合围栏/文档符号链接与缺失/.MD/.markdown/嵌套与列表围栏/文档非法路径段/深度与条目上限/.github 与 docs 子目录 symlink/歧义与非 yaml 缩进围栏/CRLF/非目录均判红，已钉与 ./ 放行）"
       - name: make check（14 项门禁）
         run: make check
       # Windows 专用文件（winpath_windows.go / uninstall_self_windows.go 等）在这里做 GOOS=windows 类型检查
