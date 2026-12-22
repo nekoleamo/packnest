@@ -14,7 +14,8 @@ func TestWindowsRegistryAutostart(t *testing.T) {
 	// 先探键是否已存在：干净系统上测完要把自建的 Run 键也删掉，不留空键。
 	probe, existedErr := registry.OpenKey(registry.CURRENT_USER, runKey, registry.QUERY_VALUE|registry.SET_VALUE)
 	keyExisted := existedErr == nil
-	if probe != nil {
+	// registry.Key 是值类型（uintptr），不能用 nil 判空；靠 OpenKey 的 err 判断是否拿到句柄。
+	if existedErr == nil {
 		if err := probe.Close(); err != nil {
 			t.Fatalf("关闭探测句柄失败: %v", err)
 		}
