@@ -22,8 +22,8 @@ jobs:
     env:
       GOTOOLCHAIN: local   # 工具链只认 setup-go 装的版本（与 go.mod 不一致立刻失败，不隐式下载）
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
           # 与 cmd/pk-desktop/go.mod 钉的版本对齐（补丁号一致不触发隐式 toolchain 下载）；缓存键指向 GUI 模块
           go-version: '1.27.3'
@@ -67,7 +67,7 @@ jobs:
           sh cmd/pk-desktop/packaging/build-macos.sh "$V"
           ( cd dist/gui && zip -q -r -X "../../out/packnest-desktop_${V}_darwin_arm64.app.zip" packnest.app )
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: gui-all
           path: out/*

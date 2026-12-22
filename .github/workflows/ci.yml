@@ -35,11 +35,11 @@ jobs:
     env:
       GOTOOLCHAIN: local   # 工具链只认 setup-go 装的版本，与 go.mod 不匹配就立刻失败（不隐式下载）
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0 # VERSION 来自 git describe：浅克隆会退化成短 SHA
       # ubuntu-latest 自带 gcc，race 检测要 cgo 才跑得起来（交叉编译那几步仍是 CGO_ENABLED=0）
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
           # 与 cmd/pk-desktop/go.mod 对齐：make check 含 gui-test（在 GUI 模块跑 go test）
           go-version: '1.27.3'
@@ -74,6 +74,15 @@ jobs:
               [ "$v" = "$want" ] || { echo "${f}：job ${job} 的 go-version=${v}，应为 ${want}"; exit 1; }
             done
           done
+      - name: 第三方 action 必须钉 commit SHA（防 tag 劫持）
+        run: |
+          set -eu
+          # 第三方 uses 一律 owner/repo@<40 位 commit SHA>（行尾注释保留版本号）；本仓 ./ 路径豁免。
+          # 只扫 .github/workflows（action 被改指向即能在持有 repo token 的 CI 里执行任意代码）。
+          bad=$(grep -rnE '^[[:space:]]*(-[[:space:]]+)?uses:[[:space:]]+' .github/workflows \
+            | grep -vE 'uses:[[:space:]]+\./' \
+            | grep -vE 'uses:[[:space:]]+[A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+@[0-9a-f]{40}([[:space:]]|$)' || true)
+          [ -z "$bad" ] || { echo "以下 uses 未钉 40 位 commit SHA："; echo "$bad"; exit 1; }
       - name: make check（14 项门禁）
         run: make check
       # Windows 专用文件（winpath_windows.go / uninstall_self_windows.go 等）在这里做 GOOS=windows 类型检查
@@ -140,8 +149,8 @@ jobs:
     env:
       GOTOOLCHAIN: local   # 工具链只认 setup-go 装的版本，与 go.mod 不匹配就立刻失败
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
           go-version: '1.27.3'
           cache: true
@@ -159,10 +168,10 @@ jobs:
     env:
       GOTOOLCHAIN: local   # 工具链只认 setup-go 装的版本，go.mod 漂移立即可见
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0 # VERSION 来自 git describe：浅克隆会退化成短 SHA
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
           # 与 cmd/pk-desktop/go.mod 对齐（补丁号一致才不会隐式下载工具链）；依赖缓存键指向 GUI 模块
           go-version: '1.27.3'
@@ -185,7 +194,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: 冷路径前置：归档目录必须是空的（否则不是真冷）
         run: |
           set -eu
@@ -259,7 +268,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: 热路径安装（与冷 job 完全相同的 key → 命中）
         id: setup
         uses: ./.github/actions/setup-pk
@@ -312,8 +321,8 @@ jobs:
     env:
       GOTOOLCHAIN: local   # 根模块 go.mod 要求高于 setup-go 时立刻失败，不隐式下载
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
           go-version: '1.26'
           cache: true

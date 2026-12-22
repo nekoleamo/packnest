@@ -35,7 +35,7 @@ jobs:
     continue-on-error: ${{ matrix.optional == true }}
     steps:
       # checkout 只是为了 scripts/latest 兜底；产物一律从发布渠道下
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: 版本号
         id: ver
         shell: bash
@@ -281,8 +281,8 @@ jobs:
     env:
       GOTOOLCHAIN: local   # 工具链只认 setup-go 装的版本（与 go.mod 不一致立刻失败，不隐式下载）
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
           # 与 cmd/pk-desktop/go.mod 对齐（补丁号一致才不会隐式下载工具链）；依赖缓存键指向 GUI 模块
           go-version: '1.27.3'

@@ -111,7 +111,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: install.sh + install-gui.sh 集成测试（全套关键路径，本地离线源）
         env:
           PK_FORCE_SH: '1'
@@ -128,10 +128,10 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       # Windows 侧 Go 单测：Windows 专用文件（固定目录解析/文件锁/taskkill/MCP 取消/自启）在 Linux 上只编译不执行，
       # 这里用与 GUI go.mod 对齐的工具链真跑一遍（GOOS=windows 的 vet 不能代替运行时行为）。
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
           go-version: '1.27.3'
           cache: true
