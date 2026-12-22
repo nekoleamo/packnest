@@ -268,7 +268,7 @@ the lock and exits non-zero on any drift (aliases are rejected — pin them firs
 ### GitHub Actions
 
 ```yaml
-- uses: actions/checkout@v4
+- uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 - uses: nekoleamo/packnest/.github/actions/setup-pk@18456fb   # installs pk (version defaults to scripts/latest); pinned commit — v1.10.0 and earlier tags predate this action; switch to a release tag after the next release
   with:
     version: 1.10.0

@@ -290,7 +290,7 @@ CI 里 `pk install --frozen` 严格按锁安装，清单与锁不一致即非 0 
 ### GitHub Actions
 
 ```yaml
-- uses: actions/checkout@v4
+- uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 - uses: nekoleamo/packnest/.github/actions/setup-pk@18456fb   # 装 pk（版本默认读 scripts/latest，可传 version）；钉 commit（v1.10.0 及更早 tag 无此 action，下个 release 后可改钉 tag）
   with:
     version: 1.10.0
