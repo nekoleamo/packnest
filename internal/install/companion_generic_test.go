@@ -107,13 +107,19 @@ func TestPrefetchWaitDrains(t *testing.T) {
 		t.Fatal("waitPrefetch 返回时预取还没结束（goroutine 会活过这次操作）")
 	}
 	if f.idx == nil {
-		// 预取失败也算结束；这里只是确认结果槽已被写入或确实是 nil（无第三个状态）
-		t.Log("预取没有拿到索引（假镜像的 npm 路径可能不同），但 goroutine 已结束")
+		// 预取失败也算结束，但真实假镜像应当能拿到索引；失败说明夹具/索引路径坏了
+		t.Fatal("预取没有拿到索引（假镜像的 npm 索引夹具不对）")
 	}
 	// 预取写过的缓存目录此刻必须存在且稳定：再等一拍不该有新文件冒出来
-	before, _ := os.ReadDir(inst.opt.Paths.CacheMeta())
+	before, err := os.ReadDir(inst.opt.Paths.CacheMeta())
+	if err != nil && !os.IsNotExist(err) {
+		t.Fatalf("读缓存目录失败: %v", err)
+	}
 	time.Sleep(50 * time.Millisecond)
-	after, _ := os.ReadDir(inst.opt.Paths.CacheMeta())
+	after, err := os.ReadDir(inst.opt.Paths.CacheMeta())
+	if err != nil && !os.IsNotExist(err) {
+		t.Fatalf("读缓存目录失败: %v", err)
+	}
 	if len(after) != len(before) {
 		t.Fatalf("操作返回后缓存目录还在变（%d → %d）", len(before), len(after))
 	}

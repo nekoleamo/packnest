@@ -188,6 +188,7 @@ if [ -z "$VERSION" ] && [ -n "$BASE" ]; then
       case "$_lcode" in
         404|410) _lwhy="该源没有 latest（HTTP ${_lcode}）" ;;
         000) _lwhy="拉取失败（连接失败/无 HTTP 响应）"; [ "$_lrc" = 0 ] || _lwhy="${_lwhy}，curl rc=${_lrc}" ;;
+        200) _lwhy="该源返回 HTTP 200 但内容为空" ;;
         *) _lwhy="拉取失败（HTTP ${_lcode}）" ;;
       esac
     fi
@@ -220,7 +221,10 @@ if [ -z "$VERSION" ]; then
   _why=""
   VERSION=""
   if [ -z "$_resp" ]; then
-    _why="gitee releases/latest 请求失败（网络/限流）"
+    case "$_code" in
+      000) _why="gitee releases/latest 请求失败（网络/限流）" ;;
+      *) _why="gitee releases/latest 请求失败（HTTP ${_code}）" ;;
+    esac
   elif [ -z "$_raw" ]; then
     _why="gitee releases/latest 响应里没有 tag_name"
   else
@@ -238,16 +242,35 @@ if [ -z "$VERSION" ]; then
   fi
   if [ -z "$VERSION" ]; then
     # gitee API 匿名偶发 401 / 限流：退回仓库里的单一真源文件（发布时由 make release 更新）
-    VERSION=$("$CURLBIN" -fsSL --max-time 15 "https://gitee.com/${GITEE_REPO}/raw/main/scripts/latest" 2>/dev/null \
-      | "$SEDBIN" 's/^[[:space:]]*//; s/[[:space:]]*$//' || true)
+    # 同样读状态码与 curl rc：404/410/网络失败/200 截断/非 200 分开报，不把半截正文当版本。
+    _ltrc=0
+    _ltresp=$("$CURLBIN" -fsSL --max-time 15 -w '\n%{http_code}' "https://gitee.com/${GITEE_REPO}/raw/main/scripts/latest" 2>/dev/null) || _ltrc=$?
+    _ltcode=${_ltresp##*'
+'}
+    _ltraw=${_ltresp%'
+'*}
+    case "$_ltcode" in [0-9][0-9][0-9]) ;; *) _ltcode=000; _ltraw=$_ltresp ;; esac
+    VERSION=""
     _latest_err=""
-    if [ -n "$VERSION" ]; then
-      # 回退源同样是远端数据：报错要回显它，先过一遍字符白名单（合法 X.Y.Z 不变）
-      _preview=$(printf '%s' "$VERSION" | "$TRBIN" -dc 'A-Za-z0-9._-' | "$HEADBIN" -c 40 || true)
-      case "$VERSION" in v*) VERSION=${VERSION#v} ;; esac
-      valid_ver "$VERSION" || { _latest_err="scripts/latest 内容不是 X.Y.Z（${_preview}）"; VERSION=""; }
+    if [ "$_ltrc" != 0 ] && [ "$_ltcode" = 200 ]; then
+      _latest_err="scripts/latest 拉取失败（响应可能不完整，curl rc=${_ltrc}）"
+    elif [ "$_ltcode" = 404 ] || [ "$_ltcode" = 410 ]; then
+      _latest_err="scripts/latest 不存在（HTTP ${_ltcode}）"
+    elif [ "$_ltcode" = 000 ]; then
+      _latest_err="scripts/latest 拉取失败（连接失败/无 HTTP 响应）"
+      [ "$_ltrc" = 0 ] || _latest_err="${_latest_err}，curl rc=${_ltrc}"
+    elif [ "$_ltcode" != 200 ]; then
+      _latest_err="scripts/latest 拉取失败（HTTP ${_ltcode}）"
     else
-      _latest_err="scripts/latest 拉不到或为空"
+      VERSION=$(printf '%s\n' "$_ltraw" | "$SEDBIN" 's/^[[:space:]]*//; s/[[:space:]]*$//' || true)
+      if [ -n "$VERSION" ]; then
+        # 回退源同样是远端数据：报错要回显它，先过一遍字符白名单（合法 X.Y.Z 不变）
+        _preview=$(printf '%s' "$VERSION" | "$TRBIN" -dc 'A-Za-z0-9._-' | "$HEADBIN" -c 40 || true)
+        case "$VERSION" in v*) VERSION=${VERSION#v} ;; esac
+        valid_ver "$VERSION" || { _latest_err="scripts/latest 内容不是 X.Y.Z（${_preview}）"; VERSION=""; }
+      else
+        _latest_err="scripts/latest 为空（HTTP ${_ltcode}）"
+      fi
     fi
     [ -n "$VERSION" ] || { echo "拿不到最新版本（${_why}；${_latest_err}）；请用 --version 指定，或 --base 指向自托管源" >&2; exit 3; }
     echo "警告：${_why}，回退 scripts/latest=${VERSION}" >&2
@@ -280,13 +303,18 @@ trap '"$RMBIN" -rf "$tmp"' EXIT
 # 与网络抖动分开报，别让用户误以为是网络问题。
 # 注意 curl 的行为坑：带 `--retry` 时 `-f` 对 404 **不再**非零退出（实测 curl 8.14：
 # 带 --retry 时 404 返回 rc=0 且不写文件），所以不能只信退出码，必须自己判状态码。
-_dl_ok=0
+_dl_ok=0; _dlrc=0
 _dl_http=$("$CURLBIN" -fsSL --retry 3 --retry-delay 1 --retry-connrefused --max-time 300 \
-  -o "$tmp/pk.tar.gz" -w '%{http_code}' "$url" 2>/dev/null || true)
+  -o "$tmp/pk.tar.gz" -w '%{http_code}' "$url" 2>/dev/null) || _dlrc=$?
 case "$_dl_http" in
   2*|3*) [ -s "$tmp/pk.tar.gz" ] && _dl_ok=1 ;;
 esac
 if [ "$_dl_ok" = 0 ]; then
+  if [ "$_dlrc" != 0 ] && [ "$_dl_http" = 200 ]; then
+    echo "下载失败（响应可能不完整，curl rc=${_dlrc}）：${url}" >&2
+    echo "  · 重试一次；或换网络 / 开代理后再试" >&2
+    exit 3
+  fi
   case "$_dl_http" in
     404|410)
       "$CATBIN" >&2 <<MSG
@@ -309,19 +337,53 @@ MSG
   exit 3
 fi
 if [ "$SKIP_VERIFY" -eq 0 ]; then
-  sums=$("$CURLBIN" -fsSL --retry 2 --retry-connrefused --max-time 60 "$sums_url" 2>/dev/null || true)
+  # 带 -w 状态码与 curl rc：404/410（该源没有清单）与网络失败、响应截断分开报，不吞 curl 错误。
+  _src=0
+  _sresp=$("$CURLBIN" -fsSL --retry 2 --retry-connrefused --max-time 60 -w '\n%{http_code}' "$sums_url" 2>/dev/null) || _src=$?
+  _scode=${_sresp##*'
+'}
+  sums=${_sresp%'
+'*}
+  case "$_scode" in [0-9][0-9][0-9]) ;; *) _scode=000; sums=$_sresp ;; esac
+  if [ "$_src" != 0 ] && [ "$_scode" = 200 ]; then
+    echo "拿不到校验清单 ${sums_url}（响应可能不完整，curl rc=${_src}）；确认来源可信后可加 --skip-verify" >&2
+    exit 4
+  fi
   if [ -z "$sums" ]; then
     # 清单都拉不到就别往下走：否则会被误报成"签名不匹配"
-    echo "拿不到校验清单 ${sums_url}（网络不通或该版本没有这个文件）；确认来源可信后可加 --skip-verify" >&2
+    case "$_scode" in
+      404|410) _swhy="该源没有这个文件（HTTP ${_scode}）" ;;
+      000) _swhy="网络不通/无 HTTP 响应"; [ "$_src" = 0 ] || _swhy="${_swhy}，curl rc=${_src}" ;;
+      200) _swhy="该源返回 HTTP 200 但内容为空" ;;
+      *) _swhy="HTTP ${_scode}"; [ "$_src" = 0 ] || _swhy="${_swhy}，curl rc=${_src}" ;;
+    esac
+    echo "拿不到校验清单 ${sums_url}（${_swhy}）；确认来源可信后可加 --skip-verify" >&2
     exit 4
   fi
   # ① 签名：先验 checksums.txt 的 sshsig，再比产物 sha256 —— 镜像站改不了这里。
   # 默认 fail-closed：缺 .sig 或前提（ssh-keygen / 内置公钥）不满足就拒绝安装，
   # 只有显式 --skip-verify 或 PK_SKIP_VERIFY=1 才跳过签名与 sha256 校验（不再校验任何完整性）。
   sig_url="${sums_url}.sig"
-  sig=$("$CURLBIN" -fsSL --retry 2 --retry-connrefused --max-time 60 "$sig_url" 2>/dev/null || true)
+  _sigrc=0
+  _sigresp=$("$CURLBIN" -fsSL --retry 2 --retry-connrefused --max-time 60 -w '\n%{http_code}' "$sig_url" 2>/dev/null) || _sigrc=$?
+  _sigcode=${_sigresp##*'
+'}
+  sig=${_sigresp%'
+'*}
+  case "$_sigcode" in [0-9][0-9][0-9]) ;; *) _sigcode=000; sig=$_sigresp ;; esac
+  if [ "$_sigrc" != 0 ] && [ "$_sigcode" = 200 ]; then
+    echo "缺少发布签名 ${sig_url}：拉取失败（响应可能不完整，curl rc=${_sigrc}），默认 fail-closed 拒绝安装" >&2
+    echo "  确认来源可信后可显式加 --skip-verify 或设 PK_SKIP_VERIFY=1（跳过签名与 sha256 校验，不再校验任何完整性）" >&2
+    exit 4
+  fi
   if [ -z "$sig" ]; then
-    echo "缺少发布签名 ${sig_url}：默认 fail-closed 拒绝安装（该版本未签名，或 .sig 下载失败）" >&2
+    case "$_sigcode" in
+      404|410) _sigwhy="该源没有签名文件（HTTP ${_sigcode}）" ;;
+      000) _sigwhy="拉取失败（连接失败/无 HTTP 响应）"; [ "$_sigrc" = 0 ] || _sigwhy="${_sigwhy}，curl rc=${_sigrc}" ;;
+      200) _sigwhy="该源返回 HTTP 200 但内容为空" ;;
+      *) _sigwhy="拉取失败（HTTP ${_sigcode}）"; [ "$_sigrc" = 0 ] || _sigwhy="${_sigwhy}，curl rc=${_sigrc}" ;;
+    esac
+    echo "缺少发布签名 ${sig_url}：默认 fail-closed 拒绝安装（${_sigwhy}；该版本未签名，或 .sig 下载失败）" >&2
     echo "  确认来源可信后可显式加 --skip-verify 或设 PK_SKIP_VERIFY=1（跳过签名与 sha256 校验，不再校验任何完整性）" >&2
     exit 4
   fi
@@ -331,9 +393,9 @@ if [ "$SKIP_VERIFY" -eq 0 ]; then
     echo "有发布签名 ${sig_url} 但无法验签：默认 fail-closed 拒绝安装；确认来源可信后可显式加 --skip-verify" >&2
     exit 4
   fi
-  printf '%s\n' "$sig" > "$tmp/checksums.txt.sig"
+  printf '%s' "$sig" > "$tmp/checksums.txt.sig"
   printf '%s\n' "$ALLOWED_SIGNERS" > "$tmp/allowed_signers"
-  printf '%s\n' "$sums" > "$tmp/checksums.txt"
+  printf '%s' "$sums" > "$tmp/checksums.txt"
   if ! "$SSHBIN" -Y verify -f "$tmp/allowed_signers" -I "$SIGNER" \
        -n "$SSHSIG_NAMESPACE" -s "$tmp/checksums.txt.sig" < "$tmp/checksums.txt" >/dev/null 2>&1; then
     echo "签名校验失败：$sig_url 与内置公钥不匹配（产物或清单可能被篡改）。" >&2

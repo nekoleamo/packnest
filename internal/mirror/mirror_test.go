@@ -96,9 +96,8 @@ func TestPickURLs(t *testing.T) {
 	// 自定义内网档不在回退链里，也必须兜底追加（PK_MIRROR 场景）。
 	templates["intranet"] = "http://nexus.local/node/index.json"
 	urls = PickURLs(templates, Chain("cn"))
-	if urls[len(urls)-1] != templates["intranet"] {
-		// default 之后的兜底：顺序为内网档在后
-		t.Logf("顺序: %v", urls)
+	if got := urls[len(urls)-1]; got != templates["intranet"] {
+		t.Fatalf("自定义内网档必须排最后（default 之后）: %v", urls)
 	}
 	found := false
 	for _, u := range urls {

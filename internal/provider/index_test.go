@@ -391,7 +391,7 @@ func TestParseRegistryIndexEngineObjects(t *testing.T) {
 
 // TestLoadAllConcurrent：多个工具的索引要并发拉（串行时总耗时是"所有工具之和"），
 // 且样本数大于 loadAllWorkers：并发必须封顶（不能按工具数无界起 goroutine）。
-// 主断言是最大并发计数（[2,loadAllWorkers]）；末尾 700ms 墙钟断言只作「没有串行化」的宽松兜底。
+// 断言只看最大并发计数（[2,loadAllWorkers]），不依赖墙钟（慢 CI 不偶发假失败）。
 func TestLoadAllConcurrent(t *testing.T) {
 	index := []byte(`[{"version":"v22.22.2","lts":"Jod"}]`)
 	var cur, maxSeen int32
@@ -418,7 +418,6 @@ func TestLoadAllConcurrent(t *testing.T) {
 		}
 	}
 	loader := &IndexLoader{Client: fetch.New(), CacheDir: t.TempDir(), TTL: time.Hour}
-	start := time.Now()
 	res := loader.LoadAll(context.Background(), ps, "cn")
 	if len(res) != len(ps) {
 		t.Fatalf("结果数不对: %d", len(res))
@@ -433,9 +432,6 @@ func TestLoadAllConcurrent(t *testing.T) {
 	}
 	if got := atomic.LoadInt32(&maxSeen); got < 2 || got > loadAllWorkers {
 		t.Fatalf("最大并发应在 [2,%d]，实际 %d", loadAllWorkers, got)
-	}
-	if d := time.Since(start); d > 700*time.Millisecond {
-		t.Fatalf("%d×80ms 按 %d 路并发应在 700ms 内完成，实际 %v", len(ps), loadAllWorkers, d)
 	}
 
 	// 单个工具失败不影响其他（只写在它自己的 Err 上）

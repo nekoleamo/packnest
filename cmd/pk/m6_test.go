@@ -1,13 +1,16 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
 
+	"github.com/packnest/packnest/internal/jsonout"
 	"github.com/packnest/packnest/internal/paths"
 	"github.com/packnest/packnest/internal/store"
 	"github.com/packnest/packnest/internal/testkit"
@@ -27,7 +30,9 @@ func gcLedger(t *testing.T, versions ...string) (string, paths.Paths) {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			t.Fatal(err)
 		}
-		_ = os.WriteFile(filepath.Join(dir, "node"), []byte("x"), 0o644)
+		if err := os.WriteFile(filepath.Join(dir, "node"), []byte("x"), 0o644); err != nil {
+			t.Fatalf("写夹具可执行文件失败: %v", err)
+		}
 		ledger.Upsert(store.Install{Tool: "node", Version: v, Path: dir})
 	}
 	if err := ledger.Save(p.Ledger()); err != nil {
@@ -177,5 +182,25 @@ func TestAcceptance_M7_UpgradeCLI(t *testing.T) {
 	}
 	if code, out, _ := execCLI(t, "--root", root, "upgrade"); code != 0 || strings.Contains(out, "已升级") {
 		t.Fatalf("二次 upgrade 应报已是最新:\n%s", out)
+	}
+}
+
+type brokenWriter struct{}
+
+func (brokenWriter) Write([]byte) (int, error) { return 0, errors.New("broken pipe") }
+
+// TestEventWriterForJSONWriteFailureWarnsOnce：--json 输出写失败只在首次向 stderr 报一次，
+// 后续事件静默（不刷屏），且不影响已有事件继续尝试写。
+func TestEventWriterForJSONWriteFailureWarnsOnce(t *testing.T) {
+	var errBuf bytes.Buffer
+	a := &app{out: brokenWriter{}, errOut: &errBuf, json: true}
+	w := a.eventWriterFor(false)
+	w(jsonout.Event{Ev: "resolve", Tool: "node", Version: "22.22.2"})
+	w(jsonout.Event{Ev: "done", Tool: "node", Version: "22.22.2"})
+	if got := strings.Count(errBuf.String(), "写 --json 事件失败"); got != 1 {
+		t.Fatalf("首次 --json 写失败应只告警一次，实际 %d 次：%q", got, errBuf.String())
+	}
+	if !strings.Contains(errBuf.String(), "broken pipe") {
+		t.Fatalf("告警应带底层错误：%q", errBuf.String())
 	}
 }

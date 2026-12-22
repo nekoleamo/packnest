@@ -747,6 +747,7 @@ if [ "$WANT_SH" = "1" ]; then
   expect_exit "GUI .sig 返回 HTTP 500：exit 4" 4 "$c"
   expect_in "GUI .sig 500：报缺少发布签名" "$WORK/gui.sig500.log" "缺少发布签名"
   expect_in "GUI .sig 500：带 HTTP 500 与 curl rc=22" "$WORK/gui.sig500.log" "HTTP 500"
+  expect_in "GUI .sig 500：回显 curl rc=22" "$WORK/gui.sig500.log" "curl rc=22"
   set +e
   PATH="$WORK/fakebin:$PATH" PK_ROOT="$WORK/root-gui-sums410" \
     sh "$WORK/install-gui-it.sh" --base "$BADSIG_BASE/gone410sums/v$VERSION" --version "$VERSION" --dir "$WORK/gui-sums410" \
@@ -756,6 +757,57 @@ if [ "$WANT_SH" = "1" ]; then
   expect_exit "GUI checksums.txt 返回 HTTP 410：exit 4" 4 "$c"
   expect_in "GUI 清单 410：报拿不到校验清单" "$WORK/gui.sums410.log" "拿不到校验清单"
   expect_in "GUI 清单 410：带 HTTP 410（不误报网络不通）" "$WORK/gui.sums410.log" "HTTP 410"
+
+  # 清单与 .sig 响应截断（HTTP 200 + curl rc=18）：exit 4 且报「响应可能不完整」
+  printf '%s\n' 'pk-test-curl-hook-v1' > "$WORK/.pk-test-curl-hook"
+  REAL_ART="$SRV/v$VERSION/packnest-desktop_${VERSION}_darwin_arm64.app.zip"
+  REAL_SUMS="$SRV/v$VERSION/checksums.txt"
+  T_CURL="$WORK/trunc-curl"; mkdir -p "$T_CURL"
+  cat > "$T_CURL/curl" <<'SH'
+#!/bin/sh
+out=""; w=""; url=""
+while [ $# -gt 0 ]; do
+  case "$1" in -o) out="$2"; shift 2 ;; -w) w="$2"; shift 2 ;; *) url="$1"; shift ;; esac
+done
+case "$url" in
+  *.app.zip) cat "$FAKE_REAL_ART" > "$out"; [ -n "$w" ] && printf 200; exit 0 ;;
+  *) printf '%s' 'partial-sums-body'; printf '\n%s' 200; exit 18 ;;
+esac
+SH
+  chmod +x "$T_CURL/curl"
+  set +e
+  PATH="$WORK/fakebin:$PATH" PK_TEST=1 PK_CURL_BIN="$T_CURL/curl" FAKE_REAL_ART="$REAL_ART" \
+    sh "$WORK/install-gui-it.sh" --base "$BADSIG_BASE/v$VERSION" --version "$VERSION" --dir "$WORK/gui-sums-trunc" \
+    > "$WORK/gui.sums-trunc.log" 2>&1
+  c=$?
+  set -e
+  expect_exit "GUI 清单截断（200+rc=18）：exit 4" 4 "$c"
+  expect_in "GUI 清单截断：报响应可能不完整" "$WORK/gui.sums-trunc.log" "响应可能不完整"
+  expect_in "GUI 清单截断：回显 curl rc=18" "$WORK/gui.sums-trunc.log" "curl rc=18"
+
+  T_SIG="$WORK/trunc-sig-curl"; mkdir -p "$T_SIG"
+  cat > "$T_SIG/curl" <<'SH'
+#!/bin/sh
+out=""; w=""; url=""
+while [ $# -gt 0 ]; do
+  case "$1" in -o) out="$2"; shift 2 ;; -w) w="$2"; shift 2 ;; *) url="$1"; shift ;; esac
+done
+case "$url" in
+  *.app.zip) cat "$FAKE_REAL_ART" > "$out"; [ -n "$w" ] && printf 200; exit 0 ;;
+  *checksums.txt.sig*) printf '%s' 'partial-sig-body'; printf '\n%s' 200; exit 18 ;;
+  *) cat "$FAKE_REAL_SUMS"; printf '\n%s' 200; exit 0 ;;
+esac
+SH
+  chmod +x "$T_SIG/curl"
+  set +e
+  PATH="$WORK/fakebin:$PATH" PK_TEST=1 PK_CURL_BIN="$T_SIG/curl" FAKE_REAL_ART="$REAL_ART" FAKE_REAL_SUMS="$REAL_SUMS" \
+    sh "$WORK/install-gui-it.sh" --base "$BADSIG_BASE/v$VERSION" --version "$VERSION" --dir "$WORK/gui-sig-trunc" \
+    > "$WORK/gui.sig-trunc.log" 2>&1
+  c=$?
+  set -e
+  expect_exit "GUI .sig 截断（200+rc=18）：exit 4" 4 "$c"
+  expect_in "GUI .sig 截断：报响应可能不完整" "$WORK/gui.sig-trunc.log" "响应可能不完整"
+  expect_in "GUI .sig 截断：回显 curl rc=18" "$WORK/gui.sig-trunc.log" "curl rc=18"
 
   restore
   swap_gui
@@ -1502,7 +1554,7 @@ if not win:
     sys.exit("找不到 installers-ps1 job")
 win_body = win.group(1)
 we = [pkg for pkg in ("./internal/env/...", "./internal/store/...", "./cmd/pk-mcp/...", "./cmd/pk/...",
-                     "./internal/autostart/...", "./internal/pkcli/...") if pkg not in win_body]
+                     "./internal/autostart/...", "./internal/pkcli/...", "./internal/update/...") if pkg not in win_body]
 if we:
     sys.exit(f"installers-ps1 未跑全部 Windows Go 单测包：缺 {we}")
 if "sh scripts/test-installers.sh" not in win_body or "PK_FORCE_PS1: '1'" not in win_body:
@@ -1510,7 +1562,7 @@ if "sh scripts/test-installers.sh" not in win_body or "PK_FORCE_PS1: '1'" not in
 print("OK")
 PY
 then
-  ok "script-test.yml push/pull_request 触发路径含测试实读清单与 Go 源码；两个 job 均调用 test-installers.sh 且覆盖 6 个 Windows Go 包"
+  ok "script-test.yml push/pull_request 触发路径含测试实读清单与 Go 源码；两个 job 均调用 test-installers.sh 且覆盖 7 个 Windows Go 包"
 else
   bad "script-test.yml 触发路径或 job 守卫不全"
 fi
@@ -2613,7 +2665,8 @@ PY
   RT_CLONE="$WORK/rt_clone_helpers.sh"
   : > "$RT_CLONE"
   for fn in grep_hashes_sorted remote_hashes verify_pushed_gui verify_pushed; do
-    awk "/^${fn}\(\)/,/^}/" "$ROOT/scripts/release-taps.sh" >> "$RT_CLONE"
+    # 函数可能以 } 或 )（子 shell 形式）收尾；只取到所在函数结束行，防把顶层代码抽进来
+    awk "/^${fn}\(\)/,/^[})]/" "$ROOT/scripts/release-taps.sh" >> "$RT_CLONE"
   done
   printf '%s\n' "$_rth" > "$WORK/rt-gui.json"
   set +e

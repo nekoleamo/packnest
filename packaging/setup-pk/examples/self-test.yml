@@ -170,8 +170,15 @@ jobs:
           mkdir -p /tmp/fakebin /tmp/pk-selftest-rt
           cat > /tmp/fakebin/curl <<'SH'
           #!/bin/sh
-          out=""; while [ $# -gt 0 ]; do case "$1" in -o) out="$2"; shift 2 ;; *) shift ;; esac; done
-          printf 'fake-install\n' > "$out"
+          out=""; w=""
+          while [ $# -gt 0 ]; do
+            case "$1" in -o) out="$2"; shift 2 ;; -w) w="$2"; shift 2 ;; *) shift ;; esac
+          done
+          case "${FAKE_CURL_MODE:-ok}" in
+            ok) printf 'fake-install\n' > "$out"; [ -n "$w" ] && printf 200; exit 0 ;;
+            404) [ -n "$w" ] && printf 404; exit 0 ;;   # 模拟 curl --retry -f 对 404：rc=0 且不写文件
+            410) [ -n "$w" ] && printf 410; exit 0 ;;
+          esac
           SH
           cat > /tmp/fakebin/shasum <<'SH'
           #!/bin/sh
@@ -186,7 +193,16 @@ jobs:
           out=$(PATH="/tmp/fakebin:$PATH" RUNNER_TEMP=/tmp/pk-selftest-rt VER=1.2.3 INPUT_SHA="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" bash /tmp/dl-check.sh 2>&1); rc=$?
           set -e
           [ "$rc" = 4 ] || { echo "::error::installer-sha256 含内部空白应 exit 4，实际 ${rc}"; echo "$out"; exit 1; }
-          echo "installer-sha256 门槛 OK（不匹配 / 含内部空白均 exit 4）"
+          for code in 404 410; do
+            set +e
+            out=$(PATH="/tmp/fakebin:$PATH" RUNNER_TEMP=/tmp/pk-selftest-rt VER=1.2.3 INPUT_SHA=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb FAKE_CURL_MODE=$code bash /tmp/dl-check.sh 2>&1); rc=$?
+            set -e
+            [ "$rc" = 3 ] || { echo "::error::tag 缺 install.sh（HTTP $code）应 exit 3，实际 ${rc}"; echo "$out"; exit 1; }
+            printf '%s' "$out" | grep -qF "tag v1.2.3 上没有 scripts/install.sh（HTTP $code）" \
+              || { echo "::error::HTTP $code 应报缺 tag 上的 install.sh：$out"; exit 1; }
+            printf '%s' "$out" | grep -qF 'sha256 不符' && { echo "::error::HTTP $code 不应误报 sha256 不符：$out"; exit 1; }
+          done
+          echo "installer-sha256 门槛 OK（不匹配 / 含内部空白 exit 4；404/410 缺 tag exit 3 且不误报 sha256）"
 
   # install-dir 带空格：参数不得被拆分，PATH 输出与 pk-version 输出必须正确
   install-dir-space:
@@ -206,7 +222,7 @@ jobs:
           DIR: ${{ runner.temp }}/pk bin with spaces
         run: |
           set -eu
-          case "$VER" in ''|*[!0-9.]*) echo "::error::pk-version 输出异常：$VER"; exit 1 ;; esac
+          [[ "$VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::pk-version 输出不是纯数字三段 X.Y.Z：$VER"; exit 1; }
           [ -x "$DIR/pk" ] || { echo "::error::含空格安装目录里没有 pk：$DIR"; ls -la "$DIR" 2>/dev/null || true; exit 1; }
           case ":$PATH:" in *":$DIR:"*) ;; *) echo "::error::PATH 未包含含空格安装目录：$DIR"; exit 1 ;; esac
           [ "$(command -v pk)" = "$DIR/pk" ] || { echo "::error::PATH 解析到的 pk 不是 $DIR/pk"; command -v pk; exit 1; }

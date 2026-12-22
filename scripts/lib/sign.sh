@@ -45,36 +45,50 @@ sign_checksums() {
     echo "需要 PK_SIGNING_KEY 指向离线私钥（如 /Volumes/usb/pk-release-2026）" >&2
     return 2
   }
-  [ -f "$_key" ] || {
+  if [ ! -e "$_key" ]; then
     echo "私钥不存在: $_key" >&2
     return 2
-  }
+  elif [ ! -f "$_key" ]; then
+    echo "私钥路径不是普通文件（给了目录？）: $_key" >&2
+    return 2
+  elif [ ! -r "$_key" ]; then
+    echo "私钥存在但当前用户读不了（检查属主/权限）: $_key" >&2
+    return 2
+  fi
   [ -f "$_sums" ] || {
     echo "找不到 ${_sums}（先构建产物并生成 checksums.txt）" >&2
     return 1
   }
-  # 先确认私钥能读：设了口令的私钥在非交互环境会卡在提示上，提前给出明确说明。
-  if ! "$_kg" -y -f "$_key" >/dev/null 2>&1; then
-    echo "读不出私钥 ${_key}：多半是设了口令（非交互环境没法输入）。" >&2
+  # 先确认私钥能读：保留 ssh-keygen 的真实 stderr（口令/权限/格式/版本），不把原因猜成固定一句。
+  if ! _yerr=$("$_kg" -y -f "$_key" 2>&1 >/dev/null); then
+    _yline=$(printf '%s\n' "$_yerr" | { IFS= read -r _l || [ -n "$_l" ]; printf '%s' "$_l"; })
+    echo "读不出私钥 ${_key}：${_yline:-ssh-keygen 未给出原因}" >&2
+    echo "常见原因：设了口令（非交互环境没法输入）、权限不足、密钥格式/OpenSSH 版本不兼容。" >&2
     echo "用无口令的离线密钥，或在交互终端里手动跑 ssh-keygen -Y sign。" >&2
     return 2
   fi
 
   umask 077
   "$_rb" -f "$_sums.sig"
-  "$_kg" -Y sign -f "$_key" -n pk-release "$_sums" >/dev/null 2>&1
+  if ! _serr=$("$_kg" -Y sign -f "$_key" -n pk-release "$_sums" 2>&1 >/dev/null); then
+    _sline=$(printf '%s\n' "$_serr" | { IFS= read -r _l || [ -n "$_l" ]; printf '%s' "$_l"; })
+    echo "ssh-keygen 签名失败：${_sline:-未给出原因}" >&2
+    return 1
+  fi
   [ -f "$_sums.sig" ] || {
-    echo "签名没生成（ssh-keygen 失败？）" >&2
+    _sline=$(printf '%s\n' "${_serr:-}" | { IFS= read -r _l || [ -n "$_l" ]; printf '%s' "$_l"; })
+    echo "ssh-keygen 成功退出但没有生成 ${_sums}.sig${_sline:+（stderr：${_sline}）}" >&2
     return 1
   }
 
   # 自验：从私钥推导公钥，确认签名可验（防止用错密钥发出）
   _tmp=$("$_mb" -d)
-  "$_kg" -y -f "$_key" > "$_tmp/pub" 2>/dev/null || {
-    echo "读不出公钥（私钥损坏？）" >&2
+  if ! _perr=$("$_kg" -y -f "$_key" 2>&1 > "$_tmp/pub"); then
+    _p1=$(printf '%s\n' "$_perr" | { IFS= read -r _l || [ -n "$_l" ]; printf '%s' "$_l"; })
+    echo "读不出公钥（${_p1:-私钥损坏或格式不兼容}）" >&2
     "$_rb" -rf "$_tmp"
     return 1
-  }
+  fi
   printf 'release@packnest.dev %s\n' "$("$_cb" "$_tmp/pub")" > "$_tmp/allowed_signers"
   if ! "$_kg" -Y verify -f "$_tmp/allowed_signers" -I release@packnest.dev -n pk-release \
        -s "$_sums.sig" < "$_sums" >/dev/null; then

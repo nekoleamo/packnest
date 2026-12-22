@@ -278,7 +278,11 @@ func TestPruneCacheRemovalFailureNotCounted(t *testing.T) {
 	if err := os.Chmod(p.CacheArchives(), 0o555); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = os.Chmod(p.CacheArchives(), 0o755) })
+	t.Cleanup(func() {
+		if err := os.Chmod(p.CacheArchives(), 0o755); err != nil {
+			t.Errorf("恢复缓存目录权限失败: %v", err)
+		}
+	})
 
 	res, err := PruneCache(p, 1, now, false)
 	if err != nil {

@@ -127,8 +127,8 @@ pk gc --keep 2 --json       # 每个工具保留最新 2 个版本，其余零�
 `pk_doctor` / `pk_env` / `pk_gc` / `pk_upgrade` 十个 tool，内部仍是子进程调用 `pk --json`。
 MCP 的参数面是 CLI 的**子集**：每个 tool 用 `inputSchema` 声明自己的字段，
 校验类型/必填/枚举（枚举收 CLI 合法别名、
-大小写不敏感、空串按缺省；CLI 入口对 shell/action/completion 统一转小写），
-位置参数不许以 `-` 开头（防旗标注入）；不合法输入一律回 JSON-RPC
+大小写不敏感；可选项空串按缺省；CLI 入口对 shell/action/completion 统一转小写），
+位置参数不许为空串、也不许以 `-` 开头（空串不折叠成未传，防旗标注入）；不合法输入一律回 JSON-RPC
 `invalid params` (-32602)，不会把值静默塞进 CLI 参数。
 没在 schema 里声明的开关请直接用 CLI。
 v1.10.0 起发布归档与安装脚本会同时装好 `pk-mcp`（与 `pk` 同目录），`pk upgrade --self` 一并换新。

@@ -232,7 +232,10 @@ func TestWriteAtomicMode(t *testing.T) {
 		t.Fatalf("新文件应是 0644，实际 %v %v", fi.Mode().Perm(), err)
 	}
 	// 不留临时文件
-	entries, _ := os.ReadDir(dir)
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatalf("读目录失败: %v", err)
+	}
 	for _, e := range entries {
 		if strings.Contains(e.Name(), ".tmp.") {
 			t.Fatalf("残留临时文件: %s", e.Name())

@@ -14,7 +14,7 @@ description: Install, switch, inspect, and clean up Node/npm/pnpm/bun/Go/Python 
    破坏性命令先 `--dry-run` 或问用户，确认后加 `--yes`。
 3. 命令面固定 10 个：`install` `uninstall` `use` `list` `which` `mirror` `doctor` `env` `gc` `upgrade`。
 4. 宿主支持 MCP 时，可用本仓库的 `cmd/pk-mcp`（stdio JSON-RPC，零第三方依赖）把同 10 个命令暴露成
-   `pk_*` tool；语义与直接调 CLI 完全一致（内部都是子进程调 `pk --json`）。
+   `pk_*` tool；命令语义与 CLI 一致（内部仍是子进程调 `pk --json`），但**参数面是 CLI 的子集**并经 `inputSchema` 严格校验（位置参数空串或以 `-` 开头一律拒收；未声明的开关请直接用 CLI，见 `docs/agents.md`）。
 
 最小示例：
 

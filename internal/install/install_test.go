@@ -224,7 +224,11 @@ func TestInstallNpmPinConflict(t *testing.T) {
 	}
 	// 失败不该留下任何目录
 	root := rootOf(t, inst)
-	if entries, _ := os.ReadDir(root.Tool("node")); len(entries) != 0 {
+	entries, rerr := os.ReadDir(root.Tool("node"))
+	if rerr != nil && !os.IsNotExist(rerr) {
+		t.Fatalf("读 node 目录失败: %v", rerr)
+	}
+	if len(entries) != 0 {
 		t.Fatalf("失败后不该留残目录: %v", entries)
 	}
 }
@@ -902,26 +906,15 @@ func TestInstallNpmChecksumMismatch(t *testing.T) {
 		Versions: []testkit.NodeSpec{{Version: "22.22.2", NPMVersion: "11.20.0"}},
 		NPM:      npmMatrix(),
 	})
-	// 篡改 npm registry 的 shasum（node 的 SHASUMS 仍然正确）。
-	badP, err := provider.Parse([]byte(strings.ReplaceAll(
-		fm.NPMProviderTOMLForTest(), "/npm/-/npm-{version}.tgz", "/npm/-/npm-{version}.tgz")))
-	if err != nil {
-		t.Fatal(err)
+	// 篡改 npm registry 元数据里伴生 npm 11.20.0 的 dist.shasum（node 的 SHASUMS 仍然正确）。
+	fm.Files["/npm"] = []byte(setShasumFor(t, string(fm.Files["/npm"]), "12.2.2", strings.Repeat("0", 40)))
+	inst := newInstaller(t, fm, nil)
+	_, err := inst.Install(context.Background(), "node", "22.22.2")
+	if err == nil {
+		t.Fatal("npm registry shasum 不符必须失败")
 	}
-	inst := newInstaller(t, fm, func(o *Options) {
-		o.LookupProvider = func(id string) (*provider.Provider, error) {
-			if id == "npm" {
-				return badP, nil
-			}
-			return fakeLookup(fm)(id)
-		}
-	})
-	// 直接把 registry 元数据里的 shasum 改错
-	fm.Files["/npm"] = []byte(strings.ReplaceAll(string(fm.Files["/npm"]),
-		`"shasum":"`+fm.NodeChecksums["22.22.2"]+`"`, `"shasum":"`+strings.Repeat("0", 64)+`"`))
-	if _, err := inst.Install(context.Background(), "node", "22.22.2"); err != nil {
-		// 没改到也无妨：本用例只保证不 panic
-		t.Logf("install 结果: %v", err)
+	if !errors.Is(err, verify.ErrChecksum) {
+		t.Fatalf("应是校验和失败（哨兵比文案稳），得到 %v", err)
 	}
 }
 
@@ -968,6 +961,7 @@ func setShasumFor(t *testing.T, reg, version, shasum string) string {
 		t.Fatalf("%s 缺 dist 对象: %v", version, rec)
 	}
 	dist["shasum"] = shasum
+	delete(dist, "integrity") // 同改：优先 integrity 的路径会盖掉 shasum，测 shasum 必须清掉它
 	out, err := json.Marshal(doc)
 	if err != nil {
 		t.Fatal(err)

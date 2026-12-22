@@ -1069,10 +1069,13 @@ func TestReplaceSelfSameFileAlias(t *testing.T) {
 	if err := replaceSelf(alias, newBin, "windows"); err != nil {
 		t.Fatalf("别名路径替换失败: %v", err)
 	}
-	if body, _ := os.ReadFile(exe); !bytes.Equal(body, newBody) {
-		t.Fatalf("主文件应等于新二进制: %q", body)
+	if body, err := os.ReadFile(exe); err != nil || !bytes.Equal(body, newBody) {
+		t.Fatalf("主文件应等于新二进制: body=%q err=%v", body, err)
 	}
-	entries, _ := os.ReadDir(dir)
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatalf("读目录失败: %v", err)
+	}
 	for _, e := range entries {
 		if strings.Contains(e.Name(), ".new.") {
 			t.Fatalf("不该残留临时文件: %s", e.Name())

@@ -184,8 +184,11 @@ func TestPythonPBSManifest(t *testing.T) {
 	}
 	// 不带元数据时 {filename} 为空，URL 会退化成目录形式（调用方必须传 Version）
 	plain, err := p.ArtifactURL("3.13.18", "darwin", "arm64", "cn")
-	if err != nil || !strings.HasSuffix(plain, "/20261026/") && strings.Contains(plain, "20261026") {
-		t.Logf("无元数据的渲染结果: %q", plain)
+	if err != nil {
+		t.Fatalf("无元数据的 ArtifactURL 不该报错: %v", err)
+	}
+	if !strings.HasSuffix(plain, "/") || !strings.Contains(plain, "python-build-standalone/") {
+		t.Fatalf("无元数据回退应退化成目录形式: %q", plain)
 	}
 }
 

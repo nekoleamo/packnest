@@ -343,8 +343,12 @@ func TestUpdateCheckAndApplyGUI(t *testing.T) {
 	if _, err := tw.Write([]byte("NEW")); err != nil {
 		t.Fatal(err)
 	}
-	tw.Close()
-	gz.Close()
+	if err := tw.Close(); err != nil {
+		t.Fatalf("关闭 tar 夹具失败: %v", err)
+	}
+	if err := gz.Close(); err != nil {
+		t.Fatalf("关闭 gzip 夹具失败: %v", err)
+	}
 	artBytes := tarBuf.Bytes()
 	sum := sha256.Sum256(artBytes)
 	checksums := hex.EncodeToString(sum[:]) + "  " + artName + "\n"

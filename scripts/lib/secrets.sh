@@ -28,7 +28,16 @@ _secrets_tool() { # $1=工具名
 # secret_from_file FILE KEY1 [KEY2 ...]
 secret_from_file() {
   _file="$1"; shift
-  [ -f "$_file" ] || return 0
+  if [ ! -e "$_file" ]; then
+    echo "凭据文件不存在：$_file" >&2
+    return 2
+  elif [ ! -f "$_file" ]; then
+    echo "凭据路径不是普通文件（给了目录？）：$_file" >&2
+    return 2
+  elif [ ! -r "$_file" ]; then
+    echo "凭据文件存在但当前用户读不了（检查属主/权限）：$_file" >&2
+    return 2
+  fi
   _awk=$(_secrets_tool awk) || return 2
   for _key in "$@"; do
     _value=$("$_awk" -v k="$_key" ' 

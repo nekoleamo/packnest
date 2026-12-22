@@ -288,7 +288,12 @@ func TestDownload416DiscardsPart(t *testing.T) {
 
 	dir := t.TempDir()
 	dst := filepath.Join(dir, "x.tgz")
-	_ = os.WriteFile(dst+".part", []byte("xyz"), 0o644)
+	if err := os.WriteFile(dst+".part", []byte("xyz"), 0o644); err != nil {
+		t.Fatalf("夹具写 .part 失败: %v", err)
+	}
+	if _, err := os.Stat(dst + ".part"); err != nil {
+		t.Fatalf(".part 夹具不存在: %v", err)
+	}
 	if _, err := New().Download(context.Background(), srv.URL, dst); err == nil {
 		t.Fatal("416 应报错")
 	}

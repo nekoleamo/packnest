@@ -710,10 +710,22 @@ func TestVerifyArtifactBranches(t *testing.T) {
 		inst := newInstaller(t, nil, nil)
 		p := mkProvider("x", nil, "x")
 		p.Checksum = provider.ChecksumBlock{Format: provider.ChecksumIndexInline}
-		res := provider.Version{Version: "1.0.0"}
-		// 没有平台文件信息时 inline 为空，但算法必须是 sha256 + 本地算的摘要
-		_, _ = inst.verifyArtifact(context.Background(), p, res, "darwin-arm64",
-			"https://x/a.tar.gz", arch, sum, nil) // 分支要覆盖的是"算摘要的方式"，不是校验结果
+		okVer := provider.Version{Version: "1.0.0", Files: []provider.IndexFile{{
+			Filename: "a.tar.gz", OS: "darwin", Arch: "arm64", SHA256: sum, Kind: "archive"}}}
+		res, err := inst.verifyArtifact(context.Background(), p, okVer, "darwin-arm64",
+			"https://x/a.tar.gz", arch, sum, nil)
+		if err != nil {
+			t.Fatalf("inline 摘要匹配应通过: %v", err)
+		}
+		if res.Verified != verify.VerifiedWeak {
+			t.Fatalf("index-inline 单源应为 weak，得到 %q", res.Verified)
+		}
+		badVer := provider.Version{Version: "1.0.1", Files: []provider.IndexFile{{
+			Filename: "a.tar.gz", OS: "darwin", Arch: "arm64", SHA256: strings.Repeat("0", 64), Kind: "archive"}}}
+		if _, err := inst.verifyArtifact(context.Background(), p, badVer, "darwin-arm64",
+			"https://x/a.tar.gz", arch, sum, nil); !errors.Is(err, verify.ErrChecksum) {
+			t.Fatalf("inline 摘要不符应报 ErrChecksum，得到 %v", err)
+		}
 	})
 	// mode = "none"：清单自己声明"不要校验"，就不该再要求 --insecure（0.14 之前这个字段
 	// 只在 plan 里打印，实际仍会报"没有校验源"，与 docs/troubleshooting.md 的说法正面矛盾）。

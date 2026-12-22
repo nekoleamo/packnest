@@ -138,12 +138,12 @@ jobs:
           cache-dependency-path: |
             go.sum
             cmd/pk-desktop/go.sum
-      - name: Windows 侧 Go 单测（env/store/pk-mcp/autostart/pk/pkcli）
+      - name: Windows 侧 Go 单测（env/store/pk-mcp/autostart/pk/update/pkcli）
         env:
           GOTOOLCHAIN: local
         run: |
           CGO_ENABLED=0 go test ./internal/env/... ./internal/store/... ./cmd/pk-mcp/... ./cmd/pk/...
-          (cd cmd/pk-desktop && CGO_ENABLED=0 go test ./internal/autostart/... ./internal/pkcli/...)
+          (cd cmd/pk-desktop && CGO_ENABLED=0 go test ./internal/autostart/... ./internal/pkcli/... ./internal/update/...)
       # ssh-keygen 是 fail-closed 验签硬依赖：与被测脚本同口径，按**固定系统目录表**解析（不用 command -v 猜），
       # 固定表里都没有就直接判红（不再容忍跳过验签断言的降级通过）；命中 OpenSSH 目录时补进 PATH 供夹具生成用。
       # 五目录白名单与 scripts/lib/sign.sh 同源；scripts/test-installers.sh 有 parity 断言防漂移。

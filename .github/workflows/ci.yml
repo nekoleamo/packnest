@@ -3,8 +3,10 @@
 # 为什么要有它：2026-11-12 盘点发现 4 个 workflow 里没有一个跑门禁，
 # loc/覆盖率/fuzz/交叉编译/golden 全靠"本机记得跑"，换个机器或忘了跑就漏。
 #
-# 五个 job：
+# 六个 job：
 #   check         —— `make check`（gofmt+vet / 行数 / 英文覆盖 / 公钥同步 / 问题码契约 / race+覆盖率 / 6 平台交叉 / fuzz 5×30s / bench / golden）
+#   windows-go-test —— Windows 专用 Go 测试（winpath/uninstall_self/autostart/update 等）在真 Windows runner 上执行，
+#                    不再只靠 Linux 上的 GOOS=windows vet（那只能保证编译）
 #   gui-contract  —— GUI 侧的 `internal/pkcli` 测试（含用真 pk 校验 `--json` 契约），
 #                    只测那个包，所以不需要 GTK4/WebKitGTK（那是 gui-build 的事）
 #   setup-pk-cold —— E7 自测：`.github/actions/setup-pk` 冷路径（缓存未命中）装出可执行的 pk
@@ -65,7 +67,7 @@ jobs:
             printf '%s\n' "$lines" | while IFS="$(printf '\t')" read -r job v; do
               [ -n "$job" ] || continue
               case "$f:$job" in
-                .github/workflows/ci.yml:check|.github/workflows/ci.yml:gui-contract|.github/workflows/gui-build.yml:build|.github/workflows/smoke.yml:gui-contract|.github/workflows/script-test.yml:installers-ps1) want="$gui" ;;
+                .github/workflows/ci.yml:check|.github/workflows/ci.yml:windows-go-test|.github/workflows/ci.yml:gui-contract|.github/workflows/gui-build.yml:build|.github/workflows/smoke.yml:gui-contract|.github/workflows/script-test.yml:installers-ps1) want="$gui" ;;
                 .github/workflows/ci.yml:mcp-smoke) want="$root" ;;
                 *) echo "${f}：job ${job} 的 setup-go 未登记期望 go.mod 版本"; exit 1 ;;
               esac
@@ -75,7 +77,7 @@ jobs:
       - name: make check（14 项门禁）
         run: make check
       # Windows 专用文件（winpath_windows.go / uninstall_self_windows.go 等）在这里做 GOOS=windows 类型检查
-      # （含测试编译）：Linux 上从不执行 windows 平台测试，至少保证 Windows 门禁分支能编译通过。
+      # （含测试编译）；真正的 Windows 运行时测试由下方 windows-go-test job 在 windows-latest 上执行。
       - name: GOOS=windows vet（覆盖 Windows 门禁分支编译）
         run: CGO_ENABLED=0 GOOS=windows go vet ./...
       # 渠道清单生成器回归：引号/heredoc 转义改动极易带病上线（brew test 里 Ruby 单引号不插值
@@ -124,6 +126,25 @@ jobs:
           normalize "$tmp/packaging/scoop/packnest-desktop.json" > "$tmp/gen.gui.json"
           normalize packaging/scoop/packnest-desktop.json > "$tmp/repo.gui.json"
           diff -u "$tmp/repo.gui.json" "$tmp/gen.gui.json"
+
+  windows-go-test:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    env:
+      GOTOOLCHAIN: local   # 工具链只认 setup-go 装的版本，与 go.mod 不匹配就立刻失败
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.3'
+          cache: true
+          cache-dependency-path: |
+            go.sum
+            cmd/pk-desktop/go.sum
+      - name: Windows 专用 Go 测试（根模块：env/store/pk-mcp/pk）
+        run: CGO_ENABLED=0 go test ./internal/env/... ./internal/store/... ./cmd/pk-mcp/... ./cmd/pk/...
+      - name: Windows 专用 Go 测试（GUI 模块：autostart/pkcli/update）
+        run: cd cmd/pk-desktop && CGO_ENABLED=0 go test ./internal/autostart/... ./internal/pkcli/... ./internal/update/...
 
   gui-contract:
     runs-on: ubuntu-latest
@@ -191,7 +212,7 @@ jobs:
         run: |
           set -eu
           # 步骤输出是数据不是代码：先过严格锚定格式闸再用（只允许纯数字三段，拒后缀/元字符），
-          # 且不直接内插 ${{ }} 进 shell
+          # 且不直接内插 GitHub 表达式进 shell
           # 严格版本号：只允许数字与点，恰好两个点，各段非空（拒后缀/元字符/换行）
           v_ok=0
           case "$VER" in

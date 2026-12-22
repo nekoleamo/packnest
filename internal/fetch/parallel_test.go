@@ -69,7 +69,10 @@ func TestParallelDownloadSplits(t *testing.T) {
 		t.Fatalf("分片拼出来的字节不对：n=%d len=%d equal=%v", n, len(got), bytes.Equal(got, payload))
 	}
 	// 分片临时文件必须清干净（只留最终的 dst）
-	entries, _ := os.ReadDir(filepath.Dir(dst))
+	entries, err := os.ReadDir(filepath.Dir(dst))
+	if err != nil {
+		t.Fatalf("读分片目录失败: %v", err)
+	}
 	for _, e := range entries {
 		if strings.Contains(e.Name(), ".part") {
 			t.Fatalf("残留临时文件: %s", e.Name())

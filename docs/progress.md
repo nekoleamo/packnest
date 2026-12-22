@@ -732,6 +732,7 @@ osx-arm64 自包含包，用真 `pwsh` 跑五个分支（gitee / `-Mirror cn` / 
 **H3 GUI 覆盖率门禁**（`tools/guicov.sh` + `tools/guicover.awk`，已接进 `make gui-test`）
 
 逐包下限：`internal/update` ≥85（现 89.1）· `autostart` ≥80（83.3）· `state` ≥70（91.1）· `pkcli` ≥70（83.4）；根包（视图）不设。涨了测试后可调高，调低必须在口径文档里写理由。
+（`autostart` 的百分比来自非 Windows 构建标签文件；Windows `HKCU\...\Run` 的注册表实现与测试由 `ci.yml` 的 `windows-go-test` job 在 `windows-latest` 上实跑，两者合起来覆盖两条路径。）
 
 - `internal/update` 从 **16.6% → 89.1%**：假 release 目录（真 zip/tar.gz + 真 sha256）+ 可注入 Download/VerifySignature，跑通 linux/windows/darwin 三条替换路径与 8 个失败分支（任何一步失败都断言“旧二进制没动”）；另外用真 `ssh-keygen` 造一把不认识的钥匙签清单，验证**伪造签名会被拒**。
 - `internal/state` 22.9% → **91.1%**：15 个命令封装各两条（正常/ErrNotFound 原样上行）；传输原语用假 RoundTripper；升级链路跑到“验签失败”为止（不做只比 sha256 的降级）。

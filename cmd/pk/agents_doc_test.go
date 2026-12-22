@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"testing"
 )
 
@@ -40,6 +41,18 @@ func TestAcceptance_AgentsDocCommands(t *testing.T) {
 		for _, c := range commands {
 			if !seen[c] {
 				t.Errorf("%s 缺少命令 %q（10 个命令必须全部出现在 agent 口径里）", p, c)
+			}
+		}
+		// MCP 参数校验口径必须写进两份文档：位置参数空串拒收、'-' 开头拒收、参数面是 CLI 子集
+		var must []string
+		if strings.Contains(rel, "en/") {
+			must = []string{"subset", "must not be empty", "must not start with `-`", "invalid params"}
+		} else {
+			must = []string{"子集", "位置参数不许为空串", "不许以 `-` 开头", "invalid params"}
+		}
+		for _, m := range must {
+			if !strings.Contains(text, m) {
+				t.Errorf("%s 缺少 MCP 参数校验口径 %q（docs/agents.md 与英文版必须同步）", p, m)
 			}
 		}
 	}

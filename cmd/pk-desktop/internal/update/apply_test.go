@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -85,8 +86,12 @@ func makeTarGz(t *testing.T, dst string, entries ...arcEntry) {
 			}
 		}
 	}
-	tw.Close()
-	gz.Close()
+	if err := tw.Close(); err != nil {
+		t.Fatalf("收尾 tar 失败: %v", err)
+	}
+	if err := gz.Close(); err != nil {
+		t.Fatalf("收尾 gzip 失败: %v", err)
+	}
 }
 
 func sha256Hex(t *testing.T, path string) string {
@@ -212,11 +217,14 @@ func TestApplyGUI_Windows(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("ApplyGUI 失败: %v", err)
 	}
-	b, _ := os.ReadFile(exe)
-	if string(b) != "NEW" {
-		t.Fatalf("exe 没被替换: %q", b)
+	b, err := os.ReadFile(exe)
+	if err != nil || string(b) != "NEW" {
+		t.Fatalf("exe 没被替换: %q err=%v", b, err)
 	}
-	ents, _ := os.ReadDir(filepath.Dir(exe))
+	ents, err := os.ReadDir(filepath.Dir(exe))
+	if err != nil {
+		t.Fatalf("读 exe 目录失败: %v", err)
+	}
 	for _, e := range ents {
 		if strings.Contains(e.Name(), ".old.") || strings.HasSuffix(e.Name(), ".new") {
 			t.Fatalf("留下了临时文件: %s", e.Name())
@@ -244,7 +252,10 @@ func TestApplyGUI_Darwin(t *testing.T) {
 		"checksums.txt.sig": "SIG",
 	})
 
-	// GOOS 留空 → 走 runtimeGOOS()（本机就是 darwin）
+	if runtime.GOOS != "darwin" {
+		t.Skip("这条用例只验证 darwin 的 .app 替换路径（由 GOOS 平台分支决定，与实现一致）")
+	}
+	// GOOS 留空 → 走 runtimeGOOS()
 	if _, err := ApplyGUI(context.Background(), ApplyOptions{
 		ArtifactURL: "https://ex/gui-v0.13.0/" + art,
 		Exe:         exe,
@@ -253,11 +264,11 @@ func TestApplyGUI_Darwin(t *testing.T) {
 			return nil
 		},
 	}); err != nil {
-		t.Skipf("本机不是 darwin（%v），这条用例只验证 macOS 替换路径", err)
+		t.Fatalf("ApplyGUI(darwin) 失败: %v", err)
 	}
-	b, _ := os.ReadFile(exe)
-	if string(b) != "NEW" {
-		t.Fatalf(".app 里的可执行文件没被替换: %q", b)
+	b, err := os.ReadFile(exe)
+	if err != nil || string(b) != "NEW" {
+		t.Fatalf(".app 里的可执行文件没被替换: %q err=%v", b, err)
 	}
 	app := filepath.Dir(filepath.Dir(filepath.Dir(exe)))
 	if _, err := os.Stat(filepath.Join(app, "Contents", "Info.plist")); err != nil {
@@ -464,7 +475,7 @@ func TestSSHKeygenPaths_DefaultTable(t *testing.T) {
 	if len(got) == 0 {
 		t.Fatal("默认候选表为空")
 	}
-	hasUnix, hasWin := false, false
+	hasUnix, hasWin, hasSysnative := false, false, false
 	for _, p := range got {
 		if !allowed[p] {
 			t.Errorf("固定候选表出现白名单外路径: %q", p)
@@ -478,9 +489,15 @@ func TestSSHKeygenPaths_DefaultTable(t *testing.T) {
 		if strings.HasPrefix(p, `C:\`) {
 			hasWin = true
 		}
+		if p == `C:\Windows\Sysnative\OpenSSH\ssh-keygen.exe` {
+			hasSysnative = true
+		}
 	}
 	if !hasUnix || !hasWin {
 		t.Fatalf("候选表应含 Unix 与 Windows 固定路径，实得 %v", got)
+	}
+	if !hasSysnative {
+		t.Fatalf("候选表必须含 Sysnative 路径（32 位进程重定向兼容），实得 %v", got)
 	}
 	t.Setenv("SystemRoot", `\\evil\share`)
 	again := sshKeygenPaths()
@@ -716,7 +733,7 @@ func TestSSHKeygenVerify_ForgedSignature(t *testing.T) {
 	dir := t.TempDir()
 	key := filepath.Join(dir, "k")
 	if out, err := exec.Command(kg, "-t", "ed25519", "-N", "", "-f", key, "-q").CombinedOutput(); err != nil {
-		t.Skipf("造钥匙失败（%v）：%s", err, out)
+		t.Fatalf("已有 ssh-keygen 却造钥匙失败（%v）：%s", err, out)
 	}
 	sums := filepath.Join(dir, "checksums.txt")
 	if err := os.WriteFile(sums, []byte("deadbeef  x.tar.gz\n"), 0o644); err != nil {
@@ -725,10 +742,10 @@ func TestSSHKeygenVerify_ForgedSignature(t *testing.T) {
 	sig := filepath.Join(dir, "checksums.txt.sig")
 	cmd := exec.Command(kg, "-Y", "sign", "-f", key, "-n", "pk-release", sums)
 	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Skipf("签名失败（%v）：%s", err, out)
+		t.Fatalf("已有 ssh-keygen 却签名失败（%v）：%s", err, out)
 	}
 	if _, err := os.Stat(sig); err != nil {
-		t.Skipf("没生成签名文件: %v", err)
+		t.Fatalf("已有 ssh-keygen 却没生成签名文件: %v", err)
 	}
 	// 清单写成 sshsig 要求的格式：签名文件本身是独立的，这里直接验
 	err = sshKeygenVerify(sums, sig)
@@ -823,7 +840,7 @@ func TestUnzipAndUntargz_ErrorBranches(t *testing.T) {
 	dirEntry := filepath.Join(dir, "isdir.tar.gz")
 	makeTarGz(t, dirEntry, arcEntry{name: "adir", dir: true}, arcEntry{name: "adir", body: "x"})
 	if err := untargz(dirEntry, out); err == nil {
-		t.Log("同名的文件/目录冲突没有报错（不同平台行为不同，不当作失败）")
+		t.Fatal("tar.gz 同名文件/目录冲突必须报错（不静默吞）")
 	}
 }
 

@@ -177,6 +177,7 @@ if [ -z "$VER" ]; then
         case "$_lcode" in
           404|410) _lwhy="该源没有 latest（HTTP ${_lcode}）" ;;
           000) _lwhy="拉取失败（连接失败/无 HTTP 响应）"; [ "$_lrc" = 0 ] || _lwhy="${_lwhy}，curl rc=${_lrc}" ;;
+          200) _lwhy="该源返回 HTTP 200 但内容为空" ;;
           *) _lwhy="拉取失败（HTTP ${_lcode}）" ;;
         esac
       fi
@@ -248,13 +249,18 @@ tmp=$("$MKTEMPBIN" -d)
 trap '"$RMBIN" -rf "$tmp"' EXIT
 # 读取 HTTP 状态码：404/410 是该源没有这个版本/文件（确定性缺失，重试无用），
 # 与网络抖动分开报；带 --retry 时 curl 对 404 返回 rc=0 且不写文件，不能只信退出码。
-_dl_ok=0
+_dl_ok=0; _dlrc=0
 _dl_http=$("$CURLBIN" -fsSL --retry 3 --retry-delay 1 --retry-connrefused --max-time 600 \
-  -o "$tmp/gui.zip" -w '%{http_code}' "$url" 2>/dev/null || true)
+  -o "$tmp/gui.zip" -w '%{http_code}' "$url" 2>/dev/null) || _dlrc=$?
 case "$_dl_http" in
   2*|3*) [ -s "$tmp/gui.zip" ] && _dl_ok=1 ;;
 esac
 if [ "$_dl_ok" = 0 ]; then
+  if [ "$_dlrc" != 0 ] && [ "$_dl_http" = 200 ]; then
+    echo "下载失败（响应可能不完整，curl rc=${_dlrc}）：${url}" >&2
+    echo "  · 重试一次；或换网络 / 开代理后再试" >&2
+    exit 3
+  fi
   case "$_dl_http" in
     404|410)
       "$CATBIN" >&2 <<MSG
@@ -285,8 +291,7 @@ if [ "$SKIP_VERIFY" -eq 0 ]; then
   sums=${_sresp%'
 '*}
   case "$_scode" in [0-9][0-9][0-9]) ;; *) _scode=000; sums=$_sresp ;; esac
-  # 还原命令替换对尾随换行的剥离：清单/签名的字节必须与原始响应完全一致
-  sums=$(printf '%s' "$sums")
+  # 不能补换行：-w 追加的最后一行的换行已被参数展开剥掉，sums/sig 保留原始响应字节
   if [ "$_src" != 0 ] && [ "$_scode" = 200 ]; then
     echo "拿不到校验清单 ${sums_url}（响应可能不完整，curl rc=${_src}）；确认来源可信后可加 --skip-verify" >&2
     exit 4
@@ -295,6 +300,7 @@ if [ "$SKIP_VERIFY" -eq 0 ]; then
     case "$_scode" in
       404|410) _swhy="该源没有这个文件（HTTP ${_scode}）" ;;
       000) _swhy="网络不通/无 HTTP 响应"; [ "$_src" = 0 ] || _swhy="${_swhy}，curl rc=${_src}" ;;
+      200) _swhy="该源返回 HTTP 200 但内容为空" ;;
       *) _swhy="HTTP ${_scode}"; [ "$_src" = 0 ] || _swhy="${_swhy}，curl rc=${_src}" ;;
     esac
     echo "拿不到校验清单 ${sums_url}（${_swhy}）；确认来源可信后可加 --skip-verify" >&2
@@ -309,7 +315,6 @@ if [ "$SKIP_VERIFY" -eq 0 ]; then
   sig=${_sigresp%'
 '*}
   case "$_sigcode" in [0-9][0-9][0-9]) ;; *) _sigcode=000; sig=$_sigresp ;; esac
-  sig=$(printf '%s' "$sig")
   if [ "$_sigrc" != 0 ] && [ "$_sigcode" = 200 ]; then
     echo "缺少发布签名 ${sums_url}.sig：拉取失败（响应可能不完整，curl rc=${_sigrc}），默认 fail-closed 拒绝安装" >&2
     echo "  确认来源可信后可显式加 --skip-verify 或设 PK_SKIP_VERIFY=1（跳过签名与 sha256 校验，不再校验任何完整性）" >&2
@@ -319,6 +324,7 @@ if [ "$SKIP_VERIFY" -eq 0 ]; then
     case "$_sigcode" in
       404|410) _sigwhy="该源没有签名文件（HTTP ${_sigcode}）" ;;
       000) _sigwhy="拉取失败（连接失败/无 HTTP 响应）"; [ "$_sigrc" = 0 ] || _sigwhy="${_sigwhy}，curl rc=${_sigrc}" ;;
+      200) _sigwhy="该源返回 HTTP 200 但内容为空" ;;
       *) _sigwhy="拉取失败（HTTP ${_sigcode}）"; [ "$_sigrc" = 0 ] || _sigwhy="${_sigwhy}，curl rc=${_sigrc}" ;;
     esac
     echo "缺少发布签名 ${sums_url}.sig：默认 fail-closed 拒绝安装（${_sigwhy}；该版本未签名，或 .sig 下载失败）" >&2
@@ -331,9 +337,9 @@ if [ "$SKIP_VERIFY" -eq 0 ]; then
     echo "有发布签名 ${sums_url}.sig 但无法验签：默认 fail-closed 拒绝安装；确认来源可信后可显式加 --skip-verify" >&2
     exit 4
   fi
-  printf '%s\n' "$sig" > "$tmp/checksums.txt.sig"
+  printf '%s' "$sig" > "$tmp/checksums.txt.sig"
   printf '%s\n' "$ALLOWED_SIGNERS" > "$tmp/allowed_signers"
-  printf '%s\n' "$sums" > "$tmp/checksums.txt"
+  printf '%s' "$sums" > "$tmp/checksums.txt"
   if ! "$SSHBIN" -Y verify -f "$tmp/allowed_signers" -I "$SIGNER" \
        -n "$SSHSIG_NAMESPACE" -s "$tmp/checksums.txt.sig" < "$tmp/checksums.txt" >/dev/null 2>&1; then
     echo "签名校验失败：${sums_url}.sig 与内置公钥不匹配（清单或产物可能被篡改）" >&2

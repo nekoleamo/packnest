@@ -62,7 +62,10 @@ func runPKStub(base string) int {
 	if mode := strings.TrimPrefix(base, "pk-stub-slow-"); mode != base {
 		if len(args) > 1 && args[0] == "install" && args[1] == "slow" {
 			if pf := os.Getenv("PK_TEST_PIDFILE"); pf != "" {
-				_ = os.WriteFile(pf, []byte(strconv.Itoa(os.Getpid())), 0o644)
+				if err := os.WriteFile(pf, []byte(strconv.Itoa(os.Getpid())), 0o644); err != nil {
+					fmt.Fprintf(os.Stderr, "pk-stub: write PID file %s: %v\n", pf, err)
+					return 1
+				}
 			}
 			fmt.Println(`{"ev":"resolve","tool":"slow"}`)
 			if sec, err := strconv.ParseFloat(mode, 64); err == nil && sec > 0 {
@@ -148,23 +151,55 @@ func serveInput(t *testing.T, s *Server, buf *syncBuffer, input string, wantResp
 	inR, inW := io.Pipe()
 	done := make(chan int, 1)
 	go func() { done <- s.serve(inR) }()
+	writeErr := make(chan error, 1)
 	go func() {
+		defer close(writeErr)
 		for _, line := range strings.Split(strings.TrimSpace(input), "\n") {
 			if strings.TrimSpace(line) == "" {
 				continue
 			}
-			_, _ = inW.Write([]byte(line + "\n"))
+			if _, err := inW.Write([]byte(line + "\n")); err != nil {
+				writeErr <- fmt.Errorf("写 stdin 失败: %w", err)
+				return
+			}
 		}
+		writeErr <- nil
 	}()
 	deadline := time.Now().Add(5 * time.Second)
+	wrote := false
 	for countResponses(buf.lines()) < wantResponses {
+		if !wrote {
+			select {
+			case werr := <-writeErr:
+				wrote = true
+				if werr != nil {
+					_ = inW.Close()
+					t.Fatalf("%v", werr)
+				}
+			default:
+			}
+		}
 		if time.Now().After(deadline) {
 			_ = inW.Close()
 			t.Fatalf("等 %d 条响应超时（已有 %d）：%v", wantResponses, countResponses(buf.lines()), buf.lines())
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
-	_ = inW.Close()
+	if !wrote {
+		select {
+		case werr := <-writeErr:
+			if werr != nil {
+				_ = inW.Close()
+				t.Fatalf("%v", werr)
+			}
+		case <-time.After(5 * time.Second):
+			_ = inW.Close()
+			t.Fatalf("写 stdin 未在 5s 内完成")
+		}
+	}
+	if err := inW.Close(); err != nil {
+		t.Fatalf("关闭 stdin 管道失败: %v", err)
+	}
 	select {
 	case rc := <-done:
 		return rc
@@ -201,14 +236,24 @@ func trustedWindowsRoot(root string) bool {
 
 // tasklistPath：Windows 只认系统目录的 tasklist.exe（与 proc_windows.go 的 taskkill 同口径，不经 PATH 查）。
 func tasklistPath() string {
-	p := `C:\Windows\System32\tasklist.exe`
+	tk := `C:\Windows\System32\tasklist.exe`
 	if root := os.Getenv("SystemRoot"); trustedWindowsRoot(root) {
-		cand := filepath.Join(root, "System32", "tasklist.exe")
-		if st, err := os.Stat(cand); err == nil && !st.IsDir() {
-			p = cand
+		if p := filepath.Join(root, "System32", "tasklist.exe"); func() bool { st, e := os.Stat(p); return e == nil && !st.IsDir() }() {
+			tk = p
 		}
 	}
-	return p
+	return tk
+}
+
+// tasklistSelection 是 tasklistPath 的可注入 root 版本（测试路径选择分支，不改环境变量）。
+func tasklistSelection(root string) string {
+	tk := `C:\Windows\System32\tasklist.exe`
+	if trustedWindowsRoot(root) {
+		if p := filepath.Join(root, "System32", "tasklist.exe"); func() bool { st, e := os.Stat(p); return e == nil && !st.IsDir() }() {
+			tk = p
+		}
+	}
+	return tk
 }
 
 // processAlive 判断进程是否还在（三平台都可执行）：
@@ -290,23 +335,56 @@ func TestTasklistPathMirrorParity(t *testing.T) {
 		t.Fatal("runtime.Caller 失败")
 	}
 	dir := filepath.Dir(self)
-	procSrc, err := os.ReadFile(filepath.Join(dir, "proc_windows.go"))
-	if err != nil {
+	// 取函数体里「路径选择」那一段做结构化比较（排除 configureKill 后面的 exec.Command 等不可镜像部分）
+	block := func(body, stop string, tasklist bool) string {
+		t.Helper()
+		i := strings.Index(body, "tk :=")
+		if i < 0 {
+			t.Fatalf("找不到 tk 初始化: %s", body)
+		}
+		j := strings.Index(body[i:], stop)
+		if j < 0 {
+			t.Fatalf("找不到结束标记 %q: %s", stop, body[i:])
+		}
+		b := body[i : i+j]
+		if tasklist {
+			b = strings.ReplaceAll(b, "tasklist", "taskkill")
+		}
+		b = strings.ReplaceAll(b, "trustedWindowsRoot", "env.TrustedWindowsRoot")
+		return strings.Join(strings.Fields(b), " ")
+	}
+	procPath := filepath.Join(dir, "proc_windows.go")
+	procBody := parseFuncBody(t, procPath, "configureKill")
+	testBody := parseFuncBody(t, self, "tasklistPath")
+	pb := block(procBody, "kill :=", false)
+	tb := block(testBody, "return tk", true)
+	if pb != tb {
+		t.Fatalf("tasklistPath 与 proc_windows.go 的路径选择逻辑漂移：\nproc=%s\ntest=%s", pb, tb)
+	}
+	// 行为断言：空/不可信 root 用默认路径；合法 root 下存在 System32/tasklist.exe 时选中它
+	def := `C:\Windows\System32\tasklist.exe`
+	if got := tasklistSelection(""); got != def {
+		t.Errorf("空 root 应回默认路径，得到 %q", got)
+	}
+	if got := tasklistSelection(`C:\a\..\b`); got != def {
+		t.Errorf("含 .. 的 root 必须拒绝，得到 %q", got)
+	}
+	var root string
+	if runtime.GOOS == "windows" {
+		root = t.TempDir()
+	} else {
+		t.Chdir(t.TempDir())
+		root = "C:/root"
+	}
+	cand := filepath.Join(root, "System32", "tasklist.exe")
+	if err := os.MkdirAll(filepath.Dir(cand), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	mainSrc, err := os.ReadFile(self)
-	if err != nil {
+	if err := os.WriteFile(cand, []byte("exe"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"env.TrustedWindowsRoot(root)", `C:\Windows\System32\taskkill.exe`, `"System32", "taskkill.exe"`} {
-		if !strings.Contains(string(procSrc), want) {
-			t.Errorf("proc_windows.go 缺少固定目录解析片段 %q", want)
-		}
-	}
-	for _, want := range []string{`C:\Windows\System32\tasklist.exe`, `"System32", "tasklist.exe"`} {
-		if !strings.Contains(string(mainSrc), want) {
-			t.Errorf("main_test.go 缺少 tasklist 镜像片段 %q", want)
-		}
+	if got := tasklistSelection(root); got != cand {
+		t.Errorf("可信 root 下应选中 %q，得到 %q", cand, got)
 	}
 }
 
@@ -541,17 +619,19 @@ func TestValidationAndParseErrors(t *testing.T) {
 		callToolReq(17, "pk_upgrade", `{"tools":[""]}`, ""),
 		callToolReq(18, "pk_uninstall", `{"all":true,"spec":""}`, ""),
 		callToolReq(19, "pk_use", `{"lock":true,"spec":""}`, ""),
+		callToolReq(20, "pk_which", `{"command":""}`, ""),
+		callToolReq(21, "pk_mirror", `{"action":""}`, ""),
 		`{not json`,
 		`{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":99}}`,
 		`{"jsonrpc":"2.0","method":"notifications/cancelled"}`,
 		request(5, "ping", ""),
 	}, "\n") + "\n"
-	if rc := serveInput(t, s, buf, input, 20); rc != 0 {
+	if rc := serveInput(t, s, buf, input, 22); rc != 0 {
 		t.Fatalf("serve exit=%d", rc)
 	}
 	lines := decodeLines(t, buf)
-	if len(lines) != 20 {
-		t.Fatalf("want 20 responses, got %d", len(lines))
+	if len(lines) != 22 {
+		t.Fatalf("want 22 responses, got %d", len(lines))
 	}
 	// tools/call 并发执行，响应顺序不固定：按 id 认领（parse 错误 id=null）。
 	byID := map[string]map[string]any{}
@@ -570,7 +650,7 @@ func TestValidationAndParseErrors(t *testing.T) {
 	if parseErrs != 1 {
 		t.Errorf("parse error 条数 = %d, want 1", parseErrs)
 	}
-	for _, id := range []string{"1", "2", "3", "4", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19"} {
+	for _, id := range []string{"1", "2", "3", "4", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21"} {
 		m, ok := byID[id]
 		if !ok {
 			t.Errorf("id=%s 没有响应", id)
@@ -586,6 +666,9 @@ func TestValidationAndParseErrors(t *testing.T) {
 		}
 		if id >= "14" && id <= "19" && !strings.Contains(tStr(t, errObj["message"], "error.message"), "must not contain an empty string") {
 			t.Errorf("id=%s 应报空串拒绝，得到 %v", id, m)
+		}
+		if (id == "20" || id == "21") && !strings.Contains(tStr(t, errObj["message"], "error.message"), "is required") {
+			t.Errorf("id=%s 必填位置参数空串应报 is required，得到 %v", id, m)
 		}
 	}
 	if m, ok := byID["5"]; !ok || m["result"] == nil {
@@ -745,7 +828,9 @@ func startSession(t *testing.T, stub string, env ...string) *session {
 func (x *session) finish(t *testing.T) {
 	t.Helper()
 	x.once.Do(func() {
-		_ = x.in.Close()
+		if err := x.in.Close(); err != nil {
+			t.Errorf("关闭 stdin 管道失败: %v", err)
+		}
 		select {
 		case <-x.done:
 		case <-time.After(5 * time.Second):
@@ -1074,6 +1159,7 @@ func TestToolArgMappingNegative(t *testing.T) {
 		{"pk_use", `{"spec":"-x"}`},
 		{"pk_which", `{"command":"--help"}`},
 		{"pk_mirror", `{"action":"use","profile":"-cn"}`},
+		{"pk_list", `{"tool":"-x"}`},
 		{"pk_upgrade", `{"tools":["--self"]}`},
 	}
 	for _, c := range cases {

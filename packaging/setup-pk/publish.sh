@@ -2,8 +2,8 @@
 # 把 packaging/setup-pk 发布成一个独立仓库（幂等；重复跑只更新文件）。
 #
 #   sh packaging/setup-pk/publish.sh --dry-run          # 只打印要做什么
-#   sh packaging/setup-pk/publish.sh                    # 用到 v1.6.0 + 它的安装脚本 sha256
-#   sh packaging/setup-pk/publish.sh --version 1.7.0 --sha256 <值>
+#   sh packaging/setup-pk/publish.sh                    # 默认取最近 vX.Y.Z tag + 该 tag 上 install.sh 的 sha256
+#   sh packaging/setup-pk/publish.sh --version 1.10.0 --sha256 <值>
 #
 # 做四件事：
 #   1. 取/建 public 仓库（默认 nekoleamo/setup-pk）
@@ -109,10 +109,13 @@ SHA256=$(printf '%s' "$SHA256" | "$SEDBIN" 's/^[[:space:]]*//; s/[[:space:]]*$//
 valid_sha256 "$SHA256" || { echo "install.sh sha256 不是 64 位十六进制（内部空白/非法字符直接拒）：${SHA256}" >&2; exit 4; }
 echo "版本 v${VERSION} · install.sh sha256 ${SHA256}"
 
-[ -f "$SRC/action.yml" ] || { echo "找不到 $SRC/action.yml" >&2; exit 1; }
-for f in README.md examples/ci.yml examples/self-test.yml; do
-  [ -f "$SRC/$f" ] || { echo "找不到 $SRC/$f" >&2; exit 1; }
-done
+_need_file() {
+  if [ -d "$1" ]; then echo "需要普通文件但给的是目录：$1" >&2; exit 1
+  elif [ ! -e "$1" ]; then echo "找不到文件：$1" >&2; exit 1
+  elif [ ! -r "$1" ]; then echo "文件不可读：$1" >&2; exit 1; fi
+}
+_need_file "$SRC/action.yml"
+for f in README.md examples/ci.yml examples/self-test.yml; do _need_file "$SRC/$f"; done
 
 if [ "$DRY" -eq 1 ]; then
   echo "dry-run：将要"
@@ -188,4 +191,9 @@ echo "      version: ${VERSION}"
 echo "      installer-sha256: ${SHA256}"
 echo ""
 echo "验收（DoD）：${OWNER}/${REPO} 的 self-test 工作流五个 job（version-gate-negative、cold、warm、sha256-gate-negative、install-dir-space）跑绿"
-gh run list --repo "${OWNER}/${REPO}" --limit 3 2>/dev/null || true
+if _rl_out=$(gh run list --repo "${OWNER}/${REPO}" --limit 3 2>&1); then
+  printf '%s\n' "$_rl_out" | "$SEDBIN" -n '1,3p'
+else
+  _rl_err=$(printf '%s\n' "$_rl_out" | "$SEDBIN" -n '1,3p' | "$TRBIN" -d '\000-\010\013-\037\177')
+  echo "⚠ 无法查询 ${OWNER}/${REPO} 的 self-test 工作流状态（gh 鉴权/网络失败）：${_rl_err}；可手动执行 gh run list --repo ${OWNER}/${REPO} --limit 3 查看" >&2
+fi

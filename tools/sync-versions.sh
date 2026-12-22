@@ -77,6 +77,28 @@ egui=$(printf '%s' "$epair" | sed 's/.*while the GUI is `\([0-9.]*\)`.*/\1/')
 [ "$ecli" = "$cli" ] || die "docs/en/gui.md 写 CLI 是 v${ecli}，scripts/latest 是 ${cli}"
 [ "$egui" = "$gui" ] || die "docs/en/gui.md 写 GUI 是 ${egui}，scripts/latest-gui 是 ${gui}"
 
+# ⑧ README（中/英）GitHub Actions 示例：钉的 setup-pk ref 必须真含 action.yml，
+#    with.version 示例必须等于当前 CLI 版本 scripts/latest（发版后示例跟着更新）。
+for f in README.md README.en.md; do
+	[ -f "$f" ] || { die "setup-pk 示例门禁的对象文件不存在：$f"; continue; }
+	ref=$(sed -n 's/.*nekoleamo\/packnest\/\.github\/actions\/setup-pk@\([^ 	#]*\).*/\1/p' "$f" | head -1)
+	exver=$(awk '/setup-pk@/{f=1} f && /^[[:space:]]+version:[[:space:]]*/{sub(/^[[:space:]]+version:[[:space:]]*/,""); sub(/[[:space:]]*#.*/,""); gsub(/[[:space:]]/,""); print; exit}' "$f")
+	if [ -z "$ref" ]; then
+		die "$f 里找不到 setup-pk@<ref> 示例（门禁拿不到值）"
+	elif ! git cat-file -e "$ref:.github/actions/setup-pk/action.yml" 2>/dev/null; then
+		die "$f 钉的 setup-pk ref ${ref} 下不存在 .github/actions/setup-pk/action.yml"
+	else
+		ok "$f setup-pk ref ${ref} 含 action.yml"
+	fi
+	if [ -z "$exver" ]; then
+		die "$f 的 setup-pk 示例缺 with.version"
+	elif [ "$exver" != "$cli" ]; then
+		die "$f 的 setup-pk 示例 version=${exver} ≠ scripts/latest=${cli}"
+	else
+		ok "$f setup-pk 示例 version=${exver}"
+	fi
+done
+
 if [ "$fail" -ne 0 ]; then
 	printf '\n✘ 版本指针不一致（改真源之后把这几处一起改；历史记录类文本不要硬改）\n' >&2
 	exit 1

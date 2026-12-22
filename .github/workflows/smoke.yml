@@ -117,9 +117,24 @@ jobs:
           base="https://github.com/nekoleamo/packnest/releases/download/v${V}"
           ext=tar.gz; [ "$OS" = windows ] && ext=zip
           name="packnest_${V}_${OS}_${ARCH}.${ext}"
-          "$CURL" -fsSL --retry 3 --max-time 300 -o "$RUNNER_TEMP/$name" "$base/$name"
-          "$CURL" -fsSL --retry 3 --max-time 60 -o "$RUNNER_TEMP/checksums.txt" "$base/checksums.txt"
-          "$CURL" -fsSL --retry 3 --max-time 60 -o "$RUNNER_TEMP/checksums.txt.sig" "$base/checksums.txt.sig"
+          # 下载辅助：读 HTTP 状态码与 curl rc；404/410 明确报「该 release/tag 缺文件」并 exit 3，
+          # 不再让 curl --retry -f 的 rc=0 把 404 误报成签名/哈希校验失败。
+          dl() { # $1=url $2=out $3=timeout
+            _code=000; _rc=0
+            _code=$("$CURL" -fsSL --retry 3 --max-time "$3" -o "$2" -w '%{http_code}' "$1") || _rc=$?
+            case "$_code" in
+              404|410) echo "artifact/manifest missing at $1 (HTTP ${_code}): release/tag lacks ${1##*/}; check v${V} was published" >&2; exit 3 ;;
+            esac
+            if [ "$_rc" != 0 ] && [ "$_code" = 200 ]; then
+              echo "download truncated at $1 (curl rc=${_rc})" >&2; exit 3
+            fi
+            if [ "$_rc" != 0 ] || [ ! -s "$2" ]; then
+              echo "download failed at $1 (HTTP ${_code:-000}, curl rc=${_rc})" >&2; exit 3
+            fi
+          }
+          dl "$base/$name" "$RUNNER_TEMP/$name" 300
+          dl "$base/checksums.txt" "$RUNNER_TEMP/checksums.txt" 60
+          dl "$base/checksums.txt.sig" "$RUNNER_TEMP/checksums.txt.sig" 60
           # 发布签名 fail-closed：先验 checksums.txt 的 sshsig（公钥从本仓 scripts/install.sh 取，与 pk 内置同源），
           # 再比 sha256 —— 缺 ssh-keygen / 缺 .sig / 验签不过都直接 exit 4。
           signers=$("$SED" -n 's/^ALLOWED_SIGNERS="\(.*\)"$/\1/p' scripts/install.sh | "$HEAD" -1)

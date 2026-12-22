@@ -58,12 +58,8 @@ func TestPrefetchIndexesParallel(t *testing.T) {
 		}
 	}
 	elapsed := time.Since(start)
-	// 串行要 240ms；并行应该贴着单个的 120ms（放宽到 200ms 容忍调度抖动）
-	if elapsed > 200*time.Millisecond {
-		t.Fatalf("两个索引应并行拉取，实际耗时 %s", elapsed)
-	}
-	if got := atomic.LoadInt32(&peak); got < 1 || got > prefetchWorkers {
-		t.Fatalf("最大并发应在 [1,%d]，实际 %d", prefetchWorkers, got)
+	if got := atomic.LoadInt32(&peak); got < 2 || got > prefetchWorkers {
+		t.Fatalf("两个索引应并行（并发峰值在 [2,%d]），实际 %d（耗时 %s）", prefetchWorkers, got, elapsed)
 	}
 }
 
@@ -78,7 +74,7 @@ func TestPrefetchIndexesBoundedConcurrency(t *testing.T) {
 				break
 			}
 		}
-		time.Sleep(60 * time.Millisecond)
+		time.Sleep(100 * time.Millisecond)
 		atomic.AddInt32(&inflight, -1)
 		_, _ = io.WriteString(w, `[{"version":"1.0.0"}]`)
 	}))
@@ -161,13 +157,8 @@ func TestPrefetchArtifactsBoundedConcurrency(t *testing.T) {
 	start := time.Now()
 	inst.PrefetchArtifacts(context.Background(), targets)
 	elapsed := time.Since(start)
-	if got := atomic.LoadInt32(peak); got < 1 || got > 3 {
-		t.Fatalf("产物预取并发应在 [1,3]，实际 %d", got)
-	}
-	// 时序判别「确实并发」：镜像每请求延迟 120ms × 8 目标；3 worker 并行 ~0.8s，串行 ~1.9s 以上
-	//（阈值 1300ms 介于两者之间，peak 断言仍保留 [1,3] 防串行/无界退化）
-	if elapsed > 1300*time.Millisecond {
-		t.Fatalf("产物预取应并行（3 路），8×120ms 实际耗时 %s（串行应 >1.9s）", elapsed)
+	if got := atomic.LoadInt32(peak); got < 2 || got > 3 {
+		t.Fatalf("产物预取并发应在 [2,3]（peak=1 说明串行退化），实际 %d（耗时 %s）", got, elapsed)
 	}
 	if left := tmpLeftovers(t, inst); len(left) != 0 {
 		t.Fatalf("不该残留 .tmp 目录: %v", left)
@@ -218,13 +209,8 @@ func TestInstallParallelWorkerPoolBounded(t *testing.T) {
 					t.Fatalf("%s 失败: %v", oc.Tool, oc.Err)
 				}
 			}
-			if got := atomic.LoadInt32(peak); got < 1 || got > 3 {
-				t.Fatalf("并行安装并发应在 [1,3]，实际 %d", got)
-			}
-			// 时序判别「确实并发」：镜像延迟 150ms × 8 目标；3 worker 并行约 1.4s，串行波次应 >3.5s
-			//（阈值 2200ms 介于两者之间；peak 断言保留 [1,3] 上限，防串行/无界退化）
-			if elapsed > 2200*time.Millisecond {
-				t.Fatalf("并行安装应 3 路并发下载，8×150ms 实际耗时 %s（串行应 >3.5s）", elapsed)
+			if got := atomic.LoadInt32(peak); got < 2 || got > 3 {
+				t.Fatalf("并行安装并发应在 [2,3]（peak=1 说明串行退化），实际 %d（耗时 %s）", got, elapsed)
 			}
 		})
 	}

@@ -12,8 +12,13 @@ import (
 // 覆盖 enabled / add / remove 与重复 remove 的幂等；先备份旧值，测完原样恢复。
 func TestWindowsRegistryAutostart(t *testing.T) {
 	// 先探键是否已存在：干净系统上测完要把自建的 Run 键也删掉，不留空键。
-	_, existedErr := registry.OpenKey(registry.CURRENT_USER, runKey, registry.QUERY_VALUE|registry.SET_VALUE)
+	probe, existedErr := registry.OpenKey(registry.CURRENT_USER, runKey, registry.QUERY_VALUE|registry.SET_VALUE)
 	keyExisted := existedErr == nil
+	if probe != nil {
+		if err := probe.Close(); err != nil {
+			t.Fatalf("关闭探测句柄失败: %v", err)
+		}
+	}
 	k, _, err := registry.CreateKey(registry.CURRENT_USER, runKey, registry.QUERY_VALUE|registry.SET_VALUE)
 	if err != nil {
 		t.Fatalf("打开 Run 键失败: %v", err)
@@ -28,7 +33,9 @@ func TestWindowsRegistryAutostart(t *testing.T) {
 		}
 		_ = k.Close()
 		if !keyExisted {
-			_ = registry.DeleteKey(registry.CURRENT_USER, runKey)
+			if err := registry.DeleteKey(registry.CURRENT_USER, runKey); err != nil && err != registry.ErrNotExist {
+				t.Errorf("清理自建的 Run 键失败: %v", err)
+			}
 		}
 	}
 	t.Cleanup(restore)
@@ -61,6 +68,9 @@ func TestWindowsRegistryAutostart(t *testing.T) {
 	}
 	if enabled(Status{}) {
 		t.Fatal("删除后 enabled 应为 false")
+	}
+	if _, _, err := k.GetStringValue(Label); err != registry.ErrNotExist {
+		t.Fatalf("删除后值应不存在，实际 err=%v", err)
 	}
 	// 再删一次：幂等，不该报错
 	if err := remove(Status{}); err != nil {

@@ -90,8 +90,13 @@ for f in "$VER_DIR"/packnest_* "$VER_DIR"/provenance.json "$VER_DIR"/sbom.cdx.js
 done
 if [ "$DRY" -eq 1 ]; then echo "dry-run：没有上传"; exit 0; fi
 
+if [ -z "${GITEE_TOKEN:-}" ]; then
+  [ ! -e "$TOKEN_FILE" ] && { echo "凭据文件不存在：${TOKEN_FILE}（或设 GITEE_TOKEN 临时给）" >&2; exit 3; }
+  [ ! -f "$TOKEN_FILE" ] && { echo "凭据路径不是普通文件：${TOKEN_FILE}" >&2; exit 3; }
+  [ ! -r "$TOKEN_FILE" ] && { echo "凭据文件不可读：${TOKEN_FILE}" >&2; exit 3; }
+fi
 TOKEN="${GITEE_TOKEN:-$(secret_from_file "$TOKEN_FILE" GITEE_TOKEN GITEE_ACCESS_TOKEN)}"
-[ -n "$TOKEN" ] || { echo "没有 GITEE_TOKEN（${TOKEN_FILE}），或用 GITEE_TOKEN=xxx 临时给" >&2; exit 3; }
+[ -n "$TOKEN" ] || { echo "凭据文件 ${TOKEN_FILE} 里没有 GITEE_TOKEN（或设 GITEE_TOKEN=xxx）；可用 secret_diagnose 查看键名" >&2; exit 3; }
 # 凭据不落 argv：经 curl --config stdin 传 Authorization 头（令牌不得含破坏配置行的引号/反斜杠/换行）
 case "$TOKEN" in
   *'"'*|*\\*|*'

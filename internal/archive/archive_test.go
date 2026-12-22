@@ -474,12 +474,13 @@ func TestExtractZipEntryOpenError(t *testing.T) {
 		t.Fatal(err)
 	}
 	dst := filepath.Join(dir, "tree")
-	_ = Extract(arch, dst, FormatZip, Layout{Single: "bin/singlefile"}, "linux")
-	if _, err := os.Stat(filepath.Join(dst, "bin", "singlefile")); err == nil {
-		// 若恰好还能解出来，产物必须是完整的
-		if st, _ := os.Stat(filepath.Join(dst, "bin", "singlefile")); st.Size() != 4096 {
-			t.Fatalf("截断的归档不该产出半成品，得到 %d 字节", st.Size())
-		}
+	if err := Extract(arch, dst, FormatZip, Layout{Single: "bin/singlefile"}, "linux"); err == nil {
+		t.Fatal("截断的 zip 应报错，不能当成功")
+	}
+	if st, err := os.Stat(filepath.Join(dst, "bin", "singlefile")); err == nil {
+		t.Fatalf("截断归档失败后不该留下半成品（%d 字节）", st.Size())
+	} else if !os.IsNotExist(err) {
+		t.Fatalf("检查残留失败: %v", err)
 	}
 }
 
@@ -549,7 +550,11 @@ func TestReplaceRenameOldFailure(t *testing.T) {
 	if err := os.Chmod(old, 0o500); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = os.Chmod(old, 0o755) })
+	t.Cleanup(func() {
+		if err := os.Chmod(old, 0o755); err != nil {
+			t.Errorf("恢复 %s 权限失败: %v", old, err)
+		}
+	})
 	src := filepath.Join(dir, "src")
 	if err := os.MkdirAll(src, 0o755); err != nil {
 		t.Fatal(err)

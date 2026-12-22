@@ -119,7 +119,7 @@ git tag -a v1 -m "setup-packnest v1" && git push -q origin v1
 
 两处测试自身的坑（踩过，别重犯）：
 1. 冷路径要 `install: 'false'` 自己跑 `pk install --json`，否则 action 已经装完，事件里只有 resolve；
-2. 两个 job 都必须传 `cache-key-extra: ${{ github.run_id }}`，否则第二次运行 cold 就命中缓存，"冷"不冷。
+2. 使用缓存的 `cold` / `warm` 两个 job 都必须传 `cache-key-extra: ${{ github.run_id }}`，否则第二次运行 cold 就命中缓存，"冷"不冷。
 
 ⚠️ 已知边界（R-CACHE-1）：pk ≥ 1.8 靠 `PK_CACHE/alias` 上游摘要别名，新 runner 删掉 `state/` 后只挂 `PK_CACHE` 也能热命中（warm job 正断言零 `download`）；只有 pk < 1.8 或 alias 缺失时才会退回重新下载产物。
 

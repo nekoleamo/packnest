@@ -211,8 +211,8 @@ func TestAcceptance_M4_CtrlCNoPartial(t *testing.T) {
 	// 下一次写操作前清扫会把 .part 当残留处理（这里只验证不残留版本目录）
 	if res, err := inst.SweepStale(); err != nil {
 		t.Fatalf("SweepStale: %v", err)
-	} else if len(res.Removed) > 0 {
-		t.Logf("清扫掉 %d 项残留", len(res.Removed))
+	} else if len(res.Removed) != 0 {
+		t.Fatalf("失败安装不该留下可清扫残留: %+v", res.Removed)
 	}
 }
 

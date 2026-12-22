@@ -37,12 +37,20 @@ func TestPrefetchArtifactsFillsCache(t *testing.T) {
 	// 只有 1 个目标 / dry-run / force / 离线都不预取
 	inst2 := newInstaller(t, fm, func(o *Options) { o.DryRun = true })
 	inst2.PrefetchArtifacts(ctx, []Target{{Tool: "node", Spec: "22.22.2"}, {Tool: "node", Spec: "24.1.0"}})
-	if es, _ := os.ReadDir(rootOf(t, inst2).CacheArchives()); len(es) != 0 {
+	es, rerr := os.ReadDir(rootOf(t, inst2).CacheArchives())
+	if rerr != nil && !os.IsNotExist(rerr) {
+		t.Fatalf("读缓存目录失败: %v", rerr)
+	}
+	if len(es) != 0 {
 		t.Fatalf("dry-run 不该预取: %v", es)
 	}
 	inst3 := newInstaller(t, fm, nil)
 	inst3.PrefetchArtifacts(ctx, []Target{{Tool: "node", Spec: "22.22.2"}})
-	if es, _ := os.ReadDir(rootOf(t, inst3).CacheArchives()); len(es) != 0 {
+	es, rerr = os.ReadDir(rootOf(t, inst3).CacheArchives())
+	if rerr != nil && !os.IsNotExist(rerr) {
+		t.Fatalf("读缓存目录失败: %v", rerr)
+	}
+	if len(es) != 0 {
 		t.Fatalf("单目标不该预取（装的时候自己下）: %v", es)
 	}
 }

@@ -17,7 +17,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: nekoleamo/setup-pk@v1
         with:
-          version: 1.7.0
+          version: 1.10.0
+          # 占位值：按当前 version 的 tag 实算 scripts/install.sh 的 sha256（算法见 ../README.md）
           installer-sha256: 9f2c000000000000000000000000000000000000000000000000000000000000
       - run: node -v && pnpm -v
       - run: pnpm install --frozen-lockfile
