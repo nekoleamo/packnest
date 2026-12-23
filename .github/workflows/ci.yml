@@ -669,39 +669,46 @@ jobs:
           # 2) 本步骤每轮用 git ls-remote 把 v1 解析成 40 位 commit SHA，与下面白名单对齐，tag 被移动即红。
           # 发版脚本 packaging/setup-pk/publish.sh 重打 v1 后会打印新 peeled commit SHA 并要求同步更新白名单。
           want=352c01505779244d6b4b8a9167712eee350a03fb  # 2026-12-23 git ls-remote nekoleamo/setup-pk refs/tags/v1^{}
+          fxdir=$(mktemp -d)
+          [ -n "$fxdir" ] && [ -d "$fxdir" ] && [ "$fxdir" != "/" ] || { echo "ls-remote 夹具临时目录异常：${fxdir:-<空>}"; exit 1; }
+          trap 'rm -rf "$fxdir"' EXIT
           # 外网 ls-remote 加 3 次重试 + 低速中断限界：瞬时抖动不放大成整 job 红，连接挂起也不拖到 40 分钟超时；
           # 3 次都失败才 fail-closed（不静默放行），且判红原因区分「网络不可达」与「tag 与白名单不符」。
+          # 数据与诊断分道：成功时 stdout 只留 ls-remote 输出（stderr 警告转去 stderr，不混进 SHA 解析）。
           fetch_v1() {
             _try=1
             _out=""
             while [ "$_try" -le 3 ]; do
               if _out=$(GIT_TERMINAL_PROMPT=0 \
                         GIT_HTTP_LOW_SPEED_LIMIT=1000 GIT_HTTP_LOW_SPEED_TIME=15 \
-                        timeout 30 git ls-remote https://github.com/nekoleamo/setup-pk.git 'refs/tags/v1^{}' 2>&1); then
+                        timeout 30 git ls-remote https://github.com/nekoleamo/setup-pk.git 'refs/tags/v1^{}' 2>"$fxdir/err"); then
+                [ ! -s "$fxdir/err" ] || cat "$fxdir/err" >&2
                 printf '%s\n' "$_out"
                 return 0
               fi
               if [ "$_try" -eq 3 ]; then
-                printf '%s\n' "$_out" >&2
+                cat "$fxdir/err" >&2
                 return 1
               fi
               _try=$((_try + 1))
               sleep "${PK_LS_REMOTE_RETRY_DELAY:-3}"
             done
           }
-          if ! out=$(fetch_v1 2>&1); then
-            echo "无法查询 setup-pk v1 tag（3 次尝试后网络/仓库仍不可达，fail-closed）：$out"; exit 1
+          # 按 ref 过滤而非取首行：任何噪声行（警告/空行）都不得被当成 SHA
+          parse_v1_sha() {
+            awk '$2=="refs/tags/v1^{}"{print $1; exit}'
+          }
+          if ! out=$(fetch_v1 2>"$fxdir/fetch.err"); then
+            echo "无法查询 setup-pk v1 tag（3 次尝试后网络/仓库仍不可达，fail-closed）：$(cat "$fxdir/fetch.err")"; exit 1
           fi
-          got=$(printf '%s\n' "$out" | awk 'NR==1{print $1}')
+          got=$(printf '%s\n' "$out" | parse_v1_sha)
           [ "$got" = "$want" ] || {
             echo "setup-pk v1 指向 ${got:-<空>}，与白名单 $want 不符（tag 可能被移动/劫持）；确认发版后更新白名单"; exit 2
           }
           echo "setup-pk v1 指向白名单 commit $want"
           # 反向夹具：git ls-remote 前两次抖动失败、第三次成功必须放行（重试生效，不误判整 job 红）；
           # 3 次全失败必须 fail-closed 且判红原因含网络错误原文（防止重试/限界回归成静默通过）。
-          fxdir=$(mktemp -d)
-          [ -n "$fxdir" ] && [ -d "$fxdir" ] && [ "$fxdir" != "/" ] || { echo "ls-remote 夹具临时目录异常：${fxdir:-<空>}"; exit 1; }
-          trap 'rm -rf "$fxdir"' EXIT
+          # 假 git 的 SHA 由 FAKE_SHA=$want 注入（不与 want 双写）；成功夹具同时断言返回值含 SHA、stderr 噪声不污染解析。
           cat > "$fxdir/git" <<'SH'
           #!/bin/sh
           c=0; [ -f "$FAKE_ATTEMPTS" ] && c=$(cat "$FAKE_ATTEMPTS")
@@ -710,14 +717,32 @@ jobs:
             echo "fatal: unable to access 'https://github.com/nekoleamo/setup-pk.git/': Could not resolve host" >&2
             exit 128
           fi
-          printf '352c01505779244d6b4b8a9167712eee350a03fb\trefs/tags/v1^{}\n'
+          if [ "${FAKE_WARN:-0}" = 1 ]; then
+            echo "warning: redirecting to 'https://github.com/nekoleamo/setup-pk.git/'" >&2
+          fi
+          printf '%s\trefs/tags/v1^{}\n' "$FAKE_SHA"
           SH
           chmod +x "$fxdir/git"
-          if ! r=$(PATH="$fxdir:$PATH" FAKE_ATTEMPTS="$fxdir/c1" FAKE_OK_AT=3 PK_LS_REMOTE_RETRY_DELAY=0 fetch_v1); then
+          if ! r=$(PATH="$fxdir:$PATH" FAKE_ATTEMPTS="$fxdir/c1" FAKE_OK_AT=3 FAKE_WARN=1 FAKE_SHA="$want" PK_LS_REMOTE_RETRY_DELAY=0 fetch_v1 2>"$fxdir/warn.err"); then
             echo "ls-remote 重试夹具判红：第三次成功仍判定失败"; exit 1
           fi
+          case "$r" in
+            *"$want"*) ;;
+            *) echo "ls-remote 重试夹具返回值不含白名单 SHA：$r"; exit 1 ;;
+          esac
+          [ "$(printf '%s\n' "$r" | parse_v1_sha)" = "$want" ] || { echo "ls-remote 重试夹具解析 SHA 不符：$r"; exit 1; }
+          case "$r" in
+            *warning:*) echo "ls-remote 重试夹具把 stderr 警告混进了 stdout：$r"; exit 1 ;;
+          esac
+          case "$(cat "$fxdir/warn.err")" in
+            *warning:*) ;;
+            *) echo "ls-remote 重试夹具未保留 stderr 警告：$(cat "$fxdir/warn.err")"; exit 1 ;;
+          esac
           [ "$(cat "$fxdir/c1")" = 3 ] || { echo "ls-remote 重试夹具尝试次数不符：$(cat "$fxdir/c1")"; exit 1; }
-          if r=$(PATH="$fxdir:$PATH" FAKE_ATTEMPTS="$fxdir/c2" FAKE_OK_AT=99 PK_LS_REMOTE_RETRY_DELAY=0 fetch_v1 2>&1); then
+          # 解析夹具：首行是噪声（模拟混入的 stderr/警告）时必须仍按 ref 取出 SHA
+          noisy=$(printf 'warning: unexpected\n%s\trefs/tags/v1^{}\n' "$want" | parse_v1_sha)
+          [ "$noisy" = "$want" ] || { echo "ls-remote 解析夹具未按 ref 过滤噪声：${noisy:-<空>}"; exit 1; }
+          if r=$(PATH="$fxdir:$PATH" FAKE_ATTEMPTS="$fxdir/c2" FAKE_OK_AT=99 FAKE_SHA="$want" PK_LS_REMOTE_RETRY_DELAY=0 fetch_v1 2>&1); then
             echo "ls-remote 重试夹具漏判：3 次全失败仍返回成功"; exit 1
           fi
           case "$r" in *'Could not resolve host'*) ;; *) echo "ls-remote 全失败判红原因不符：$r"; exit 1 ;; esac
