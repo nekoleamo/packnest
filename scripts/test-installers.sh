@@ -1419,7 +1419,7 @@ for entry in \
   "verify-release.sh|固定系统位置缺少本脚本需要的工具（/usr/bin：curl）" \
   "sign-release.sh|固定系统位置缺少本脚本需要的工具（/usr/bin：cat/sed）" \
   "lib/secrets.sh|固定系统位置缺少凭据解析需要的工具（/usr/bin：" \
-  "packaging/setup-pk/publish.sh|固定系统位置缺少本脚本需要的工具（/usr/bin：curl/mktemp/rm/tr/cut/sed/grep/sort/tail/cp/mkdir/cat）" \
+  "packaging/setup-pk/publish.sh|固定系统位置缺少本脚本需要的工具（/usr/bin：mktemp/rm/tr/cut/sed/grep/sort/tail/cp/mkdir/cat）" \
   "lib/sign.sh|固定系统位置缺少本脚本需要的工具（/usr/bin：mktemp/rm/cat）" \
   "install.sh|该源没有这个文件" \
   "install-gui.sh|该源没有这个文件" \
@@ -3485,6 +3485,9 @@ SH
   cp "$ROOT/packaging/setup-pk/publish.sh" "$PUB_T/packaging/setup-pk/publish.sh"
   cat > "$WORK/pub-fake-git-notag" <<'SH'
 #!/bin/sh
+case "$1 $2" in
+  "rev-parse --is-inside-work-tree") printf 'true\n'; exit 0 ;;
+esac
 case "$1" in
   rev-parse) exit 1 ;;
 esac
@@ -3493,6 +3496,9 @@ SH
   chmod +x "$WORK/pub-fake-git-notag"
   cat > "$WORK/pub-fake-git-empty" <<'SH'
 #!/bin/sh
+case "$1 $2" in
+  "rev-parse --is-inside-work-tree") printf 'true\n'; exit 0 ;;
+esac
 case "$1" in
   rev-parse) printf 'deadbeef\n'; exit 0 ;;
   show) exit 0 ;;
@@ -3500,15 +3506,15 @@ esac
 exit 0
 SH
   chmod +x "$WORK/pub-fake-git-empty"
-  "$PY" - "$PUB_T/packaging/setup-pk/publish.sh" "$WORK/pub-fake-git-notag" "$WORK/pub-fake-git-empty" <<'PY'
+  "$PY" - "$PUB_T/packaging/setup-pk/publish.sh" "$WORK/pub-fake-git-notag" "$WORK/pub-fake-git-empty" "$WORK/pub-fake-git-norepo" <<'PY'
 import sys
-p, notag, empty = sys.argv[1], sys.argv[2], sys.argv[3]
+p, notag, empty, norepo = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
 txt = open(p, encoding="utf-8").read()
 old = '. scripts/lib/sign.sh'
 if old not in txt:
     sys.exit('publish.sh 找不到 sign.sh source 行')
 ov = ('sysbin() { if [ "$1" = git ]; then case "${PUB_FAKE_GIT:-notag}" in '
-      'notag) printf "%s\\n" "' + notag + '" ;; empty) printf "%s\\n" "' + empty + '" ;; esac; return 0; fi; '
+      'notag) printf "%s\\n" "' + notag + '" ;; empty) printf "%s\\n" "' + empty + '" ;; norepo) printf "%s\\n" "' + norepo + '" ;; esac; return 0; fi; '
       'for d in /usr/bin /bin /sbin /usr/sbin /c/Windows/System32/OpenSSH; do '
       '[ -x "$d/$1" ] && { printf "%s\\n" "$d/$1"; return 0; }; done; return 1; }')
 txt = txt.replace(old, old + '\n' + ov, 1)
@@ -3521,6 +3527,22 @@ PY
     ok "publish.sh：本机缺 tag 报「没有 tag v1.7.0」exit 3"
   else
     bad "publish.sh 缺 tag 文案不对（exit ${c}）：${out}"
+  fi
+  cat > "$WORK/pub-fake-git-norepo" <<'SH'
+#!/bin/sh
+case "$1 $2" in
+  "rev-parse --is-inside-work-tree") printf 'false\n'; exit 0 ;;
+esac
+exit 0
+SH
+  chmod +x "$WORK/pub-fake-git-norepo"
+  set +e
+  out=$(PUB_FAKE_GIT=norepo sh "$PUB_T/packaging/setup-pk/publish.sh" --version 1.7.0 --owner ok --dry-run 2>&1); c=$?
+  set -e
+  if [ "$c" = 3 ] && contains "$out" "当前目录不是 git 仓库"; then
+    ok "publish.sh：不在 git 仓库内报「不是 git 仓库」exit 3"
+  else
+    bad "publish.sh 非 git 仓库文案不对（exit ${c}）：${out}"
   fi
   set +e
   out=$(PUB_FAKE_GIT=empty sh "$PUB_T/packaging/setup-pk/publish.sh" --version 1.7.0 --owner ok --dry-run 2>&1); c=$?
@@ -3536,6 +3558,9 @@ PY
   cp "$ROOT/packaging/setup-pk/publish.sh" "$PUB_SHAT/packaging/setup-pk/publish.sh"
   cat > "$WORK/pub-sha-git" <<'SH'
 #!/bin/sh
+case "$1 $2" in
+  "rev-parse --is-inside-work-tree") printf 'true\n'; exit 0 ;;
+esac
 case "$1" in
   rev-parse) printf 'deadbeef\n'; exit 0 ;;
   show) printf 'fake-install-script\n'; exit 0 ;;

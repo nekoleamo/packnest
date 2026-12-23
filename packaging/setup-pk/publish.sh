@@ -19,12 +19,12 @@ SRC="packaging/setup-pk"
 
 # 固定系统目录工具解析复用 scripts/lib/sign.sh 的共享 sysbin（固定 5 目录，不经 PATH，防同名命令劫持）
 . scripts/lib/sign.sh
-CURLBIN=$(sysbin curl || true); MKTEMPBIN=$(sysbin mktemp || true); RMBIN=$(sysbin rm || true)
+MKTEMPBIN=$(sysbin mktemp || true); RMBIN=$(sysbin rm || true)
 TRBIN=$(sysbin tr || true); CUTBIN=$(sysbin cut || true); SEDBIN=$(sysbin sed || true)
 GREPBIN=$(sysbin grep || true); SORTBIN=$(sysbin sort || true); TAILBIN=$(sysbin tail || true)
 CPBIN=$(sysbin cp || true); MKDIRBIN=$(sysbin mkdir || true); CATBIN=$(sysbin cat || true)
-for _p in "$CURLBIN" "$MKTEMPBIN" "$RMBIN" "$TRBIN" "$CUTBIN" "$SEDBIN" "$GREPBIN" "$SORTBIN" "$TAILBIN" "$CPBIN" "$MKDIRBIN" "$CATBIN"; do
-  [ -n "$_p" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：curl/mktemp/rm/tr/cut/sed/grep/sort/tail/cp/mkdir/cat）（扫描范围：$(sysbin_scan_dirs)，不查 PATH），拒绝继续" >&2; exit 4; }
+for _p in "$MKTEMPBIN" "$RMBIN" "$TRBIN" "$CUTBIN" "$SEDBIN" "$GREPBIN" "$SORTBIN" "$TAILBIN" "$CPBIN" "$MKDIRBIN" "$CATBIN"; do
+  [ -n "$_p" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：mktemp/rm/tr/cut/sed/grep/sort/tail/cp/mkdir/cat）（扫描范围：$(sysbin_scan_dirs)，不查 PATH），拒绝继续" >&2; exit 4; }
 done
 
 OWNER="${PK_GH_OWNER:-nekoleamo}"
@@ -78,10 +78,14 @@ if [ -n "$VERSION" ]; then
   valid_ver "$VERSION" || { echo "--version 必须是纯数字三段 X.Y.Z：${VERSION}" >&2; exit 2; }
 fi
 
+GITBIN=$(sysbin git || true)
+_need_git() {
+  [ -n "$GITBIN" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：git）（扫描范围：$(sysbin_scan_dirs)，不查 PATH），拒绝继续" >&2; exit 4; }
+}
 # 默认版本：最近一个 v* tag（GUI 的 gui-v* 不算；仅此时需要 git）
 if [ -z "$VERSION" ]; then
-  command -v git >/dev/null 2>&1 || { echo "需要 git（从 tag 解析版本；或用 --version 指定）" >&2; exit 1; }
-  VERSION=$(git tag --list 'v[0-9]*' | "$SEDBIN" 's/^v//' | "$GREPBIN" -E '^[0-9]+\.[0-9]+\.[0-9]+$' | "$SORTBIN" -t. -k1,1n -k2,2n -k3,3n | "$TAILBIN" -1)
+  _need_git
+  VERSION=$("$GITBIN" tag --list 'v[0-9]*' | "$SEDBIN" 's/^v//' | "$GREPBIN" -E '^[0-9]+\.[0-9]+\.[0-9]+$' | "$SORTBIN" -t. -k1,1n -k2,2n -k3,3n | "$TAILBIN" -1)
 fi
 case "$VERSION" in v*) VERSION=${VERSION#v} ;; esac
 valid_ver "$VERSION" || { echo "版本必须是纯数字三段 X.Y.Z：${VERSION}" >&2; exit 2; }
@@ -89,8 +93,11 @@ valid_ver "$VERSION" || { echo "版本必须是纯数字三段 X.Y.Z：${VERSION
 # sha256 默认现算：pin 的是**那个 tag 上的** install.sh，从本机 git 仓库的 tag 取
 # （不信任下载面现算：下载面被换就等于 TOFU 自证）
 if [ -z "$SHA256" ]; then
-  GITBIN=$(sysbin git || true)
-  [ -n "$GITBIN" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：git）（扫描范围：$(sysbin_scan_dirs)，不查 PATH），拒绝继续" >&2; exit 4; }
+  _need_git
+  if [ "$("$GITBIN" rev-parse --is-inside-work-tree 2>/dev/null)" != "true" ]; then
+    echo "当前目录不是 git 仓库：publish.sh 需在 packnest 仓库的 clone 内运行（或用 --sha256 显式指定）" >&2
+    exit 3
+  fi
   if ! _commit=$("$GITBIN" rev-parse -q --verify "v${VERSION}^{commit}" 2>/dev/null); then
     echo "本机仓库没有 tag v${VERSION}（先 git fetch --tags，或用 --sha256 显式指定）" >&2
     exit 3
