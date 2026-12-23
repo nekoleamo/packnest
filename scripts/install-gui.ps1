@@ -62,6 +62,7 @@ function Test-PkFile([string]$p) {
   return ((Get-Item -LiteralPath $p).Length -gt 0)
 }
 $pkPath = $null
+$pkOnPath = $false
 $pkCandidates = @()
 if ($env:LOCALAPPDATA) { $pkCandidates += (Join-Path $env:LOCALAPPDATA 'packnest\bin\pk.exe') }
 if ($HOME) { $pkCandidates += (Join-Path $HOME '.packnest\bin\pk.exe') }
@@ -72,7 +73,7 @@ if (-not $pkPath) {
   # 只认 Application（排除 profile 里能命中 Get-Command 的 pk 别名/函数/脚本），
   # 且 Source 必须过同样的绝对路径 + 非空普通文件校验；解析不到绝对路径就当作没装。
   $pkCmd = Get-Command pk -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
-  if ($pkCmd -and (Test-PkFile $pkCmd.Source)) { $pkPath = $pkCmd.Source }
+  if ($pkCmd -and (Test-PkFile $pkCmd.Source)) { $pkPath = $pkCmd.Source; $pkOnPath = $true }
 }
 if (-not $pkPath) {
   throw 'Install the CLI first: iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.ps1 -UseB | iex'
@@ -333,7 +334,8 @@ try {
 
   Write-Host "Installed: $(Join-Path $Dir 'pk-desktop.exe')"
   Write-Host 'First launch: SmartScreen may warn about an unknown publisher (unsigned build).'
-  Write-Host "Next: open packnest from the Start Menu (pk CLI: $pkPath; it must be on PATH)."
+  $pkHint = if ($pkOnPath) { 'it is on PATH' } else { 'not on PATH yet -- add its directory to PATH if you want to call pk in a new terminal' }
+  Write-Host "Next: open packnest from the Start Menu (pk CLI: $pkPath; $pkHint)."
 } finally {
   Remove-Item $tmp.FullName -Recurse -Force -ErrorAction SilentlyContinue
 }

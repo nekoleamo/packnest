@@ -413,7 +413,7 @@ if c=$(sysbin shasum); then
 elif c=$(sysbin sha256sum); then
   _csums=$( cd "$DIST/gui" && printf '%s\n' "$_gui_names" | "$XARGSBIN" "$c" ) \
     || { echo "系统 sha256sum 执行失败：${DIST}/gui（哈希工具返回非 0）" >&2; exit 4; }
-else echo "找不到系统 sha256 工具（/usr/bin/shasum 或 /usr/bin/sha256sum）" >&2; exit 4
+else echo "找不到系统 sha256 工具（已在 /usr/bin、/bin、/sbin、/usr/sbin、/c/Windows/System32/OpenSSH 查找 shasum/sha256sum）" >&2; exit 4
 fi
 printf '%s\n' "$_csums" | "$SORTBIN" -k2 > "$DIST/gui/checksums.txt" \
   || { echo "写入 ${DIST}/gui/checksums.txt 失败（sort 返回非 0）" >&2; exit 4; }

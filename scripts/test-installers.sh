@@ -731,6 +731,15 @@ SH
   expect_exit "install.sh .sig 截断（200+rc=18）：exit 4" 4 "$c"
   expect_in "install.sh .sig 截断：报缺少发布签名 + 响应可能不完整" "$WORK/sh.sig-trunc.log" "响应可能不完整"
   expect_in "install.sh .sig 截断：回显 curl rc=18" "$WORK/sh.sig-trunc.log" "curl rc=18"
+
+  # --help 只输出用法注释，不夹带实现行（与 install-gui.sh 同款 parity 守卫）
+  out=$(sh "$WORK/install-it.sh" --help 2>&1)
+  if printf '%s\n' "$out" | grep -qF -- "--base" && printf '%s\n' "$out" | grep -qF -- "--skip-verify" \
+     && ! printf '%s\n' "$out" | grep -qF "set -eu" && ! printf '%s\n' "$out" | grep -qF "脚本所在目录"; then
+    ok "install.sh --help：只输出用法注释（不夹带实现行）"
+  else
+    bad "install.sh --help 输出夹带实现行或缺选项说明：${out}"
+  fi
 fi
 
 # ─────────────────────────── install-gui.sh（GUI，mac arm64）
@@ -810,6 +819,62 @@ if [ "$WANT_SH" = "1" ]; then
       bad "GUI：候选目录 ~/${candsub}/pk 命中但 --dir 里没有 packnest.app"
     fi
   done
+
+  # pk 判定口径回归：PATH 命中同样要绝对路径 + 非空可执行普通文件（空文件/相对 PATH/函数都不算）
+  mkdir -p "$WORK/pk-empty" "$WORK/pk-abspath"
+  : > "$WORK/pk-empty/pk"; chmod +x "$WORK/pk-empty/pk"
+  printf '#!/bin/sh\necho "packnest %s"\n' "$VERSION" > "$WORK/pk-abspath/pk"; chmod +x "$WORK/pk-abspath/pk"
+  set +e
+  HOME="$WORK/fakebin-nopk" PATH="$WORK/pk-empty:$WORK/fakebin-nopk:/usr/bin:/bin" sh "$WORK/install-gui-it.sh" \
+    --base "$BASE/v$VERSION" --version "$VERSION" --dir "$WORK/gui-pk-empty" > "$WORK/gui.pk-empty.log" 2>&1
+  c=$?
+  set -e
+  expect_exit "GUI：PATH 上的 pk 是空文件 → 当没装拒绝" 3 "$c"
+  expect_in "GUI：空文件 pk 拒绝报先装 CLI" "$WORK/gui.pk-empty.log" "先装 CLI"
+
+  # 相对 PATH 项 / 非可执行文件 / 目录由 _pk_usable 口径拒：抽函数体直接单测
+  # （bash 的 command -v 会把相对 PATH 归一成绝对路径，dash 不会；直接测函数才能两边都锁住）
+  PKFN="$WORK/gui-pkfn.sh"
+  awk '/^_pk_usable\(\) \{/{f=1} f{print} f&&/^\}/{exit}' "$WORK/install-gui-it.sh" > "$PKFN"
+  mkdir -p "$WORK/pkfn-dir/pk"
+  : > "$WORK/pkfn-empty"; chmod +x "$WORK/pkfn-empty"
+  : > "$WORK/pkfn-noexec"
+  printf '#!/bin/sh\n' > "$WORK/pkfn-ok"; chmod +x "$WORK/pkfn-ok"
+  for case_spec in "rel:pkrel/pk:1" "empty:$WORK/pkfn-empty:1" "noexec:$WORK/pkfn-noexec:1" "dir:$WORK/pkfn-dir/pk:1" "abs:$WORK/pkfn-ok:0"; do
+    cname=${case_spec%%:*}; crest=${case_spec#*:}; cpath=${crest%:*}; cwant=${crest##*:}
+    set +e
+    out=$(sh -c '. "$1"; _pk_usable "$2"' _ "$PKFN" "$cpath" 2>&1)
+    c=$?
+    set -e
+    if [ "$c" = "$cwant" ]; then
+      ok "GUI pk 判定 _pk_usable（${cname}）：exit ${c}"
+    else
+      bad "GUI pk 判定 _pk_usable（${cname}）应为 exit ${cwant}，实际 ${c}：${out}"
+    fi
+  done
+
+  # 导出的 shell 函数 pk：command -v 只回裸名（无 /），同样不算装过
+  if command -v bash >/dev/null 2>&1; then
+    set +e
+    HOME="$WORK/fakebin-nopk" PATH="$WORK/fakebin-nopk:/usr/bin:/bin" bash -c 'pk() { :; }; export -f pk; exec sh "$1" --base "$2/v$3" --version "$3" --dir "$4"' _ \
+      "$WORK/install-gui-it.sh" "$BASE" "$VERSION" "$WORK/gui-pk-func" > "$WORK/gui.pk-func.log" 2>&1
+    c=$?
+    set -e
+    expect_exit "GUI：shell 函数 pk → 拒绝" 3 "$c"
+    expect_in "GUI：函数 pk 拒绝报先装 CLI" "$WORK/gui.pk-func.log" "先装 CLI"
+  fi
+
+  set +e
+  HOME="$WORK/fakebin-nopk" PATH="$WORK/pk-abspath:/usr/bin:/bin" sh "$WORK/install-gui-it.sh" \
+    --base "$BASE/v$VERSION" --version "$VERSION" --dir "$WORK/gui-pk-abs" > "$WORK/gui.pk-abs.log" 2>&1
+  c=$?
+  set -e
+  expect_exit "GUI：PATH 绝对可执行 pk 放行" 0 "$c"
+  if [ -d "$WORK/gui-pk-abs/packnest.app" ]; then
+    ok "GUI：PATH 绝对 pk 放行并装到 --dir"
+  else
+    bad "GUI：PATH 绝对 pk 放行但 --dir 里没有 packnest.app"
+  fi
 
   restore
   tamper_gui
@@ -1374,6 +1439,23 @@ then
 else
   bad "版本探测失败文案或故障表分类不同步"
 fi
+
+# sha256 工具缺失文案 parity：所有走 sysbin 固定五目录的脚本口径必须一致（不能只写 /usr/bin）
+say ""
+say "== sha256 工具缺失文案 parity（固定五目录）"
+want_sha_msg="已在 /usr/bin、/bin、/sbin、/usr/sbin、/c/Windows/System32/OpenSSH 查找 shasum/sha256sum"
+for sf in scripts/install.sh scripts/install-gui.sh scripts/mcp-smoke.sh scripts/release-gui.sh packaging/setup-pk/publish.sh; do
+  if grep -qF -- "$want_sha_msg" "$ROOT/$sf"; then
+    ok "${sf} 报 sha256 工具缺失时给出实际五目录扫描范围"
+  else
+    bad "${sf} 的 sha256 工具缺失文案仍只写 /usr/bin 或口径不一：缺「${want_sha_msg}」"
+  fi
+  if grep -qF -- '找不到系统 sha256 工具（/usr/bin/shasum 或 /usr/bin/sha256sum）' "$ROOT/$sf"; then
+    bad "${sf} 仍有旧的只写 /usr/bin 的 sha256 工具缺失文案"
+  else
+    ok "${sf} 无旧的只写 /usr/bin 的 sha256 文案"
+  fi
+done
 
 # zh/en 故障表内容完整性：标题层级/编号章节与表格行数必须一一对应（防新增章节/行只写一侧）
 say ""
@@ -4563,6 +4645,8 @@ PY
     clog="$WORK/psgui.cand-$ctag.log"
     if [ "$c" = "0" ] && grep -qF "verify: sha256 OK" "$clog" 2>/dev/null \
        && grep -qF "pk CLI:" "$clog" 2>/dev/null && grep -qF "pk.exe" "$clog" 2>/dev/null \
+       && grep -qF "not on PATH yet" "$clog" 2>/dev/null \
+       && ! grep -qF "it must be on PATH" "$clog" 2>/dev/null \
        && [ -f "$WORK/gui-ps-cand-$ctag/pk-desktop.exe" ]; then
       ok "GUI ps1 候选目录（${candmode}）命中（PATH 无 pk）：验签通过且产物落地"
     else

@@ -60,7 +60,7 @@ sha256_of() { # $1=文件：输出 64 位 sha256；工具缺失/执行失败/空
   elif _c=$(sysbin sha256sum); then
     _out=$("$_c" "$1") || { echo "系统 sha256sum 执行失败：$1（哈希工具返回非 0）" >&2; return 1; }
   else
-    echo "找不到系统 sha256 工具（/usr/bin/shasum 或 /usr/bin/sha256sum）；请装 coreutils 或显式传 --sha256" >&2
+    echo "找不到系统 sha256 工具（已在 /usr/bin、/bin、/sbin、/usr/sbin、/c/Windows/System32/OpenSSH 查找 shasum/sha256sum）；请装 coreutils 或显式传 --sha256" >&2
     return 1
   fi
   _h=$(printf '%s\n' "$_out" | "$CUTBIN" -d' ' -f1) || { echo "解析 sha256 输出失败：$1" >&2; return 1; }

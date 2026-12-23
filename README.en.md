@@ -175,7 +175,7 @@ There is only ever one copy on disk; project scope means "pinning + PATH order",
 - Downloads: Range resume (`.part` + `.part.meta`), ETag/304, split timeouts (connect 5s / first byte 8s), at most 2 retries per source; **single connection** (CDN range sharding measured slower than one stream in China)
 - Checksums: `SHASUMS256.txt` / per-artifact `.sha256sum` / registry integrity (sha1 or sha512 SRI) / inline sha256 from the Go index
 - **TOFU + multi-source cross-check**: a first install requires ≥2 sources to agree (otherwise marked `weak`) and records the digest in `state/known.json`; afterwards that version verifies **fully offline**
-- Sources disagree → hard failure that states which source the artifact matches; `--insecure` lets it through (marked unverified, never written to the TOFU table)
+- Sources disagree → hard failure that states which source the artifact matches; `--insecure` lets it through (marked `unverified`, not written to the TOFU table, so later offline/packing flows are unavailable); when no checksum source is reachable, `--insecure` still marks it unverified but writes an unverified entry (offline reinstall works, still unverified)
 
 ## External provider manifests (long-tail tools without waiting for a release)
 

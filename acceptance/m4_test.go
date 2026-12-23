@@ -16,6 +16,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -254,13 +255,20 @@ func TestAcceptance_M4_GlobalSurvivesNodeSwitch(t *testing.T) {
 	if got := inst.ActiveVersion("node"); got != "24.14.0" {
 		t.Fatalf("应切到 24.14.0，得到 %q", got)
 	}
-	// ① 全局包文件没被复制/移动（inode 与 mtime 都不变）
+	// ① 全局包文件没被复制/移动/改写（inode、mtime、大小与内容全都不变）
 	after, err := os.Stat(filepath.Join(pkgDir, "package.json"))
 	if err != nil {
 		t.Fatal("全局包不该消失")
 	}
 	if !before.ModTime().Equal(after.ModTime()) {
 		t.Fatal("全局包文件被改动了（切版本不该动它）")
+	}
+	if !os.SameFile(before, after) || before.Size() != after.Size() {
+		t.Fatalf("全局包文件被替换了（inode/大小变了）: before=%+v after=%+v", before, after)
+	}
+	data, err := os.ReadFile(filepath.Join(pkgDir, "package.json"))
+	if err != nil || string(data) != `{"name":"vite","version":"7.0.0"}` {
+		t.Fatalf("全局包内容被改动了: %q %v", data, err)
 	}
 	// ② 前缀变量仍是 shared 的那一套（同一目录 → 无需重装）
 	vars := map[string]string{}
@@ -357,14 +365,21 @@ func TestAcceptance_M4_NativeGlobalDetect(t *testing.T) {
 	if codes["GLOBAL_NATIVE_ABI"] != 1 {
 		t.Fatalf("只有 legacy-native 应报 ABI: %+v", problems)
 	}
+	if len(problems) != 2 {
+		t.Fatalf("只应报 2 条问题（needs-node24 + legacy-native）: %+v", problems)
+	}
 	for _, p := range problems {
 		if p.Pkg == "modern-napi" {
 			t.Fatalf("N-API 预编译包不该告警: %+v", p)
 		}
 	}
-	// JSON 可序列化（doctor --json 直接吃）
-	if _, err := json.Marshal(problems); err != nil {
+	// JSON 可序列化且保留问题码（doctor --json 直接吃）
+	blob, err := json.Marshal(problems)
+	if err != nil {
 		t.Fatalf("问题项应可序列化: %v", err)
+	}
+	if !strings.Contains(string(blob), "GLOBAL_ENGINES_UNMET") || !strings.Contains(string(blob), "GLOBAL_NATIVE_ABI") {
+		t.Fatalf("序列化结果丢了问题码: %s", blob)
 	}
 }
 
@@ -393,7 +408,9 @@ func TestAcceptance_M4_StartupSweep(t *testing.T) {
 		t.Fatal(err)
 	}
 	ts := time.Now().Add(-48 * time.Hour)
-	_ = os.Chtimes(filepath.Join(p.CacheArchives(), "node.part"), ts, ts)
+	if err := os.Chtimes(filepath.Join(p.CacheArchives(), "node.part"), ts, ts); err != nil {
+		t.Fatalf("把 .part 做成过期残留失败: %v", err)
+	}
 	fresh := filepath.Join(p.Tool("node"), "9.9.9.tmp.fresh")
 	if err := os.MkdirAll(fresh, 0o755); err != nil {
 		t.Fatal(err)
@@ -406,8 +423,9 @@ func TestAcceptance_M4_StartupSweep(t *testing.T) {
 	if len(res.Removed) != 3 {
 		t.Fatalf("应清掉 3 项残留（.tmp/.old/.part），得到 %v", res.Removed)
 	}
-	if res.Bytes == 0 {
-		t.Fatal("应统计释放字节")
+	// 三份夹具内容共 10 字节（"1234" + "1234" + "xx"），必须精确统计释放量而不是只看非 0
+	if res.Bytes < 10 {
+		t.Fatalf("应统计释放字节（至少 10），得到 %d", res.Bytes)
 	}
 	if _, err := os.Stat(fresh); err != nil {
 		t.Fatal("新鲜残留不该删（可能是另一个进程正在用）")
