@@ -235,14 +235,9 @@ func trustedWindowsRoot(root string) bool {
 }
 
 // tasklistPath：Windows 只认系统目录的 tasklist.exe（与 proc_windows.go 的 taskkill 同口径，不经 PATH 查）。
+// 解析逻辑只留一份（tasklistSelection）：不再手抄第二份路径选择代码，避免两份漂移后测到幻影逻辑。
 func tasklistPath() string {
-	tk := `C:\Windows\System32\tasklist.exe`
-	if root := os.Getenv("SystemRoot"); trustedWindowsRoot(root) {
-		if p := filepath.Join(root, "System32", "tasklist.exe"); func() bool { st, e := os.Stat(p); return e == nil && !st.IsDir() }() {
-			tk = p
-		}
-	}
-	return tk
+	return tasklistSelection(os.Getenv("SystemRoot"))
 }
 
 // tasklistSelection 是 tasklistPath 的可注入 root 版本（测试路径选择分支，不改环境变量）。
@@ -351,15 +346,21 @@ func TestTasklistPathMirrorParity(t *testing.T) {
 			b = strings.ReplaceAll(b, "tasklist", "taskkill")
 		}
 		b = strings.ReplaceAll(b, "trustedWindowsRoot", "env.TrustedWindowsRoot")
+		// proc_windows.go 在 if 里直接取 env；镜像只收 root 参数（取值在 tasklistPath 层）——归一掉这层差别
+		b = strings.ReplaceAll(b, `if root := os.Getenv("SystemRoot"); env.TrustedWindowsRoot(root)`, "if env.TrustedWindowsRoot(root)")
 		return strings.Join(strings.Fields(b), " ")
 	}
 	procPath := filepath.Join(dir, "proc_windows.go")
 	procBody := parseFuncBody(t, procPath, "configureKill")
-	testBody := parseFuncBody(t, self, "tasklistPath")
+	testBody := parseFuncBody(t, self, "tasklistSelection")
 	pb := block(procBody, "kill :=", false)
 	tb := block(testBody, "return tk", true)
 	if pb != tb {
-		t.Fatalf("tasklistPath 与 proc_windows.go 的路径选择逻辑漂移：\nproc=%s\ntest=%s", pb, tb)
+		t.Fatalf("tasklistSelection 与 proc_windows.go 的路径选择逻辑漂移：\nproc=%s\ntest=%s", pb, tb)
+	}
+	// tasklistPath 必须只是「取 SystemRoot + 转交 tasklistSelection」，不得另写一份解析逻辑
+	if lp := parseFuncBody(t, self, "tasklistPath"); !strings.Contains(lp, `tasklistSelection(os.Getenv("SystemRoot"))`) {
+		t.Fatalf("tasklistPath 应转交 tasklistSelection(os.Getenv(\"SystemRoot\"))，实际：%s", lp)
 	}
 	// 行为断言：空/不可信 root 用默认路径；合法 root 下存在 System32/tasklist.exe 时选中它
 	def := `C:\Windows\System32\tasklist.exe`
@@ -385,6 +386,15 @@ func TestTasklistPathMirrorParity(t *testing.T) {
 	}
 	if got := tasklistSelection(root); got != cand {
 		t.Errorf("可信 root 下应选中 %q，得到 %q", cand, got)
+	}
+	// tasklistPath 行为：SystemRoot 为空/不可信时回退默认路径
+	t.Setenv("SystemRoot", "")
+	if got := tasklistPath(); got != def {
+		t.Errorf("SystemRoot 为空时 tasklistPath 应回默认路径，得到 %q", got)
+	}
+	t.Setenv("SystemRoot", `C:\a..b\c`)
+	if got := tasklistPath(); got != def {
+		t.Errorf("不可信 SystemRoot 时 tasklistPath 应回默认路径，得到 %q", got)
 	}
 }
 
@@ -1135,32 +1145,33 @@ func TestCancelResultRaceDecision(t *testing.T) {
 
 // 负向表驱动：每个含 positional / enum 的 tool 传错类型/非法枚举都必须回 invalid params。
 func TestToolArgMappingNegative(t *testing.T) {
-	cases := []struct{ tool, args string }{
-		{"pk_install", `{"tools":"node@22"}`},              // array 声明收了裸字符串
-		{"pk_install", `{"tools":[1,2]}`},                  // 数组元素不是字符串
-		{"pk_uninstall", `{"spec":["node@20"]}`},           // string 声明收了数组
-		{"pk_uninstall", `{}`},                             // 缺必填
-		{"pk_use", `{"spec":["node@20"]}`},                 // string 声明收了数组
-		{"pk_which", `{"command":["node"]}`},               // string 声明收了数组
-		{"pk_mirror", `{"action":"probe","profile":"cn"}`}, // 非 use 带 profile
-		{"pk_mirror", `{"action":"probe","profile":["cn"]}`},
-		{"pk_mirror", `{"action":"nope"}`},  // 枚举外
-		{"pk_env", `{"shell":"fish"}`},      // shell 枚举外
-		{"pk_env", `{"completion":"fish"}`}, // completion 枚举外
-		{"pk_env", `{"completion":"sh"}`},   // completion 不支持 sh（仅 bash/zsh/powershell，与 present 同口径）
-		{"pk_env", `{"completion":"SH"}`},   // 大小写归一后同样拒绝
-		{"pk_env", `{"shell":["bash"]}`},    // 类型错
-		{"pk_gc", `{"keep":"3"}`},           // 整数参数传字符串
-		{"pk_doctor", `{"bogus":true}`},     // 未知参数
+	// want 断言具体拒绝原因（不只查 -32602）：校验分支改坏/换错分支时能定位到哪一条
+	cases := []struct{ tool, args, want string }{
+		{"pk_install", `{"tools":"node@22"}`, "tools must be an array of strings"},               // array 声明收了裸字符串
+		{"pk_install", `{"tools":[1,2]}`, "tools must be a string or array of strings"},          // 数组元素不是字符串
+		{"pk_uninstall", `{"spec":["node@20"]}`, "spec must be a string"},                        // string 声明收了数组
+		{"pk_uninstall", `{}`, "spec is required unless all=true"},                               // 缺必填
+		{"pk_use", `{"spec":["node@20"]}`, "spec must be a string"},                              // string 声明收了数组
+		{"pk_which", `{"command":["node"]}`, "command must be a string (not an array)"},          // string 声明收了数组
+		{"pk_mirror", `{"action":"probe","profile":"cn"}`, "profile only applies to action=use"}, // 非 use 带 profile
+		{"pk_mirror", `{"action":"probe","profile":["cn"]}`, "profile must be a string"},
+		{"pk_mirror", `{"action":"nope"}`, "action must be one of list, probe, use, write"}, // 枚举外
+		{"pk_env", `{"shell":"fish"}`, "shell must be one of"},                              // shell 枚举外
+		{"pk_env", `{"completion":"fish"}`, "completion must be one of"},                    // completion 枚举外
+		{"pk_env", `{"completion":"sh"}`, "completion must be one of"},                      // completion 不支持 sh（仅 bash/zsh/powershell，与 present 同口径）
+		{"pk_env", `{"completion":"SH"}`, "completion must be one of"},                      // 大小写归一后同样拒绝
+		{"pk_env", `{"shell":["bash"]}`, "shell must be a string"},                          // 类型错
+		{"pk_gc", `{"keep":"3"}`, "keep must be an integer"},                                // 整数参数传字符串
+		{"pk_doctor", `{"bogus":true}`, `unknown argument "bogus"`},                         // 未知参数
 		// 位置参数以 '-' 开头会被 CLI 当开关（旗标注入），一律按非法参数拒
-		{"pk_install", `{"tools":["--offline"]}`},
-		{"pk_install", `{"tools":["node@22","-y"]}`},
-		{"pk_uninstall", `{"spec":"--force"}`},
-		{"pk_use", `{"spec":"-x"}`},
-		{"pk_which", `{"command":"--help"}`},
-		{"pk_mirror", `{"action":"use","profile":"-cn"}`},
-		{"pk_list", `{"tool":"-x"}`},
-		{"pk_upgrade", `{"tools":["--self"]}`},
+		{"pk_install", `{"tools":["--offline"]}`, "must not start with '-'"},
+		{"pk_install", `{"tools":["node@22","-y"]}`, "must not start with '-'"},
+		{"pk_uninstall", `{"spec":"--force"}`, "must not start with '-'"},
+		{"pk_use", `{"spec":"-x"}`, "must not start with '-'"},
+		{"pk_which", `{"command":"--help"}`, "must not start with '-'"},
+		{"pk_mirror", `{"action":"use","profile":"-cn"}`, "must not start with '-'"},
+		{"pk_list", `{"tool":"-x"}`, "must not start with '-'"},
+		{"pk_upgrade", `{"tools":["--self"]}`, "must not start with '-'"},
 	}
 	for _, c := range cases {
 		s, buf := newStubServer(t, writeStub(t))
@@ -1180,6 +1191,9 @@ func TestToolArgMappingNegative(t *testing.T) {
 		}
 		if tNum(t, errObj["code"], "error.code") != float64(codeInvalidParams) {
 			t.Errorf("%s %s: 应回 invalid params(-32602)，得到 %v", c.tool, c.args, lines)
+		}
+		if msg := tStr(t, errObj["message"], "error.message"); !strings.Contains(msg, c.want) {
+			t.Errorf("%s %s: 报错应包含 %q，得到 %q", c.tool, c.args, c.want, msg)
 		}
 	}
 }

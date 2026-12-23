@@ -758,6 +758,13 @@ if [ "$WANT_SH" = "1" ]; then
   if [ -d "$WORK/gui-normal/packnest.app" ]; then ok "GUI：解压到 --dir"; else bad "GUI：--dir 里没有 packnest.app"; fi
   expect_in "GUI：首启提示" "$WORK/gui.normal.log" "仍要打开"
 
+  # --version vX.Y.Z：剥掉 v 前缀后拼 URL/落盘（与 install.sh 同口径），不能拼出 gui-vvX.Y.Z 的 404
+  restore
+  c=$(run_gui vprefix --version "v$VERSION")
+  expect_exit "GUI --version v 前缀可剥离" 0 "$c"
+  expect_in "GUI --version vX.Y.Z：报安装版本已剔 v 前缀" "$WORK/gui.vprefix.log" "将安装 packnest 桌面端 ${VERSION}"
+  if [ -d "$WORK/gui-vprefix/packnest.app" ]; then ok "GUI --version vX.Y.Z：packnest.app 落地"; else bad "GUI --version vX.Y.Z：--dir 里没有 packnest.app"; fi
+
   restore_star
   c=$(run_gui star)
   expect_exit "GUI 清单 * 文件名（二进制模式）兼容" 0 "$c"
@@ -766,7 +773,7 @@ if [ "$WANT_SH" = "1" ]; then
   # 没有 CLI 时必须拒绝（GUI 只是 pk 的可视化壳）。fakebin 里没有 pk：单独放一个空目录顶在前面。
   mkdir -p "$WORK/fakebin-nopk"
   set +e
-  PATH="$WORK/fakebin-nopk:/usr/bin:/bin" sh "$WORK/install-gui-it.sh" --base "$BASE/v$VERSION" --version "$VERSION" --dir "$WORK/gui-nopk" \
+  HOME="$WORK/fakebin-nopk" PATH="$WORK/fakebin-nopk:/usr/bin:/bin" sh "$WORK/install-gui-it.sh" --base "$BASE/v$VERSION" --version "$VERSION" --dir "$WORK/gui-nopk" \
     > "$WORK/gui.nopk.log" 2>&1
   c=$?
   set -e

@@ -33,10 +33,11 @@ if (-not $Dir) {
   $Dir = if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA 'packnest\gui' } else { Join-Path $HOME '.packnest\gui' }
 }
 if ($null -ne $env:PK_SKIP_VERIFY) {
-  $skipEnv = $env:PK_SKIP_VERIFY.Trim().ToLowerInvariant()
+  $skipRaw = $env:PK_SKIP_VERIFY
+  $skipEnv = $skipRaw.Trim().ToLowerInvariant()
   if ($skipEnv -in @('', '0', 'false', 'no')) { }
   elseif ($skipEnv -in @('1', 'true', 'yes')) { $SkipVerify = [switch]$true }
-  else { throw "Invalid PK_SKIP_VERIFY '$env:PK_SKIP_VERIFY': use 1/true/yes or 0/false/no." }
+  else { throw "Invalid PK_SKIP_VERIFY value '$skipRaw': use 1/true/yes or 0/false/no." }
 }
 
 # 发布签名公钥（与 pk 内置、install.sh、install-gui.sh 同源；`make keys` 核对）

@@ -137,8 +137,15 @@ case "$arch" in
   *) echo "不支持的架构: ${arch}" >&2; exit 2 ;;
 esac
 
-# CLI 必须先装：GUI 只是 pk 的可视化壳，没有 pk 它开起来也是空的
-if ! command -v pk >/dev/null 2>&1; then
+# CLI 必须先装：GUI 只是 pk 的可视化壳，没有 pk 它开起来也是空的。
+# 先查固定候选目录（install.sh 默认装到 ~/.local/bin，pk 自己的 ~/.packnest/bin），
+# 再退回 PATH：刚装完 CLI 还没重开 shell（PATH 未刷新）也能过，同时不把 PATH 劫持当唯一判据。
+_pk_found=0
+for _c in "${HOME:-}/.local/bin/pk" "${HOME:-}/.packnest/bin/pk"; do
+  [ -n "${HOME:-}" ] && [ -x "$_c" ] && { _pk_found=1; break; }
+done
+if [ "$_pk_found" = 0 ] && command -v pk >/dev/null 2>&1; then _pk_found=1; fi
+if [ "$_pk_found" = 0 ]; then
   "$CATBIN" >&2 <<'MSG'
 先装 CLI，再装桌面端：
   curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.sh | sh

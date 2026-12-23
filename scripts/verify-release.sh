@@ -181,6 +181,9 @@ check_members() { # $1=文件名 $2=本地路径
 }
 
 fail=0
+# 工具类失败（sha256 工具执行失败/输出为空）单独记账：不能与「产物与清单不一致」混报，
+# 否则用户会去重传产物/重推渠道清单，实际是固定系统目录缺 sha256 工具。
+tool_fail=0
 echo "核对签名信任根：${SIGNERS}"
 if [ "$GUI" = "1" ]; then
   printf '核对 GUI %s 的已发布产物：%s\n' "$TAG" "$BASE"
@@ -240,8 +243,8 @@ while read -r want file; do
     echo "下载失败"; fail=1; continue
   fi
   if ! got=$(sha256_of "$tmp/$file"); then
-    echo "sha256 工具执行失败/输出为空"
-    fail=1; continue
+    echo "sha256 工具执行失败/输出为空（不是哈希不符）"
+    fail=1; tool_fail=1; continue
   fi
   if [ "$got" = "$want" ]; then
     if miss=$(check_members "$file" "$tmp/$file"); then
@@ -286,7 +289,15 @@ else
 fi
 
 if [ "$fail" -ne 0 ]; then
-  "$CATBIN" >&2 <<'EOS'
+  if [ "$tool_fail" -ne 0 ]; then
+    "$CATBIN" >&2 <<'EOS'
+
+核对未通过：固定系统目录（/usr/bin/shasum 或 /usr/bin/sha256sum）里的 sha256 工具执行失败/输出为空。
+这不是「产物与 checksums.txt 不一致」——别急着重传产物：先确认装了 coreutils/OpenSSH 自带的哈希工具，
+且在固定系统目录里可执行，然后重跑本脚本。
+EOS
+  else
+    "$CATBIN" >&2 <<'EOS'
 
 有产物与 checksums.txt 不一致。常见原因与处置：
   1) 发布后又重跑了一次 make release（同一版本被重新构建）→ 重新上传产物，或按当前
@@ -294,6 +305,7 @@ if [ "$fail" -ne 0 ]; then
   2) Homebrew/Scoop 的用户侧清单不是从这份 checksums.txt 生成的 → 同上，重推清单
   3) 上传过程中被截断 → 重新上传该文件
 EOS
+  fi
   exit 1
 fi
 echo "全部一致（$("$GREPBIN" -c . "$SUMS") 个产物）"

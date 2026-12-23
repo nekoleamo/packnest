@@ -208,11 +208,13 @@ function Get-LatestVersion {
   throw "Cannot detect the latest version ($gwhy; $lwhy); pass -Version explicitly."
 }
 
-# `iwr | iex` 传不了开关，用环境变量代替；与 sh 侧同口径归一（1/true/yes 开，0/false/no/空 关，其它 fail-closed）
-$skipEnv = if ($null -ne $env:PK_SKIP_VERIFY) { $env:PK_SKIP_VERIFY.Trim().ToLowerInvariant() } else { '' }
+# `iwr | iex` 传不了开关，用环境变量代替；白名单与 sh 侧一致（1/true/yes 开，0/false/no/空 关，其它 fail-closed），
+# 但 ps1 先 Trim 再归一（两侧空白被忽略，" 1 " 等同 1），sh 侧不裁剪（" 1 " 直接拒绝）—— 口径差异见 docs/troubleshooting.md。
+$skipRaw = $env:PK_SKIP_VERIFY
+$skipEnv = if ($null -ne $skipRaw) { $skipRaw.Trim().ToLowerInvariant() } else { '' }
 if ($skipEnv -in @('', '0', 'false', 'no')) { }
 elseif ($skipEnv -in @('1', 'true', 'yes')) { $SkipVerify = [switch]$true }
-else { throw "Invalid PK_SKIP_VERIFY '$env:PK_SKIP_VERIFY': use 1/true/yes or 0/false/no." }
+else { throw "Invalid PK_SKIP_VERIFY value '$skipRaw': use 1/true/yes or 0/false/no." }
 
 # 发布签名公钥（allowed_signers 格式，与 pk 内置的那份同源）。
 # 发版前把 scripts/sign-release.sh 打印的那行填进来；为空则无法验签、默认拒绝安装（fail-closed）。
