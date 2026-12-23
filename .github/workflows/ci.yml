@@ -638,19 +638,32 @@ jobs:
           expect_gate_fail 'go.mod 是目录仍放行' '不是普通文件'
           rmdir "$fx/go.mod"
           mv "$fx/go.mod.real" "$fx/go.mod"
-          # 单文件大小上限：超大 workflow 文件必须 fail-closed（稀疏文件不占磁盘）
+          # 单文件大小上限：恰好 10MB 放行（比较符/读取长度回归会在这里暴露），10MB+1 必须 fail-closed
+          ruby -e 'n = 10 * 1024 * 1024; head = "jobs:\n  mcp-smoke:\n    steps:\n      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff\n        with:\n          go-version: \"1.26\"\n"; pad = n - head.bytesize - 1; File.binwrite(ARGV[0], head + "#" + ("x" * pad))' "$fx/.github/workflows/ci.yml"
+          [ "$(wc -c < "$fx/.github/workflows/ci.yml")" -eq $((10 * 1024 * 1024)) ] || { echo "恰好 10MB workflow 夹具大小不符"; exit 1; }
+          ruby "$gate" "$fx"
+          cat > "$fx/.github/workflows/ci.yml" <<'EOF'
+          jobs:
+            mcp-smoke:
+              steps:
+                - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
+                  with:
+                    go-version: '1.26'
+          EOF
           huge="$fx/.github/workflows/huge.yml"
           ruby -e 'File.open(ARGV[0], "w") { |f| f.truncate(10 * 1024 * 1024 + 1) }' "$huge"
           expect_gate_fail '超大 workflow 文件仍放行' '文件过大'
           rm -f "$huge"
-          echo "Go 工具链版本门禁正反向用例通过（块式/流式/引号键/缺版本/引号/浮点样未加引号/未登记 job/大小写/复合 action/根 action/symlink/中间目录 symlink/go.mod symlink/非目录/根目录非目录与 symlink/中间路径段非目录与 symlink/叶子非普通文件/超大文件均判红且原因准确）"
+          echo "Go 工具链版本门禁正反向用例通过（块式/流式/引号键/缺版本/引号/浮点样未加引号/未登记 job/大小写/复合 action/根 action/symlink/中间目录 symlink/go.mod symlink/非目录/根目录非目录与 symlink/中间路径段非目录与 symlink/叶子非普通文件/10MB 边界放行与超大文件均判红且原因准确）"
       - name: 第三方 action 必须钉 commit SHA（防 tag 劫持）
         run: |
           set -eu
           # 第三方 uses 一律 owner/repo@<40 位 commit SHA>（行尾注释保留版本号）；本仓 ./ 路径豁免。
-          # 扫描范围：.github/workflows + .github/actions/** + 根 action.yml（本地 composite action 同样在闸内）
-          # + 根 README.md/README.en.md 与 docs/**/*.md|.markdown（大小写不敏感）的 ```yaml 代码块（文档示例同样过闸；
-          # 文档侧同样要求 40 位全 commit SHA（不允缩写），仍拒绝 v1/main 等可变 tag）。
+          # 扫描范围：.github/workflows + .github/actions/** + 根 action.yml + packaging/**/*.yml|yaml（本地 composite action
+          # 与打包脚本示例同样在闸内）+ 根 README.md/README.en.md、docs/** 与 packaging/** 的 *.md|.markdown（大小写不敏感）
+          # 的 ```yaml/```yml 代码块（文档示例同样过闸；文档侧同样要求 40 位全 commit SHA（不允缩写），仍拒绝 v1/main 等可变 tag）。
+          # 显式豁免：packaging/setup-pk/ 是独立仓库（按主版本 tag v1 对外分发），其文档/示例里的
+          # `nekoleamo/setup-pk@v1` 自引用是用户用法本身；仅此一处豁免，其它第三方 action 仍必须钉 40 位 SHA。
           # 用真 YAML 解析（Ruby Psych 标准库）枚举所有映射里的 uses 键：块式/流式/引号键/锚点别名
           # 都走同一白名单，不在 run 脚本等标量文本里误报；目录/读取/解析/围栏未闭合/缩进嵌套 yaml 围栏一律 fail-closed。
           # 现钉的 checkout/setup-go/upload-artifact/configure-pages/upload-pages-artifact/deploy-pages/cache
@@ -697,10 +710,24 @@ jobs:
             got = scan.read_under_root(root_fd, [leaf], display, allow_missing: true, nonfile_ok: true)
             targets << [leaf, display, got[1]] if got
           end
+          # packaging/** 的 YAML（setup-pk 的 action/示例）纳入同一门禁；独立 walk 计数，
+          # 不影响 .github 条目数边界的动态基线。
+          pkg_display = File.join(root, 'packaging')
+          pkg_fd = scan.open_dir_segments(root_fd, ['packaging'], pkg_display)
+          pkg_walk_count = { n: 0 }
+          pkg_docs_walk_count = { n: 0 }
+          begin
+            scan.walk(pkg_fd, 'packaging', pkg_display, pkg_walk_count, targets) do |name, _rel|
+              name =~ /\.ya?ml\z/
+            end
+          ensure
+            pkg_fd.close
+          end
           targets.sort_by! { |t| t[0] }
           fail_closed('找不到 workflow/action 文件，拒绝空跑通过') if targets.empty?
 
-          # 文档侧目标：根 README.md/README.en.md + docs/**/*.md|.markdown（大小写不敏感；missing/symlink 一律 fail-closed）。
+          # 文档侧目标：根 README.md/README.en.md + docs/** 与 packaging/** 的 *.md|.markdown
+          # （大小写不敏感；missing/symlink 一律 fail-closed）。
           doc_targets = []
           %w[README.md README.en.md].each do |leaf|
             display = File.join(root, leaf)
@@ -718,6 +745,14 @@ jobs:
           ensure
             docs_fd.close
           end
+          pkg_docs_fd = scan.open_dir_segments(root_fd, ['packaging'], pkg_display)
+          begin
+            scan.walk(pkg_docs_fd, 'packaging', pkg_display, pkg_docs_walk_count, doc_targets) do |name, _rel|
+              name =~ /\.(?:md|markdown)\z/i
+            end
+          ensure
+            pkg_docs_fd.close
+          end
           doc_targets.sort_by! { |t| t[0] }
 
           PINNED = /\A[A-Za-z0-9_.-]+\/[A-Za-z0-9_.\/-]+@[0-9a-f]{40}\z/
@@ -730,6 +765,13 @@ jobs:
             path = val.split('@', 2).first
             segs = path.split('/', -1)
             segs.length >= 2 && segs.all? { |s| !s.empty? && s != '.' && s != '..' }
+          end
+
+          # 显式豁免：packaging/setup-pk 是独立仓库自身（按主版本 tag v1 对外分发），
+          # 其文档/示例必须展示 `nekoleamo/setup-pk@v1` 这个用户用法；只豁免该路径下这一条自引用。
+          def pinned_or_exempt?(rel, val)
+            return true if pinned?(val)
+            rel.start_with?('packaging/setup-pk/') && val == 'nekoleamo/setup-pk@v1'
           end
 
           def scan_uses(scan, node, anchors, file, bad, pred, stats = nil, visited = {}, line_offset = 0)
@@ -791,7 +833,8 @@ jobs:
               if j >= lines.length
                 fail_closed("#{file}:#{i + 1} 代码围栏未闭合（fail-closed）")
               end
-              lang = info.strip.split(/\s+/).first.to_s.downcase
+              raw_info = info.strip
+              lang = raw_info.split(/\s+/).first.to_s.downcase
               if ['yaml', 'yml'].include?(lang)
                 stats[:fences] += 1
                 content = lines[(i + 1)...j].join("\n")
@@ -802,7 +845,10 @@ jobs:
                 end
                 anchors = {}
                 scan.collect_anchors(stream, anchors)
-                scan_uses(scan, stream, anchors, file, bad, lambda { |v| pinned?(v) }, stats, {}, i + 1)
+                scan_uses(scan, stream, anchors, file, bad, lambda { |v| pinned_or_exempt?(file, v) }, stats, {}, i + 1)
+              elsif raw_info =~ /ya?ml/i
+                # pandoc {.yaml}、yaml. 等 yaml 意图 info 变体：不能静默跳过（会漏扫内部未钉 uses）
+                fail_closed("#{file}:#{i + 1} yaml 意图围栏的 info 变体不受支持（#{raw_info.inspect}，fail-closed；请写成 yaml 或 yml）")
               end
               i = j + 1
             end
@@ -817,7 +863,7 @@ jobs:
             end
             anchors = {}
             scan.collect_anchors(stream, anchors)
-            scan_uses(scan, stream, anchors, rel, bad, lambda { |v| pinned?(v) })
+            scan_uses(scan, stream, anchors, rel, bad, lambda { |v| pinned_or_exempt?(rel, v) })
           end
           doc_stats = {}
           doc_targets.each do |rel, _display, text|
@@ -852,11 +898,24 @@ jobs:
             ' "$1/.github/workflows" "$1/.github/actions"
           }
           check_pins .
-          echo "钉 SHA 守卫正向通过（workflows + actions + 根 action.yml + README/docs 代码块）"
+          echo "钉 SHA 守卫正向通过（workflows + actions + 根 action.yml + packaging + README/docs 代码块）"
           # 反向用例：同一解析器对 fixture 复跑，裸/带引号键(单/双)/流式 {uses}、流式序列 [{uses}]、
           # 锚点前缀 &a {uses}、冒号前空白、name 在前、扫描目录缺失、路径含换行都必须判红；
           # 已钉 SHA / 本地 ./ 放行（防解析回归成恒放行）。
-          mkdir -p "$fx/.github/workflows" "$fx/.github/actions/a" "$fx/docs"
+          mkdir -p "$fx/.github/workflows" "$fx/.github/actions/a" "$fx/docs" "$fx/packaging/setup-pk/examples" "$fx/packaging/ci"
+          printf '%s\n' '# fixture ci' > "$fx/packaging/ci/README.md"
+          cat > "$fx/packaging/setup-pk/README.md" <<'MD'
+          # setup-pk fixture
+
+          ```yaml
+          - uses: nekoleamo/setup-pk@v1
+          ```
+          MD
+          cat > "$fx/packaging/setup-pk/examples/ci.yml" <<'EOF'
+          steps:
+            - uses: nekoleamo/setup-pk@v1
+            - uses: ./
+          EOF
           cat > "$fx/README.md" <<'MD'
           # fixture
 
@@ -1064,6 +1123,24 @@ jobs:
           printf '%s\n' '```yaml' '- uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262' '```' \
             '```text' '- uses: actions/checkout@v4' '```' > "$fx/README.md"
           check_pins "$fx"
+          # packaging/** 纳入扫描：setup-pk@v1 自引用显式豁免，其它未钉 action 仍判红
+          printf '%s\n' '```yaml' '- uses: actions/checkout@v4' '```' > "$fx/packaging/setup-pk/README.md"
+          if out=$(check_pins "$fx" 2>&1); then echo "守卫漏检：packaging README 未钉 tag"; exit 1; fi
+          case "$out" in
+            *"packaging/setup-pk/README.md:"*"uses=\"actions/checkout@v4\""*) ;;
+            *) echo "packaging README 判红原因不对：${out}"; exit 1 ;;
+          esac
+          printf '%s\n' '```yaml' '- uses: nekoleamo/setup-pk@v1' '```' > "$fx/packaging/setup-pk/README.md"
+          out=$(check_pins "$fx")
+          printf '%s\n' "$out" | grep -Fxq -- '文档围栏统计 packaging/setup-pk/README.md fences=1 uses=1' || { echo "packaging README 豁免/围栏统计不符：${out}"; exit 1; }
+          printf '%s\n' 'steps:' '  - uses: actions/checkout@v4' > "$fx/packaging/setup-pk/examples/ci.yml"
+          if out=$(check_pins "$fx" 2>&1); then echo "守卫漏检：packaging 示例 workflow 未钉 tag"; exit 1; fi
+          case "$out" in
+            *"packaging/setup-pk/examples/ci.yml:"*"uses=\"actions/checkout@v4\""*) ;;
+            *) echo "packaging 示例判红原因不对：${out}"; exit 1 ;;
+          esac
+          printf '%s\n' 'steps:' '  - uses: nekoleamo/setup-pk@v1' '  - uses: ./' > "$fx/packaging/setup-pk/examples/ci.yml"
+          check_pins "$fx"
           # 短 SHA 缩写（7~39 位）在文档示例里同样判红（边界：7 位与 39 位判红，40 位放行）。
           for shortsha in 11d5960 11d5960a326750d5838078e36cf38b85af67726; do
             printf '%s\n' '```yaml' "- uses: actions/checkout@${shortsha}" '```' > "$fx/README.md"
@@ -1119,7 +1196,11 @@ jobs:
           esac
           rmdir "$fx/README.md"
           mv "$fx/README.md.real" "$fx/README.md"
-          # 单文件大小上限：超大 README 必须 fail-closed（稀疏文件不占磁盘）
+          # 单文件大小上限：恰好 10MB 放行（比较符/读取长度回归会在这里暴露），10MB+1 必须 fail-closed
+          ruby -e 'n = 10 * 1024 * 1024; head = "```yaml\n- uses: actions/checkout@#{ARGV[1]}\n```\n#"; pad = n - head.bytesize; File.binwrite(ARGV[0], head + ("x" * pad))' "$fx/README.md" "$sha"
+          [ "$(wc -c < "$fx/README.md")" -eq $((10 * 1024 * 1024)) ] || { echo "恰好 10MB 文档夹具大小不符"; exit 1; }
+          out=$(check_pins "$fx")
+          printf '%s\n' "$out" | grep -Fxq -- '文档围栏统计 README.md fences=1 uses=1' || { echo "恰好 10MB 文档围栏统计不符：${out}"; exit 1; }
           ruby -e 'File.open(ARGV[0], "w") { |f| f.truncate(10 * 1024 * 1024 + 1) }' "$fx/README.md"
           if out=$(check_pins "$fx" 2>&1); then echo "守卫漏检：超大 README 仍放行"; exit 1; fi
           case "$out" in
@@ -1241,6 +1322,15 @@ jobs:
             *'代码围栏位于缩进/嵌套块内或列表前缀内'*) ;;
             *) echo "非 yaml 缩进围栏判红原因不对：${out}"; exit 1 ;;
           esac
+          # yaml 意图围栏 info 变体（pandoc {.yaml}、yaml. 等）必须 fail-closed，不得静默跳过
+          for variant in '{.yaml}' '{.yml}' 'yaml.' 'yml.' 'yaml-lint'; do
+            printf '%s\n' '```'"${variant}" '- uses: actions/checkout@v4' '```' > "$fx/README.md"
+            if out=$(check_pins "$fx" 2>&1); then echo "守卫漏检：yaml 围栏 info 变体（${variant}）"; exit 1; fi
+            case "$out" in
+              *"README.md:"*'yaml 意图围栏的 info 变体'*) ;;
+              *) echo "info 变体判红原因不对（${variant}）：${out}"; exit 1 ;;
+            esac
+          done
           cp "$fx/README.en.md" "$fx/README.md"
           # CRLF 文档：收栏行带尾部 \r 必须正常识别（不能误报未闭合），并仍按 yaml 内容判红
           printf '%s\r\n' '```yaml' "- uses: actions/checkout@${sha}" '```' '```text' '- uses: actions/checkout@v4' '```' > "$fx/README.md"
@@ -1284,7 +1374,7 @@ jobs:
           rm -f "$fx/.github/actions"
           mkdir -p "$fx/.github/actions"
           rm -rf "$fx"
-          echo "钉 SHA 守卫反向用例通过（tag/引号键/流式/冒号空白/前置键/锚点/目录缺失/换行路径/根 action/README 与 docs 代码块/未闭合围栏/文档符号链接与缺失/.MD/.markdown/嵌套与列表围栏/文档非法路径段/深度与条目上限/.github 与 docs 子目录 symlink/歧义与非 yaml 缩进围栏/CRLF/非目录均判红，已钉与 ./ 放行）"
+          echo "钉 SHA 守卫反向用例通过（tag/引号键/流式/冒号空白/前置键/锚点/目录缺失/换行路径/根 action/README 与 docs/packaging 代码块/未闭合围栏/文档符号链接与缺失/.MD/.markdown/嵌套与列表围栏/info 变体/文档非法路径段/深度与条目上限/.github 与 docs 子目录 symlink/歧义与非 yaml 缩进围栏/CRLF/10MB 边界/非目录均判红，已钉与 ./ 与 packaging 自引用豁免放行）"
       - name: make check（14 项门禁）
         run: make check
       # Windows 专用文件（winpath_windows.go / uninstall_self_windows.go 等）在这里做 GOOS=windows 类型检查
