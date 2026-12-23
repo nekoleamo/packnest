@@ -783,7 +783,10 @@ func TestExtractRejectsOversizedArchive(t *testing.T) {
 		t.Fatalf("错误应可判定为 ErrTooLarge: %v", err)
 	}
 	// 半成品必须删掉（不留半个超大文件）
-	entries, _ := os.ReadDir(dst)
+	entries, err := os.ReadDir(dst)
+	if err != nil && !os.IsNotExist(err) {
+		t.Fatalf("读解压目录: %v", err)
+	}
 	for _, e := range entries {
 		if e.Name() == "tool" {
 			t.Fatal("超限的半成品文件没删掉")

@@ -119,6 +119,7 @@ plan: go@1.27.3 (tar.gz)
 ### 1.4 Offline install (cache hit = zero network)
 
 ```bash
+# prerequisite: this machine has installed node@22.23.4 before and written the TOFU digest table (see 12.6)
 $ pk uninstall node@22.23.4 && pk --offline install node@22.23.4
 cache hit node@22.23.4 (47.7 MB, 0 network requests)
 verified node@22.23.4 (tofu)
@@ -392,7 +393,7 @@ $ pk uninstall node@20.18.1
 pk: node@20.18.1 is still referenced (global:); add --force to delete anyway
 
 $ pk uninstall node@20.18.1 --force
-uninstalled node@20.18.1 (cache kept, offline reinstall still works)
+uninstalled node@20.18.1 (cache kept; offline reinstall possible)
 ```
 
 - Only directories recorded in the ledger are removed: anything not in `state/installs.json` is **only
@@ -775,8 +776,12 @@ pk --offline install node@22.23.4
 
 Bring both `cache/` and `state/known.json`: cached archives are content-addressed (`<sha256>.<ext>`),
 so without the TOFU table the offline machine cannot find the file, and the first verification needs
-the SHASUMS file (`--offline` forbids that network call). Use an exact version — aliases such as
-`node@22` need an index lookup, which fails offline.
+the SHASUMS file (`--offline` forbids that network call). The networked machine must have installed
+normally so the TOFU table was written: an `--insecure` install is marked unverified and writes no TOFU
+entry, so this offline flow fails outright (re-run a normal online install to regenerate it).
+Prefer an exact version: aliases such as `node@22` need a version index lookup; `--offline` can resolve
+them on the spot only when the pack includes the index cache under `cache/meta/` (offline reads stale
+cache without network), and fails if the cache was not packed or was cleared.
 
 ### 12.7 Check results from scripts
 
@@ -802,8 +807,8 @@ Full list in [troubleshooting.md](troubleshooting.md); the most common ones:
 |---|---|
 | `node` command missing after install | `pk env --write && source ~/.zshrc`; confirm with `pk which node` |
 | `every version index for <tool> is unavailable` (Chinese: `<tool> 的版本索引全部不可用`) | `pk mirror probe`; `pk mirror use cn`; check `HTTPS_PROXY` |
-| `verification failed: no checksum source for <tool> is reachable` (Chinese: `校验失败: 拿不到 <tool> 的校验和（所有源都不可用）`) | use `PK_MIRROR_<TOOL>_CHECKSUM` on an intranet; `--insecure` if you trust the source |
-| `verification failed: checksum sources disagree for <tool>` (Chinese: `校验失败: <tool> 的校验和源之间不一致（…）`) | the error names which source agrees with the artifact; `--insecure` after confirmation (also happens if upstream re-released) |
+| `verification failed: no checksum source for <tool> is reachable` (Chinese: `校验失败: 拿不到 <tool> 的校验和（所有源都不可用）`) | use `PK_MIRROR_<TOOL>_CHECKSUM` on an intranet; `--insecure` if you trust the source (marked unverified and not written to the TOFU table, so later offline/packing flows are unavailable) |
+| `verification failed: checksum sources disagree for <tool>` (Chinese: `校验失败: <tool> 的校验和源之间不一致（…）`) | the error names which source agrees with the artifact; `--insecure` after confirmation (also happens if upstream re-released; likewise marked unverified and not written to the TOFU table, so later offline/packing flows are unavailable) |
 | `--frozen` reports a mismatch | run `pk use --lock` or `pk install` locally to refresh the lock and commit it |
 | `another pk is running` | wait for it to finish; if nothing is running, remove `~/.packnest/state/lock` |
 | total rollback | `rm -rf ~/.packnest` — back to "never installed" |

@@ -252,7 +252,11 @@ func TestAcceptance_M1_UninstallClean(t *testing.T) {
 	if _, err := os.Stat(res.Path); !os.IsNotExist(err) {
 		t.Fatal("版本目录应被删除")
 	}
-	if entries, _ := os.ReadDir(p.Tool("node")); len(entries) != 0 {
+	entries, err := os.ReadDir(p.Tool("node"))
+	if err != nil && !os.IsNotExist(err) {
+		t.Fatalf("读 tools/node: %v", err)
+	}
+	if len(entries) != 0 {
 		t.Fatalf("tools/node 下不该留东西: %v", entries)
 	}
 	for _, name := range []string{"node", "npm", "npx"} {

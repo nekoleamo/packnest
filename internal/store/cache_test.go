@@ -181,7 +181,10 @@ func TestPruneCacheLRU(t *testing.T) {
 	if _, err := PruneCache(p, 1, now, false); err != nil {
 		t.Fatalf("索引缺失时也应能压: %v", err)
 	}
-	entries, _ := os.ReadDir(p.CacheArchives())
+	entries, err := os.ReadDir(p.CacheArchives())
+	if err != nil {
+		t.Fatalf("读缓存目录: %v", err)
+	}
 	if len(entries) != 0 {
 		t.Fatalf("上限 1 字节应清空缓存，剩 %v", entries)
 	}

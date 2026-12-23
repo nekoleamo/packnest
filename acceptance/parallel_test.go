@@ -262,7 +262,10 @@ func TestAcceptance_Par_CtrlCNoPartial(t *testing.T) {
 		t.Fatalf("取消后不该残留 .tmp 目录: %v", left)
 	}
 	for _, tool := range []string{"node", "go", "pnpm"} {
-		entries, _ := os.ReadDir(filepath.Join(p.Root, "tools", tool))
+		entries, err := os.ReadDir(filepath.Join(p.Root, "tools", tool))
+		if err != nil && !os.IsNotExist(err) {
+			t.Fatalf("读 tools/%s: %v", tool, err)
+		}
 		if len(entries) != 0 {
 			t.Fatalf("%s 不该留下目录: %v", tool, entries)
 		}

@@ -165,7 +165,10 @@ func TestCacheAliasForceBypass(t *testing.T) {
 	if _, err := inst.Install(ctx, "npm", "12.2.2"); err != nil {
 		t.Fatal(err)
 	}
-	before, _ := os.ReadDir(inst.opt.Paths.CacheAliases())
+	before, err := os.ReadDir(inst.opt.Paths.CacheAliases())
+	if err != nil {
+		t.Fatalf("读别名目录: %v", err)
+	}
 	inst.opt.Force = true
 	rec := &eventRecorder{}
 	inst.opt.Events = rec.hook
@@ -175,7 +178,10 @@ func TestCacheAliasForceBypass(t *testing.T) {
 	if rec.count("download") == 0 {
 		t.Fatal("--force 必须重新下载")
 	}
-	after, _ := os.ReadDir(inst.opt.Paths.CacheAliases())
+	after, err := os.ReadDir(inst.opt.Paths.CacheAliases())
+	if err != nil {
+		t.Fatalf("读别名目录: %v", err)
+	}
 	if len(after) < len(before) {
 		t.Fatalf("--force 不该删掉别名: before=%d after=%d", len(before), len(after))
 	}

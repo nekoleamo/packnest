@@ -511,7 +511,10 @@ func TestAcceptance_M4_CacheMax(t *testing.T) {
 	if len(res.CacheRemoved) == 0 {
 		t.Fatalf("应淘汰缓存: %+v", res)
 	}
-	remain, _ := os.ReadDir(p.CacheArchives())
+	remain, err := os.ReadDir(p.CacheArchives())
+	if err != nil && !os.IsNotExist(err) {
+		t.Fatalf("读缓存目录: %v", err)
+	}
 	if len(remain) != 0 {
 		t.Fatalf("上限 1 字节应清空缓存，剩 %v", remain)
 	}
