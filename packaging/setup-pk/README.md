@@ -85,6 +85,8 @@ sh packaging/setup-pk/publish.sh             # 建仓 + 推四件 + 设变量 + 
 它默认取**最近一个 `vX.Y.Z` tag**（按数字三段排序，`gui-v*` 等别的 tag 不算），并用那个 tag 上 `scripts/install.sh` 的 sha256 做 pin；
 要换版本：`sh packaging/setup-pk/publish.sh --version <版本>`。
 
+> 打完 `v1` 后脚本会打印新的 peeled commit SHA（`V1_COMMIT`）；若发布的是 `nekoleamo/setup-pk`，**必须**把 packnest 仓库 `.github/workflows/ci.yml` 里 `setup-pk` v1 白名单的 `want=` 一行同步改成这个 SHA，否则 main 的 check job 会因 v1 指向与白名单不符而判红（发版强制重打 v1，CI 每轮用 `git ls-remote` 核验 tag 指向）。发布其它 owner/repo 不涉及。
+
 **手动做**的话是下面四步：
 
 ```bash
@@ -110,6 +112,9 @@ gh variable set PK_INSTALLER_SHA256 --repo nekoleamo/setup-pk \
 
 # 4) 打 tag 让外部仓库能按主版本引用（`uses: nekoleamo/setup-pk@v1`）
 git tag -a v1 -m "setup-packnest v1" && git push -q origin v1
+# 拿到 v1 实际指向的 commit（peeled SHA），同步填进 packnest 仓库 .github/workflows/ci.yml
+# 的 setup-pk v1 白名单 `want=` 一行（否则 main 的 check job 判红）
+git rev-parse 'v1^{commit}'
 ```
 
 **验收（DoD，已达成 2026-11-14；2026-12-21 订正为现有五个 job）**：`nekoleamo/setup-pk` 的 `self-test` 五个 job 全绿 ——
