@@ -181,8 +181,12 @@ echo "已设置变量 PK_VERSION / PK_INSTALLER_SHA256"
   git tag -a v1 -m "setup-packnest v1" -f
   git push -q -f origin v1
 )
-echo "已打标签 v1"
+V1_COMMIT=$(git -C "$work" rev-parse 'v1^{commit}')
+echo "已打标签 v1（指向 commit ${V1_COMMIT}）"
 
+echo ""
+echo "⚠ 必做：把 .github/workflows/ci.yml 里 setup-pk v1 白名单（want= 一行）更新为 ${V1_COMMIT}，"
+echo "   否则 main 的 check job 会因 v1 与白名单不符而判红（发版强制重打 v1，CI 每轮核验 tag 指向）。"
 echo ""
 echo "完成。用法："
 echo "  - uses: ${OWNER}/${REPO}@v1"

@@ -640,6 +640,10 @@ jobs:
           expect_gate_fail 'go.mod 是目录仍放行' '不是普通文件'
           rmdir "$fx/go.mod"
           mv "$fx/go.mod.real" "$fx/go.mod"
+          # go.mod 缺 go 指令（go_ver 分支）必须判红
+          printf 'module fx\n' > "$fx/go.mod"
+          expect_gate_fail 'go.mod 缺 go 指令仍放行' '缺 go 指令'
+          printf 'module fx\ngo 1.26\n' > "$fx/go.mod"
           # 单文件大小上限：恰好 10MB 放行（比较符/读取长度回归会在这里暴露），10MB+1 必须 fail-closed
           ruby -e 'n = 10 * 1024 * 1024; head = "jobs:\n  mcp-smoke:\n    steps:\n      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff\n        with:\n          go-version: \"1.26\"\n"; pad = n - head.bytesize - 1; File.binwrite(ARGV[0], head + "#" + ("x" * pad))' "$fx/.github/workflows/ci.yml"
           [ "$(wc -c < "$fx/.github/workflows/ci.yml")" -eq $((10 * 1024 * 1024)) ] || { echo "恰好 10MB workflow 夹具大小不符"; exit 1; }
@@ -663,16 +667,61 @@ jobs:
           # 钉 SHA 守卫仅对 packaging/setup-pk/ 下两个已发布文件的 `nekoleamo/setup-pk@v1` 豁免：
           # v1 是可变 tag，供应链安全依赖两层：1) setup-pk 仓库自身开启 tag 保护（限制仅维护者可推/不可改）；
           # 2) 本步骤每轮用 git ls-remote 把 v1 解析成 40 位 commit SHA，与下面白名单对齐，tag 被移动即红。
-          # 发版脚本 packaging/setup-pk/publish.sh 重打 v1 后，需同步更新白名单。
+          # 发版脚本 packaging/setup-pk/publish.sh 重打 v1 后会打印新 peeled commit SHA 并要求同步更新白名单。
           want=352c01505779244d6b4b8a9167712eee350a03fb  # 2026-12-23 git ls-remote nekoleamo/setup-pk refs/tags/v1^{}
-          if ! out=$(git ls-remote https://github.com/nekoleamo/setup-pk.git 'refs/tags/v1^{}' 2>&1); then
-            echo "无法查询 setup-pk v1 tag（网络/仓库不可达，fail-closed）：$out"; exit 1
+          # 外网 ls-remote 加 3 次重试 + 低速中断限界：瞬时抖动不放大成整 job 红，连接挂起也不拖到 40 分钟超时；
+          # 3 次都失败才 fail-closed（不静默放行），且判红原因区分「网络不可达」与「tag 与白名单不符」。
+          fetch_v1() {
+            _try=1
+            _out=""
+            while [ "$_try" -le 3 ]; do
+              if _out=$(GIT_TERMINAL_PROMPT=0 \
+                        GIT_HTTP_LOW_SPEED_LIMIT=1000 GIT_HTTP_LOW_SPEED_TIME=15 \
+                        timeout 30 git ls-remote https://github.com/nekoleamo/setup-pk.git 'refs/tags/v1^{}' 2>&1); then
+                printf '%s\n' "$_out"
+                return 0
+              fi
+              if [ "$_try" -eq 3 ]; then
+                printf '%s\n' "$_out" >&2
+                return 1
+              fi
+              _try=$((_try + 1))
+              sleep "${PK_LS_REMOTE_RETRY_DELAY:-3}"
+            done
+          }
+          if ! out=$(fetch_v1 2>&1); then
+            echo "无法查询 setup-pk v1 tag（3 次尝试后网络/仓库仍不可达，fail-closed）：$out"; exit 1
           fi
           got=$(printf '%s\n' "$out" | awk 'NR==1{print $1}')
           [ "$got" = "$want" ] || {
             echo "setup-pk v1 指向 ${got:-<空>}，与白名单 $want 不符（tag 可能被移动/劫持）；确认发版后更新白名单"; exit 2
           }
           echo "setup-pk v1 指向白名单 commit $want"
+          # 反向夹具：git ls-remote 前两次抖动失败、第三次成功必须放行（重试生效，不误判整 job 红）；
+          # 3 次全失败必须 fail-closed 且判红原因含网络错误原文（防止重试/限界回归成静默通过）。
+          fxdir=$(mktemp -d)
+          [ -n "$fxdir" ] && [ -d "$fxdir" ] && [ "$fxdir" != "/" ] || { echo "ls-remote 夹具临时目录异常：${fxdir:-<空>}"; exit 1; }
+          trap 'rm -rf "$fxdir"' EXIT
+          cat > "$fxdir/git" <<'SH'
+          #!/bin/sh
+          c=0; [ -f "$FAKE_ATTEMPTS" ] && c=$(cat "$FAKE_ATTEMPTS")
+          c=$((c + 1)); printf '%s\n' "$c" > "$FAKE_ATTEMPTS"
+          if [ "$c" -lt "${FAKE_OK_AT:-99}" ]; then
+            echo "fatal: unable to access 'https://github.com/nekoleamo/setup-pk.git/': Could not resolve host" >&2
+            exit 128
+          fi
+          printf '352c01505779244d6b4b8a9167712eee350a03fb\trefs/tags/v1^{}\n'
+          SH
+          chmod +x "$fxdir/git"
+          if ! r=$(PATH="$fxdir:$PATH" FAKE_ATTEMPTS="$fxdir/c1" FAKE_OK_AT=3 PK_LS_REMOTE_RETRY_DELAY=0 fetch_v1); then
+            echo "ls-remote 重试夹具判红：第三次成功仍判定失败"; exit 1
+          fi
+          [ "$(cat "$fxdir/c1")" = 3 ] || { echo "ls-remote 重试夹具尝试次数不符：$(cat "$fxdir/c1")"; exit 1; }
+          if r=$(PATH="$fxdir:$PATH" FAKE_ATTEMPTS="$fxdir/c2" FAKE_OK_AT=99 PK_LS_REMOTE_RETRY_DELAY=0 fetch_v1 2>&1); then
+            echo "ls-remote 重试夹具漏判：3 次全失败仍返回成功"; exit 1
+          fi
+          case "$r" in *'Could not resolve host'*) ;; *) echo "ls-remote 全失败判红原因不符：$r"; exit 1 ;; esac
+          echo "setup-pk v1 查询重试/失败判红夹具通过"
       - name: 第三方 action 必须钉 commit SHA（防 tag 劫持）
         run: |
           set -eu
