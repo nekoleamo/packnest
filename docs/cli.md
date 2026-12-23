@@ -182,7 +182,7 @@ $ pk install
 ```bash
 pk install node@22 --force      # 重装已存在的版本
 pk install node@22 --quiet      # 只报错，不打印进度
-pk install node@22 --insecure   # 允许无校验安装（标 unverified，不写 TOFU 表）
+pk install node@22 --insecure   # 允许无校验安装（标 unverified；无校验源时写入 unverified 条目，源冲突时不写 TOFU 表）
 pk install node@22 --force-rehash   # 忽略本地 TOFU 记录，重新向校验源求值并覆盖（上游重发过时用）
 pk install node@22 --json       # NDJSON 事件流（GUI/脚本用）
 pk install node@22 --jobs 1     # 强制单流（默认是自适应分段；PK_JOBS=N 可改默认）
@@ -726,8 +726,7 @@ pk --offline install node@22.23.4
 
 离线要同时带走 `cache/` 和 `state/known.json`：缓存里的归档是内容寻址名（`<sha256>.<ext>`），
 没有 TOFU 表就认不出是哪份文件，校验也拿不到 SHASUMS（`--offline` 下首次校验不允许联网）。
-所以联网机那次安装必须正常校验写进 TOFU 表：`--insecure` 放行的安装标 unverified、不写 TOFU 表，
-解回后这条离线流程会直接失败（需联网正常装一次重新生成）。
+所以联网机那次安装必须正常校验写进 TOFU 表：`--insecure` 放行的安装分两种情形 —— 无校验源时只写入 unverified 条目（离线可装但标未校验），源冲突时不写 TOFU 表（解回后这条离线流程会直接失败，需联网正常装一次重新生成）。
 版本号尽量写精确的：`node@22` 这种别名要查版本索引，只有打包时带上 `cache/meta/` 里的索引缓存，
 `--offline` 才能就地解析（离线读 stale 缓存不联网）；缓存没打包或被清掉就会解析失败。
 
@@ -755,8 +754,8 @@ fi
 |---|---|
 | 装完 `node` 命令不存在 | `pk env --write && source ~/.zshrc`；`pk which node` 确认 |
 | `<tool> 的版本索引全部不可用` | `pk mirror probe`；`pk mirror use cn`；检查 `HTTPS_PROXY` |
-| `校验失败: 拿不到 <tool> 的校验和（所有源都不可用）` | 内网用 `PK_MIRROR_<TOOL>_CHECKSUM`；确认可信后 `--insecure`（标 unverified 且不写 TOFU 表，后续离线/打包流程不可用） |
-| `校验失败: <tool> 的校验和源之间不一致（…）` | 报错会写明"产物与哪个源一致"；确认后 `--insecure`（上游重发过产物也会这样；同样标 unverified 且不写 TOFU 表，后续离线/打包流程不可用） |
+| `校验失败: 拿不到 <tool> 的校验和（所有源都不可用）` | 内网用 `PK_MIRROR_<TOOL>_CHECKSUM`；确认可信后 `--insecure`（标 unverified，并写入 unverified 条目供离线重装，但仍标未校验） |
+| `校验失败: <tool> 的校验和源之间不一致（…）` | 报错会写明"产物与哪个源一致"；确认后 `--insecure`（上游重发过产物也会这样；标 unverified 且不写 TOFU 表，后续离线/打包流程不可用） |
 | `--frozen` 报不一致 | 本地跑 `pk use --lock` 或 `pk install` 更新锁并提交 |
 | `另一个 pk 正在运行` | 等它结束；确认无残留可删 `~/.packnest/state/lock` |
 | 想彻底回滚 | `rm -rf ~/.packnest` —— 回到"没装过" |

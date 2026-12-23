@@ -190,7 +190,7 @@ request to hit a 50MB archive — provided `PK_CACHE` is cached/mounted too (whi
 ```bash
 pk install node@22 --force      # reinstall an existing version
 pk install node@22 --quiet      # errors only, no progress
-pk install node@22 --insecure   # allow an unverified install (marked unverified, not written to the TOFU table)
+pk install node@22 --insecure   # allow an unverified install (marked unverified; written as an unverified entry when no checksum source is reachable, not written to the TOFU table on source conflict)
 pk install node@22 --force-rehash   # ignore the local TOFU record, re-evaluate against the checksum sources and overwrite (use when upstream re-published)
 pk install node@22 --json       # NDJSON event stream (for GUIs/scripts)
 pk install node@22 --jobs 1     # force a single stream (default is adaptive segments; PK_JOBS=N changes the default)
@@ -777,8 +777,10 @@ pk --offline install node@22.23.4
 Bring both `cache/` and `state/known.json`: cached archives are content-addressed (`<sha256>.<ext>`),
 so without the TOFU table the offline machine cannot find the file, and the first verification needs
 the SHASUMS file (`--offline` forbids that network call). The networked machine must have installed
-normally so the TOFU table was written: an `--insecure` install is marked unverified and writes no TOFU
-entry, so this offline flow fails outright (re-run a normal online install to regenerate it).
+normally so the TOFU table was written: an `--insecure` install behaves differently by case — with no
+checksum source it writes an unverified entry (offline reinstall works but stays marked unverified),
+while on a source conflict it writes no TOFU entry, so this offline flow fails outright (re-run a
+normal online install to regenerate it).
 Prefer an exact version: aliases such as `node@22` need a version index lookup; `--offline` can resolve
 them on the spot only when the pack includes the index cache under `cache/meta/` (offline reads stale
 cache without network), and fails if the cache was not packed or was cleared.
@@ -807,8 +809,8 @@ Full list in [troubleshooting.md](troubleshooting.md); the most common ones:
 |---|---|
 | `node` command missing after install | `pk env --write && source ~/.zshrc`; confirm with `pk which node` |
 | `every version index for <tool> is unavailable` (Chinese: `<tool> 的版本索引全部不可用`) | `pk mirror probe`; `pk mirror use cn`; check `HTTPS_PROXY` |
-| `verification failed: no checksum source for <tool> is reachable` (Chinese: `校验失败: 拿不到 <tool> 的校验和（所有源都不可用）`) | use `PK_MIRROR_<TOOL>_CHECKSUM` on an intranet; `--insecure` if you trust the source (marked unverified and not written to the TOFU table, so later offline/packing flows are unavailable) |
-| `verification failed: checksum sources disagree for <tool>` (Chinese: `校验失败: <tool> 的校验和源之间不一致（…）`) | the error names which source agrees with the artifact; `--insecure` after confirmation (also happens if upstream re-released; likewise marked unverified and not written to the TOFU table, so later offline/packing flows are unavailable) |
+| `verification failed: no checksum source for <tool> is reachable` (Chinese: `校验失败: 拿不到 <tool> 的校验和（所有源都不可用）`) | use `PK_MIRROR_<TOOL>_CHECKSUM` on an intranet; `--insecure` if you trust the source (marked unverified and written as an unverified entry so offline reinstall works, but stays unverified) |
+| `verification failed: checksum sources disagree for <tool>` (Chinese: `校验失败: <tool> 的校验和源之间不一致（…）`) | the error names which source agrees with the artifact; `--insecure` after confirmation (also happens if upstream re-released; marked unverified and not written to the TOFU table, so later offline/packing flows are unavailable) |
 | `--frozen` reports a mismatch | run `pk use --lock` or `pk install` locally to refresh the lock and commit it |
 | `another pk is running` | wait for it to finish; if nothing is running, remove `~/.packnest/state/lock` |
 | total rollback | `rm -rf ~/.packnest` — back to "never installed" |
