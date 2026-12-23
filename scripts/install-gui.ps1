@@ -1,6 +1,8 @@
 # packnest desktop (GUI) installer for Windows -- the CLI must be installed first.
 #
-#   iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.ps1 -UseB | iex
+#   $f="$env:TEMP\pk-gui-"+[IO.Path]::GetRandomFileName()+".ps1";
+#   iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.ps1 -UseB -OutFile $f;
+#   if ($? -and (Test-Path $f) -and (Get-Item $f).Length -gt 0) { powershell -NoProfile -ExecutionPolicy Bypass -File $f }; Remove-Item $f -ErrorAction SilentlyContinue
 #
 # Options:
 #   -Base URL          any static host base pointing at a gui-v<version> folder (highest priority)

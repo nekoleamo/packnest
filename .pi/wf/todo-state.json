@@ -1813,6 +1813,12 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "README.en.md|ExecutionPolicy 回归：默认 Restricted 下安装命令失效": {
+    "file": "README.en.md",
+    "first_seen": "2026-12-24 00:13",
+    "rule": "ExecutionPolicy 回归：默认 Restricted 下安装命令失效",
+    "sev": "high"
+  },
   "README.en.md|GUI 安装行 options 列缺 install-gui.sh 实有的 --": {
     "closed_at": "2026-12-20 18:08",
     "evidence": "card:review-20261220-080405-475fd1.json",
@@ -1834,6 +1840,12 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "README.en.md|doc-command-pitfall": {
+    "file": "README.en.md",
+    "first_seen": "2026-12-24 00:13",
+    "rule": "doc-command-pitfall",
+    "sev": "high"
   },
   "README.en.md|doc-impl-mismatch: 文档声称上游重发必报冲突错，实现里同源配对": {
     "closed_at": "2026-12-23 18:36",
@@ -1886,6 +1898,12 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "README.en.md|下载失败时回退执行 TEMP 残留旧脚本": {
+    "file": "README.en.md",
+    "first_seen": "2026-12-24 00:13",
+    "rule": "下载失败时回退执行 TEMP 残留旧脚本",
+    "sev": "medium"
   },
   "README.en.md|同上：英文文档 setup-pk 示例从固定 tag 改为 @main 移动分支": {
     "closed_at": "2026-12-21 23:36",
@@ -2046,6 +2064,12 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "README.md|ExecutionPolicy 回归：默认 Restricted 下安装命令失效": {
+    "file": "README.md",
+    "first_seen": "2026-12-24 00:13",
+    "rule": "ExecutionPolicy 回归：默认 Restricted 下安装命令失效",
+    "sev": "high"
+  },
   "README.md|GUI 安装行 options 列缺 install-gui.sh 实有的 --": {
     "closed_at": "2026-12-20 18:08",
     "evidence": "card:review-20261220-080405-475fd1.json",
@@ -2078,6 +2102,12 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "README.md|doc-command-pitfall": {
+    "file": "README.md",
+    "first_seen": "2026-12-24 00:13",
+    "rule": "doc-command-pitfall",
+    "sev": "high"
   },
   "README.md|doc-impl-mismatch: 文档声称上游重发必报冲突错，实现里同源配对": {
     "closed_at": "2026-12-23 18:36",
@@ -2146,6 +2176,12 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "README.md|下载失败时回退执行 TEMP 残留旧脚本": {
+    "file": "README.md",
+    "first_seen": "2026-12-24 00:13",
+    "rule": "下载失败时回退执行 TEMP 残留旧脚本",
+    "sev": "medium"
   },
   "README.md|主文档仍描述旧的 fail-open 验签行为": {
     "closed_at": "2026-12-20 03:22",
@@ -2251,6 +2287,12 @@
     "sev": "high",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "README.md|文档残留已被本次改动移除的 iwr | iex 一行式表述": {
+    "file": "README.md",
+    "first_seen": "2026-12-24 00:13",
+    "rule": "文档残留已被本次改动移除的 iwr | iex 一行式表述",
+    "sev": "medium"
   },
   "README.md|文档示例改用可变 @main，与 action 真源注释及 pin 建议不一致": {
     "closed_at": "2026-12-21 23:36",
@@ -2435,6 +2477,54 @@
     "weak_streak": 1,
     "weak_streak_at": "2026-12-05 12:08"
   },
+  "cmd/pk-desktop/frontend/dist/assets/index-CWlMby6P.js|ExecutionPolicy 回归：默认 Restricted 下安装命令失效": {
+    "file": "cmd/pk-desktop/frontend/dist/assets/index-CWlMby6P.js",
+    "first_seen": "2026-12-24 00:13",
+    "rule": "ExecutionPolicy 回归：默认 Restricted 下安装命令失效",
+    "sev": "high"
+  },
+  "cmd/pk-desktop/frontend/dist/assets/index-CWlMby6P.js|下载失败时回退执行 TEMP 残留旧脚本": {
+    "file": "cmd/pk-desktop/frontend/dist/assets/index-CWlMby6P.js",
+    "first_seen": "2026-12-24 00:13",
+    "rule": "下载失败时回退执行 TEMP 残留旧脚本",
+    "sev": "medium"
+  },
+  "cmd/pk-desktop/frontend/dist/index.html|heading_skip": {
+    "file": "cmd/pk-desktop/frontend/dist/index.html",
+    "first_seen": "2026-12-24 00:13",
+    "rule": "heading_skip",
+    "sev": "medium"
+  },
+  "cmd/pk-desktop/frontend/dist/index.html|main_missing": {
+    "file": "cmd/pk-desktop/frontend/dist/index.html",
+    "first_seen": "2026-12-24 00:13",
+    "rule": "main_missing",
+    "sev": "medium"
+  },
+  "cmd/pk-desktop/frontend/src/App.vue|ExecutionPolicy 回归：默认 Restricted 下安装命令失效": {
+    "file": "cmd/pk-desktop/frontend/src/App.vue",
+    "first_seen": "2026-12-24 00:13",
+    "rule": "ExecutionPolicy 回归：默认 Restricted 下安装命令失效",
+    "sev": "high"
+  },
+  "cmd/pk-desktop/frontend/src/App.vue|doc-command-pitfall": {
+    "file": "cmd/pk-desktop/frontend/src/App.vue",
+    "first_seen": "2026-12-24 00:13",
+    "rule": "doc-command-pitfall",
+    "sev": "high"
+  },
+  "cmd/pk-desktop/frontend/src/App.vue|installCmd 四份拷贝仅一份有守卫，App.vue 漂移无拦截": {
+    "file": "cmd/pk-desktop/frontend/src/App.vue",
+    "first_seen": "2026-12-24 00:13",
+    "rule": "installCmd 四份拷贝仅一份有守卫，App.vue 漂移无拦截",
+    "sev": "medium"
+  },
+  "cmd/pk-desktop/frontend/src/App.vue|下载失败时回退执行 TEMP 残留旧脚本": {
+    "file": "cmd/pk-desktop/frontend/src/App.vue",
+    "first_seen": "2026-12-24 00:13",
+    "rule": "下载失败时回退执行 TEMP 残留旧脚本",
+    "sev": "medium"
+  },
   "cmd/pk-desktop/go.mod|ci-toolchain-mismatch": {
     "closed_at": "2026-12-20 07:49",
     "evidence": "card:review-20261220-062155-9abb60.json",
@@ -2446,11 +2536,37 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "cmd/pk-desktop/i18n.go|ExecutionPolicy 回归：默认 Restricted 下安装命令失效": {
+    "file": "cmd/pk-desktop/i18n.go",
+    "first_seen": "2026-12-24 00:13",
+    "rule": "ExecutionPolicy 回归：默认 Restricted 下安装命令失效",
+    "sev": "high"
+  },
+  "cmd/pk-desktop/i18n.go|doc-command-pitfall": {
+    "file": "cmd/pk-desktop/i18n.go",
+    "first_seen": "2026-12-24 00:13",
+    "rule": "doc-command-pitfall",
+    "sev": "high"
+  },
+  "cmd/pk-desktop/i18n.go|下载失败时回退执行 TEMP 残留旧脚本": {
+    "file": "cmd/pk-desktop/i18n.go",
+    "first_seen": "2026-12-24 00:13",
+    "rule": "下载失败时回退执行 TEMP 残留旧脚本",
+    "sev": "medium"
+  },
+  "cmd/pk-desktop/i18n.go|固定可预测临时路径且不清理，与文档口径矛盾": {
+    "file": "cmd/pk-desktop/i18n.go",
+    "first_seen": "2026-12-24 00:13",
+    "rule": "固定可预测临时路径且不清理，与文档口径矛盾",
+    "sev": "medium"
+  },
   "cmd/pk-desktop/i18n.go|界面文案描述与 i18n.go 实现不符": {
     "file": "cmd/pk-desktop/i18n.go",
     "first_seen": "2026-12-23 23:25",
     "rule": "界面文案描述与 i18n.go 实现不符",
-    "sev": "medium"
+    "sev": "medium",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-23 23:25"
   },
   "cmd/pk-desktop/internal/autostart/kind_windows.go|Windows 注册表自启实现只靠 go vet，无 Windows 运行时测试": {
     "closed_at": "2026-12-20 18:08",
@@ -3310,6 +3426,12 @@
     "weak_streak": 1,
     "weak_streak_at": "2026-12-05 23:48"
   },
+  "cmd/pk-desktop/view_test.go|守卫测试漏断言清理与退出码传播": {
+    "file": "cmd/pk-desktop/view_test.go",
+    "first_seen": "2026-12-24 00:13",
+    "rule": "守卫测试漏断言清理与退出码传播",
+    "sev": "low"
+  },
   "cmd/pk-desktop/view_test.go|守护测试只覆盖 zh，en 组合未验证": {
     "file": "cmd/pk-desktop/view_test.go",
     "first_seen": "2026-12-15 14:25",
@@ -3331,6 +3453,12 @@
     "verified_by": "human",
     "weak_streak": 1,
     "weak_streak_at": "2026-12-06 01:06"
+  },
+  "cmd/pk-desktop/view_test.go|测试只覆盖 i18n.go 的 installCmd，未覆盖 App.vue 的": {
+    "file": "cmd/pk-desktop/view_test.go",
+    "first_seen": "2026-12-24 00:13",
+    "rule": "测试只覆盖 i18n.go 的 installCmd，未覆盖 App.vue 的独立副本",
+    "sev": "medium"
   },
   "cmd/pk-desktop/view_test.go|窄窗断言跑在未收敛的一帧上，会漏掉真正被压扁的列": {
     "closed_at": "2026-12-15 03:37",
@@ -4748,6 +4876,12 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "docs/cli.md|固定可预测临时路径且不清理，与文档口径矛盾": {
+    "file": "docs/cli.md",
+    "first_seen": "2026-12-24 00:13",
+    "rule": "固定可预测临时路径且不清理，与文档口径矛盾",
+    "sev": "medium"
+  },
   "docs/cli.md|文档与实现行为不符（破坏性命令主行为说反）": {
     "closed_at": "2026-12-21 21:29",
     "evidence": "card:review-all-clear-20261221-211240.json",
@@ -4946,6 +5080,12 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "docs/en/cli.md|doc-command-pitfall": {
+    "file": "docs/en/cli.md",
+    "first_seen": "2026-12-24 00:13",
+    "rule": "doc-command-pitfall",
+    "sev": "high"
+  },
   "docs/en/cli.md|doc-impl-mismatch: 文档声称上游重发必报冲突错，实现里同源配对": {
     "closed_at": "2026-12-23 18:36",
     "evidence": "card:review-20261223-173639-22b3d9.json",
@@ -5027,6 +5167,12 @@
     "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "docs/en/cli.md|固定可预测临时路径且不清理，与文档口径矛盾": {
+    "file": "docs/en/cli.md",
+    "first_seen": "2026-12-24 00:13",
+    "rule": "固定可预测临时路径且不清理，与文档口径矛盾",
+    "sev": "medium"
   },
   "docs/en/cli.md|文档与实现行为不符（破坏性命令主行为说反）": {
     "closed_at": "2026-12-21 21:29",
@@ -5161,6 +5307,12 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "docs/en/gui.md|doc-command-pitfall": {
+    "file": "docs/en/gui.md",
+    "first_seen": "2026-12-24 00:13",
+    "rule": "doc-command-pitfall",
+    "sev": "high"
+  },
   "docs/en/gui.md|doc-impl-mismatch": {
     "closed_at": "2026-12-21 02:00",
     "evidence": "card:review-20261220-231915-26a673.json",
@@ -5264,7 +5416,9 @@
     "file": "docs/en/gui.md",
     "first_seen": "2026-12-23 21:52",
     "rule": "裸 curl|sh 推荐命令残留（守卫只扫 docs/cli.md）",
-    "sev": "low"
+    "sev": "low",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-23 21:52"
   },
   "docs/en/troubleshooting.md|English documentation not synchronized w": {
     "closed_at": "2026-12-20 08:48",
@@ -5634,7 +5788,15 @@
     "file": "docs/gui.md",
     "first_seen": "2026-12-23 23:08",
     "rule": "GUI 复制按钮仍输出 curl|sh 管道一行，截断响应会被 sh 执行部分脚本",
-    "sev": "low"
+    "sev": "low",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-23 23:25"
+  },
+  "docs/gui.md|doc-command-pitfall": {
+    "file": "docs/gui.md",
+    "first_seen": "2026-12-24 00:13",
+    "rule": "doc-command-pitfall",
+    "sev": "high"
   },
   "docs/gui.md|doc-impl-mismatch": {
     "closed_at": "2026-12-21 02:00",
@@ -5760,7 +5922,9 @@
     "file": "docs/gui.md",
     "first_seen": "2026-12-23 23:25",
     "rule": "界面文案描述与 i18n.go 实现不符",
-    "sev": "medium"
+    "sev": "medium",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-23 23:25"
   },
   "docs/gui.md|限制声明引用了不存在/不支持其结论的证据（文档与实况不符）": {
     "closed_at": "2026-12-15 04:33",
@@ -6182,6 +6346,12 @@
     "weak_streak": 1,
     "weak_streak_at": "2026-12-05 22:00"
   },
+  "docs/publishing.md|PowerShell 一行命令引用未定义变量 $f": {
+    "file": "docs/publishing.md",
+    "first_seen": "2026-12-24 00:13",
+    "rule": "PowerShell 一行命令引用未定义变量 $f",
+    "sev": "high"
+  },
   "docs/publishing.md|doc-impl-mismatch": {
     "closed_at": "2026-12-20 07:49",
     "evidence": "card:review-20261220-062155-9abb60.json",
@@ -6280,10 +6450,18 @@
     "weak_streak_at": "2026-12-19 22:08"
   },
   "docs/publishing.md|守卫清单漏同源文件，同类 pitfall 漏改": {
+    "closed_at": "2026-12-24 00:13",
+    "evidence": "verify:publishing.md 第123行已用 mktemp 写入并校验非空，守卫清单也已含该文件",
     "file": "docs/publishing.md",
     "first_seen": "2026-12-23 23:25",
     "rule": "守卫清单漏同源文件，同类 pitfall 漏改",
-    "sev": "high"
+    "sev": "high",
+    "status": "fixed",
+    "verified_by": "deepseek-v4.1-flash",
+    "verify_at": "2026-12-24 00:13",
+    "verify_count": 1,
+    "verify_head": "859a7c7",
+    "verify_why": "publishing.md 第123行已用 mktemp 写入并校验非空，守卫清单也已含该文件"
   },
   "docs/publishing.md|文档与实现不符：CI job 测的不是官方归档": {
     "closed_at": "2026-12-20 05:29",
@@ -6322,7 +6500,9 @@
     "file": "docs/publishing.md",
     "first_seen": "2026-12-23 21:01",
     "rule": "文档推荐命令在 404 时静默产出空串哈希",
-    "sev": "low"
+    "sev": "low",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-23 21:01"
   },
   "docs/publishing.md|文档描述“客户端先验签”未写明 fail-open 现状": {
     "closed_at": "2026-12-20 01:17",
@@ -6352,6 +6532,14 @@
     "file": "docs/publishing.md",
     "first_seen": "2026-12-23 23:25",
     "rule": "禁止现算的口径与 publish.sh/发版文档直接冲突",
+    "sev": "medium",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-23 23:25"
+  },
+  "docs/publishing.md|链尾 `; rm -f \"$f\"` 吞掉整行退出码": {
+    "file": "docs/publishing.md",
+    "first_seen": "2026-12-24 00:13",
+    "rule": "链尾 `; rm -f \"$f\"` 吞掉整行退出码",
     "sev": "medium"
   },
   "docs/troubleshooting.md|-Base 静默回退 gitee，与四脚本 fail-closed 口径不符": {
@@ -6753,10 +6941,18 @@
     "weak_streak_at": "2026-12-07 13:05"
   },
   "docs/verify-manual.md|守卫清单漏同源文件，同类 pitfall 漏改": {
+    "closed_at": "2026-12-24 00:13",
+    "evidence": "verify:verify-manual.md 第88行已用 mktemp 写入并校验非空，守卫清单也已含该文件",
     "file": "docs/verify-manual.md",
     "first_seen": "2026-12-23 23:25",
     "rule": "守卫清单漏同源文件，同类 pitfall 漏改",
-    "sev": "high"
+    "sev": "high",
+    "status": "fixed",
+    "verified_by": "deepseek-v4.1-flash",
+    "verify_at": "2026-12-24 00:13",
+    "verify_count": 1,
+    "verify_head": "859a7c7",
+    "verify_why": "verify-manual.md 第88行已用 mktemp 写入并校验非空，守卫清单也已含该文件"
   },
   "docs/verify-manual.md|文档前置与待办目标版本不一致": {
     "closed_at": "2026-12-19 22:40",
@@ -6775,7 +6971,9 @@
     "file": "docs/verify-manual.md",
     "first_seen": "2026-12-23 21:52",
     "rule": "裸 curl|sh 推荐命令残留（守卫只扫 docs/cli.md）",
-    "sev": "low"
+    "sev": "low",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-23 21:52"
   },
   "docs/verify-manual.md|验证记录声称的核验项与所引证据不符": {
     "closed_at": "2026-12-15 04:36",
@@ -8879,6 +9077,12 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/install-gui.ps1|doc-command-pitfall": {
+    "file": "scripts/install-gui.ps1",
+    "first_seen": "2026-12-24 00:13",
+    "rule": "doc-command-pitfall",
+    "sev": "medium"
+  },
   "scripts/install-gui.ps1|error-status-classification": {
     "closed_at": "2026-12-21 14:06",
     "evidence": "card:review-20261221-121033-22cdc8.json",
@@ -8889,6 +9093,12 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "scripts/install-gui.ps1|installer 头注释仍是旧 iwr|iex 一行式且开关说明过时": {
+    "file": "scripts/install-gui.ps1",
+    "first_seen": "2026-12-24 00:13",
+    "rule": "installer 头注释仍是旧 iwr|iex 一行式且开关说明过时",
+    "sev": "low"
   },
   "scripts/install-gui.ps1|lastStatus 逐次重置会掩盖确定性的 404/410": {
     "closed_at": "2026-12-21 14:06",
@@ -9820,6 +10030,12 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/install.ps1|doc-command-pitfall": {
+    "file": "scripts/install.ps1",
+    "first_seen": "2026-12-24 00:13",
+    "rule": "doc-command-pitfall",
+    "sev": "medium"
+  },
   "scripts/install.ps1|error-status-classification": {
     "file": "scripts/install.ps1",
     "first_seen": "2026-12-21 11:48",
@@ -9827,6 +10043,12 @@
     "sev": "low",
     "weak_streak": 1,
     "weak_streak_at": "2026-12-21 11:48"
+  },
+  "scripts/install.ps1|installer 头注释仍是旧 iwr|iex 一行式且开关说明过时": {
+    "file": "scripts/install.ps1",
+    "first_seen": "2026-12-24 00:13",
+    "rule": "installer 头注释仍是旧 iwr|iex 一行式且开关说明过时",
+    "sev": "low"
   },
   "scripts/install.ps1|lastStatus 逐次重置会掩盖确定性的 404/410": {
     "file": "scripts/install.ps1",
@@ -12964,6 +13186,12 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/test-installers.sh|diff 正文截断（sec_truncated）：15 个改动文件中仅 .pi/": {
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-24 00:03",
+    "rule": "diff 正文截断（sec_truncated）：15 个改动文件中仅 .pi/wf/todo-state.json 有 hunk，scripts/test-installers.sh（安装器测试脚本，涉及外部工具解析与命令执行面）、cmd/pk-desktop/frontend/dist/assets/index-*.js（可执行构建产物）、cmd/pk-desktop/i18n.go、README/docs 等均未展开",
+    "sev": "low"
+  },
   "scripts/test-installers.sh|doc-impl-mismatch": {
     "closed_at": "2026-12-20 03:08",
     "evidence": "card:review-20261220-003927-8d4976.json",
@@ -13177,6 +13405,12 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/test-installers.sh|pitfall 守卫文档清单硬编码且无存在性校验": {
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-24 00:13",
+    "rule": "pitfall 守卫文档清单硬编码且无存在性校验",
+    "sev": "medium"
+  },
   "scripts/test-installers.sh|pitfall 守卫漏扫 README/README.en/docs.gui，裸": {
     "closed_at": "2026-12-23 23:25",
     "evidence": "card:review-20261223-220549-46fa21.json",
@@ -13192,7 +13426,9 @@
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-23 23:25",
     "rule": "pitfall 正则无正例自测，回归不可发现",
-    "sev": "low"
+    "sev": "low",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-23 23:25"
   },
   "scripts/test-installers.sh|ps1 GUI 用例强置 AMD64，arm64 分支零覆盖": {
     "closed_at": "2026-12-20 03:22",
@@ -13628,10 +13864,24 @@
     "verified_by": "card"
   },
   "scripts/test-installers.sh|守卫清单漏同源文件，同类 pitfall 漏改": {
+    "closed_at": "2026-12-24 00:13",
+    "evidence": "verify:第1623行守卫清单已加入 docs/en/gui.md、publishing.md、verify-manual.md",
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-23 23:25",
     "rule": "守卫清单漏同源文件，同类 pitfall 漏改",
-    "sev": "high"
+    "sev": "high",
+    "status": "fixed",
+    "verified_by": "deepseek-v4.1-flash",
+    "verify_at": "2026-12-24 00:13",
+    "verify_count": 1,
+    "verify_head": "859a7c7",
+    "verify_why": "第1623行守卫清单已加入 docs/en/gui.md、publishing.md、verify-manual.md"
+  },
+  "scripts/test-installers.sh|守卫清单缺 docs/troubleshooting.md 与 docs/en/": {
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-24 00:13",
+    "rule": "守卫清单缺 docs/troubleshooting.md 与 docs/en/troubleshooting.md",
+    "sev": "low"
   },
   "scripts/test-installers.sh|接受 PATH 上的 python（可能是 python2），但夹具依赖 py3": {
     "closed_at": "2026-12-20 08:48",
@@ -13839,6 +14089,12 @@
     "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "scripts/test-installers.sh|正例自测复制正则字面量且未覆盖 iex 规则与边界写法": {
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-24 00:13",
+    "rule": "正例自测复制正则字面量且未覆盖 iex 规则与边界写法",
+    "sev": "medium"
   },
   "scripts/test-installers.sh|测试依赖门用 command -v，与被测脚本的固定路径口径不一致": {
     "closed_at": "2026-12-20 03:22",

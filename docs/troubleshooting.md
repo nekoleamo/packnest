@@ -279,7 +279,7 @@ rm -rf ~/.packnest      # 回到"没装过"，这是"无损"的最强定义（�
 
 ## 安装时报"签名校验失败"（退出码 4）
 
-1.6 起 `install.sh` / `install.ps1` 会先验 `checksums.txt.sig`（sshsig）再比 sha256；GUI 安装脚本 `install-gui.sh` / `install-gui.ps1` 走同一套 fail-closed 校验。下表按脚本列出对应提示（放行方式：sh 侧 `--skip-verify` 或 `PK_SKIP_VERIFY=1`，ps1 侧 `-SkipVerify`；`iwr | iex` 一行式传不了开关，只能用 `$env:PK_SKIP_VERIFY=1`；各行只在标注的脚本成立）。
+1.6 起 `install.sh` / `install.ps1` 会先验 `checksums.txt.sig`（sshsig）再比 sha256；GUI 安装脚本 `install-gui.sh` / `install-gui.ps1` 走同一套 fail-closed 校验。下表按脚本列出对应提示（放行方式：sh 侧 `--skip-verify` 或 `PK_SKIP_VERIFY=1`，ps1 侧 `-SkipVerify`；PowerShell 一行式传不了开关，只能用 `$env:PK_SKIP_VERIFY=1`；各行只在标注的脚本成立）。
 
 | 现象 | 含义 | 怎么办 |
 |---|---|---|

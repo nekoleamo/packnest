@@ -53,7 +53,7 @@ macOS 只发 arm64（Apple Silicon）；Intel Mac 需要自己 `make gui-app`（
 f=$(mktemp) && curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.sh -o "$f" && [ -s "$f" ] && sh "$f"; _rc=$?; rm -f "$f"; [ "$_rc" = 0 ]
 
 # Windows（PowerShell 一行，先落盘校验非空再执行）
-$f="$env:TEMP\pk-gui.ps1"; iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.ps1 -UseB -OutFile $f; if ((Get-Item $f).Length -gt 0) { & $f }
+$f="$env:TEMP\pk-gui-"+[IO.Path]::GetRandomFileName()+".ps1"; iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.ps1 -UseB -OutFile $f; if ($? -and (Test-Path $f) -and (Get-Item $f).Length -gt 0) { powershell -NoProfile -ExecutionPolicy Bypass -File $f }; Remove-Item $f -ErrorAction SilentlyContinue
 ```
 
 新版脚本会先检查 `pk` 在不在 PATH 上：**桌面端只是 CLI 的可视化壳，没装 CLI 装了也打不开东西**。
@@ -62,7 +62,7 @@ $f="$env:TEMP\pk-gui.ps1"; iwr https://gitee.com/null_593_5354/packnest/raw/main
 
 | 渠道 | 状态 | 说明 |
 |---|---|---|
-| 安装脚本（curl / iwr） | ✅ 已提供 | 与 CLI 同一把发布密钥、同一套清单校验；缺清单/缺 `.sig`/缺 `ssh-keygen` 时默认拒绝安装，确认来源可信才可放行：sh 侧加 `--skip-verify`（或设 `PK_SKIP_VERIFY=1`），ps1 侧用 `-SkipVerify`（`iwr | iex` 一行式传不了开关，只能用 `$env:PK_SKIP_VERIFY=1`）；`PK_SKIP_VERIFY` 只接受 `1/true/yes` 或 `0/false/no`（大小写不敏感），其它值直接拒绝继续（sh 退出码 2，ps1 throw）；两侧空白：sh 侧不裁剪（如 `" "` 也 exit 2），ps1 侧先 Trim 再归一（两侧空白会被忽略，`" 1 "` 等同 `1`、`" "` 等同空关） |
+| 安装脚本（curl / iwr） | ✅ 已提供 | 与 CLI 同一把发布密钥、同一套清单校验；缺清单/缺 `.sig`/缺 `ssh-keygen` 时默认拒绝安装，确认来源可信才可放行：sh 侧加 `--skip-verify`（或设 `PK_SKIP_VERIFY=1`），ps1 侧用 `-SkipVerify`（PowerShell 一行式传不了开关，只能用 `$env:PK_SKIP_VERIFY=1`）；`PK_SKIP_VERIFY` 只接受 `1/true/yes` 或 `0/false/no`（大小写不敏感），其它值直接拒绝继续（sh 退出码 2，ps1 throw）；两侧空白：sh 侧不裁剪（如 `" "` 也 exit 2），ps1 侧先 Trim 再归一（两侧空白会被忽略，`" 1 "` 等同 `1`、`" "` 等同空关） |
 | 手动下载 zip | ✅ | 见上面表格；先 `shasum -a 256` 对清单 |
 | Scoop | ✅ 已发布（1.0.1，amd64 + arm64） | `scoop install packnest-desktop`（`depends: packnest`，会先装 CLI）；manifest 带 `shortcuts`（开始菜单），GUI 不进 PATH；未签名 exe 首次启动有 SmartScreen 提示。**清单按 `checksums.txt` 里实有的架构声明**，不写空 hash 的架构 |
 | **Homebrew cask** | ❌ **不做** | 产物是 ad-hoc 签名（未公证），过不了 Gatekeeper；而 Homebrew 已移除 `--no-quarantine` 并会禁用过不了检查的 cask。要做 cask 的前提是先买 **Developer ID + 公证（$99/年）**，2026-11-14 拍板**不排期** |

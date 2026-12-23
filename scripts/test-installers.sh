@@ -1622,6 +1622,12 @@ for df in "$ROOT/docs/cli.md" "$ROOT/docs/en/cli.md" "$ROOT/packaging/setup-pk/R
           "$ROOT/README.md" "$ROOT/README.en.md" "$ROOT/docs/gui.md" \
           "$ROOT/docs/en/gui.md" "$ROOT/docs/publishing.md" "$ROOT/docs/verify-manual.md"; do
   rel=${df#"$ROOT"/}
+  # 2026-12-23 复审：清单硬编码且不校验存在性 → 文件改名/删除时 grep 静默失败、覆盖面无声缩水
+  if [ ! -f "$df" ]; then
+    bad "${rel} 不存在，pitfall 守卫清单过期"
+    _doc_pitfall_hits=$((_doc_pitfall_hits + 1))
+    continue
+  fi
   # 推荐命令不得把 curl 直接接进管道：| sh 把 404/断网吞成退出 0，| shasum 在 404 时静默产出空串哈希
   # 行首允许反引号（内联代码片段里的推荐命令也算）：`curl … | sh` 同样会被复制执行
   if grep -nE '(^|[[:space:]$`])curl[^#]*\|[[:space:]]*(sh|shasum|sha256sum)([[:space:]`]|$)' "$df" >/dev/null; then

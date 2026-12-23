@@ -104,10 +104,11 @@ async function loadStatus() {
   }
 }
 // 没装 CLI 时引导用的安装命令：Windows 用 PowerShell 版，其余平台用 sh 版
-// 2026-12-23：两分支都改成「落盘校验非空再执行」口径（与 README/i18n.go 一致），不再裸管道。
+// 2026-12-23：两分支都改成「落盘校验非空再执行」口径（与 README/i18n.go 一致），不再裸管道；
+// Windows 一行式用 -ExecutionPolicy Bypass -File 越过 WinPS 默认 Restricted。
 const installCmd = computed(() =>
   status.value.platform === "windows"
-    ? '$f="$env:TEMP\\pk-install.ps1"; iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.ps1 -UseB -OutFile $f; if ((Get-Item $f).Length -gt 0) { & $f }'
+    ? '$f="$env:TEMP\\pk-"+[IO.Path]::GetRandomFileName()+".ps1"; iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.ps1 -UseB -OutFile $f; if ($? -and (Test-Path $f) -and (Get-Item $f).Length -gt 0) { powershell -NoProfile -ExecutionPolicy Bypass -File $f }; Remove-Item $f -ErrorAction SilentlyContinue'
     : 'f=$(mktemp) && curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.sh -o "$f" && [ -s "$f" ] && sh "$f"; _rc=$?; rm -f "$f"; [ "$_rc" = 0 ]',
 );
 const copiedHint = ref(false);

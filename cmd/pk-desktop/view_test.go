@@ -841,11 +841,39 @@ func TestInstallCmdSafeForms(t *testing.T) {
 	if strings.Contains(win, "| iex") || !strings.Contains(win, "-OutFile") || !strings.Contains(win, "Length -gt 0") {
 		t.Fatalf("windows installCmd 不是落盘校验口径：%s", win)
 	}
+	// 2026-12-23 复审：WinPS 默认 ExecutionPolicy=Restricted，`& $f` 会被直接拦；
+	// 且固定临时文件名/不清理会执行 TEMP 里的旧残留 → 必须有 Bypass -File、随机名、清理。
+	for _, want := range []string{"ExecutionPolicy Bypass -File", "GetRandomFileName", "Remove-Item $f", "Test-Path $f"} {
+		if !strings.Contains(win, want) {
+			t.Fatalf("windows installCmd 缺 %q：%s", want, win)
+		}
+	}
 	sh := installCmd("linux")
 	if strings.Contains(sh, "| sh") || !strings.Contains(sh, "mktemp") || !strings.Contains(sh, `[ -s "$f" ]`) {
 		t.Fatalf("unix installCmd 不是落盘校验口径：%s", sh)
 	}
+	for _, want := range []string{"rm -f", `[ "$_rc" = 0 ]`} {
+		if !strings.Contains(sh, want) {
+			t.Fatalf("unix installCmd 缺 %q（清理/退出码传播被删就守不住了）：%s", want, sh)
+		}
+	}
 	if installCmd("darwin") != sh {
 		t.Fatalf("非 windows 平台应共用同一 sh 口径")
+	}
+}
+
+// installcmd-drift 守卫（2026-12-23）：App.vue（冻结的浏览器形态）与 i18n.go 各存一份
+// 安装命令文案，App.vue 漂移时会随前端构建静默下发与原生界面不一致的命令 → 逐字比对。
+func TestInstallCmdAppVueParity(t *testing.T) {
+	b, err := os.ReadFile("frontend/src/App.vue")
+	if err != nil {
+		t.Fatalf("读不到 App.vue：%v", err)
+	}
+	// 源码里 JS 单引号字符串把反斜杠写成 \，归一后再逐字比
+	app := strings.ReplaceAll(string(b), `\\`, `\`)
+	for _, c := range []string{installCmd("windows"), installCmd("linux")} {
+		if !strings.Contains(app, c) {
+			t.Fatalf("App.vue 的 installCmd 与 i18n.go 不一致，缺：%s", c)
+		}
 	}
 }

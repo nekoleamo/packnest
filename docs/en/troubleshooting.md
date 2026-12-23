@@ -285,7 +285,7 @@ is kept, so an offline reinstall still works.
 
 ## "Signature verification failed" during install (exit code 4)
 
-Since 1.6 the install scripts verify `checksums.txt.sig` (sshsig) before comparing sha256; the GUI installers `install-gui.sh` / `install-gui.ps1` use the same fail-closed verification. The table below lists the corresponding messages per script (opt out only when you trust the source: sh `--skip-verify` or `PK_SKIP_VERIFY=1`, ps1 `-SkipVerify`; the `iwr | iex` one-liner cannot pass switches, so set `$env:PK_SKIP_VERIFY=1`; each row applies only to the scripts named).
+Since 1.6 the install scripts verify `checksums.txt.sig` (sshsig) before comparing sha256; the GUI installers `install-gui.sh` / `install-gui.ps1` use the same fail-closed verification. The table below lists the corresponding messages per script (opt out only when you trust the source: sh `--skip-verify` or `PK_SKIP_VERIFY=1`, ps1 `-SkipVerify`; the PowerShell one-liner cannot pass switches, so set `$env:PK_SKIP_VERIFY=1`; each row applies only to the scripts named).
 
 | Symptom | Meaning | Fix |
 |---|---|---|

@@ -1,7 +1,10 @@
 <#
 packnest installer for Windows (never touches GitHub)
 
-  iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.ps1 -UseB | iex
+  $f="$env:TEMP\pk-"+[IO.Path]::GetRandomFileName()+".ps1";
+  iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.ps1 -UseB -OutFile $f;
+  if ($? -and (Test-Path $f) -and (Get-Item $f).Length -gt 0) { powershell -NoProfile -ExecutionPolicy Bypass -File $f }; Remove-Item $f -ErrorAction SilentlyContinue
+  (比 iwr ... | iex 安全：404/断网不会被管道吞成退出 0，也不会执行截断响应)
 
   -Mirror default|cn   default = gitee release zip (fast in China too, recommended)
                        cn      = 保留兼容（2026-11-11 起都走 gitee；npm 通道已停用）
