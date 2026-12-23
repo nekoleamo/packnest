@@ -28,10 +28,13 @@ NS="pk-release"
 say() { printf '%s\n' "$*"; }
 ok() { PASS=$((PASS + 1)); say "  ✔ $*"; }
 bad() { FAIL=$((FAIL + 1)); say "  ✘ $*"; }
+# 显式跳过（不能静默跳过：PASS/FAIL 总数随执行者身份变化会掩盖覆盖缺口）
+skip() { SKIP=$((SKIP + 1)); say "  ⊘ SKIP $*"; }
 contains() { case "$1" in *"$2"*) return 0 ;; *) return 1 ;; esac; }
 
 PASS=0
 FAIL=0
+SKIP=0
 
 # 前置检查：缺什么就直接说清楚，别跑出"看起来通过"的假结果。
 # 验签工具按安装脚本同款固定目录解析（不经 PATH 找；白名单不含用户可写前缀）；
@@ -818,6 +821,8 @@ if [ "$WANT_SH" = "1" ]; then
     else
       bad "GUI：候选目录 ~/${candsub}/pk 命中但 --dir 里没有 packnest.app"
     fi
+    # PATH 状态提示与 ps1 的 $pkHint 同口径：候选命中但目录不在 PATH 上时必须如实提示
+    expect_in "GUI：候选命中但不在 PATH 上时输出状态提示" "$WORK/gui.cand-$cname.log" "尚不在 PATH 上"
   done
 
   # pk 判定口径回归：PATH 命中同样要绝对路径 + 非空可执行普通文件（空文件/相对 PATH/函数都不算）
@@ -862,6 +867,8 @@ if [ "$WANT_SH" = "1" ]; then
     set -e
     expect_exit "GUI：shell 函数 pk → 拒绝" 3 "$c"
     expect_in "GUI：函数 pk 拒绝报先装 CLI" "$WORK/gui.pk-func.log" "先装 CLI"
+  else
+    skip "GUI 函数 pk 拒绝用例：本机无 bash，未执行"
   fi
 
   set +e
@@ -875,6 +882,9 @@ if [ "$WANT_SH" = "1" ]; then
   else
     bad "GUI：PATH 绝对 pk 放行但 --dir 里没有 packnest.app"
   fi
+  # PATH 状态提示正例：pk 目录已在 PATH 上时不得误报「尚不在 PATH 上」
+  expect_in "GUI：pk 已在 PATH 上时输出状态提示" "$WORK/gui.pk-abs.log" "已在 PATH 上"
+  expect_not_in "GUI：pk 已在 PATH 上时不误报未加入" "$WORK/gui.pk-abs.log" "尚不在 PATH 上"
 
   restore
   tamper_gui
@@ -1440,22 +1450,58 @@ else
   bad "版本探测失败文案或故障表分类不同步"
 fi
 
-# sha256 工具缺失文案 parity：所有走 sysbin 固定五目录的脚本口径必须一致（不能只写 /usr/bin）
+# sha256 工具缺失文案 parity：五目录从 scripts/lib/sign.sh 的 SYBIN_DIRS 解析派生（不手抄），
+# 并动态发现所有调 sysbin shasum/sha256sum 的脚本，新增调用方漏检直接红
 say ""
-say "== sha256 工具缺失文案 parity（固定五目录）"
-want_sha_msg="已在 /usr/bin、/bin、/sbin、/usr/sbin、/c/Windows/System32/OpenSSH 查找 shasum/sha256sum"
-for sf in scripts/install.sh scripts/install-gui.sh scripts/mcp-smoke.sh scripts/release-gui.sh packaging/setup-pk/publish.sh; do
-  if grep -qF -- "$want_sha_msg" "$ROOT/$sf"; then
-    ok "${sf} 报 sha256 工具缺失时给出实际五目录扫描范围"
-  else
-    bad "${sf} 的 sha256 工具缺失文案仍只写 /usr/bin 或口径不一：缺「${want_sha_msg}」"
-  fi
-  if grep -qF -- '找不到系统 sha256 工具（/usr/bin/shasum 或 /usr/bin/sha256sum）' "$ROOT/$sf"; then
-    bad "${sf} 仍有旧的只写 /usr/bin 的 sha256 工具缺失文案"
-  else
-    ok "${sf} 无旧的只写 /usr/bin 的 sha256 文案"
-  fi
-done
+say "== sha256 工具缺失文案 parity（五目录从 sign.sh 的 SYBIN_DIRS 派生）"
+_sha_dirs_line=$(sed -n 's/^SYBIN_DIRS="\(.*\)"$/\1/p' "$ROOT/scripts/lib/sign.sh")
+if [ -z "$_sha_dirs_line" ]; then
+  bad "scripts/lib/sign.sh 缺 SYBIN_DIRS 定义，无法派生五目录"
+else
+  want_sha_msg="已在 $(printf '%s' "$_sha_dirs_line" | awk '{gsub(/ /,"、")}1') 查找 shasum/sha256sum"
+  # 本轮已锚定共享 helper 的两个脚本（sign.sh 库本体 + standalone 的 install-gui.sh）：
+  # 运行时跑抽出的 sysbin_scan_dirs 验证输出与 SYBIN_DIRS 逐字一致，不再靠源码里手抄字面
+  want_dirs_show=$(printf '%s' "$_sha_dirs_line" | awk '{gsub(/ /,"、")}1')
+  for sf in scripts/lib/sign.sh scripts/install-gui.sh; do
+    awk '/^SYBIN_DIRS="/{print} /^sysbin_scan_dirs\(\) \{/,/^\}/{print}' "$ROOT/$sf" > "$WORK/sha-scan.sh"
+    set +e
+    _got_dirs=$(sh -c '. "$1"; sysbin_scan_dirs' _ "$WORK/sha-scan.sh" 2>/dev/null)
+    _sc=$?
+    set -e
+    if [ "$_sc" = 0 ] && [ "$_got_dirs" = "$want_dirs_show" ] \
+       && grep -qF 'for d in $SYBIN_DIRS; do' "$ROOT/$sf" \
+       && { [ "$sf" = "scripts/lib/sign.sh" ] || grep -qF '$(sysbin_scan_dirs) 查找 shasum/sha256sum' "$ROOT/$sf"; }; then
+      ok "${sf}：sha256 缺失文案五目录锚定 SYBIN_DIRS + sysbin_scan_dirs helper（与 sign.sh 一致）"
+    else
+      bad "${sf}：sha256 缺失文案没锚定 SYBIN_DIRS/helper（exit=${_sc} got=${_got_dirs} want=${want_dirs_show}）"
+    fi
+  done
+  # 其余调用方（本轮不在 scope，仍用字面文案）：动态发现，已有字面必须与派生值逐字一致
+  for sf in $(cd "$ROOT" && grep -lE 'sysbin (shasum|sha256sum)' scripts/*.sh scripts/lib/*.sh packaging/setup-pk/publish.sh \
+      | grep -v '^scripts/test-installers.sh$'); do
+    if grep -qF -- '$(sysbin_scan_dirs) 查找 shasum/sha256sum' "$ROOT/$sf"; then
+      continue   # 已锚定 helper 的调用方（上面逐个验过）
+    fi
+    if [ "$sf" = "scripts/verify-release.sh" ]; then
+      # verify-release.sh 用另一句「扫描范围 …」措辞（迁移进 helper 待下轮落卡）
+      if grep -qF '找不到系统 sha256 工具' "$ROOT/$sf" \
+         && grep -qF '扫描范围 /usr/bin、/bin、/sbin、/usr/sbin 及 OpenSSH 目录' "$ROOT/$sf"; then
+        ok "${sf} 报 sha256 工具缺失时给出五目录排查范围（已知另句措辞）"
+      else
+        bad "${sf} 的 sha256 工具缺失文案缺五目录排查范围"
+      fi
+    elif grep -qF -- "$want_sha_msg" "$ROOT/$sf"; then
+      ok "${sf} 报 sha256 工具缺失时给出派生五目录扫描范围"
+    else
+      bad "${sf} 的 sha256 工具缺失文案仍只写 /usr/bin 或口径不一：缺「${want_sha_msg}」"
+    fi
+    if grep -qF -- '找不到系统 sha256 工具（/usr/bin/shasum 或 /usr/bin/sha256sum）' "$ROOT/$sf"; then
+      bad "${sf} 仍有旧的只写 /usr/bin 的 sha256 工具缺失文案"
+    else
+      ok "${sf} 无旧的只写 /usr/bin 的 sha256 文案"
+    fi
+  done
+fi
 
 # zh/en 故障表内容完整性：标题层级/编号章节与表格行数必须一一对应（防新增章节/行只写一侧）
 say ""
@@ -1503,31 +1549,38 @@ say "== PK_CURL_BIN 支持清单与故障表同步"
 if "$PY" - "$ROOT" <<'PY'
 import os, re, sys
 root = sys.argv[1]
-line = ''
-for l in open(os.path.join(root, 'docs/troubleshooting.md'), encoding='utf-8'):
-    if 'PK_CURL_BIN' in l:
-        line = l
-        break
-if not line:
-    sys.exit('docs/troubleshooting.md 没有 PK_CURL_BIN 说明')
-before = line.split('PK_CURL_BIN', 1)[0]
-m = re.search(r'（([^（）]*\.sh[^（）]*)，仅', before)
+def doc_line(rel):
+    for l in open(os.path.join(root, rel), encoding='utf-8'):
+        if 'PK_CURL_BIN' in l:
+            return l
+    sys.exit(f'{rel} 没有 PK_CURL_BIN 说明')
+# zh：清单写在 PK_CURL_BIN 前的「（…，仅」括号里
+zh_line = doc_line('docs/troubleshooting.md')
+m = re.search(r'（([^（）]*\.sh[^（）]*)，仅', zh_line.split('PK_CURL_BIN', 1)[0])
 if not m:
-    sys.exit('无法定位 PK_CURL_BIN 前的脚本支持清单')
-listed = set(re.findall(r'[A-Za-z0-9_-]+\.sh', m.group(1)))
+    sys.exit('无法定位 docs/troubleshooting.md 里 PK_CURL_BIN 前的脚本支持清单')
+listed_zh = set(re.findall(r'[A-Za-z0-9_-]+\.sh', m.group(1)))
+# en：清单写在「supported by … )」里（同一行两语种都验，防英文侧漂移）
+en_line = doc_line('docs/en/troubleshooting.md')
+m = re.search(r'supported by ([^)]*)\)', en_line)
+if not m:
+    sys.exit('无法定位 docs/en/troubleshooting.md 里 PK_CURL_BIN 的 supported by 脚本清单')
+listed_en = set(re.findall(r'[A-Za-z0-9_-]+\.sh', m.group(1)))
 impl = set()
 for n in ('install.sh', 'install-gui.sh', 'release-gitee.sh', 'release-gui.sh', 'verify-release.sh'):
     body = open(os.path.join(root, 'scripts', n), encoding='utf-8').read()
     if 'pk-test-curl-hook-v1' in body and 'PK_CURL_BIN' in body:
         impl.add(n)
-if listed != impl:
-    sys.exit(f'故障表 PK_CURL_BIN 清单={sorted(listed)} 实际实现={sorted(impl)}')
+if listed_zh != impl:
+    sys.exit(f'zh 故障表 PK_CURL_BIN 清单={sorted(listed_zh)} 实际实现={sorted(impl)}')
+if listed_en != impl:
+    sys.exit(f'en 故障表 PK_CURL_BIN 清单={sorted(listed_en)} 实际实现={sorted(impl)}')
 print('OK')
 PY
 then
-  ok "故障表 PK_CURL_BIN 支持清单与实现脚本一致（含 install.sh/install-gui.sh）"
+  ok "故障表 PK_CURL_BIN 支持清单与 zh/en 实现脚本一致（含 install.sh/install-gui.sh）"
 else
-  bad "故障表 PK_CURL_BIN 支持清单与实现脚本不一致"
+  bad "故障表 PK_CURL_BIN 支持清单与 zh/en 实现脚本不一致"
 fi
 
 # 哈希工具执行失败/空输出必须显式报「执行失败/输出为空」而非被管道末端 cut 掩盖成「哈希不符」
@@ -1785,7 +1838,6 @@ say "== 固定系统目录白名单 / 假 PATH 工具清单 parity"
 if "$PY" - "$ROOT" <<'PY'
 import os, pathlib, re, sys
 root = pathlib.Path(sys.argv[1])
-canon = ["/usr/bin", "/bin", "/sbin", "/usr/sbin", "/c/Windows/System32/OpenSSH"]
 def text(rel):
     return (root / rel).read_text(encoding="utf-8")
 def one(rel, pat):
@@ -1793,6 +1845,15 @@ def one(rel, pat):
     if not m:
         sys.exit(f"{rel}: 找不到固定目录白名单（pattern={pat!r}）")
     return m.group(1).split()
+def sysbin_dirs(rel):
+    m = re.search(r'^SYBIN_DIRS="([^"]+)"$', text(rel), re.M)
+    if not m:
+        sys.exit(f"{rel}: 找不到 SYBIN_DIRS 定义")
+    if "for d in $SYBIN_DIRS; do" not in text(rel):
+        sys.exit(f"{rel}: sysbin 未用 $SYBIN_DIRS 扫描")
+    return m.group(1).split()
+# 五目录基准从 sign.sh 的 SYBIN_DIRS 派生（唯一口径），不再在本测试里手抄
+canon = sysbin_dirs("scripts/lib/sign.sh")
 def ps_dirs(rel):
     m = re.search(r"foreach \(\$d in @\(([^)]*)\)", text(rel))
     if not m:
@@ -1812,10 +1873,10 @@ def go_roots():
             out.append(os.path.dirname(v))
     return out
 checks = {
-    "scripts/lib/sign.sh": lambda: one("scripts/lib/sign.sh", r"for d in ([^;]+); do"),
+    "scripts/lib/sign.sh": lambda: sysbin_dirs("scripts/lib/sign.sh"),
+    "scripts/install-gui.sh": lambda: sysbin_dirs("scripts/install-gui.sh"),
     "scripts/lib/secrets.sh": lambda: one("scripts/lib/secrets.sh", r"for d in ([^;]+); do"),
     "scripts/install.sh": lambda: one("scripts/install.sh", r"for d in ([^;]+); do"),
-    "scripts/install-gui.sh": lambda: one("scripts/install-gui.sh", r"for d in ([^;]+); do"),
     "scripts/install.ps1": lambda: ps_dirs("scripts/install.ps1"),
     "scripts/install-gui.ps1": lambda: ps_dirs("scripts/install-gui.ps1"),
     "scripts/test-installers.sh": lambda: text("scripts/test-installers.sh").split('SYS_DIRS="', 1)[1].split('"', 1)[0].split(),
@@ -2335,6 +2396,8 @@ PY
     else
       bad "verify-release --signers 不可读报错不对：exit=${c} out=${out}"
     fi
+  else
+    skip "verify-release：当前用户可读 chmod 000 文件（root），不可读负例未执行"
   fi
   chmod 644 "$WORK/vr-signers-unreadable"
   # 多因子：PK_TEST=1 + 路径调用 + 运行时哨兵内容锚同时满足时 PK_CURL_BIN 才生效
@@ -3750,8 +3813,9 @@ fi
 set +e
 out=$(PATH="$RLFAKE:$PATH" sh "$ROOT/scripts/lib/sign.sh" --help 2>&1); c=$?
 set -e
-if [ "$c" = 0 ] && printf '%s\n' "$out" | grep -qF -- "--dir"; then
-  ok "sign.sh --help PATH 劫持：假 sed 不被采信（内置 read 输出用法）"
+if [ "$c" = 0 ] && printf '%s\n' "$out" | grep -qF -- "--dir" \
+   && ! printf '%s\n' "$out" | grep -qF "set -eu" && ! printf '%s\n' "$out" | grep -qF "_sd="; then
+  ok "sign.sh --help PATH 劫持：内置 read 只输出头注释块（不夹带 set -eu / 实现行）"
 else
   bad "sign.sh --help PATH 劫持失败（exit ${c}）：${out}"
 fi
@@ -3788,6 +3852,8 @@ case "$OS" in
       else
         bad "sign.sh 签名失败处理不对：exit=${c} out=${out}"
       fi
+    else
+      skip "sign.sh 签名失败用例：当前用户为 root（chmod 000 仍可读），未执行"
     fi
     chmod 644 "$SF_RO/checksums.txt"
     SF_ENC="$WORK/sign-fail-enc"; mkdir -p "$SF_ENC"; printf 'x  x\n' > "$SF_ENC/checksums.txt"
@@ -4572,9 +4638,19 @@ if [ "$WANT_PS1" = "1" ]; then
   expect_in "ps1 源返回 410：报 No packnest artifact for version" "$WORK/ps.dl410.log" "No packnest artifact for version"
   expect_in "ps1 源返回 410：带 HTTP 410" "$WORK/ps.dl410.log" "HTTP 410"
 
-  # PATH 成员判定：按 ';' 分段整段比较（不是子串），前缀相似的其它目录不误判为已在 PATH
-  { awk '/^function Test-UserPathHasDir \{/,/^\}/' "$ROOT/scripts/install.ps1"
-    cat <<'PS'
+  # PATH 成员判定：按 ';' 分段整段比较（不是子串），前缀相似的其它目录不误判为已在 PATH；
+  # install-gui.ps1 有一份手抄副本 → 先断言两份逐字一致（防漂移），再对两副本各跑一遍用例
+  awk '/^function Test-UserPathHasDir \{/,/^\}/' "$ROOT/scripts/install.ps1" > "$WORK/ps.pathfn-install.txt"
+  awk '/^function Test-UserPathHasDir \{/,/^\}/' "$ROOT/scripts/install-gui.ps1" > "$WORK/ps.pathfn-gui.txt"
+  if [ -s "$WORK/ps.pathfn-install.txt" ] && [ -s "$WORK/ps.pathfn-gui.txt" ] \
+     && [ "$(cat "$WORK/ps.pathfn-install.txt")" = "$(cat "$WORK/ps.pathfn-gui.txt")" ]; then
+    ok "install.ps1 与 install-gui.ps1 的 Test-UserPathHasDir 副本逐字一致（防手抄漂移）"
+  else
+    bad "install.ps1 与 install-gui.ps1 的 Test-UserPathHasDir 副本不一致或抽取失败"
+  fi
+  for fncopy in install install-gui; do
+    { cat "$WORK/ps.pathfn-$fncopy.txt"
+      cat <<'PS'
 $cases = @(
   @('C:\x\.packnest\bin-x', 'C:\x\.packnest\bin', $false),
   @('C:\x\.packnest\bin;C:\y', 'C:\x\.packnest\bin', $true),
@@ -4593,15 +4669,38 @@ foreach ($c in $cases) {
   if ($got -ne $c[2]) { Write-Error "PATH segment mismatch userPath=$($c[0]) dir=$($c[1]) want=$($c[2]) got=$got"; exit 1 }
 }
 PS
-  } > "$WORK/ps.pathfn.ps1"
+    } > "$WORK/ps.pathfn.ps1"
+    set +e
+    pwsh -NoProfile -NonInteractive -File "$(W "$WORK/ps.pathfn.ps1")" > "$WORK/ps.pathfn-$fncopy.log" 2>&1
+    c=$?
+    set -e
+    if [ "$c" = 0 ]; then
+      ok "${fncopy} PATH 成员判定按 ; 分段整段比较（前缀目录不误判）"
+    else
+      bad "${fncopy} PATH 成员判定不对（exit ${c}）：$(tail -2 "$WORK/ps.pathfn-$fncopy.log" | tr '\n' ' ')"
+    fi
+  done
+
+  # Test-DirOnAnyPath：$env:Path 设值后直接调（正例分支与空/前缀负例），覆盖「已在 PATH 上」判定
+  { cat "$WORK/ps.pathfn-gui.txt"
+    awk '/^function Test-DirOnAnyPath\(\[string\]\$Dir\) \{/,/^\}/' "$ROOT/scripts/install-gui.ps1"
+    cat <<'PS'
+$env:Path = 'C:\x\.packnest\bin;C:\y'
+if (-not (Test-DirOnAnyPath 'C:\x\.packnest\bin')) { Write-Error 'Test-DirOnAnyPath 正例（$env:Path 命中）应为 true'; exit 1 }
+if (-not (Test-DirOnAnyPath 'C:/x/.packnest/bin/')) { Write-Error 'Test-DirOnAnyPath 正斜杠/尾分隔符等价应为 true'; exit 1 }
+$env:Path = 'C:\x\.packnest\bin-x;C:\y'
+if (Test-DirOnAnyPath 'C:\x\.packnest\bin') { Write-Error 'Test-DirOnAnyPath 前缀目录不误判为已在 PATH'; exit 1 }
+if (Test-DirOnAnyPath '') { Write-Error 'Test-DirOnAnyPath 空目录应为 false'; exit 1 }
+PS
+  } > "$WORK/ps.dirany.ps1"
   set +e
-  pwsh -NoProfile -NonInteractive -File "$(W "$WORK/ps.pathfn.ps1")" > "$WORK/ps.pathfn.log" 2>&1
+  pwsh -NoProfile -NonInteractive -File "$(W "$WORK/ps.dirany.ps1")" > "$WORK/ps.dirany.log" 2>&1
   c=$?
   set -e
   if [ "$c" = 0 ]; then
-    ok "install.ps1 PATH 成员判定按 ; 分段整段比较（前缀目录不误判）"
+    ok "install-gui.ps1 Test-DirOnAnyPath：$env:Path 命中为 true，前缀/空目录为 false"
   else
-    bad "install.ps1 PATH 成员判定不对（exit ${c}）：$(tail -2 "$WORK/ps.pathfn.log" | tr '\n' ' ')"
+    bad "install-gui.ps1 Test-DirOnAnyPath 判定不对（exit ${c}）：$(tail -2 "$WORK/ps.dirany.log" | tr '\n' ' ')"
   fi
 fi
 
@@ -4618,6 +4717,21 @@ if [ "$WANT_PS1" = "1" ]; then
     expect_exit "GUI ps1 正常安装" 0 "$c"
   else
     if [ "$c" = "0" ]; then ok "GUI ps1 正常安装（exit 0）"; else bad "GUI ps1 正常安装失败（exit ${c}）"; fi
+  fi
+
+  # PATH 命中正例：pk 目录已在 PATH 上时，$pkHint 必须报 'it is on PATH'（不只测 not on PATH yet）
+  mkdir -p "$WORK/ps-pathbin"
+  printf 'fake' > "$WORK/ps-pathbin/pk"; printf 'fake' > "$WORK/ps-pathbin/pk.exe"; chmod +x "$WORK/ps-pathbin/pk"
+  restore
+  PS_PATH_PREFIX="$WORK/ps-pathbin:"
+  c=$(run_ps_gui pathhit)
+  PS_PATH_PREFIX=
+  expect_in "GUI ps1：pk 在 PATH 上时输出 it is on PATH" "$WORK/psgui.pathhit.log" "it is on PATH"
+  expect_not_in "GUI ps1：pk 在 PATH 上时不误报 not on PATH yet" "$WORK/psgui.pathhit.log" "not on PATH yet"
+  if [ -f "$WORK/gui-ps-pathhit/pk-desktop.exe" ]; then
+    ok "GUI ps1 PATH 命中：pk-desktop.exe 落地"
+  else
+    bad "GUI ps1 PATH 命中：pk-desktop.exe 未落地"
   fi
 
   # 候选目录回退正例（与 install-gui.sh 同构）：PATH 无 pk，但 $env:LOCALAPPDATA\packnest\bin\pk.exe
@@ -4646,7 +4760,7 @@ PY
     if [ "$c" = "0" ] && grep -qF "verify: sha256 OK" "$clog" 2>/dev/null \
        && grep -qF "pk CLI:" "$clog" 2>/dev/null && grep -qF "pk.exe" "$clog" 2>/dev/null \
        && grep -qF "not on PATH yet" "$clog" 2>/dev/null \
-       && ! grep -qF "it must be on PATH" "$clog" 2>/dev/null \
+       && ! grep -qF "it is on PATH" "$clog" 2>/dev/null \
        && [ -f "$WORK/gui-ps-cand-$ctag/pk-desktop.exe" ]; then
       ok "GUI ps1 候选目录（${candmode}）命中（PATH 无 pk）：验签通过且产物落地"
     else
@@ -4924,10 +5038,10 @@ fi
 
 say ""
 if [ "$FAIL" = "0" ]; then
-  say "安装脚本集成测试通过：${PASS} 条断言（本地离线，源 ${BASE}）"
+  say "安装脚本集成测试通过：${PASS} 条断言（跳过 ${SKIP} 条；本地离线，源 ${BASE}）"
   exit 0
 fi
-say "✘ 安装脚本集成测试失败：${FAIL} 条不通过 / 共 $((PASS + FAIL)) 条"
+say "✘ 安装脚本集成测试失败：${FAIL} 条不通过 / 共 $((PASS + FAIL)) 条（跳过 ${SKIP} 条）"
 say ""
 say "── 现场（失败的几次运行日志尾）"
 for f in "$WORK"/*.log; do

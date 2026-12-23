@@ -12,19 +12,33 @@
 # 私钥一旦常驻发布机，"发布机被接管"就能签出恶意产物，签名等于零增益
 # （见 ~/Documents/Plan/17-包管理器/pn-1.7-产物签名-方案.md §二）。
 #
-# 同时作为仓库脚本的固定目录工具解析库：提供 sysbin <名>（mcp-smoke / release-gui / release-taps / verify-release 共用）。
+# 同时作为仓库脚本的固定目录工具解析库：提供 sysbin <名>、sysbin_scan_dirs（各 scripts/ 与
+# packaging/ 下的发布/安装脚本共用，调用方清单见 grep -l 'lib/sign.sh'）。
 set -eu
 
-# sysbin <名>：系统工具只从固定目录取（不经 PATH 查，防同名命令劫持）。白名单固定为
-# /usr/bin /bin /sbin /usr/sbin /c/Windows/System32/OpenSSH 五个目录 —— 全部为系统所有、
+# 固定系统目录白名单：全仓唯一口径（顺序即扫描序）。sysbin 扫描与缺工具/sha256 文案都从这里派生，
+# 测试（test-installers.sh）也从本行解析派生，别在调用方或测试里手抄第二份五目录。
+SYBIN_DIRS="/usr/bin /bin /sbin /usr/sbin /c/Windows/System32/OpenSSH"
+
+# sysbin <名>：系统工具只从固定目录取（不经 PATH 查，防同名命令劫持）。白名单即 SYBIN_DIRS
+# 五个目录：/usr/bin /bin /sbin /usr/sbin /c/Windows/System32/OpenSSH —— 全部为系统所有、
 # 普通用户写不了的目录（明确不含 /usr/local/bin、/opt/homebrew/bin 这类同用户可写前缀；
 # /sbin 与 /usr/sbin 覆盖 Debian 合并 /usr 与旧布局的 root 工具；Git Bash 下 Windows 系统目录
 # 映射为 /c/Windows/System32/OpenSSH，提供系统自带的 ssh-keygen）；找不到返回 1。
 sysbin() {
-  for d in /usr/bin /bin /sbin /usr/sbin /c/Windows/System32/OpenSSH; do
+  for d in $SYBIN_DIRS; do
     [ -x "$d/$1" ] && { printf '%s\n' "$d/$1"; return 0; }
   done
   return 1
+}
+
+# sysbin_scan_dirs：白名单的「a、b、c」展示形式（缺工具/sha256 文案共用，别在调用方手抄五目录）
+sysbin_scan_dirs() {
+  _ssd_out=""
+  for _ssd_d in $SYBIN_DIRS; do
+    if [ -n "$_ssd_out" ]; then _ssd_out="${_ssd_out}、${_ssd_d}"; else _ssd_out="$_ssd_d"; fi
+  done
+  printf '%s' "$_ssd_out"
 }
 
 # sign_checksums <目录>：对该目录的 checksums.txt 生成 checksums.txt.sig（覆盖）。
@@ -118,10 +132,15 @@ if [ "${0##*/}" = "sign.sh" ]; then
       --dir) DIR="${2%/}"; shift 2 ;;
       -h|--help)
         # 用 shell 内置 read（不经 PATH sed）：固定目录口径下不引入额外外部工具
+        # 只打印文件头注释块（到第一行非 '#' 为止），不写死行号：注释增删后不会把 `set -eu` 当用法打印
         _ln=0
         while IFS= read -r _line || [ -n "$_line" ]; do
           _ln=$((_ln + 1))
-          if [ "$_ln" -ge 2 ] && [ "$_ln" -le 16 ]; then printf '%s\n' "$_line"; fi
+          if [ "$_ln" -eq 1 ]; then continue; fi
+          case "$_line" in
+            '#'*) printf '%s\n' "$_line" ;;
+            *) break ;;
+          esac
         done < "$0"
         exit 0 ;;
       *) echo "未知参数: $1" >&2; exit 2 ;;

@@ -199,15 +199,16 @@ pk install node@22 --dry-run   # 只打印版本/产物 URL/校验方式：不�
   分片走独立 HTTP/1.1 连接（HTTP/2 下所有分片共用一条 TCP、受同一套流控，反而更慢）
 - 校验：`SHASUMS256.txt` / 每产物 `.sha256sum` / registry integrity（sha1 或 sha512 SRI）/ go 索引内联 sha256
 - **TOFU + 多源交叉验证**：首次装要求 ≥2 个源给出相同摘要（否则标 `weak`），写进 `state/known.json`；此后同版本**完全离线可验证**
-- 源之间矛盾 → 硬失败并说明"产物与哪个源一致"，`--insecure` 可放行（标 unverified，且不写 TOFU 表，后续离线/打包流程不可用）；但若与产物同 host 的校验源认可新摘要、另一 host 仍给旧摘要（跨源分裂），会自动按 `weak` 接受并改写 TOFU 记录（无需 `--insecure` / `--force-rehash`），只有同源不认账时才硬失败；拿不到任何校验和源时 `--insecure` 也会标 unverified，但写入 unverified 条目（离线重装可用，仍标未校验）
+- 源之间矛盾 → 硬失败并说明"产物与哪个源一致"，`--insecure` 可放行（标 unverified，且不写 TOFU 表，后续离线/打包流程不可用）；仅在**与产物同 host 的校验源认可新摘要且另一 host 给出不同摘要**（跨源分裂）时才按 `weak` 接受并改写 TOFU 记录（无需 `--insecure` / `--force-rehash`）——这不是无条件默认行为，同源不认账或没有另一 host 给出不同摘要时仍硬失败；且该判定只以 host 溯源为准（同 host 校验源与产物下载面并非独立信任根），写死在 TOFU 的既有记录会被这个条件覆写；拿不到任何校验和源时 `--insecure` 也会标 unverified，但写入 unverified 条目（离线重装可用，仍标未校验）
 - **发布签名**（1.6 起）：`checksums.txt` 带 `checksums.txt.sig`（`ssh-keygen -Y` 的 sshsig，namespace `pk-release`）。
   `install.sh` / `install.ps1` / `install-gui.sh` / `install-gui.ps1` 在比对 sha256 之前先验签，镜像站与自托管源都改不了清单；**默认 fail-closed**：缺 `.sig`、缺 `ssh-keygen`、缺内置公钥一律拒绝安装（`install.sh` exit 4；`.ps1` throw），只有显式 `--skip-verify`（ps1 是 `-SkipVerify`）或设 `PK_SKIP_VERIFY=1` 才跳过签名与 sha256 校验（不再校验任何完整性）。
   `brew` / `scoop` 只认 sha256，这是渠道能力边界
 - **发布物 10 件**（1.8 起）：6 归档 + `provenance.json`（commit / Go 版本 / ldflags / 可重复构建基准，无时间戳所以可复现）
   + `sbom.cdx.json`（CycloneDX 1.5，`trivy sbom` 可解析）+ `checksums.txt` + `checksums.txt.sig`；GUI 是独立 tag，自己一份清单 + 签名
 - **上游重新发布**（同一版本产物被上游换了）：本地 TOFU 记录与实际不符时不再直接要求 `--force-rehash` ——
-  只要「与产物同 host 的校验源认可新摘要」且「另一个 host 的源还在给旧摘要」（跨源分裂），就按 `weak` 接受并改写记录，
-  事件流里 `verify` 的 `msg` 会说明原因；只有同源一家之言时仍然硬失败（那可能就是镜像被换）
+  只有在「与产物同 host 的校验源认可新摘要」且「另一个 host 的源给出不同摘要」（跨源分裂）两个条件同时成立时，
+  才会按 `weak` 接受并改写记录（单 host 溯源即可覆写既有钉记录，因此仍只认 host —— 要求强独立信任根的场景不要依赖这一分支）；
+  事件流里 `verify` 的 `msg` 会说明原因；同源不认账或没有另一 host 给出不同摘要时仍硬失败（那可能就是镜像被换）
 
 ## 外部 provider 清单（长尾工具不用等发版）
 

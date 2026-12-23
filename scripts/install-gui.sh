@@ -30,16 +30,27 @@ ALLOWED_SIGNERS="release@packnest.dev ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJEVfr
 SIGNER="release@packnest.dev"
 SSHSIG_NAMESPACE="pk-release"
 
+# 固定系统目录白名单（本脚本唯一口径：sysbin 扫描与缺工具文案展示都从这里派生；
+# 仓库里 scripts/lib/sign.sh 的 SYBIN_DIRS 是同口径共享副本，测试会比对两边一致）
+SYBIN_DIRS="/usr/bin /bin /sbin /usr/sbin /c/Windows/System32/OpenSSH"
 # 系统工具只从固定目录取（不经 PATH 查，防同名命令劫持）：白名单是 5 个系统目录
 # /usr/bin /bin /sbin /usr/sbin /c/Windows/System32/OpenSSH（全部系统所有、普通用户写不了；
 # /sbin 与 /usr/sbin 覆盖 Debian 合并 /usr 与旧布局的 root 工具；Git Bash 下 Windows 系统目录映射为
 # /c/Windows/System32/OpenSSH，提供系统自带 ssh-keygen），明确不含 /usr/local/bin、/opt/homebrew/bin
 # 这类同用户可写前缀；找不到返回 1。
 sysbin() {
-  for d in /usr/bin /bin /sbin /usr/sbin /c/Windows/System32/OpenSSH; do
+  for d in $SYBIN_DIRS; do
     [ -x "$d/$1" ] && { printf '%s\n' "$d/$1"; return 0; }
   done
   return 1
+}
+# sysbin_scan_dirs：白名单的「a、b、c」展示形式（缺 sha256 工具文案用）
+sysbin_scan_dirs() {
+  _ssd_out=""
+  for _ssd_d in $SYBIN_DIRS; do
+    if [ -n "$_ssd_out" ]; then _ssd_out="${_ssd_out}、${_ssd_d}"; else _ssd_out="$_ssd_d"; fi
+  done
+  printf '%s' "$_ssd_out"
 }
 
 # 只解析本脚本实际调用的文本工具（固定目录，不经 PATH）；缺任一按校验失败 exit 4（防同名命令劫持改写校验结果）。
@@ -92,7 +103,7 @@ sha256_of() { # 输出 64 位 sha256；工具缺失/执行失败/空输出都返
     _out=$("$c" -a 256 "$1") || { echo "系统 shasum 执行失败：$1（哈希工具返回非 0）" >&2; return 1; }
   elif c=$(sysbin sha256sum); then
     _out=$("$c" "$1") || { echo "系统 sha256sum 执行失败：$1（哈希工具返回非 0）" >&2; return 1; }
-  else echo "找不到系统 sha256 工具（已在 /usr/bin、/bin、/sbin、/usr/sbin、/c/Windows/System32/OpenSSH 查找 shasum/sha256sum）" >&2; return 1
+  else echo "找不到系统 sha256 工具（已在 $(sysbin_scan_dirs) 查找 shasum/sha256sum）" >&2; return 1
   fi
   _h=$(printf '%s\n' "$_out" | "$CUTBIN" -d' ' -f1)
   [ -n "$_h" ] || { echo "系统 sha256 工具输出为空：$1" >&2; return 1; }
@@ -145,15 +156,34 @@ _pk_usable() {
   case "$1" in /*) ;; *) return 1 ;; esac
   [ -f "$1" ] && [ -x "$1" ] && [ -s "$1" ]
 }
+# 目录是否已在当前 PATH 上：按 ':' 分段整段比较（去尾部 '/'，与 install-gui.ps1 的
+# Test-DirOnAnyPath 同口径）。刚装完 CLI 未重开 shell 时候选目录命中但 PATH 尚未刷新，
+# 仍需如实输出状态提示，不凭“候选/PATH 查找”分支猜。
+_dir_on_path() {
+  _dop_dir=${1%/}
+  [ -n "$_dop_dir" ] || return 1
+  _dop_oldifs=$IFS
+  IFS=:
+  for _dop_seg in ${PATH:-}; do
+    _dop_seg=${_dop_seg%/}
+    if [ -n "$_dop_seg" ] && [ "$_dop_seg" = "$_dop_dir" ]; then
+      IFS=$_dop_oldifs
+      return 0
+    fi
+  done
+  IFS=$_dop_oldifs
+  return 1
+}
 _pk_found=0
+_pk_bin=""
 for _c in "${HOME:-}/.local/bin/pk" "${HOME:-}/.packnest/bin/pk"; do
-  [ -n "${HOME:-}" ] && _pk_usable "$_c" && { _pk_found=1; break; }
+  [ -n "${HOME:-}" ] && _pk_usable "$_c" && { _pk_found=1; _pk_bin=$_c; break; }
 done
 if [ "$_pk_found" = 0 ]; then
   # command -v 对 shell 函数/别名会回裸名（无 '/'），对相对 PATH 项会给相对路径：
   # 都不是可执行的绝对路径，一律视为没装（与候选分支同口径）。
   _pk_cmd=$(command -v pk 2>/dev/null || true)
-  _pk_usable "$_pk_cmd" && _pk_found=1
+  _pk_usable "$_pk_cmd" && { _pk_found=1; _pk_bin=$_pk_cmd; }
 fi
 if [ "$_pk_found" = 0 ]; then
   "$CATBIN" >&2 <<'MSG'
@@ -397,3 +427,12 @@ app="$tmp/unz/packnest.app"
 echo "装好了：$DIR/packnest.app"
 echo "首次打开：系统设置 → 隐私与安全性 → 找到 packnest → 点「仍要打开」（ad-hoc 签名，未公证）"
 echo "也可以：open \"$DIR/packnest.app\""
+# PATH 状态提示（与 install-gui.ps1 的 \$pkHint 同口径）：候选目录命中但不在 PATH 时要明说，
+# 否则用户重开终端仍敲不到 pk 却以为已就绪
+_pkdir=${_pk_bin%/*}
+if _dir_on_path "$_pkdir"; then
+  _pkhint="已在 PATH 上"
+else
+  _pkhint="尚不在 PATH 上（要直接敲 pk，把 ${_pkdir} 加入 PATH 后新开终端）"
+fi
+echo "pk CLI：${_pk_bin}（${_pkhint}）"
