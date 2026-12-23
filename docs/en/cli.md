@@ -385,6 +385,20 @@ $ pk version --json   # {schema, name, version, go, os, arch}
 $ pk help install     # per-command help
 ```
 
+---
+
+## 11.9 Language (1.7)
+
+Chinese is the default. `--lang=en` (or `export PK_LANG=en`) switches the CLI output and
+`--help` text to English. The command line wins over `PK_LANG`; `LANG` is deliberately ignored
+(a `C`/`en_US` CI locale should not silently change log language).
+
+`--json` structure never depends on the language: `code`, `ev` and exit codes are the contract;
+`msg`/`message` text follows the language where possible, but machine checks always read
+`code`/`ev`/exit code. Since 1.8 `internal/*` mostly returns stable codes + args, with wording in
+`cmd/pk/present` tables (zh/en; a few Windows system-probe errors still carry raw text), so
+`--lang en` also gets English errors from internal packages.
+
 ## 12. Global flags and exit codes
 
 | Flag | Effect |
@@ -426,19 +440,6 @@ $ pk install node@22.22.2 --dry-run      # shows artifact URL + checksum mode
 
 Environment overrides: `PK_MIRROR_REGISTRY`, `PK_MIRROR_<TOOL>_INDEX`, `PK_MIRROR_<TOOL>_ARTIFACT`,
 `PK_MIRROR_<TOOL>_CHECKSUM`, `PK_ROOT`, `PK_GITEE_REPO`, `PK_NPM_REGISTRY`, `PK_INSTALL_BASE`.
-
-## Language
-
-Chinese is the default. `--lang=en` (or `export PK_LANG=en`) switches the CLI output and
-`--help` text to English. The command line wins over `PK_LANG`; `LANG` is deliberately ignored
-(a `C`/`en_US` CI locale should not silently change log language).
-
-`--json` structure never depends on the language: `code`, `ev` and exit codes are the contract;
-`msg`/`message` text follows the language where possible, but machine checks always read
-`code`/`ev`/exit code. Since 1.8 `internal/*` mostly returns stable codes + args, with wording in
-`cmd/pk/present` tables (zh/en; a few Windows system-probe errors still carry raw text), so
-`--lang en` also gets English errors from internal packages.
-
 
 ## 14. Troubleshooting
 

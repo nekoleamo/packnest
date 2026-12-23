@@ -92,7 +92,7 @@ sha256_of() { # 输出 64 位 sha256；工具缺失/执行失败/空输出都返
     _out=$("$c" -a 256 "$1") || { echo "系统 shasum 执行失败：$1（哈希工具返回非 0）" >&2; return 1; }
   elif c=$(sysbin sha256sum); then
     _out=$("$c" "$1") || { echo "系统 sha256sum 执行失败：$1（哈希工具返回非 0）" >&2; return 1; }
-  else echo "找不到系统 sha256 工具（/usr/bin/shasum 或 /usr/bin/sha256sum）" >&2; return 1
+  else echo "找不到系统 sha256 工具（已在 /usr/bin、/bin、/sbin、/usr/sbin、/c/Windows/System32/OpenSSH 查找 shasum/sha256sum）" >&2; return 1
   fi
   _h=$(printf '%s\n' "$_out" | "$CUTBIN" -d' ' -f1)
   [ -n "$_h" ] || { echo "系统 sha256 工具输出为空：$1" >&2; return 1; }
@@ -140,11 +140,21 @@ esac
 # CLI 必须先装：GUI 只是 pk 的可视化壳，没有 pk 它开起来也是空的。
 # 先查固定候选目录（install.sh 默认装到 ~/.local/bin，pk 自己的 ~/.packnest/bin），
 # 再退回 PATH：刚装完 CLI 还没重开 shell（PATH 未刷新）也能过，同时不把 PATH 劫持当唯一判据。
+# 候选与 PATH 命中同一口径：绝对路径且为可执行的普通非空文件（目录/空文件/别名/函数都不算）。
+_pk_usable() {
+  case "$1" in /*) ;; *) return 1 ;; esac
+  [ -f "$1" ] && [ -x "$1" ] && [ -s "$1" ]
+}
 _pk_found=0
 for _c in "${HOME:-}/.local/bin/pk" "${HOME:-}/.packnest/bin/pk"; do
-  [ -n "${HOME:-}" ] && [ -x "$_c" ] && { _pk_found=1; break; }
+  [ -n "${HOME:-}" ] && _pk_usable "$_c" && { _pk_found=1; break; }
 done
-if [ "$_pk_found" = 0 ] && command -v pk >/dev/null 2>&1; then _pk_found=1; fi
+if [ "$_pk_found" = 0 ]; then
+  # command -v 对 shell 函数/别名会回裸名（无 '/'），对相对 PATH 项会给相对路径：
+  # 都不是可执行的绝对路径，一律视为没装（与候选分支同口径）。
+  _pk_cmd=$(command -v pk 2>/dev/null || true)
+  _pk_usable "$_pk_cmd" && _pk_found=1
+fi
 if [ "$_pk_found" = 0 ]; then
   "$CATBIN" >&2 <<'MSG'
 先装 CLI，再装桌面端：

@@ -54,16 +54,25 @@ $arch = switch ($env:PROCESSOR_ARCHITECTURE) {
 # 的 ~/.packnest/bin），再退回 PATH —— 刚装完 CLI 还没重开终端（用户级 PATH 注册表
 # 未生效）也能过，同时不把 PATH 命中当唯一判据。命中/解析到的绝对路径存入 $pkPath，
 # 只接受非空普通文件，后续提示与行为都以这一个二进制为准。
+# 候选与 PATH 命中同一口径：必须解析出绝对路径、是真实存在的非空普通文件。
+function Test-PkFile([string]$p) {
+  if (-not $p) { return $false }
+  if (-not [System.IO.Path]::IsPathRooted($p)) { return $false }
+  if (-not (Test-Path -LiteralPath $p -PathType Leaf)) { return $false }
+  return ((Get-Item -LiteralPath $p).Length -gt 0)
+}
 $pkPath = $null
 $pkCandidates = @()
 if ($env:LOCALAPPDATA) { $pkCandidates += (Join-Path $env:LOCALAPPDATA 'packnest\bin\pk.exe') }
 if ($HOME) { $pkCandidates += (Join-Path $HOME '.packnest\bin\pk.exe') }
 foreach ($cand in $pkCandidates) {
-  if ((Test-Path -LiteralPath $cand -PathType Leaf) -and ((Get-Item -LiteralPath $cand).Length -gt 0)) { $pkPath = $cand; break }
+  if (Test-PkFile $cand) { $pkPath = $cand; break }
 }
 if (-not $pkPath) {
-  $pkCmd = Get-Command pk -ErrorAction SilentlyContinue | Select-Object -First 1
-  if ($pkCmd) { $pkPath = if ($pkCmd.Source) { $pkCmd.Source } else { $pkCmd.Name } }
+  # 只认 Application（排除 profile 里能命中 Get-Command 的 pk 别名/函数/脚本），
+  # 且 Source 必须过同样的绝对路径 + 非空普通文件校验；解析不到绝对路径就当作没装。
+  $pkCmd = Get-Command pk -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+  if ($pkCmd -and (Test-PkFile $pkCmd.Source)) { $pkPath = $pkCmd.Source }
 }
 if (-not $pkPath) {
   throw 'Install the CLI first: iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.ps1 -UseB | iex'
