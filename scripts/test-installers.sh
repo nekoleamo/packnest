@@ -1616,11 +1616,16 @@ else
 fi
 
 say ""
-say "== 文档安装命令 pitfall 守卫（docs/cli.md / docs/en/cli.md / packaging/setup-pk/README.md / README.md / README.en.md / docs/gui.md / docs/en/gui.md / docs/publishing.md / docs/verify-manual.md）"
+say "== 文档安装命令 pitfall 守卫（docs/cli.md / docs/en/cli.md / packaging/setup-pk/README.md / README.md / README.en.md / docs/gui.md / docs/en/gui.md / docs/publishing.md / docs/verify-manual.md / docs/troubleshooting.md / docs/en/troubleshooting.md）"
+# 2026-12-23 复审：正则提为变量、守卫与正例自测共用同一份（原来自测复制字面量，守卫改坏/自测忘同步时静默通过）
+# 前缀允许反引号/$( 片段，后缀允许空白/反引号/分号/右括号 → `curl … | sh`、| iex;、$(curl … | sh) 都命中
+_doc_pitfall_curl_re='(^|[[:space:]$`(])curl[^#]*\|[[:space:]]*(sh|shasum|sha256sum)([[:space:]`;)]|$)'
+_doc_pitfall_ps_re='(^|[[:space:]$`(])(iwr|irm)[^#]*https?://[^#]*\|[[:space:]]*iex([[:space:]`;)]|$)'
 _doc_pitfall_hits=0
 for df in "$ROOT/docs/cli.md" "$ROOT/docs/en/cli.md" "$ROOT/packaging/setup-pk/README.md" \
           "$ROOT/README.md" "$ROOT/README.en.md" "$ROOT/docs/gui.md" \
-          "$ROOT/docs/en/gui.md" "$ROOT/docs/publishing.md" "$ROOT/docs/verify-manual.md"; do
+          "$ROOT/docs/en/gui.md" "$ROOT/docs/publishing.md" "$ROOT/docs/verify-manual.md" \
+          "$ROOT/docs/troubleshooting.md" "$ROOT/docs/en/troubleshooting.md"; do
   rel=${df#"$ROOT"/}
   # 2026-12-23 复审：清单硬编码且不校验存在性 → 文件改名/删除时 grep 静默失败、覆盖面无声缩水
   if [ ! -f "$df" ]; then
@@ -1629,13 +1634,12 @@ for df in "$ROOT/docs/cli.md" "$ROOT/docs/en/cli.md" "$ROOT/packaging/setup-pk/R
     continue
   fi
   # 推荐命令不得把 curl 直接接进管道：| sh 把 404/断网吞成退出 0，| shasum 在 404 时静默产出空串哈希
-  # 行首允许反引号（内联代码片段里的推荐命令也算）：`curl … | sh` 同样会被复制执行
-  if grep -nE '(^|[[:space:]$`])curl[^#]*\|[[:space:]]*(sh|shasum|sha256sum)([[:space:]`]|$)' "$df" >/dev/null; then
+  if grep -nE "$_doc_pitfall_curl_re" "$df" >/dev/null; then
     bad "${rel} 仍有 curl ... | sh/shasum 推荐命令（404/断网被吞成退出 0 或空串哈希）"
     _doc_pitfall_hits=$((_doc_pitfall_hits + 1))
   fi
   # PowerShell 同源模式：iwr/irm … | iex 同样把 404/断网吞成退出 0（必须带 URL，避免正文里提 `iwr | iex` 误报）
-  if grep -nE '(^|[[:space:]$`])(iwr|irm)[^#]*https?://[^#]*\|[[:space:]]*iex([[:space:]`]|$)' "$df" >/dev/null; then
+  if grep -nE "$_doc_pitfall_ps_re" "$df" >/dev/null; then
     bad "${rel} 仍有 iwr/irm ... | iex 推荐命令（404/断网被吞成退出 0）"
     _doc_pitfall_hits=$((_doc_pitfall_hits + 1))
   fi
@@ -1643,11 +1647,18 @@ done
 if [ "$_doc_pitfall_hits" = 0 ]; then
   ok "文档推荐安装/取哈希命令均先落盘校验非空（无裸 curl|sh、curl|shasum 或 iwr|iex）"
 fi
-# 正例自测：守卫正则必须能命中反引号包裹的裸管道，写坏时不能静默通过
-if printf '%s\n' 'x `curl -fsSL https://x/a.sh | sh`' | grep -qE '(^|[[:space:]$`])curl[^#]*\|[[:space:]]*(sh|shasum|sha256sum)([[:space:]`]|$)'; then
-  ok "pitfall 正则正例自测：反引号包裹的 curl|sh 被命中"
-else
-  bad "pitfall 正则正例自测失败：反引号包裹的 curl|sh 未被命中"
+# 正例自测：守卫正则必须能命中各种裸管道写法（反引号/分号/$( 片段），写坏时不能静默通过
+_doc_pitfall_pos_fail=0
+for _fx in 'x `curl -fsSL https://x/a.sh | sh`' 'curl -fsSL https://x/a.sh | sh;' \
+           '$(curl -fsSL https://x/a.sh | sh)' 'curl -fsSL https://x/a.sh | shasum -a 256' \
+           'iwr https://x/a.ps1 -UseB | iex' 'iwr https://x/a.ps1 -UseB | iex;'; do
+  if ! printf '%s\n' "$_fx" | grep -qE "$_doc_pitfall_curl_re|$_doc_pitfall_ps_re"; then
+    bad "pitfall 正例自测失败：未命中 ${_fx}"
+    _doc_pitfall_pos_fail=$((_doc_pitfall_pos_fail + 1))
+  fi
+done
+if [ "$_doc_pitfall_pos_fail" = 0 ]; then
+  ok "pitfall 正则正例自测：curl|sh / curl|shasum / iwr|iex（含反引号、分号、\$( 片段）全部命中"
 fi
 
 # zh/en 故障表内容完整性：标题层级/编号章节与表格行数必须一一对应（防新增章节/行只写一侧）
