@@ -886,6 +886,26 @@ if [ "$WANT_SH" = "1" ]; then
   expect_in "GUI：pk 已在 PATH 上时输出状态提示" "$WORK/gui.pk-abs.log" "已在 PATH 上"
   expect_not_in "GUI：pk 已在 PATH 上时不误报未加入" "$WORK/gui.pk-abs.log" "尚不在 PATH 上"
 
+  # _dir_on_path 边角直测（与 ps1 Test-DirOnAnyPath 同覆盖面）：尾斜杠/前缀/空 PATH/含 glob 字符
+  awk '/^_dir_on_path\(\) \{/,/^\}/' "$ROOT/scripts/install-gui.sh" > "$WORK/install-gui.dirfn.sh"
+  mkdir -p "$WORK/dopbin" "$WORK/dopbin2" "$WORK/dopbin-other"
+  dop_case() { # $1=名 $2=期望退出码 $3=PATH $4=目录
+    set +e
+    PATH="$3" /bin/sh -c '. "$1"; _dir_on_path "$2"' _ "$WORK/install-gui.dirfn.sh" "$4" >/dev/null 2>&1
+    _doprc=$?
+    set -e
+    if [ "$_doprc" = "$2" ]; then
+      ok "_dir_on_path：$1"
+    else
+      bad "_dir_on_path：$1 应 exit $2，实得 $_doprc"
+    fi
+  }
+  dop_case "尾斜杠等价" 0 "$WORK/dopbin/" "$WORK/dopbin"
+  dop_case "前缀目录不命中" 1 "$WORK/dopbin2:$WORK/dopbin-other" "$WORK/dopbin"
+  dop_case "空 PATH" 1 "" "$WORK/dopbin"
+  dop_case "PATH 含 glob 字符时精确段命中" 0 "$WORK/no*shadow:$WORK/dopbin" "$WORK/dopbin"
+  dop_case "PATH 含 glob 字符不误判未命中段" 1 "$WORK/no*shadow:$WORK/dopbin*2" "$WORK/dopbin"
+
   restore
   tamper_gui
   c=$(run_gui tampered)
@@ -1332,6 +1352,8 @@ done
 # __bins 缺必需工具必须 fail-closed exit 4，并断言消息原文与中英文故障表一致（防文档/脚本字面漂移）
 say ""
 say "== __bins 缺工具退出码与文档字面同步"
+_scan_dirs_line=$(sed -n 's/^SYBIN_DIRS="\(.*\)"$/\1/p' "$ROOT/scripts/lib/sign.sh")
+_scan_show=$(printf '%s' "$_scan_dirs_line" | awk '{gsub(/ /,"、")}1')
 for entry in \
   "install.sh|固定系统位置缺少本脚本需要的文本工具（/usr/bin：awk/sed/cut/head/tr/cat）" \
   "install-gui.sh|固定系统位置缺少本脚本需要的文本工具（/usr/bin：awk/sed/cut/sort/tail/tr/cat）" \
@@ -1344,7 +1366,7 @@ for entry in \
   "build-site.sh|固定系统位置缺少本脚本需要的工具（/usr/bin：git/sed/grep/head/rm/mkdir/find/cp/sort/tr）" \
   "release-github.sh|固定系统位置缺少本脚本需要的工具（/usr/bin：cat/ls/sed）"; do
   s=${entry%%|*}; want=${entry#*|}
-  awk '/^__bins\(\)/' "$ROOT/scripts/$s" > "$WORK/bins.sh"
+  { awk '/^SYBIN_DIRS="/{print}' "$ROOT/scripts/lib/sign.sh"; awk '/^sysbin_scan_dirs\(\) \{/,/^\}/{print}' "$ROOT/scripts/lib/sign.sh"; awk '/^__bins\(\)/' "$ROOT/scripts/$s"; } > "$WORK/bins.sh"
   set +e
   out=$(sh -c '. "$1"; __bins ""' _ "$WORK/bins.sh" 2>&1 >/dev/null)
   c=$?
@@ -1354,6 +1376,13 @@ for entry in \
     ok "${s} __bins 缺工具：消息原文与脚本一致"
   else
     bad "${s} __bins 缺工具消息不符（want=${want} got=${out}）"
+  fi
+  if [ "$s" = "install.sh" ] || [ "$s" = "release-gui.sh" ]; then
+    if printf '%s\n' "$out" | grep -qF -- "$_scan_show"; then
+      ok "${s} __bins 缺工具：消息含由 SYBIN_DIRS 派生的五目录扫描范围"
+    else
+      bad "${s} __bins 缺工具消息缺派生五目录（want=${_scan_show} got=${out}）"
+    fi
   fi
   for doc in "$ROOT/docs/troubleshooting.md" "$ROOT/docs/en/troubleshooting.md"; do
     if grep -qF -- "$want" "$doc"; then
@@ -1416,7 +1445,38 @@ for entry in \
   done
 done
 
-# 版本探测失败分支文案（install-gui.sh 的 gitee 探测细分 + 兜底文案）与故障表关键分类同步
+# 卡内三个脚本的缺工具文案都要锚定 SYBIN_DIRS 派生的扫描范围（不再只写 /usr/bin）
+say ""
+say "== 缺工具文案扫描范围锚定 SYBIN_DIRS（install.sh / release-gui.sh / lib/secrets.sh）"
+for pat in \
+  '固定系统位置缺少本脚本需要的文本工具（/usr/bin：awk/sed/cut/head/tr/cat）（扫描范围：$(sysbin_scan_dirs)' \
+  '固定系统位置缺少本脚本需要的工具（/usr/bin：curl/uname/mktemp）（扫描范围：$(sysbin_scan_dirs)' \
+  '固定系统位置缺少落盘/解包工具（tar/mkdir/install/ln/rm），无法安装（/usr/bin）（扫描范围：$(sysbin_scan_dirs)'; do
+  if grep -qF -- "$pat" "$ROOT/scripts/install.sh"; then
+    ok "install.sh 缺工具文案含派生扫描范围：${pat}"
+  else
+    bad "install.sh 缺工具文案未含派生扫描范围：${pat}"
+  fi
+done
+for pat in \
+  '固定系统位置缺少本脚本需要的工具（/usr/bin：sed/grep/sort/cut/head/tail/tr/wc/basename/dirname/python3/mktemp/rm/mkdir/cp/find/touch/ls/du/xargs/zip/tar/gzip）（扫描范围：$(sysbin_scan_dirs)' \
+  '固定系统位置缺少本脚本需要的工具（/usr/bin：curl）（扫描范围：$(sysbin_scan_dirs)' \
+  '找不到系统 sha256 工具（已在 $(sysbin_scan_dirs) 查找 shasum/sha256sum）'; do
+  if grep -qF -- "$pat" "$ROOT/scripts/release-gui.sh"; then
+    ok "release-gui.sh 缺工具/sha256 文案含派生扫描范围：${pat}"
+  else
+    bad "release-gui.sh 缺工具/sha256 文案未含派生扫描范围：${pat}"
+  fi
+done
+set +e
+out=$(sh -c 'sysbin() { return 1; }; . "$1"; _secrets_tool awk' _ "$ROOT/scripts/lib/secrets.sh" 2>&1); c=$?
+set -e
+if [ "$c" = 1 ] && printf '%s\n' "$out" | grep -qF -- "固定系统位置缺少凭据解析需要的工具（/usr/bin：awk）（扫描范围：${_scan_show}"; then
+  ok "lib/secrets.sh _secrets_tool 缺工具：文案含派生五目录扫描范围"
+else
+  bad "lib/secrets.sh _secrets_tool 缺工具文案不对（exit=${c} out=${out}）"
+fi
+
 say ""
 say "== 版本探测失败文案与故障表同步"
 if "$PY" - "$ROOT" <<'PY'
@@ -1460,7 +1520,7 @@ if [ -z "$_sha_dirs_line" ]; then
 else
   want_sha_msg="已在 $(printf '%s' "$_sha_dirs_line" | awk '{gsub(/ /,"、")}1') 查找 shasum/sha256sum"
   # 已锚定共享 helper 的脚本（sign.sh 库本体 + standalone 的 install-gui.sh / install.sh；
-  # verify-release.sh 直接 . sign.sh，文案由下面的派生值逐字校验）：
+  # verify-release.sh 直接 . sign.sh，另行逐字校验完整句式）：
   # 运行时跑抽出的 sysbin_scan_dirs 验证输出与 SYBIN_DIRS 逐字一致，不再靠源码里手抄字面
   want_dirs_show=$(printf '%s' "$_sha_dirs_line" | awk '{gsub(/ /,"、")}1')
   for sf in scripts/lib/sign.sh scripts/install-gui.sh scripts/install.sh; do
@@ -1470,13 +1530,19 @@ else
     _sc=$?
     set -e
     if [ "$_sc" = 0 ] && [ "$_got_dirs" = "$want_dirs_show" ] \
-       && grep -qF 'for d in $SYBIN_DIRS; do' "$ROOT/$sf" \
+       && { grep -qF 'for d in $SYBIN_DIRS; do' "$ROOT/$sf" || grep -qF 'while [ -n "$_sb_rest" ]; do' "$ROOT/$sf"; } \
        && { [ "$sf" = "scripts/lib/sign.sh" ] || grep -qF '$(sysbin_scan_dirs) 查找 shasum/sha256sum' "$ROOT/$sf"; }; then
       ok "${sf}：sha256 缺失文案五目录锚定 SYBIN_DIRS + sysbin_scan_dirs helper（与 sign.sh 一致）"
     else
       bad "${sf}：sha256 缺失文案没锚定 SYBIN_DIRS/helper（exit=${_sc} got=${_got_dirs} want=${want_dirs_show}）"
     fi
   done
+  # verify-release.sh 直接 . sign.sh：完整句式逐字断言（不再只因含 helper 子串就 continue）
+  if grep -qF -- '找不到系统 sha256 工具（已在 $(sysbin_scan_dirs) 查找 shasum/sha256sum）' "$ROOT/scripts/verify-release.sh"; then
+    ok "verify-release.sh：sha256 缺失文案完整句式逐字锚定共享 helper"
+  else
+    bad "verify-release.sh 的 sha256 缺失文案缺完整句式：找不到系统 sha256 工具（已在 $(sysbin_scan_dirs) 查找 shasum/sha256sum）"
+  fi
   # 其余调用方（本轮不在 scope，仍用字面文案）：动态发现，已有字面必须与派生值逐字一致
   for sf in $(cd "$ROOT" && grep -lE 'sysbin (shasum|sha256sum)' scripts/*.sh scripts/lib/*.sh packaging/setup-pk/publish.sh \
       | grep -v '^scripts/test-installers.sh$'); do
@@ -1494,6 +1560,16 @@ else
       ok "${sf} 无旧的只写 /usr/bin 的 sha256 文案"
     fi
   done
+fi
+
+# 文档安装命令 pitfall 守卫（本卡 scope 内 docs/cli.md）：推荐命令不得用裸 curl | sh，
+# 否则 404/断网时 curl 失败被管道吞掉，sh 空跑退出 0（英文版与其它文档不在本卡 scope，记 leftover）
+say ""
+say "== 文档安装命令 pitfall 守卫（docs/cli.md）"
+if grep -qE '^[[:space:]]*curl[^#]*\|[[:space:]]*sh([[:space:]]|$)' "$ROOT/docs/cli.md"; then
+  bad "docs/cli.md 仍有裸 curl ... | sh 推荐命令（curl 失败被管道掩盖成退出 0）"
+else
+  ok "docs/cli.md 推荐安装命令先落盘校验非空再执行（无裸 curl|sh）"
 fi
 
 # zh/en 故障表内容完整性：标题层级/编号章节与表格行数必须一一对应（防新增章节/行只写一侧）
@@ -1842,7 +1918,8 @@ def sysbin_dirs(rel):
     m = re.search(r'^SYBIN_DIRS="([^"]+)"$', text(rel), re.M)
     if not m:
         sys.exit(f"{rel}: 找不到 SYBIN_DIRS 定义")
-    if "for d in $SYBIN_DIRS; do" not in text(rel):
+    src = text(rel)
+    if "for d in $SYBIN_DIRS; do" not in src and 'while [ -n "$_sb_rest" ]; do' not in src:
         sys.exit(f"{rel}: sysbin 未用 $SYBIN_DIRS 扫描")
     return m.group(1).split()
 # 五目录基准从 sign.sh 的 SYBIN_DIRS 派生（唯一口径），不再在本测试里手抄
@@ -1868,7 +1945,7 @@ def go_roots():
 checks = {
     "scripts/lib/sign.sh": lambda: sysbin_dirs("scripts/lib/sign.sh"),
     "scripts/install-gui.sh": lambda: sysbin_dirs("scripts/install-gui.sh"),
-    "scripts/lib/secrets.sh": lambda: one("scripts/lib/secrets.sh", r"for d in ([^;]+); do"),
+    "scripts/lib/secrets.sh": lambda: sysbin_dirs("scripts/lib/secrets.sh"),
     "scripts/install.sh": lambda: sysbin_dirs("scripts/install.sh"),
     "scripts/install.ps1": lambda: ps_dirs("scripts/install.ps1"),
     "scripts/install-gui.ps1": lambda: ps_dirs("scripts/install-gui.ps1"),
@@ -1895,8 +1972,11 @@ for p in list((root / "scripts").glob("*.sh")) + list((root / "scripts" / "lib")
     # 动态调用（secrets.sh 的 _secrets_tool <名>）按字面实参计入，防新增工具漏列
     for name in re.findall(r"_secrets_tool\s+([A-Za-z][A-Za-z0-9_-]*)", src):
         used.add(name)
-# workflow / composite action 里内嵌脚本的 sysbin 调用同样计入（smoke.yml 等直接调 sysbin 解析工具）
-for p in list((root / ".github" / "workflows").glob("*.yml")) + list((root / ".github" / "actions").glob("*/action.yml")):
+# workflow / composite action 里内嵌脚本的 sysbin 调用同样计入（smoke.yml 等直接调 sysbin 解析工具）；
+# 含 workflows 下 *.yaml 与对外发布的 packaging/setup-pk/action.yml（防新调用绕过假 PATH 工具清单）
+for p in (list((root / ".github" / "workflows").glob("*.yml")) + list((root / ".github" / "workflows").glob("*.yaml"))
+          + list((root / ".github" / "actions").glob("*/action.yml")) + list((root / ".github" / "actions").glob("*/action.yaml"))
+          + [root / "packaging" / "setup-pk" / "action.yml"]):
     src = p.read_text(encoding="utf-8")
     for name in re.findall(r"sysbin\s+([A-Za-z][A-Za-z0-9_-]*)", src):
         used.add(name)
@@ -2325,6 +2405,16 @@ set -e
 expect_exit "GUI --base latest 内容非法拒绝" 3 "$c"
 expect_in "GUI --base latest 内容非法：报内容不是 X.Y.Z 纯数字三段（1.2）" "$WORK/gui.latestbad.log" "内容不是 X.Y.Z 纯数字三段（1.2）"
 expect_not_in "GUI --base latest 内容非法：不误报成缺文件" "$WORK/gui.latestbad.log" "该源没有 latest"
+# file:// 离线源缺 latest：curl 无 HTTP 响应（000/file 读取失败）分支必须仍被覆盖
+set +e
+PATH="$WORK/fakebin:$PATH" PK_ROOT="$WORK/root-nolatest" \
+  sh "$WORK/install-gui-it.sh" --base "file://$WORK/nolatest" --dir "$WORK/gui-nolatest" \
+  > "$WORK/gui.nolatestfile.log" 2>&1
+c=$?
+set -e
+expect_exit "GUI --base file:// 缺 latest 拒绝" 3 "$c"
+expect_in "GUI --base file:// 缺 latest：报拉取失败（连接失败/无 HTTP 响应）" "$WORK/gui.nolatestfile.log" "拉取失败（连接失败/无 HTTP 响应）"
+expect_not_in "GUI --base file:// 缺 latest：不误报成 404" "$WORK/gui.nolatestfile.log" "该源没有 latest（HTTP 404）"
 
 # verify-release.sh：sums 二进制模式（*文件名）+ file:// 离线 GUI 源完整核对（签名/哈希/成员/版本指针）
 if [ "$WANT_SH" = "1" ]; then
@@ -2990,6 +3080,11 @@ SH
   expect_exit "install.sh --base latest 内容非法拒绝" 3 "$c"
   expect_in "install.sh --base latest 内容非法：报内容不是 X.Y.Z 纯数字三段（1.2）" "$WORK/sh.latestbad.log" "内容不是 X.Y.Z 纯数字三段（1.2）"
   expect_not_in "install.sh --base latest 内容非法：不误报成缺文件" "$WORK/sh.latestbad.log" "该源没有 latest"
+# file:// 离线源缺 latest：curl 无 HTTP 响应（000/file 读取失败）分支必须仍被覆盖
+c=$(run_sh shnolatestfile --base "file://$WORK/nolatest")
+expect_exit "install.sh --base file:// 缺 latest 拒绝" 3 "$c"
+expect_in "install.sh --base file:// 缺 latest：报拉取失败（连接失败/无 HTTP 响应）" "$WORK/sh.shnolatestfile.log" "拉取失败（连接失败/无 HTTP 响应）"
+expect_not_in "install.sh --base file:// 缺 latest：不误报成 404" "$WORK/sh.shnolatestfile.log" "该源没有 latest（HTTP 404）"
   set +e
   PATH="$WORK/fakebin:$PATH" PK_ROOT="$WORK/root-gui-badver" \
     sh "$WORK/install-gui-it.sh" --base "$BASE/v$VERSION" --version '1.2.3;x' --dir "$WORK/gui-badver" \
@@ -3895,21 +3990,35 @@ if [ "$c" = 0 ] && [ -z "$out" ]; then
 else
   bad "secrets.sh secret_from_file 缺键应回 0 + 空串：exit=${c} out=${out}"
 fi
-# 不可读文件：root 下 chmod 000 仍可读，只在确实不可读时断言
+# 不可读文件：root 下 chmod 000 仍可读，只在确实不可读时断言；逐函数校验各自完整文案（不按单字「读」放过）
 SECUR="$WORK/secrets-unreadable.env"; printf 'GITEE_TOKEN=x\n' > "$SECUR"; chmod 000 "$SECUR"
 if [ ! -r "$SECUR" ]; then
-  for sc_fn in secret_from_file secret_keys secret_diagnose; do
+  for sc_entry in \
+    "secret_from_file|凭据文件存在但当前用户读不了" \
+    "secret_keys|凭据文件存在但当前用户读不了" \
+    "secret_diagnose|文件存在但当前用户读不了"; do
+    sc_fn=${sc_entry%%|*}; sc_want=${sc_entry#*|}
     set +e
     out=$(sh -c '. "$1"; "$2" "$3" GITEE_TOKEN' _ "$ROOT/scripts/lib/secrets.sh" "$sc_fn" "$SECUR" 2>&1); c=$?
     set -e
-    if [ "$c" = 2 ] && printf '%s\n' "$out" | grep -qF "读"; then
-      ok "secrets.sh ${sc_fn}：不可读文件 exit 2 + 报读不了"
+    if [ "$c" = 2 ] && printf '%s\n' "$out" | grep -qF "$sc_want"; then
+      ok "secrets.sh ${sc_fn}：不可读文件 exit 2 + 文案「${sc_want}」"
     else
-      bad "secrets.sh ${sc_fn} 对不可读文件应 exit 2 报读不了：exit=${c} out=${out}"
+      bad "secrets.sh ${sc_fn} 对不可读文件应 exit 2 报「${sc_want}」：exit=${c} out=${out}"
     fi
   done
 fi
 chmod 644 "$SECUR" 2>/dev/null || true
+
+# totp_code 缺固定目录 python3：与同库其余函数同口径 return 2（不退化 1）
+set +e
+out=$(sh -c 'sysbin() { return 1; }; . "$1"; totp_code JBSWY3DPEHPK3PXP' _ "$ROOT/scripts/lib/secrets.sh" 2>&1); c=$?
+set -e
+if [ "$c" = 2 ] && printf '%s\n' "$out" | grep -qF "totp_code 需要固定系统目录里的 python3"; then
+  ok "secrets.sh totp_code：缺固定目录 python3 返回 2 并说明原因"
+else
+  bad "secrets.sh totp_code 缺 python3 应返回 2 并说明原因：exit=${c} out=${out}"
+fi
 
 # scripts/lib/sign.sh --help 用 shell 内置 read（不经 PATH sed）
 set +e
@@ -4063,6 +4172,33 @@ PY
   else
     bad "release-gui shasum 失败归类不对（exit ${c}）：$out"
   fi
+  # sign_checksums 的 2/1 失败原因分别映射为 exit 4/6（不再被 || 一律压成 exit 6）
+  RGSIG="$WORK/rg-sig-repo"; rm -rf "$RGSIG"; mkdir -p "$RGSIG/scripts/lib" "$RGSIG/cmd/pk-desktop"
+  cp "$ROOT/scripts/lib/sign.sh" "$ROOT/scripts/lib/secrets.sh" "$RGSIG/scripts/lib/"
+  cp "$ROOT/cmd/pk-desktop/main.go" "$RGSIG/cmd/pk-desktop/main.go"
+  "$PY" - "$ROOT/scripts/release-gui.sh" "$RGSIG/scripts/release-gui.sh" <<'PY'
+import sys
+src, dst = sys.argv[1], sys.argv[2]
+txt = open(src, encoding='utf-8').read()
+old = '. "$_sd/lib/sign.sh"'
+if old not in txt:
+    sys.exit('release-gui.sh 找不到 sign.sh source 行，无法注入 sign_checksums 失败桩')
+stub = '\nsign_checksums() { return "${FAKE_SIGN_RC:-0}"; }\n'
+open(dst, 'w', encoding='utf-8').write(txt.replace(old, old + stub, 1))
+PY
+  RGSIGDIST="$WORK/rg-sig-dist"; rm -rf "$RGSIGDIST"; mkdir -p "$RGSIGDIST/gui"
+  for pair in "2:4" "1:6"; do
+    src_rc=${pair%%:*}; want_rc=${pair#*:}
+    set +e
+    out=$(cd "$ROOT" && PK_SIGNING_KEY="$WORK/key" FAKE_SIGN_RC="$src_rc" DIST="$RGSIGDIST" \
+      sh "$RGSIG/scripts/release-gui.sh" --version "$RG_VER" --from-dir "$RG_SRC" --dry-run 2>&1); c=$?
+    set -e
+    if [ "$c" = "$want_rc" ] && printf '%s\n' "$out" | grep -qF "sign_checksums 返回 ${src_rc}"; then
+      ok "release-gui：sign_checksums 返回 ${src_rc} → exit ${want_rc}（按原因映射）"
+    else
+      bad "release-gui：sign_checksums 返回 ${src_rc} 应映射 exit ${want_rc}：exit=${c} out=${out}"
+    fi
+  done
   # build_gui=1 分支（DIST 指到临时相对目录）：.app 应被搬到 $DIST/gui，仓库 dist/gui/packnest.app 清走
   # （仅 macOS arm64 跑：要走 build-macos.sh 的 cgo 构建）
   if [ "$(uname -s)" = "Darwin" ] && [ "$(uname -m)" = "arm64" ]; then

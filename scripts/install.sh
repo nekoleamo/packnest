@@ -37,8 +37,8 @@ ALLOWED_SIGNERS="release@packnest.dev ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJEVfr
 SIGNER="release@packnest.dev"
 SSHSIG_NAMESPACE="pk-release"
 
-# 固定系统目录白名单（本脚本唯一口径：sysbin 扫描与缺工具文案展示都从这里派生；
-# 仓库里 scripts/lib/sign.sh 的 SYBIN_DIRS 是同口径共享副本，测试会比对两边一致）
+# 固定系统目录白名单（本脚本唯一口径：sysbin 扫描与缺工具文案的扫描范围展示都从这里派生；
+# 仓库里 scripts/lib/sign.sh 与 scripts/lib/secrets.sh 的同口径副本由测试比对一致）
 SYBIN_DIRS="/usr/bin /bin /sbin /usr/sbin /c/Windows/System32/OpenSSH"
 # 系统工具只从固定目录取（不经 PATH 查，防同名命令劫持）：白名单是 5 个系统目录
 # /usr/bin /bin /sbin /usr/sbin /c/Windows/System32/OpenSSH（全部系统所有、普通用户写不了；
@@ -46,22 +46,32 @@ SYBIN_DIRS="/usr/bin /bin /sbin /usr/sbin /c/Windows/System32/OpenSSH"
 # /c/Windows/System32/OpenSSH，提供系统自带 ssh-keygen），明确不含 /usr/local/bin、/opt/homebrew/bin
 # 这类同用户可写前缀；找不到返回 1。
 sysbin() {
-  for d in $SYBIN_DIRS; do
-    [ -x "$d/$1" ] && { printf '%s\n' "$d/$1"; return 0; }
+  _sb_rest="$SYBIN_DIRS"
+  while [ -n "$_sb_rest" ]; do
+    case "$_sb_rest" in
+      *' '*) _sb_d="${_sb_rest%% *}"; _sb_rest="${_sb_rest#* }" ;;
+      *) _sb_d="$_sb_rest"; _sb_rest="" ;;
+    esac
+    [ -x "$_sb_d/$1" ] && { printf '%s\n' "$_sb_d/$1"; return 0; }
   done
   return 1
 }
-# sysbin_scan_dirs：白名单的「a、b、c」展示形式（缺 sha256 工具文案用）
+# sysbin_scan_dirs：白名单的「a、b、c」展示形式（缺工具文案用）
 sysbin_scan_dirs() {
   _ssd_out=""
-  for _ssd_d in $SYBIN_DIRS; do
+  _ssd_rest="$SYBIN_DIRS"
+  while [ -n "$_ssd_rest" ]; do
+    case "$_ssd_rest" in
+      *' '*) _ssd_d="${_ssd_rest%% *}"; _ssd_rest="${_ssd_rest#* }" ;;
+      *) _ssd_d="$_ssd_rest"; _ssd_rest="" ;;
+    esac
     if [ -n "$_ssd_out" ]; then _ssd_out="${_ssd_out}、${_ssd_d}"; else _ssd_out="$_ssd_d"; fi
   done
   printf '%s' "$_ssd_out"
 }
 
 # 只解析本脚本实际调用的文本工具（固定目录，不经 PATH）；缺任一按校验失败 exit 4（防同名命令劫持改写校验结果）。
-__bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少本脚本需要的文本工具（/usr/bin：awk/sed/cut/head/tr/cat），拒绝继续" >&2; exit 4; }; done; }
+__bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少本脚本需要的文本工具（/usr/bin：awk/sed/cut/head/tr/cat）（扫描范围：$(sysbin_scan_dirs)，不查 PATH），拒绝继续" >&2; exit 4; }; done; }
 AWKBIN=$(sysbin awk || true); SEDBIN=$(sysbin sed || true); CUTBIN=$(sysbin cut || true)
 HEADBIN=$(sysbin head || true); TRBIN=$(sysbin tr || true); CATBIN=$(sysbin cat || true)
 __bins "$AWKBIN" "$SEDBIN" "$CUTBIN" "$HEADBIN" "$TRBIN" "$CATBIN"
@@ -87,7 +97,7 @@ if [ "$_hook_ok" = 1 ]; then
 fi
 UNAMBIN=$(sysbin uname || true); MKTEMPBIN=$(sysbin mktemp || true)
 for _p in "$CURLBIN" "$UNAMBIN" "$MKTEMPBIN"; do
-  [ -n "$_p" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：curl/uname/mktemp），拒绝继续" >&2; exit 4; }
+  [ -n "$_p" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：curl/uname/mktemp）（扫描范围：$(sysbin_scan_dirs)，不查 PATH），拒绝继续" >&2; exit 4; }
 done
 # PK_SKIP_VERIFY 归一：1/true/yes 开，0/false/no/空 关，其它值 fail-closed（不落进数值比较）
 case "$(printf '%s' "${PK_SKIP_VERIFY:-}" | "$TRBIN" '[:upper:]' '[:lower:]')" in
@@ -307,7 +317,7 @@ echo "  目录: $DIR"
 TARBIN=$(sysbin tar || true); MKDIRBIN=$(sysbin mkdir || true)
 INSTALLBIN=$(sysbin install || true); LNBIN=$(sysbin ln || true); RMBIN=$(sysbin rm || true)
 for _p in "$TARBIN" "$MKDIRBIN" "$INSTALLBIN" "$LNBIN" "$RMBIN"; do
-  [ -n "$_p" ] || { echo "固定系统位置缺少落盘/解包工具（tar/mkdir/install/ln/rm），无法安装（/usr/bin）" >&2; exit 4; }
+  [ -n "$_p" ] || { echo "固定系统位置缺少落盘/解包工具（tar/mkdir/install/ln/rm），无法安装（/usr/bin）（扫描范围：$(sysbin_scan_dirs)，不查 PATH）" >&2; exit 4; }
 done
 tmp=$("$MKTEMPBIN" -d)
 trap '"$RMBIN" -rf "$tmp"' EXIT
@@ -402,7 +412,7 @@ if [ "$SKIP_VERIFY" -eq 0 ]; then
   fi
   if [ -z "$ALLOWED_SIGNERS" ] || [ -z "$SSHBIN" ]; then
     [ -n "$ALLOWED_SIGNERS" ] || echo "  原因：脚本未内置发布公钥（ALLOWED_SIGNERS 为空）" >&2
-    [ -n "$SSHBIN" ] || echo "  原因：固定系统位置找不到 ssh-keygen（/usr/bin/ssh-keygen 等；装 OpenSSH 客户端）" >&2
+    [ -n "$SSHBIN" ] || echo "  原因：固定系统位置找不到 ssh-keygen（/usr/bin/ssh-keygen 等；扫描范围：$(sysbin_scan_dirs)；装 OpenSSH 客户端）" >&2
     echo "有发布签名 ${sig_url} 但无法验签：默认 fail-closed 拒绝安装；确认来源可信后可显式加 --skip-verify" >&2
     exit 4
   fi

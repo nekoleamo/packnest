@@ -1,17 +1,37 @@
 #!/bin/sh
-# 凭据文件解析（被 release-gitee.sh / release-gui.sh 等发布脚本共用）。
+# 凭据文件解析（被 release-gitee.sh / release-gui.sh 共用；test-installers.sh 加载做契约测试）。
 #
 # 容忍常见手写差异，避免"文件明明有却找不到"：
 #   前导 export / 键与等号之间空格 / 值两侧引号 / Windows CRLF / 行首缩进。
 # 只输出值；找不到输出空串。**从不把整文件内容带出去。**
 
-# 固定目录工具解析（调用方已加载 scripts/lib/sign.sh 时复用其 sysbin；否则自带同口径实现）
+# 固定系统目录白名单（sign.sh 已加载时其 sysbin/sysbin_scan_dirs 优先，独立加载时自带同口径副本）
+SYBIN_DIRS="/usr/bin /bin /sbin /usr/sbin /c/Windows/System32/OpenSSH"
 if ! command -v sysbin >/dev/null 2>&1; then
   sysbin() {
-    for d in /usr/bin /bin /sbin /usr/sbin /c/Windows/System32/OpenSSH; do
-      [ -x "$d/$1" ] && { printf '%s\n' "$d/$1"; return 0; }
+    _sb_rest="$SYBIN_DIRS"
+    while [ -n "$_sb_rest" ]; do
+      case "$_sb_rest" in
+        *' '*) _sb_d="${_sb_rest%% *}"; _sb_rest="${_sb_rest#* }" ;;
+        *) _sb_d="$_sb_rest"; _sb_rest="" ;;
+      esac
+      [ -x "$_sb_d/$1" ] && { printf '%s\n' "$_sb_d/$1"; return 0; }
     done
     return 1
+  }
+fi
+if ! command -v sysbin_scan_dirs >/dev/null 2>&1; then
+  sysbin_scan_dirs() {
+    _ssd_out=""
+    _ssd_rest="$SYBIN_DIRS"
+    while [ -n "$_ssd_rest" ]; do
+      case "$_ssd_rest" in
+        *' '*) _ssd_d="${_ssd_rest%% *}"; _ssd_rest="${_ssd_rest#* }" ;;
+        *) _ssd_d="$_ssd_rest"; _ssd_rest="" ;;
+      esac
+      if [ -n "$_ssd_out" ]; then _ssd_out="${_ssd_out}、${_ssd_d}"; else _ssd_out="$_ssd_d"; fi
+    done
+    printf '%s' "$_ssd_out"
   }
 fi
 
@@ -19,7 +39,7 @@ fi
 _secrets_tool() { # $1=工具名
   _st=$(sysbin "$1" || true)
   [ -n "$_st" ] || {
-    echo "固定系统位置缺少凭据解析需要的工具（/usr/bin：$1），拒绝继续" >&2
+    echo "固定系统位置缺少凭据解析需要的工具（/usr/bin：$1）（扫描范围：$(sysbin_scan_dirs)，不查 PATH），拒绝继续" >&2
     return 1
   }
   printf '%s\n' "$_st"

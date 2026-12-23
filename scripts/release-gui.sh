@@ -65,7 +65,7 @@ load_gitee_token() {
 
 # 只解析本脚本实际调用的文本工具/python（共享 sysbin：固定目录，不经 PATH）；缺任一按校验失败 exit 4。
 # 放在 gui_version 首次调用之前（set -u 下未赋值即失败；曾导致默认发布路径/--prune-only 全挂）。
-__bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：sed/grep/sort/cut/head/tail/tr/wc/basename/dirname/python3/mktemp/rm/mkdir/cp/find/touch/ls/du/xargs/zip/tar/gzip），拒绝继续" >&2; exit 4; }; done; }
+__bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：sed/grep/sort/cut/head/tail/tr/wc/basename/dirname/python3/mktemp/rm/mkdir/cp/find/touch/ls/du/xargs/zip/tar/gzip）（扫描范围：$(sysbin_scan_dirs)，不查 PATH），拒绝继续" >&2; exit 4; }; done; }
 SEDBIN=$(sysbin sed || true); GREPBIN=$(sysbin grep || true); SORTBIN=$(sysbin sort || true)
 CUTBIN=$(sysbin cut || true); HEADBIN=$(sysbin head || true); TAILBIN=$(sysbin tail || true); TRBIN=$(sysbin tr || true)
 WCBIN=$(sysbin wc || true); BASENAMEBIN=$(sysbin basename || true); DIRNAMEBIN=$(sysbin dirname || true)
@@ -96,7 +96,7 @@ if [ "$_hook_ok" = 1 ]; then
   CURLBIN="$PK_CURL_BIN"
   echo "提示：PK_TEST=1，使用测试指定的 curl：${CURLBIN}（仅测试钩子）" >&2
 fi
-[ -n "$CURLBIN" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：curl），拒绝继续" >&2; exit 4; }
+[ -n "$CURLBIN" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：curl）（扫描范围：$(sysbin_scan_dirs)，不查 PATH），拒绝继续" >&2; exit 4; }
 # 带凭据的 curl：Authorization 头经 stdin 配置传入（不落 argv，ps 看不到 token）
 gitee_curl() {
   "$CURLBIN" --config - "$@" <<EOF
@@ -421,7 +421,7 @@ if c=$(sysbin shasum); then
 elif c=$(sysbin sha256sum); then
   _csums=$( cd "$DIST/gui" && printf '%s\n' "$_gui_names" | "$XARGSBIN" "$c" ) \
     || { echo "系统 sha256sum 执行失败：${DIST}/gui（哈希工具返回非 0）" >&2; exit 4; }
-else echo "找不到系统 sha256 工具（已在 /usr/bin、/bin、/sbin、/usr/sbin、/c/Windows/System32/OpenSSH 查找 shasum/sha256sum）" >&2; exit 4
+else echo "找不到系统 sha256 工具（已在 $(sysbin_scan_dirs) 查找 shasum/sha256sum）" >&2; exit 4
 fi
 printf '%s\n' "$_csums" | "$SORTBIN" -k2 > "$DIST/gui/checksums.txt" \
   || { echo "写入 ${DIST}/gui/checksums.txt 失败（sort 返回非 0）" >&2; exit 4; }
@@ -451,7 +451,15 @@ fi
 echo "已生成 $DIST/gui/checksums.txt（${_lines} 个产物）"
 
 if [ -n "${PK_SIGNING_KEY:-}" ]; then
-  sign_checksums "$DIST/gui" >/dev/null || { echo "GUI 签名失败" >&2; exit 6; }
+  _sign_rc=0
+  sign_checksums "$DIST/gui" >/dev/null || _sign_rc=$?
+  if [ "$_sign_rc" -ne 0 ]; then
+    case "$_sign_rc" in
+      2) echo "GUI 签名前置失败（缺固定目录工具或 PK_SIGNING_KEY 不可用；sign_checksums 返回 2）" >&2; exit 4 ;;
+      1) echo "GUI 签名失败（ssh-keygen 签名或自验未通过；sign_checksums 返回 1）" >&2; exit 6 ;;
+      *) echo "GUI 签名失败（sign_checksums 返回 ${_sign_rc}）" >&2; exit 6 ;;
+    esac
+  fi
   echo "已签名 $DIST/gui/checksums.txt"
 elif [ "$DRY" -eq 1 ]; then
   echo "提示：没有 PK_SIGNING_KEY，dry-run 跳过签名（真发版必须有 .sig）" >&2

@@ -361,7 +361,9 @@ $ pk uninstall --all --yes --purge --self   # 连 pk 二进制自己一起删（
 
 `--all` 会清：① 每个运行时目录 ② `~/.packnest/bin` 的 shim ③ shell rc 的托管块
 （Windows 还有注册表用户 Path 的五段目录）④ 打印"按安装渠道删 pk 自己"的命令。
-不带 `--yes` 只打印计划；`--purge --keep-cache` 保留缓存方便离线重装。
+不带 `--yes` 只打印计划；`--purge --keep-cache` 只保留 `cache/`（含 `cache/meta/` 索引缓存），
+`state/known.json`（TOFU 摘要表）等其余东西照样删掉；离线重装前先把 `state/known.json` 留一份
+（`--offline` 首次校验/认内容寻址缓存都要它，缺了仍得先联网重装一次写回 TOFU）。
 退出码：0 全部成功 / 1 有没删干净的（会逐条列出来）。
 
 脚本（curl / iwr）安装时会写 `state/install.json` 记住装到哪个目录，所以 `--self` 能精确删除：
@@ -666,7 +668,7 @@ PK_LANG=en pk list
 ### 12.1 新机器（国内）从零到可用
 
 ```bash
-curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.sh | sh          # 推荐：gitee 直取，不访问 GitHub
+curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.sh -o /tmp/pk-install.sh && [ -s /tmp/pk-install.sh ] && sh /tmp/pk-install.sh   # 推荐：先落盘再执行，404/断网会直接失败
 # Windows: iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.ps1 -UseB | iex
 # 也可以 brew install nekoleamo/packnest/packnest / scoop install packnest
 
