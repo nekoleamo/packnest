@@ -61,8 +61,31 @@ function Test-PkFile([string]$p) {
   if (-not (Test-Path -LiteralPath $p -PathType Leaf)) { return $false }
   return ((Get-Item -LiteralPath $p).Length -gt 0)
 }
+# PATH 成员判定（与 install.ps1 的 Test-UserPathHasDir 同口径）：按 ';' 分段后大小写不敏感整段比较，
+# 去空白/引号/尾分隔符并把分隔符统一成 '/'（手写 C:/x/.packnest/bin/ 与原生 C:\x\.packnest\bin\ 等价）。
+function Test-UserPathHasDir {
+  param([string]$UserPath, [string]$Dir)
+  if (-not $Dir) { return $false }
+  $want = $Dir.Trim().Trim('"').Replace('\', '/').TrimEnd('/')
+  foreach ($seg in @($UserPath -split ';')) {
+    if ($seg.Trim().Trim('"').Replace('\', '/').TrimEnd('/') -ieq $want) { return $true }
+  }
+  return $false
+}
+# 目录是否已在任一层的 PATH 上（当前进程 / 用户 / 系统）。候选目录命中时不能只看进程 PATH：
+# install.ps1 默认把 $env:LOCALAPPDATA\packnest\bin 写进用户 PATH，只是当前终端尚未重载。
+function Test-DirOnAnyPath([string]$Dir) {
+  if (-not $Dir) { return $false }
+  $lists = @($env:Path)
+  foreach ($scope in @('User', 'Machine')) {
+    try { $lists += [Environment]::GetEnvironmentVariable('Path', $scope) } catch { }
+  }
+  foreach ($l in $lists) {
+    if ($l -and (Test-UserPathHasDir -UserPath $l -Dir $Dir)) { return $true }
+  }
+  return $false
+}
 $pkPath = $null
-$pkOnPath = $false
 $pkCandidates = @()
 if ($env:LOCALAPPDATA) { $pkCandidates += (Join-Path $env:LOCALAPPDATA 'packnest\bin\pk.exe') }
 if ($HOME) { $pkCandidates += (Join-Path $HOME '.packnest\bin\pk.exe') }
@@ -73,11 +96,13 @@ if (-not $pkPath) {
   # 只认 Application（排除 profile 里能命中 Get-Command 的 pk 别名/函数/脚本），
   # 且 Source 必须过同样的绝对路径 + 非空普通文件校验；解析不到绝对路径就当作没装。
   $pkCmd = Get-Command pk -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
-  if ($pkCmd -and (Test-PkFile $pkCmd.Source)) { $pkPath = $pkCmd.Source; $pkOnPath = $true }
+  if ($pkCmd -and (Test-PkFile $pkCmd.Source)) { $pkPath = $pkCmd.Source }
 }
 if (-not $pkPath) {
   throw 'Install the CLI first: iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.ps1 -UseB | iex'
 }
+# 两个分支统一按“该目录是否已在任一层 PATH 上”判定，不凭“候选 / PATH 查找”分支猜状态。
+$pkOnPath = Test-DirOnAnyPath (Split-Path -Parent $pkPath)
 
 # Get-Text 把任意响应体转成去空白的字符串（与 install.ps1 同实现）：
 # 无扩展名的 latest 在 python http.server 下 Content-Type 是 application/octet-stream，

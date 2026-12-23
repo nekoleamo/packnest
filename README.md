@@ -199,7 +199,7 @@ pk install node@22 --dry-run   # 只打印版本/产物 URL/校验方式：不�
   分片走独立 HTTP/1.1 连接（HTTP/2 下所有分片共用一条 TCP、受同一套流控，反而更慢）
 - 校验：`SHASUMS256.txt` / 每产物 `.sha256sum` / registry integrity（sha1 或 sha512 SRI）/ go 索引内联 sha256
 - **TOFU + 多源交叉验证**：首次装要求 ≥2 个源给出相同摘要（否则标 `weak`），写进 `state/known.json`；此后同版本**完全离线可验证**
-- 源之间矛盾 → 硬失败并说明"产物与哪个源一致"，`--insecure` 可放行（标 unverified，且不写 TOFU 表，后续离线/打包流程不可用）；拿不到任何校验和源时 `--insecure` 也会标 unverified，但写入 unverified 条目（离线重装可用，仍标未校验）
+- 源之间矛盾 → 硬失败并说明"产物与哪个源一致"，`--insecure` 可放行（标 unverified，且不写 TOFU 表，后续离线/打包流程不可用）；但若与产物同 host 的校验源认可新摘要、另一 host 仍给旧摘要（跨源分裂），会自动按 `weak` 接受并改写 TOFU 记录（无需 `--insecure` / `--force-rehash`），只有同源不认账时才硬失败；拿不到任何校验和源时 `--insecure` 也会标 unverified，但写入 unverified 条目（离线重装可用，仍标未校验）
 - **发布签名**（1.6 起）：`checksums.txt` 带 `checksums.txt.sig`（`ssh-keygen -Y` 的 sshsig，namespace `pk-release`）。
   `install.sh` / `install.ps1` / `install-gui.sh` / `install-gui.ps1` 在比对 sha256 之前先验签，镜像站与自托管源都改不了清单；**默认 fail-closed**：缺 `.sig`、缺 `ssh-keygen`、缺内置公钥一律拒绝安装（`install.sh` exit 4；`.ps1` throw），只有显式 `--skip-verify`（ps1 是 `-SkipVerify`）或设 `PK_SKIP_VERIFY=1` 才跳过签名与 sha256 校验（不再校验任何完整性）。
   `brew` / `scoop` 只认 sha256，这是渠道能力边界
