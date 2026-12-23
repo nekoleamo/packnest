@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/packnest/packnest/internal/archive"
 	"github.com/packnest/packnest/internal/coded"
 	"github.com/packnest/packnest/internal/companion"
 	"github.com/packnest/packnest/internal/fetch"
@@ -297,8 +298,8 @@ func TestInstallOfflineFromCache(t *testing.T) {
 	if err != nil {
 		t.Fatalf("离线应从缓存装上: %v", err)
 	}
-	if res.Verified == "" {
-		t.Fatalf("离线也应能校验（TOFU）: %+v", res)
+	if res.Verified != verify.VerifiedWeak {
+		t.Fatalf("离线也应能校验（沿用首装 TOFU 表里的 weak）: %+v", res)
 	}
 }
 
@@ -415,8 +416,8 @@ func TestUninstallClean(t *testing.T) {
 	root := rootOf(t, inst)
 
 	// 首次安装即全局默认 → 直接卸载会被拒绝，需要 --force（方案 §8.2 第 4 条）。
-	if err := inst.Uninstall("node", "22.22.2", false); err == nil {
-		t.Fatal("默认版本不带 --force 应被拒绝")
+	if err := inst.Uninstall("node", "22.22.2", false); !hasCode(err, CodeStillReferenced) {
+		t.Fatalf("默认版本不带 --force 应被拒绝（install.still_referenced），得到 %v", err)
 	}
 	if err := inst.Uninstall("node", "22.22.2", true); err != nil {
 		t.Fatalf("Uninstall: %v", err)
@@ -449,8 +450,8 @@ func TestUninstallClean(t *testing.T) {
 func TestUninstallNotFound(t *testing.T) {
 	fm := testkit.NewFakeNode(t, testkit.FakeNodeOptions{})
 	inst := newInstaller(t, fm, nil)
-	if err := inst.Uninstall("node", "1.0.0", false); err == nil {
-		t.Fatal("不在台账里的应报错（只提示不删）")
+	if err := inst.Uninstall("node", "1.0.0", false); !hasCode(err, CodeNotInLedger) {
+		t.Fatalf("不在台账里的应报 install.not_in_ledger（只提示不删），得到 %v", err)
 	}
 }
 
@@ -586,8 +587,8 @@ func TestLoadProject(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "pk.toml"), []byte("tools = ["), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := LoadProject(dir); err == nil {
-		t.Fatal("非法 TOML 应报错")
+	if _, err := LoadProject(dir); !hasCode(err, CodeProjectParse) {
+		t.Fatalf("非法 TOML 应报 project.parse，得到 %v", err)
 	}
 }
 
@@ -614,14 +615,14 @@ func TestResolveVersionInvalid(t *testing.T) {
 		NPM:      map[string]string{"11.20.0": "^20.17.0 || >=22.9.0"},
 	})
 	inst := newInstaller(t, fm, nil)
-	if _, err := inst.Install(context.Background(), "node", "bogus spec"); err == nil {
-		t.Fatal("非法说明符应报错")
+	if _, err := inst.Install(context.Background(), "node", "bogus spec"); !hasCode(err, CodeSpecInvalid) {
+		t.Fatalf("非法说明符应报 install.spec_invalid，得到 %v", err)
 	}
-	if _, err := inst.Install(context.Background(), "node", "14"); err == nil {
-		t.Fatal("索引里没有的版本应报错")
+	if _, err := inst.Install(context.Background(), "node", "14"); !hasCode(err, provider.CodeNoMatch) {
+		t.Fatalf("索引里没有的版本应报 index.no_match，得到 %v", err)
 	}
-	if _, err := inst.Install(context.Background(), "rust", "1"); err == nil {
-		t.Fatal("未知工具应报错")
+	if _, err := inst.Install(context.Background(), "rust", "1"); err == nil || !strings.Contains(errText(err), "rust") {
+		t.Fatalf("未知工具应报错并指出工具名，得到 %v", err)
 	}
 }
 
@@ -631,8 +632,8 @@ func TestInstallUnsupportedPlatform(t *testing.T) {
 		NPM:      map[string]string{"11.20.0": "^20.17.0 || >=22.9.0"},
 	})
 	inst := newInstaller(t, fm, func(o *Options) { o.GOOS, o.GOARCH = "plan9", "amd64" })
-	if _, err := inst.Install(context.Background(), "node", "22.22.2"); err == nil {
-		t.Fatal("不支持的平台应报错")
+	if _, err := inst.Install(context.Background(), "node", "22.22.2"); !hasCode(err, provider.CodePlatformUnsupport) {
+		t.Fatalf("不支持的平台应报 provider.platform_unsupported，得到 %v", err)
 	}
 }
 
@@ -711,8 +712,8 @@ func TestNewErrors(t *testing.T) {
 		t.Fatal(err)
 	}
 	p := paths.Paths{Root: blocker}
-	if _, err := New(Options{Paths: p}); err == nil {
-		t.Fatal("根目录不可用时应报错")
+	if _, err := New(Options{Paths: p}); !hasCode(err, store.CodeLedgerLoad) {
+		t.Fatalf("根目录不可用时应报 store.ledger_load，得到 %v", err)
 	}
 }
 
@@ -728,8 +729,8 @@ func TestFinalizeError(t *testing.T) {
 		t.Fatal(err)
 	}
 	inst.opt.Paths = paths.Paths{Root: blocker}
-	if err := inst.Finalize(); err == nil {
-		t.Fatal("台账写不进去时应报错")
+	if err := inst.Finalize(); !hasCode(err, paths.CodeMkdir) {
+		t.Fatalf("台账写不进去时应报 path.mkdir，得到 %v", err)
 	}
 }
 
@@ -1006,13 +1007,12 @@ func TestInstallNpmCorruptTarball(t *testing.T) {
 	// 绕过校验，专门测"解压失败"这条路径。
 	broken := []byte("not a tarball")
 	fm.Files["/npm/-/npm-12.2.2.tgz"] = broken
-	shasum := testkit.Sha256Hex(broken)
-	reg := strings.Replace(string(fm.Files["/npm"]), `"version":"12.2.2"`, `"version":"12.2.2"`, 1)
-	fm.Files["/npm"] = []byte(setShasumFor(t, reg, "12.2.2", shasum))
+	// 把 registry 的 dist.shasum 改成坏内容的 sha1：校验能过，专门测「解压失败」这条路径。
+	fm.Files["/npm"] = []byte(setShasumFor(t, string(fm.Files["/npm"]), "12.2.2", testkit.Sha1Hex(broken)))
 	inst := newInstaller(t, fm, nil)
 	_, err := inst.Install(context.Background(), "node", "22.22.2")
-	if err == nil {
-		t.Fatal("npm tarball 损坏应导致安装失败")
+	if !hasCode(err, archive.CodeGzip) {
+		t.Fatalf("npm tarball 损坏应导致解压失败（archive.gzip），得到 %v", err)
 	}
 }
 
@@ -1139,8 +1139,8 @@ func TestInstallGoUnsupportedPlatform(t *testing.T) {
 		o.GOOS, o.GOARCH = "linux", "arm64" // 假镜像没这个平台
 		o.LookupProvider = func(string) (*provider.Provider, error) { return fg.Provider, nil }
 	})
-	if _, err := inst.Install(context.Background(), "go", "1.27.3"); err == nil {
-		t.Fatal("镜像不支持的平台应报错")
+	if _, err := inst.Install(context.Background(), "go", "1.27.3"); !hasCode(err, provider.CodePlatformUnsupport) {
+		t.Fatalf("镜像不支持的平台应报 provider.platform_unsupported，得到 %v", err)
 	}
 }
 
@@ -1320,16 +1320,19 @@ func TestUninstallToolAllVersions(t *testing.T) {
 			t.Fatalf("install %s: %v", v, err)
 		}
 	}
-	if got := inst.Root(); got == "" {
-		t.Fatal("Root() 不该为空")
+	if got := inst.Root(); got != rootOf(t, inst).Root {
+		t.Fatalf("Root() 应返回注入的根目录，得到 %q", got)
 	}
 	// 22.98.1 被项目锁引用：不带 force 应拒绝并报出它
 	if err := inst.ledger.AddRef("node", "22.98.1", store.Ref{Kind: store.RefProject, Name: "my-app"}); err != nil {
 		t.Fatal(err)
 	}
 	removed, err := inst.UninstallTool("node", false)
-	if err == nil || !strings.Contains(err.Error(), "22.98.1") {
-		t.Fatalf("被引用的版本应拒绝并报出: removed=%v err=%v", removed, err)
+	if !hasCode(err, CodeVersionsRefused) {
+		t.Fatalf("被引用的版本应报 install.versions_refused: removed=%v err=%v", removed, err)
+	}
+	if !strings.Contains(errText(err), "22.98.1") {
+		t.Fatalf("拒绝信息应报出被引用的版本: %v", err)
 	}
 	if len(removed) != 1 || removed[0] != "22.98.2" {
 		t.Fatalf("只该删掉没被引用的那个: %v", removed)
@@ -1349,8 +1352,8 @@ func TestUninstallToolAllVersions(t *testing.T) {
 		t.Fatalf("台账应清空: %+v", inst.ledger.Installs)
 	}
 	// 再删一次：没有已装版本
-	if _, err := inst.UninstallTool("node", true); err == nil {
-		t.Fatal("没有版本时应报错")
+	if _, err := inst.UninstallTool("node", true); !hasCode(err, CodeNoVersions) {
+		t.Fatalf("没有版本时应报 install.no_versions，得到 %v", err)
 	}
 }
 
@@ -1386,6 +1389,16 @@ func TestCacheOutsideRoot(t *testing.T) {
 func hasCode(err error, want string) bool {
 	ce, ok := coded.Of(err)
 	return ok && ce.Code == want
+}
+
+// hasCodeDeep 判断错误链任意一层（不只最外层）是否带指定问题码。
+func hasCodeDeep(err error, want string) bool {
+	for e := err; e != nil; e = errors.Unwrap(e) {
+		if ce, ok := e.(*coded.Error); ok && ce.Code == want {
+			return true
+		}
+	}
+	return false
 }
 
 // errText 取错误链的**渲染前**文本（含参数）——用来断言"参数里有版本号/工具名"这类数据，
@@ -1450,8 +1463,8 @@ func TestUninstallRefusesLedgerPathOutsideTools(t *testing.T) {
 	}
 	// 手改台账：把 path 指向一个不该被删的目录
 	inst.ledger.Upsert(store.Install{Tool: "node", Version: "22.22.2", Path: victim})
-	if err := inst.Uninstall("node", "22.22.2", true); err == nil {
-		t.Fatal("台账路径在 tools/ 之外时必须拒绝删除")
+	if err := inst.Uninstall("node", "22.22.2", true); !hasCode(err, CodeRemoveFailed) || !hasCodeDeep(err, CodePathOutsideTools) {
+		t.Fatalf("台账路径在 tools/ 之外时必须拒绝删除（install.remove_failed / install.path_outside_tools），得到 %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(victim, "keep.txt")); err != nil {
 		t.Fatalf("tools/ 之外的目录被删了: %v", err)

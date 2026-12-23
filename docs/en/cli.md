@@ -3,11 +3,8 @@
 > **English** · [中文](../cli.md)
 >
 > Applies to **packnest v1.10.x**. Every example can be copy-pasted; lines starting with `$` are
-> commands, everything else is sample output. The Chinese version ([docs/cli.md](../cli.md)) carries
-> the same material with more narrative detail — this page is the practical reference.
->
-> The command surface is fixed at 10: `install` `uninstall` `use` `list` `which` `mirror` `doctor`
-> `env` `gc` `upgrade`, plus `version` and `help`.
+> commands, everything else is sample output. The command surface is fixed at 10: `install`
+> `uninstall` `use` `list` `which` `mirror` `doctor` `env` `gc` `upgrade`, plus `version` and `help`.
 
 ## Contents
 
@@ -32,129 +29,212 @@
 ## 0. One-minute start
 
 ```bash
-# install packnest itself (recommended: one line from gitee, no GitHub access)
-$ curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.sh | sh
-# Windows: iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.ps1 -UseB | iex
-# Or: brew install nekoleamo/packnest/packnest / scoop install packnest
-
 # pick a mirror profile (once; afterwards `auto` decides by itself)
 $ pk mirror use cn
+mirror profile switched to cn (wrote /Users/you/.packnest/config.toml)
 
 # install Node — the newest compatible npm comes with it
 $ pk install node@22
+resolved node@22.23.4
+downloading node@22.23.4: 47.7 MB
+verified node@22.23.4 (network)
+downloading npm@12.2.2: 2.9 MB
+companion npm@12.2.2 (replaced 11.20.9)
+installed node@22.23.4 → /Users/you/.packnest/tools/node/22.23.4 (npm 12.2.2 ← bundled 11.20.9)  (set as global default)
 
 # make the shim directory visible to your shell
-$ pk env --write && source ~/.zshrc
+$ pk env --write
+wrote the managed block in /Users/you/.zshrc (nothing outside the block touched; backup at /Users/you/.zshrc.pk.bak)
+$ source ~/.zshrc
+
 $ node -v && npm -v
+v22.23.4
+12.2.2
 ```
 
-`pk env --write` is the only command that touches your shell rc, and it only rewrites its own
-`# >>> packnest >>>` block. Without it you can use `eval "$(pk env --shell bash)"` per session.
+---
 
 ## 1. install
 
-```
+```bash
 pk install [tool[@version]]... [--dry-run] [--frozen] [--insecure] [--force] [--force-rehash] [--quiet] [--jobs N] [--atomic] [--corepack|--no-corepack]
 ```
 
-Scope is decided by the current directory, not by a flag:
-
-| Directory | Behaviour |
-|---|---|
-| has `pk.toml` | installs what the file declares and writes/refreshes `pk.lock` |
-| no `pk.toml` | installs into the shared root and **sets it as the global default** if that tool has none |
-
 ### 1.1 Version syntax
 
-| Spec | Meaning |
-|---|---|
-| `node@22` | newest patch of 22.x |
-| `node@22.22` | newest patch of 22.22.x |
-| `node@22.22.2` | exact version |
-| `node@latest` | newest stable |
-| `node@lts` | newest LTS |
-| `node@^20.17` / `node@>=20` | semver range, passed to the constraint solver |
+| Spec | Meaning | Example |
+|---|---|---|
+| `node@22.22.2` | exact version | `pk install node@22.22.2` |
+| `node@22` | newest patch of 22.x | installs 22.23.4 |
+| `node@latest` | newest stable | |
+| `node@lts` | newest LTS | |
+| `node` | the version pinned in `pk.toml`; otherwise newest stable | |
 
 ```bash
-$ pk install node@22            # newest 22.x
-$ pk install node@22.22.2       # exact; still fetches checksums
-$ pk install node@22 --dry-run  # resolve only: version + artifact URL + checksum source (writes nothing)
-$ pk install                    # install everything declared in ./pk.toml
+$ pk install node@22.22.2
+resolved node@22.22.2
+downloading node@22.22.2: 47.1 MB
+verified node@22.22.2 (network)
+installed node@22.22.2 → /Users/you/.packnest/tools/node/22.22.2 (npm 12.2.2 ← bundled 11.19.0)
 ```
 
 ### 1.2 Tools
 
-`node` · `npm` · `pnpm` · `bun` · `go` · `python`
+| Tool | Notes |
+|---|---|
+| `node` | after install the bundled npm is swapped for the **newest compatible** one (resolved by reverse `engines.node` lookup, prereleases excluded) |
+| `npm` | normally not installed on its own; it is Node's companion package |
+| `pnpm` | needs Node: run `pk install node` first (runtimes are never installed implicitly). The artifact is the registry **platform package** `@pnpm/exe.<os>-<arch>` (a real binary, usable offline right after install); those platform packages exist from pnpm **11** onwards — for older versions use corepack or `npm i -g pnpm@10` |
+| `bun` | single binary with its runtime included |
+| `go` | `pk env` adds `GOTOOLCHAIN=local` (otherwise go would download another toolchain itself) |
+| `python` | only python-build-standalone prebuilt archives, never built from source |
 
-`npm` is not installed on its own: it is a companion of Node, paired by exact Node version. `pnpm`
-requires Node to be present first — runtimes are never installed implicitly. Its artifact is the
-registry **platform package** `@pnpm/exe.<os>-<arch>` (a real binary, usable offline right after
-install); those platform packages exist from pnpm **11** onwards — for older versions use corepack or
-`npm i -g pnpm@10`.
+`--corepack` / `--no-corepack` is a **global toggle** persisted in `config.toml`'s `corepack` (off by
+default): after installing node, that node's bundled corepack shims go into `$PK_ROOT/global/corepack/bin`
+(PATH segment 2; a provider-installed `pnpm` always wins).
 
-### 1.3 Offline install
-
-If the artifact is already cached, the install performs **zero network requests** and verifies
-against the local TOFU table:
-
-```bash
-$ pk --offline install node@22.22.2
-```
-
-### 1.4 CI: strict lock file
+**Only node ≤24 bundles corepack**; on node 25+ passing `--corepack` fails with an explicit error
+("this node ships no corepack: use `pk install pnpm` for pnpm/yarn") instead of silently skipping.
+corepack's first fetch of pnpm/yarn goes online through `COREPACK_NPM_REGISTRY` (= the current mirror profile).
 
 ```bash
-$ pk install --frozen
+$ pk install pnpm            # when node is not installed yet
+pk: failed to install pnpm@: pnpm requires node: run `pk install node` first, then install pnpm (we never install runtimes implicitly)
 ```
 
-`--frozen` resolves nothing: it installs exactly what `pk.lock` says and exits non-zero if
-`pk.toml` and the lock disagree (floating aliases such as `latest`/`lts` are rejected — pin them with
-`pk use --lock` first).
+### 1.3 See what would happen (no download, no disk writes)
 
-**No `pk.toml`? `package.json` is enough (since 1.5).** When the directory only has a `package.json`,
+`--dry-run` is a **read-only preview**: no download, no extraction, no `pk.lock` write, no stale cleanup,
+no corepack replay.
+
+```bash
+$ pk install go@1.27.3 --dry-run
+mirror for go: cn (132ms)
+resolved go@1.27.3
+  artifact https://mirrors.aliyun.com/golang/go1.27.3.darwin-arm64.tar.gz
+  checksum index-inline(tofu-then-verify)
+plan: go@1.27.3 (tar.gz)
+```
+
+### 1.4 Offline install (cache hit = zero network)
+
+```bash
+$ pk uninstall node@22.23.4 && pk --offline install node@22.23.4
+cache hit node@22.23.4 (47.7 MB, 0 network requests)
+verified node@22.23.4 (tofu)
+installed node@22.23.4 → /Users/you/.packnest/tools/node/22.23.4
+```
+
+**A warm cache also works on a brand-new machine (since 1.8):** `alias/` inside `PK_CACHE=<dir>` records
+「upstream-published digest → archive」, so a second machine (or a fresh CI runner with an empty `state/`)
+only needs a few KB of checksums to hit a 50 MB archive directly:
+
+```bash
+# machine A (cold): really download and record the alias
+PK_ROOT=/tmp/a PK_CACHE=/tmp/cache pk install node@22
+# machine B (fresh state, same PK_CACHE): only cache events, no artifact download
+PK_ROOT=/tmp/b PK_CACHE=/tmp/cache pk install node@22 --json | grep '"ev":"\(cache\|download\)"'
+```
+
+### 1.5 Project install / CI strict install
+
+```bash
+$ cat pk.toml
+[tools]
+node = "22"
+npm  = "auto"
+
+$ pk install              # install per pk.toml and write/refresh pk.lock
+resolved node@22.23.4
+installed node@22.23.4 → …/tools/node/22.23.4 (npm 12.2.2 ← bundled 11.20.9)
+updated pk.lock (node@22.23.4, npm@12.2.2)
+
+$ pk install --frozen     # CI: follow the lock strictly, no resolution
+$ after changing node to 24 in pk.toml, --frozen says:
+pk: manifest and pk.lock disagree (--frozen does no resolution):
+  node is locked to 22.23.4, which does not satisfy pk.toml's "24"
+advice: run `pk install` locally to refresh the lock and commit it
+```
+
+**No pk.toml? `package.json` is enough (since 1.5).** When the directory only has a `package.json`,
 its `engines.node` becomes the node range:
 
 ```bash
-$ pk install                      # engines.node: "^20.17 || >=22.9"
+$ cat package.json
+{ "engines": { "node": "^20.17 || >=22.9" } }
+$ pk install
 installing node per package.json engines.node: ^20.17 || >=22.9
+installed node@24.15.0 → …/tools/node/24.15.0
+no pk.lock written (this project has no pk.toml; add one to pin versions)
 ```
 
 Precedence: command-line args > `pk.toml` `[tools]` > `package.json` `engines.node` (node only, read-only).
 An unparsable range fails immediately with advice; a malformed `package.json` only prints a note and never
-blocks an explicit install. `pk.lock` is written **only** when `pk.toml` exists — pk does not drop extra files
+blocks an install. `pk.lock` is written **only** when `pk.toml` exists — pk does not drop extra files
 into your repo.
 
-**Cache outside `PK_ROOT`:** `PK_CACHE=/mnt/ci-cache` moves the artifact cache (`archives/`), the index cache
-(`meta/`) and the corepack/npm caches there; ledger, lock and shims stay in `PK_ROOT`.
-`pk uninstall --all --purge` does **not** delete the `PK_CACHE` directory (it is usually a mounted volume).
+**Cache outside `PK_ROOT`:** `PK_CACHE=/mnt/ci-cache` (CI volumes, pre-warmed runners) moves the artifact
+cache (`archives/`), the cache alias map (`alias/`), the index cache (`meta/`) and the corepack/npm caches
+there; ledger, lock and shims stay in `PK_ROOT`.
 
-### 1.5 Other flags
+The warm cache also works for a **brand-new machine**: `archives/` uses content-addressed names
+(`<sha256>.<ext>`) and `alias/` records 「upstream-published digest (registry integrity / shasum, go index
+sha256, SHASUMS256.txt) → archive」. So on a new runner `pk install` only issues one few-KB checksum
+request to hit a 50MB archive — provided `PK_CACHE` is cached/mounted too (which is exactly what the
+`setup-pk` action caches). `pk uninstall --all --purge` does **not** delete the `PK_CACHE` directory
+(it is usually a mounted volume); clean it yourself.
 
-| Flag | Effect |
-|---|---|
-| `--insecure` | allow an install whose checksums cannot be cross-verified; marked `unverified` and **not** written to the TOFU table |
-| `--force-rehash` | ignore the local TOFU record, re-evaluate against the checksum sources and overwrite that entry (use when upstream re-published an artifact, or the table went stale) |
-| `--force` | reinstall a version that already exists |
-| `--quiet` | errors only, no progress |
-| `--jobs N` | parallel download segments (0 = adaptive 2-8 by artifact size, 1 = single stream; `PK_JOBS=N` sets the default; only for artifacts ≥8MB from Range-capable sources) |
-| `--atomic` | all-or-nothing: if any tool fails, the whole batch is abandoned (no ledger writes, no default switch; `--json` emits `abort`) |
-| `--corepack` / `--no-corepack` | global toggle persisted in `config.toml` (default off): put node's bundled corepack shims on PATH; only node ≤ 24 bundles corepack |
-| `--json` | NDJSON event stream: `resolve` / `mirror` / `plan` / `cache` / `download` / `verify` / `companion` / `done` |
+### 1.6 Other flags
+
+```bash
+pk install node@22 --force      # reinstall an existing version
+pk install node@22 --quiet      # errors only, no progress
+pk install node@22 --insecure   # allow an unverified install (marked unverified, not written to the TOFU table)
+pk install node@22 --force-rehash   # ignore the local TOFU record, re-evaluate against the checksum sources and overwrite (use when upstream re-published)
+pk install node@22 --json       # NDJSON event stream (for GUIs/scripts)
+pk install node@22 --jobs 1     # force a single stream (default is adaptive segments; PK_JOBS=N changes the default)
+pk install node@22 --atomic     # all-or-nothing: if any tool fails, the whole batch is abandoned (no ledger writes, no default switch)
+```
+
+**Multi-connection download is on by default (since 1.3):** for artifacts ≥8MB from Range-capable sources,
+a cold start (no `.part` resume state) picks 2–8 segments by size (roughly 8MB each); `.part` resume,
+no `Range` support, or any error falls back to a single stream. `--jobs 1` forces a single stream,
+`--jobs N` fixes the segment count, `PK_JOBS=N` changes the default.
+
+---
 
 ## 2. list
-
-```
-pk list [--available [--refresh]] [--json]
-```
 
 ```bash
 $ pk list
 Installed:
-  * node   22.23.4   177.5 MB (npm 12.2.2, bundled 10.9.9)
-    pnpm   12.19.0    49.4 MB
+  * node   22.23.4      252.3 MB (npm 12.2.2 ← bundled 11.20.9)
+    node   20.18.1      238.1 MB (npm 11.21.2 ← bundled 10.8.2)
+  * pnpm   12.18.0       12.4 MB
+```
 
-$ pk list node                 # one tool: installed versions + installable versions
-node: 877 versions installable (index latest 26.13.0, lts 26.13.0)
+`*` marks the current **global default** version.
+
+```bash
+$ pk list --available                 # newest installable version per tool (index cached 24h, readable offline)
+Installable (profile auto; cache 24h, offline reads cache; each tool checks "latest + a few recent + LTS"):
+  bun     1.4.4       recent: 1.4.4, 1.4.3, 1.4.2, 1.4.1, 1.4.0
+  go      1.27.3      recent: 1.27.3, 1.27.2, 1.27.1, 1.27.0, 1.26.10
+  node    22.23.4     recent: 26.13.0, 24.15.0, 22.23.4, …
+  python  3.13.18     recent: 3.13.18, 3.13.17, …
+
+$ pk list --available --refresh        # ignore the cache and go to the network
+$ pk list --json                      # machine-readable (schema 1)
+$ pk list --available --json
+```
+
+---
+
+### 2.1 One tool, all versions
+
+```bash
+$ pk list node                     # newest 20 by default
+node: 877 versions installable (index latest 26.13.0 · lts 26.13.0)
   installed  * 22.23.4
   available  (latest 20 shown, oldest → newest, newest at the bottom)
              26.11.0
@@ -165,193 +245,370 @@ node: 877 versions installable (index latest 26.13.0, lts 26.13.0)
              …872 older ones above (pk list node --all, or --limit N)
   install one: pk install node@<version>
 
-$ pk list node --all           # all 877 → switches to the grouped grid
-node: 877 versions installable (index latest 26.13.0, lts 26.13.0)
+$ pk list node --all               # all 877 → switches to the grouped grid
+node: 877 versions installable (index latest 26.13.0 · lts 26.13.0)
   installed  (nothing yet)
   available  (all 877, oldest → newest, newest at the bottom)
-   22.x  22.0.0     22.1.0     …  22.11.0l  22.11.1l …
+   22.x  22.0.0     22.1.0     22.2.0     22.3.0     22.4.0     22.5.0     22.6.0
+        22.7.0     22.8.0     22.9.0     22.10.0    22.11.0l   22.11.1l …
+   24.x  24.0.0     24.0.1     …
    26.x  26.0.0     …         26.13.0 *
          legend: * latest · l LTS · + installed · @ current default
   install one: pk install node@<version>
 
-$ pk list node --limit 5       # just the newest 5
-$ pk list node --major 22      # every 22.x
-$ pk list node --major 0.10    # 0.x groups by major.minor
-
-$ pk list --available          # one line per tool: latest + 5 recent (24h cache, offline-readable)
-$ pk list --available --refresh  # ignore the cache and go to the network
-$ pk list node --json          # {tool, latest, lts, total, installed[], available[]}
+$ pk list node --limit 5           # just the newest 5
+$ pk list node --major 22          # every 22.x
+$ pk list node --major 0.10        # 0.x groups by major.minor
 ```
 
-Layout follows nvm/pyenv/fnm: **one version per line, ascending, newest at the bottom**, right-aligned
-into a column with a tag column after it (`latest`, `lts: <codename>`, `已装` / `已装 · 当前默认`). Index fetches for npm/pnpm use the registry's **abbreviated
-metadata** (~2 MB instead of ~25 MB) and every index fetch has a 45 s total timeout, so a slow
-mirror reports "index fetch timed out" instead of hanging forever.
+**Two layouts**: when there are ≤40 versions, one version per line (right-aligned column plus `latest` /
+`lts: <codename>` / `installed` tags); with more it switches to a 「grouped by major + multi-column grid」
+whose column count follows the terminal width (`COLUMNS` or ioctl), using single-character markers:
+`*` latest, `l` LTS, `+` installed, `@` current default.
 
-`*` marks the global default. `--json` returns `{schema, tools:[{name, version, active, path, npm,
-requires, verified, size_bytes}]}`.
+Layout follows nvm ls-remote / pyenv install --list / fnm ls-remote: **one version per line, ascending,
+newest at the bottom**, right-aligned into a column with a tag column after it:
+
+| Tag | Meaning |
+|---|---|
+| `latest` | newest stable in the index |
+| `lts: <codename>` | upstream-marked LTS (node has codenames like Lithium; boolean-only gets plain `lts`) |
+| `installed` / `installed · current default` | installed locally / and the global default for that tool |
+
+`--json` returns `{tool, latest, lts, total, installed[], available[]}` (`available` entries carry `lts`
+and `installed`).
+
+> Index fetches for npm/pnpm use the registry's **abbreviated metadata** (~2 MB instead of ~25 MB) and
+> every index fetch has a 45 s total timeout — a slow source reports "index fetch timed out" instead of
+> hanging forever.
 
 ## 3. which
-
-```
-pk which <command> [--json]
-```
 
 ```bash
 $ pk which node
 /Users/you/.packnest/tools/node/22.23.4/bin/node
+
+$ pk which pk          # must resolve to the same file as packnest
+/Users/you/.packnest/bin/pk
+$ pk which packnest
+/Users/you/.packnest/bin/pk
+
+$ pk which npm
+/Users/you/.packnest/tools/node/22.23.4/bin/npm
+
+$ pk which nope
+pk: command "nope" is not in /Users/you/.packnest/bin (`pk list` shows installed tools, `pk env` checks PATH)
 ```
 
-`pk which pk` and `pk which packnest` must resolve to the same file — that is the dual-name
-consistency check.
+---
 
 ## 4. use
 
-```
-pk use <tool>@<version> [--project]
-pk use --lock
+### 4.1 Switch the global default
+
+```bash
+$ pk use node@20.18.1
+switched to node@20.18.1 (global default written to /Users/you/.packnest/config.toml, shims re-pointed)
+$ node -v
+v20.18.1
 ```
 
-| Form | Effect |
-|---|---|
-| `pk use node@22.22.2` | switch the **global** default: config.toml + ledger reference + shim re-point |
-| `pk use node@22.22.2 --project` | pin to the **current project**: write `pk.toml` and regenerate `pk.lock`, global default untouched. If that version is not installed yet, `pk use` asks before installing it (`--yes` confirms; under `--json` / non-TTY it exits 1 with `install.use_not_confirmed`) |
-| `pk use --lock` | only regenerate `pk.lock` from the existing `pk.toml` (no switch, no install) |
+`pk use` **only switches to already installed** versions; it never downloads behind your back. When the
+target version is not installed it asks first:
 
-`use` only switches between **already installed** versions. `pk.toml` is edited by textual merge, so
-your comments, ordering and grouping survive.
+```bash
+$ pk use node@18.20.4
+node@18.20.4 is not installed, install it now? [y/N] y
+installing node@18.20.4 first, then continuing……
+…(same as `pk install`)…
+switched to node@18.20.4 (global default written to ~/.packnest/config.toml, shims re-pointed)
+```
+
+- `--yes`: confirm directly (for scripts/CI) — equivalent to "install if missing, then switch";
+- `--json` or non-interactive: **no prompt**, exits 1 with `install.use_not_confirmed`
+  ("not confirmed to install … (add `--yes`, or confirm in an interactive terminal and retry)") so scripts
+  can decide whether to re-run with `--yes`;
+- answering `n` (or just Enter): do nothing, exit 1.
+
+### 4.2 Pin to the project (global untouched)
+
+```bash
+$ cd ~/work/my-app
+$ pk use node@22.22.2 --project
+node@22.22.2 is not installed, install it now? [y/N] y     # omitted when already installed
+…(install output)…
+pinned to project: node = "22.22.2" (written to pk.toml and pk.lock updated)
+use inside the project: echo 'eval "$(pk env --project)"' > .envrc && direnv allow
+```
+
+`pk.toml` becomes:
+
+```toml
+[tools]
+node = "22.22.2"
+```
+
+`pk.toml` is edited by textual merge, so your comments, ordering and grouping survive.
+
+### 4.3 Refresh the lock only (no switch, no install)
+
+```bash
+$ pk use --lock
+updated pk.lock (node@22.22.2, npm@12.2.2)
+```
 
 > After using a floating alias (`latest` / `lts`), run `pk use --lock` to pin the concrete version —
 > otherwise `pk install --frozen` in CI will reject the alias.
 
+---
+
 ## 5. uninstall
 
-```
-pk uninstall <tool>@<version> [--force]
-pk uninstall --all [--self] [--purge] [--keep-cache] [--yes]
+### 5.1 Full uninstall (`--all`)
+
+```bash
+$ pk uninstall --all                # print the plan only
+$ pk uninstall --all --yes          # runtimes + shims + rc/Path managed block (keeps cache)
+$ pk uninstall --all --yes --purge  # also delete the whole ~/.packnest
+$ pk uninstall --all --yes --purge --self   # also remove the pk binary itself (script channel)
 ```
 
-`--self` also removes the `pk` binary itself (the installer scripts record their target directory in
-`state/install.json`): on macOS/Linux it unlinks the running binary; on Windows, since a running exe
-cannot be deleted, it writes a `.cmd` script under `%TEMP%` and hands it to `cmd.exe` for a delayed
+`--all` removes: ① every runtime directory ② the shims in `~/.packnest/bin` ③ the managed block in your
+shell rc (on Windows also the five user Path registry entries) ④ prints the command that removes the `pk`
+binary itself for your install channel. Without `--yes` it only prints the plan; `--purge --keep-cache`
+keeps `cache/` for offline reinstalls. Exit code: 0 all succeeded / 1 something was left behind (each
+listed).
+
+The curl / iwr installers record `state/install.json` so `--self` can delete precisely: on macOS/Linux it
+unlinks the running binary (legal), and empty parent directories are removed; on Windows a running exe
+cannot be deleted, so it writes a `.cmd` script under `%TEMP%` and hands it to `cmd.exe` for a delayed
 self-delete (effective in ~3s, log at `%TEMP%\packnest-self-remove.log`); if self-removal fails
 (including no usable `cmd.exe`, script write failure, or start failure) it prints the manual removal
 command for your install channel — the script channel uses `Remove-Item`, while scoop/npm/brew print
 their own manager command.
 
-`--all` removes everything pk installed: every tool directory, the shims in `~/.packnest/bin`, the
-managed block in your shell rc (on Windows also the user Path registry entries), and prints the
-command that removes the `pk` binary itself for your install channel. Without `--yes` it only prints
-the plan. `--purge` also deletes `~/.packnest`; add `--keep-cache` to keep `cache/` for offline
-reinstalls.
+```bash
+$ pk uninstall node@20.18.1
+pk: node@20.18.1 is still referenced (global:), add --force if you really want it gone
 
-```
-pk uninstall <tool>@<version> [--force]
+$ pk uninstall node@20.18.1 --force
+uninstalled node@20.18.1 (cache kept, offline reinstall still works)
 ```
 
-Ledger-driven: only directories recorded in `state/installs.json` are removed, and referenced
-versions (global default / project lock / required by another tool) need `--force`. The artifact
-cache is kept, so reinstalling offline still works. Empty `tools/<tool>/` directories are cleaned up.
+- Only directories recorded in the ledger are removed: anything not in `state/installs.json` is **only
+  reported, never deleted**
+- Removing the default version automatically switches to the newest remaining one and re-points shims
+- The artifact cache is kept → reinstalling offline still works
+
+---
 
 ## 6. mirror
 
-```
-pk mirror list|probe|use <profile>|write
+```bash
+$ pk mirror list
+current profile: cn
+    default  official        https://registry.npmjs.org
+      direct abroad; may be unreachable without a proxy
+  * cn       npmmirror (Alibaba)    https://registry.npmmirror.com
+      China default; the only complete npm-ecosystem mirror
+    tuna     Tsinghua TUNA           https://registry.npmmirror.com
+    …
+  (auto means automatic probing: normal commands probe only the preferred + previous best; results cached 6h)
+
+$ pk mirror probe               # probe each tool's index sources in parallel (results cached 6h)
+  OK     132ms https://registry.npmmirror.com/-/binary/node/index.json
+  OK     211ms https://registry.npmmirror.com/node
+  FAIL     0ms https://nodejs.org/dist/index.json
+       └ request failed: context deadline exceeded
+
+$ pk mirror use cn              # switch profile (writes config.toml)
+$ pk mirror use auto            # auto: official abroad, mirror in China (result cached 6h)
+$ pk mirror probe --tool node   # probe one tool only
+$ pk mirror write               # write the registry into ~/.npmrc (backs up first, additive only)
 ```
 
-| Sub-command | Effect |
+**Profiles and `auto`**: `auto` probes the official index once (500ms HEAD) on the first install: if it
+answers it uses the official source directly (no extra request abroad), otherwise it falls back to a
+domestic mirror. **The result is cached for 6h and not re-probed during that window** (actually honoured
+since 1.5 — before that every install re-probed, wasting 0.7s each time). Use `pk mirror probe` to
+re-check now, `pk mirror use cn` to pin a profile.
+
+---
+
+### 6.9 After one-shot doctor fix: the environment does not take effect automatically (1.8.2)
+
+`pk doctor --fix` repairs only two things: the PATH managed block (`pk env --write`) and the
+pk/packnest entry. **The current shell does not pick up the new PATH automatically** — so the command
+tells you what to do:
+
+```bash
+$ pk doctor --fix
+  fixed rebuilt pk/packnest entry (pointing at the current binary)
+  fixed rewrote the shell PATH managed block (`pk env --write`, idempotent)
+
+⚠ these changes only apply to newly opened shells (the current window does not update itself):
+    source /Users/you/.zshrc
+    (or just open a new terminal window)
+```
+
+Advice is given per shell dialect (`reload.command` in `--json`, shown and copyable by the GUI's
+"one-shot fix"):
+
+| Environment | Advice |
 |---|---|
-| `list` | built-in profiles (`default` / `cn` / `tuna` / `aliyun` / `ustc` / `auto`) and the current one |
-| `probe` | probe index sources in parallel (results cached 6h); `--tool node` probes just one |
-| `use` | switch profile (writes `config.toml`) |
-| `write` | write the current profile's registry into `~/.npmrc` (backs up first, additive only) |
-
-`auto` probes the official index once (500ms HEAD) on the first install: reachable means direct with
-no extra request abroad, otherwise it falls back to a domestic mirror. The result is cached for 6h
-and shows up in `pk mirror list` — and since 1.5 that cache is actually honoured, so later commands
-no longer pay the 0.7s re-probe. Use `pk mirror probe` to re-check now, `pk mirror use cn` to pin.
+| zsh / bash | `source <your rc>` (zsh is `~/.zshrc`, bash is `~/.bashrc`) |
+| PowerShell | `. <profile>` (dot-source), or open a new PowerShell window |
+| Windows registry user Path | only applies to newly opened terminals; for the current window temporarily `pk env --shell powershell \| Invoke-Expression` |
+| cmd.exe / unrecognized | open a new terminal window |
 
 ## 7. doctor
 
+```bash
+$ pk doctor
+  [info ] MIRROR_AUTO            mirror profile is auto: first install probes and caches for 6h
+  [warn ] PATH_ORDER             /Users/you/.packnest/bin is not first on PATH
+  [warn ] SHIM_MISSING           missing packnest entry (`pk install` restores it)
+  [info ] FOREIGN_MANAGER        detected /Users/you/.proto; when both manage node, decide the precedence yourself (we never edit others' directories)
 ```
-pk doctor [--json] [--globals] [--probe] [--foreign]
+
+```bash
+$ pk doctor --json               # machine-readable (issues array + severity decides exit code)
+$ pk doctor --globals            # global package three-level check
+$ pk doctor --globals --probe    # extra: tries loading .node via the current node's process.dlopen (loads the binary only, never runs package JS)
+$ pk doctor --foreign            # list proto/nvm/volta/asdf/mise/fnm node versions + PATH precedence warnings
+$ pk doctor --probe              # probe mirror reachability (MIRROR_UNREACHABLE)
+$ pk doctor --fix                # repair the PATH block and pk/packnest entry
 ```
 
 Issue codes are a stable contract (GUIs and scripts depend on them):
 
-| Code | Meaning |
-|---|---|
-| `PATH_ORDER` / `PATH_MISSING` | the shim directory is not first on PATH / not on PATH at all |
-| `LEDGER_BROKEN` / `LEDGER_RECOVERED` | ledger corrupt / recovered from `.bak` |
-| `CONFIG_BROKEN` / `MIRROR_PROFILE_INVALID` | config unreadable / unknown profile |
-| `MIRROR_UNREACHABLE` | index source unreachable (`--probe` only) |
-| `GO_TOOLCHAIN_NOT_LOCAL` | Go is installed but `GOTOOLCHAIN != local` |
-| `GO_INSTALL_NOT_IN_PATH` | `go install` output dir (`GOBIN`, default `~/go/bin`) is not in PATH | add it to PATH or set `GOBIN` (we never set it for you) |
-| `PIP_USER_SITE_UNMANAGED` | pip user-site installs (`~/.local/lib/pythonX`) are outside pk's scope | use a venv |
+| Code | Meaning | Fix |
+|---|---|---|
+| `PATH_ORDER` / `PATH_MISSING` | bin dir not first / not on PATH | `pk env --write && source ~/.zshrc` |
+| `ROOT_ON_SYNC_DIR` | `PK_ROOT` is inside a cloud-sync directory (OneDrive / Dropbox / iCloud / Google Drive / Nutstore): the sync process competes for files with pk | move it to a local disk, or use `--root <local dir>` |
+| `LEDGER_SCHEMA_NEWER` | the ledger schema is newer than this binary (an older pk opened data written by a newer one) | upgrade pk: `brew upgrade packnest` or re-run the install script |
+| `SHIM_ALIAS_MISMATCH` | the `pk` / `packnest` entries point at different files | `pk install`, or reinstall after `pk uninstall --all` |
+| `LEDGER_BROKEN` / `LEDGER_RECOVERED` | ledger corrupt / recovered from `.bak` | the former needs manual repair, the latter is fine |
+| `MIRROR_UNREACHABLE` | index source unreachable | `pk mirror use cn` or point `PK_MIRROR` at an internal mirror |
+| `GO_TOOLCHAIN_NOT_LOCAL` | Go installed but `GOTOOLCHAIN != local` | `eval "$(pk env --shell bash)"` |
+| `GO_INSTALL_NOT_IN_PATH` | `go install` output dir (`GOBIN`, default `~/go/bin`) not on PATH | add it to PATH, or `GOBIN=<a dir already on PATH> go install ...` (we never set GOBIN for you) |
+| `PIP_USER_SITE_UNMANAGED` | pip user-site installs (`~/.local/lib/pythonX`) are outside pk's scope | use a venv if you need isolation |
 | `PROVIDERS_DIRS` | effective external provider manifest dirs (info) | absent ⇒ no external manifests |
 | `PROVIDER_EXTERNAL_INVALID` | external manifest rejected (http not opted in / absolute path / `..` / pbs / unknown placeholder / >256KB / id ≠ filename) | fix the TOML; `pk doctor` names the file and reason |
-| `PROVIDER_EXTERNAL_CONFLICT` | external manifest duplicates an existing id and is ignored | embedded always wins; pick a new id |
+| `PROVIDER_EXTERNAL_CONFLICT` | external manifest duplicates an embedded (or earlier) id and is ignored | embedded always wins; pick a new id |
 | `PROVIDER_HTTP_URL` | external manifest has `http://` sources let in by `PK_ALLOW_HTTP=1` | verification caps at `weak`; prefer https |
-| `GLOBAL_ENGINES_UNMET` / `GLOBAL_NATIVE_ABI` / `GLOBAL_SHADOWS_PROJECT` | global package checks (`--globals`) |
-| `FOREIGN_MANAGER` | proto / nvm / volta / asdf / mise / fnm / nodenv detected (read-only) |
-| `FOREIGN_SHIM_PRIORITY` | another manager's shims come before `~/.packnest/bin` and will win |
+| `GLOBAL_ENGINES_UNMET` | global package `engines.node` not satisfied by the current node | switch node versions or upgrade that package |
+| `GLOBAL_NATIVE_ABI` | global package contains native modules (no N-API prebuilds) | switch back to the old version or `npm rebuild <pkg>` |
+| `GLOBAL_SHADOWS_PROJECT` | global commands shadow the project's `node_modules/.bin` | use `./node_modules/.bin/<cmd>` |
+| `FOREIGN_MANAGER` | proto / nvm / volta / asdf / mise / fnm / nodenv detected (read-only) | |
+| `FOREIGN_SHIM_PRIORITY` | another manager's shims come before `~/.packnest/bin` and will win | move `~/.packnest/bin` to the front of PATH |
 
 Exit code is 1 when any `error`-severity issue is present, 0 otherwise.
 
+---
+
 ## 8. env
 
-```
-pk env [--shell bash|zsh|sh|powershell] [--write] [--unset] [--completion SHELL] [--project] [--rc PATH]
-# --shell also accepts aliases posix (bash/zsh/sh) and pwsh/ps (powershell); --completion: bash/zsh/powershell only
+```bash
+$ pk env --shell bash
+export PATH=/Users/you/.packnest/bin:/Users/you/.packnest/global/corepack/bin:/Users/you/.packnest/global/bin:…:$PATH
+export npm_config_prefix=/Users/you/.packnest/global
+export npm_config_globalconfig=/Users/you/.packnest/global/etc/npmrc
+export npm_config_cache=/Users/you/.npm
+export npm_config_registry=https://registry.npmmirror.com
+export PNPM_HOME=/Users/you/.packnest/global/pnpm
+export BUN_INSTALL=/Users/you/.packnest/global/bun
+export COREPACK_HOME=/Users/you/.packnest/cache/corepack
+export COREPACK_NPM_REGISTRY=https://registry.npmmirror.com
+export GOTOOLCHAIN=local
+export GOPROXY=https://goproxy.cn
 ```
 
+> The managed block **does not inject** `npm_config_prefer_offline` (since 1.9.1): npm's offline
+> preference bypasses the staleness check on cached packuments, so `npm i pkg@latest` / `npx pkg@latest`
+> keep resolving to an old version. Machines whose block was written by an older pk should re-run
+> `pk env --write` after upgrading (see [troubleshooting.md §2.7](troubleshooting.md)).
+
 ```bash
-$ pk env --shell zsh               # print only, nothing on disk
-$ pk env --write                   # write the managed block into your rc (idempotent)
-                                   # Windows: PATH goes to the user Path registry value (immune to
-                                   # ExecutionPolicy); the other vars go to the PowerShell profile
-$ pk env --unset                   # remove that block again
-$ pk env --completion zsh          # shell completion: eval "$(pk env --completion zsh)"
-$ pk env --project                 # put the locked project versions first on PATH (direnv)
+$ pk env                                          # print only (bash dialect by default; follows $SHELL)
+$ pk env --shell zsh | source /dev/stdin          # apply for this shell (--shell: bash/zsh/sh/powershell; aliases posix/pwsh/ps)
+$ eval "$(pk env --shell bash)"                   # apply for this shell (recommended)
+$ pk env --write                                  # write the managed block into your rc (idempotent, nothing outside the block touched, backs up .pk.bak first)
+$ pk env --write --rc ~/.zshrc                   # choose the rc file (default guessed from $SHELL, e.g. ~/.zshrc)
+$ pk env --unset                                  # remove the managed block
+$ pk env --completion zsh                         # print the completion script (bash/zsh/powershell)
+$ eval "$(pk env --completion zsh)"               # enable completion (same for bash/powershell)
+$ pk env --project                                # project-level: put the versions locked in pk.lock first on PATH
+$ pk env --json                                   # machine-readable
 ```
 
 The snippet contains the five PATH segments (`bin` → `global/corepack/bin` → `global/bin` →
-`global/pnpm` → `global/bun/bin`) plus registry/shared-prefix variables
-(`npm_config_prefix`, `npm_config_cache`, `PNPM_HOME`, `BUN_INSTALL`, `COREPACK_HOME`,
-`COREPACK_NPM_REGISTRY`, `GOPROXY`, `PIP_INDEX_URL`, `GOTOOLCHAIN=local`).
+`global/pnpm` → `global/bun/bin`) plus registry/shared-prefix variables (`npm_config_prefix`,
+`npm_config_cache`, `PNPM_HOME`, `BUN_INSTALL`, `COREPACK_HOME`, `COREPACK_NPM_REGISTRY`, `GOPROXY`,
+`PIP_INDEX_URL`, `GOTOOLCHAIN=local`).
 
-> The block **does not inject** `npm_config_prefer_offline` (since 1.9.1): npm's offline preference bypasses the
-> staleness check on cached packuments, so `npm i pkg@latest` keeps resolving to an old version. Machines whose
-> block was written by an older pk should re-run `pk env --write` after upgrading
-> (see [troubleshooting.md §2.7](troubleshooting.md)).
+Project-level activation (direnv recommended):
+
+```bash
+$ cd ~/work/my-app
+$ echo 'eval "$(pk env --project)"' > .envrc
+$ direnv allow
+$ node -v            # uses the version locked in this project's pk.lock
+```
+
+---
 
 ## 9. gc
 
-```
-pk gc [--dry-run] [--cache-max 5GB] [--json]
+```bash
+$ pk gc --dry-run
+would reclaim (dry-run) 1 unreferenced version, 0 cache files, freeing about 238.1 MB
+  version node@20.18.1
+kept (still referenced): 2
+  node@22.23.4 (global)
+  pnpm@12.18.0 (global)
+
+$ pk gc                          # really delete unreferenced versions + trim cache to cache_max (default 5GB, LRU)
+$ pk gc --keep 2                 # keep the newest 2 versions per tool (reclaim other unreferenced ones)
+$ pk gc --cache-max 20G          # temporarily raise the cache limit
+$ pk gc --json
 ```
 
-Reclaims unreferenced versions (referenced ones are listed under `KeptRef`) and prunes the artifact
-cache by LRU down to `cache_max` (default from `config.toml`). `--dry-run` reports without touching
-the disk.
+- Only ledger records are deleted; referenced ones (global default / project lock / tool dependency) are
+  always kept
+- `--keep N` sorts by **semver** (not string comparison: `20.10.0` is newer than `20.9.0`)
+- The cache is evicted by last-used time (`state/cache.json`)
+- Startup also sweeps crash leftovers (`*.tmp.*` / `*.old` / `*.part`, only older than 24h)
+
+---
 
 ## 10. upgrade
 
+```bash
+$ pk upgrade --dry-run
+  → node   22.23.4 → 26.13.1 (dry-run, not downloaded)
+  ·  pnpm   12.18.0  already up to date
+  ·  npm                npm is node's companion package and moves with node (upgrading it alone would mismatch engines)
+dry-run: nothing was downloaded; drop --dry-run to really upgrade.
+
+$ pk upgrade              # really upgrade: install the new version + switch the global default
+  ✔ node   22.23.4 → 26.13.1
+upgraded 1 tool (old versions kept; `pk gc --keep 2` cleans them up)
+
+$ pk upgrade node         # upgrade only the named tool (pass several names to upgrade several)
+$ pk upgrade --json       # {schema, changed, failed, items[{tool,from,to,changed,skipped,error}]}
 ```
-pk upgrade [tool...] [--dry-run] [--json]
-```
 
-Upgrades every installed tool to the newest release in its index, then switches the global default to
-the new version. **Old versions are kept** — clean them up with `pk gc --keep N`.
+- **Old versions are kept**: an upgrade = install the new version + switch the default; clean up with
+  `pk gc --keep N`
+- **npm does not participate**: it is node's companion package, paired per exact node version, so it
+  moves together with node (upgrading it alone would mismatch `engines`)
+- Uninstalled tools are not an error, just one line "not installed yet (run `pk install <tool>@latest`)"
+- Exit code: `0` when everything succeeded, `1` when some tool failed (the rest still complete, failures
+  listed one by one)
+- The "upgradable" hint in `pk list` prints the `pk upgrade <tool>` command directly
 
-- no arguments = every tool in the ledger; pass names to upgrade a subset
-- `npm` is skipped on purpose: it is node's companion package and is paired per exact node version,
-  so it moves together with node (upgrading it alone would mismatch `engines`)
-- tools that are not installed are reported, not treated as errors
-- exit code `0` when everything succeeded, `1` when some tool failed (the rest still complete)
-- `--json`: `{schema, dry_run, changed, failed, items[].{tool,from,to,changed,skipped,error}}`
-
-`pk list` prints the same information as an upgrade hint, pointing at `pk upgrade <tool>`.
+---
 
 ### 10.9 Upgrading pk itself (`--self`, since 1.9)
 
@@ -369,77 +626,168 @@ current 1.9.2, latest 1.9.3 (source: gitee)
 upgraded; the next command already uses the new binary.
 ```
 
-- **Source auto-picked**: gitee / GitHub are ranked with the same probe `pk mirror probe` uses (6h cache);
-  the fastest one wins, and the rest are tried in order if it fails.
-- **Channel-aware**: `brew` / `scoop` / `npm` installs are **never** replaced in place (that would desync the
-  package manager ledger) — you only get the command to run. `--force` overrides the check.
-- **No downgrade of verification**: the sshsig on `checksums.txt` (built-in key) plus the artifact sha256 must both
-  pass; otherwise nothing is touched. `--json` shape: [docs/json-schema.md](json-schema.md).
-
+- **Source auto-picked**: gitee / GitHub are ranked with the same probe `pk mirror probe` uses (6h
+  cache); the fastest one wins, and the rest are tried in order if it fails
+- **Channel-aware**: `brew` / `scoop` / `npm` installs are **never** replaced in place (that would desync
+  the package manager ledger) — you only get the command to run; `--force` overrides the check
+- **No downgrade of verification**: the sshsig on `checksums.txt` (built-in key) plus the artifact
+  sha256 must both pass, otherwise nothing is touched
+- `--json` shape: [docs/json-schema.md](json-schema.md)
 
 ## 11. version / help
 
 ```bash
-$ pk version          # packnest v1.9.3 (go1.27.4, darwin/arm64)
-$ pk version --json   # {schema, name, version, go, os, arch}
-$ pk help install     # per-command help
+$ pk --version
+packnest v1.9.3 (go1.27.4, darwin/arm64)
+
+$ pk version
+packnest v1.9.3 (go1.27.4, darwin/arm64)
+
+$ pk --json version
+{
+  "schema": 1,
+  "name": "packnest",
+  "version": "1.9.3",
+  "go": "go1.27.4",
+  "os": "darwin",
+  "arch": "arm64"
+}
+
+$ pk help                    # overview
+$ pk help install            # per-command help
+$ pk install --help          # same
 ```
 
 ---
 
 ## 11.9 Language (1.7)
 
-Chinese is the default. `--lang=en` (or `export PK_LANG=en`) switches the CLI output and
-`--help` text to English. The command line wins over `PK_LANG`; `LANG` is deliberately ignored
-(a `C`/`en_US` CI locale should not silently change log language).
+Chinese is the default. `--lang=en` (or `export PK_LANG=en`) switches the CLI output and `--help`
+text to English:
 
-`--json` structure never depends on the language: `code`, `ev` and exit codes are the contract;
-`msg`/`message` text follows the language where possible, but machine checks always read
-`code`/`ev`/exit code. Since 1.8 `internal/*` mostly returns stable codes + args, with wording in
-`cmd/pk/present` tables (zh/en; a few Windows system-probe errors still carry raw text), so
-`--lang en` also gets English errors from internal packages.
+```bash
+pk --lang=en install node@22
+PK_LANG=en pk list
+```
+
+- The command line wins over `PK_LANG`; `LANG` is deliberately ignored (a `C`/`en_US` CI locale should not
+  silently change log language).
+- `--json` structure never depends on the language: `code`, `ev` and exit codes are the contract;
+  `msg`/`message` text follows the language where possible, but machine checks always read
+  `code`/`ev`/exit code.
+- Since 1.8 `internal/*` returns stable codes + args only, with wording in `cmd/pk/present` tables
+  (zh/en; a few Windows system-probe errors still carry raw text), so `--lang en` also gets English
+  errors from internal packages.
 
 ## 12. Global flags and exit codes
 
 | Flag | Effect |
 |---|---|
-| `--json` | machine-readable output — the only contract for GUIs and scripts (`schema: 1`, additive only) |
-| `--json` on failure | one extra object **without** an `ev` field: `{"schema":1,"error":{"code","args","tool","spec","msg","exit"}}` (since 1.8) |
-| `--offline` | forbid every network request |
+| `--json` | machine-readable output; `install` is an NDJSON event stream (`resolve` / `mirror` / `plan` / `cache` / `download` / `verify` / `companion` / `done` / `abort`) |
+| `--offline` | forbid every network request (cache hits still install) |
 | `--yes` | no interactive confirmation |
-| `--root DIR` | override `PK_ROOT` (debugging / testing) |
+| `--root DIR` | override `PK_ROOT` (debugging / isolation) |
 
 | Exit code | Meaning |
 |---|---|
 | `0` | success |
-| `1` | generic failure |
+| `1` | generic failure (including "still referenced, needs `--force`") |
 | `2` | usage error |
-| `3` | network failure |
-| `4` | checksum failure |
-| `5` | another `pk` holds the lock |
+| `3` | network failure (including all probes failing) |
+| `4` | checksum failure (hash mismatch, missing checksum, disagreeing sources) |
+| `5` | another `pk` holds the global lock |
+
+On failure (since 1.8) stdout also emits one extra object **without** an `ev` field, so scripts can branch
+on the code:
+
+```json
+{"schema":1,"error":{"code":"install.not_in_ledger","args":["node","1.0.0"],"tool":"node","spec":"1.0.0","msg":"…","exit":1}}
+```
+
+`code` is the stable issue code (omitted when not registered), `args` are the code-table arguments, `msg`
+is just human text, `exit` matches the process exit code. See [docs/json-schema.md](json-schema.md)
+「失败输出」 for the full contract.
+
+---
 
 ## 13. Common recipes
 
+### 12.1 Fresh machine (in China) from zero to usable
+
 ```bash
-# project-scoped pin (writes pk.toml + pk.lock, global default untouched)
-$ pk use node@22.22.2 --project
+curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.sh | sh          # recommended: fetched directly from gitee, no GitHub access
+# Windows: iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.ps1 -UseB | iex
+# Or: brew install nekoleamo/packnest/packnest / scoop install packnest
 
-# what would gc reclaim?
-$ pk gc --dry-run
-
-# which mirror actually answers right now?
-$ pk mirror probe --tool node
-
-# point every tool at an internal mirror
-$ export PK_MIRROR_REGISTRY=https://npm.internal.example.com
-$ export PK_MIRROR_NODE_ARTIFACT=https://mirror.internal/node/v{version}/node-v{version}-{platform}.{ext}
-
-# verify a checksum mismatch story before overriding anything
-$ pk install node@22.22.2 --dry-run      # shows artifact URL + checksum mode
+pk mirror use cn
+pk install node@22
+pk env --write && source ~/.zshrc
+node -v && npm -v && pnpm -v   # pnpm requires `pk install pnpm` first
 ```
 
-Environment overrides: `PK_MIRROR_REGISTRY`, `PK_MIRROR_<TOOL>_INDEX`, `PK_MIRROR_<TOOL>_ARTIFACT`,
-`PK_MIRROR_<TOOL>_CHECKSUM`, `PK_ROOT`, `PK_GITEE_REPO`, `PK_NPM_REGISTRY`, `PK_INSTALL_BASE`.
+### 12.2 Pin versions in a project (and in CI)
+
+```bash
+cd my-app
+pk install node@22            # install first
+pk use node@22.22.2 --project # pin to pk.toml + pk.lock
+git add pk.toml pk.lock && git commit -m "chore: pin node"
+# CI:
+pk install --frozen
+```
+
+### 12.3 Use project versions automatically (direnv)
+
+```bash
+echo 'eval "$(pk env --project)"' > .envrc && direnv allow
+```
+
+### 12.4 Keep several Node versions for compatibility testing
+
+```bash
+for v in 18 20 22 24; do pk install node@$v; done
+pk use node@18 && node -v
+pk use node@24 && node -v
+pk gc --dry-run                       # see which versions are unreferenced and reclaimable
+```
+
+### 12.5 Internal / self-hosted mirror
+
+```bash
+export PK_MIRROR_REGISTRY=https://nexus.local/repository/npm/
+export PK_MIRROR_NODE_INDEX=https://nexus.local/node/index.json
+export PK_MIRROR_NODE_ARTIFACT=https://nexus.local/node/v{version}/node-v{version}-{platform}.{ext}
+export PK_MIRROR_NODE_CHECKSUM=https://nexus.local/node/v{version}/SHASUMS256.txt
+pk install node@22
+```
+
+### 12.6 Pure offline install (bring the artifact in first)
+
+```bash
+# networked machine: install once → copy the cache directory
+pk install node@22
+tar czf packnest-cache.tgz -C ~/.packnest cache
+
+# offline machine: unpack the cache, then --offline install
+tar xzf packnest-cache.tgz -C ~/.packnest
+pk --offline install node@22
+```
+
+### 12.7 Check results from scripts
+
+```bash
+if pk install node@22 --quiet; then
+  echo "installed $(pk which node)"
+else
+  case $? in
+    3) echo "network problem: pk mirror probe" ;;
+    4) echo "checksum problem: the mirror may be poisoned or upstream re-released the artifact" ;;
+    5) echo "another pk is running, retry later" ;;
+  esac
+fi
+```
+
+---
 
 ## 14. Troubleshooting
 
