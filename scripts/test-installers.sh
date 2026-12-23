@@ -3483,74 +3483,96 @@ SH
   PUB_T="$WORK/pub-test"; mkdir -p "$PUB_T/packaging/setup-pk" "$PUB_T/scripts/lib"
   cp "$ROOT/scripts/lib/sign.sh" "$PUB_T/scripts/lib/"
   cp "$ROOT/packaging/setup-pk/publish.sh" "$PUB_T/packaging/setup-pk/publish.sh"
-  printf '#!/bin/sh\ncase "${PUB_FAKE_MODE:-ok}" in\n  http404) printf 404; exit 22 ;;\n  net) exit 6 ;;\nesac\nexit 0\n' > "$WORK/pub-fake-curl"; chmod +x "$WORK/pub-fake-curl"
-  "$PY" - "$PUB_T/packaging/setup-pk/publish.sh" "$WORK/pub-fake-curl" <<'PY'
+  cat > "$WORK/pub-fake-git-notag" <<'SH'
+#!/bin/sh
+case "$1" in
+  rev-parse) exit 1 ;;
+esac
+exit 0
+SH
+  chmod +x "$WORK/pub-fake-git-notag"
+  cat > "$WORK/pub-fake-git-empty" <<'SH'
+#!/bin/sh
+case "$1" in
+  rev-parse) printf 'deadbeef\n'; exit 0 ;;
+  show) exit 0 ;;
+esac
+exit 0
+SH
+  chmod +x "$WORK/pub-fake-git-empty"
+  "$PY" - "$PUB_T/packaging/setup-pk/publish.sh" "$WORK/pub-fake-git-notag" "$WORK/pub-fake-git-empty" <<'PY'
 import sys
-p, fake = sys.argv[1], sys.argv[2]
+p, notag, empty = sys.argv[1], sys.argv[2], sys.argv[3]
 txt = open(p, encoding="utf-8").read()
 old = '. scripts/lib/sign.sh'
 if old not in txt:
     sys.exit('publish.sh 找不到 sign.sh source 行')
-ov = ('sysbin() { if [ "$1" = curl ]; then printf "%s\\n" "' + fake + '"; return 0; fi; '
+ov = ('sysbin() { if [ "$1" = git ]; then case "${PUB_FAKE_GIT:-notag}" in '
+      'notag) printf "%s\\n" "' + notag + '" ;; empty) printf "%s\\n" "' + empty + '" ;; esac; return 0; fi; '
       'for d in /usr/bin /bin /sbin /usr/sbin /c/Windows/System32/OpenSSH; do '
       '[ -x "$d/$1" ] && { printf "%s\\n" "$d/$1"; return 0; }; done; return 1; }')
 txt = txt.replace(old, old + '\n' + ov, 1)
 open(p, 'w', encoding='utf-8').write(txt)
 PY
   set +e
-  out=$(PUB_FAKE_MODE=http404 sh "$PUB_T/packaging/setup-pk/publish.sh" --version 1.7.0 --owner ok --dry-run 2>&1); c=$?
+  out=$(PUB_FAKE_GIT=notag sh "$PUB_T/packaging/setup-pk/publish.sh" --version 1.7.0 --owner ok --dry-run 2>&1); c=$?
   set -e
-  if [ "$c" = 3 ] && contains "$out" "tag v1.7.0 上缺 scripts/install.sh（HTTP 404）"; then
-    ok "publish.sh：下载 HTTP 404 报「tag 上缺 install.sh」"
+  if [ "$c" = 3 ] && contains "$out" "本机仓库没有 tag v1.7.0"; then
+    ok "publish.sh：本机缺 tag 报「没有 tag v1.7.0」exit 3"
   else
-    bad "publish.sh HTTP 404 文案不对（exit ${c}）：${out}"
+    bad "publish.sh 缺 tag 文案不对（exit ${c}）：${out}"
   fi
   set +e
-  out=$(PUB_FAKE_MODE=net sh "$PUB_T/packaging/setup-pk/publish.sh" --version 1.7.0 --owner ok --dry-run 2>&1); c=$?
+  out=$(PUB_FAKE_GIT=empty sh "$PUB_T/packaging/setup-pk/publish.sh" --version 1.7.0 --owner ok --dry-run 2>&1); c=$?
   set -e
-  if [ "$c" = 3 ] && contains "$out" "下载 scripts/install.sh 失败（网络/HTTP 000，curl rc=6）"; then
-    ok "publish.sh：下载网络失败报网络/HTTP，不误报 tag 缺文件"
+  if [ "$c" = 3 ] && contains "$out" "tag v1.7.0 上没有 scripts/install.sh"; then
+    ok "publish.sh：tag 上缺 install.sh 或内容为空 exit 3"
   else
-    bad "publish.sh 网络失败文案不对（exit ${c}）：${out}"
+    bad "publish.sh tag 缺 install.sh 文案不对（exit ${c}）：${out}"
   fi
-  # publish.sh sha256_of 调用点端到端：哈希工具失败必须 exit 4 且清理临时下载文件（不只测 awk 抽出的函数副本）
+  # publish.sh sha256_of 调用点端到端：哈希工具失败必须 exit 4 且清理临时文件
   PUB_SHAT="$WORK/pub-sha-test"; rm -rf "$PUB_SHAT"; mkdir -p "$PUB_SHAT/packaging/setup-pk" "$PUB_SHAT/scripts/lib"
   cp "$ROOT/scripts/lib/sign.sh" "$PUB_SHAT/scripts/lib/"
   cp "$ROOT/packaging/setup-pk/publish.sh" "$PUB_SHAT/packaging/setup-pk/publish.sh"
-  cat > "$WORK/pub-sha-curl" <<'SH'
+  cat > "$WORK/pub-sha-git" <<'SH'
 #!/bin/sh
-out=""
-while [ $# -gt 0 ]; do
-  case "$1" in -o) out="$2"; shift 2 ;; *) shift ;; esac
-done
-printf '%s\n' "$out" >> "$PUB_CURL_LOG"
-printf 'fake-install-script\n' > "$out"
-printf 200
+case "$1" in
+  rev-parse) printf 'deadbeef\n'; exit 0 ;;
+  show) printf 'fake-install-script\n'; exit 0 ;;
+esac
 exit 0
 SH
-  chmod +x "$WORK/pub-sha-curl"
+  chmod +x "$WORK/pub-sha-git"
+  cat > "$WORK/pub-sha-mktemp" <<'SH'
+#!/bin/sh
+p=$(/usr/bin/mktemp)
+printf '%s\n' "$p" >> "$PUB_TMP_LOG"
+printf '%s\n' "$p"
+SH
+  chmod +x "$WORK/pub-sha-mktemp"
   printf '#!/bin/sh\nexit 1\n' > "$WORK/pub-sha-fail"; chmod +x "$WORK/pub-sha-fail"
-  "$PY" - "$PUB_SHAT/packaging/setup-pk/publish.sh" "$WORK/pub-sha-curl" "$WORK/pub-sha-fail" <<'PY'
+  "$PY" - "$PUB_SHAT/packaging/setup-pk/publish.sh" "$WORK/pub-sha-git" "$WORK/pub-sha-fail" "$WORK/pub-sha-mktemp" <<'PY'
 import sys
-p, curl, shafail = sys.argv[1], sys.argv[2], sys.argv[3]
+p, git, shafail, mktemp = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
 txt = open(p, encoding="utf-8").read()
 old = '. scripts/lib/sign.sh'
 if old not in txt:
     sys.exit('publish.sh 找不到 sign.sh source 行')
-ov = ('sysbin() { if [ "$1" = curl ]; then printf "%s\\n" "' + curl + '"; return 0; fi; '
+ov = ('sysbin() { if [ "$1" = git ]; then printf "%s\\n" "' + git + '"; return 0; fi; '
       'if [ "$1" = shasum ]; then printf "%s\\n" "' + shafail + '"; return 0; fi; '
+      'if [ "$1" = mktemp ]; then printf "%s\\n" "' + mktemp + '"; return 0; fi; '
       'for d in /usr/bin /bin /sbin /usr/sbin /c/Windows/System32/OpenSSH; do '
       '[ -x "$d/$1" ] && { printf "%s\\n" "$d/$1"; return 0; }; done; return 1; }')
 txt = txt.replace(old, old + '\n' + ov, 1)
 open(p, 'w', encoding='utf-8').write(txt)
 PY
   set +e
-  out=$(cd "$WORK" && PUB_CURL_LOG="$WORK/pub-sha-curl.log" sh "$PUB_SHAT/packaging/setup-pk/publish.sh" --version 1.7.0 --dry-run 2>&1); c=$?
+  out=$(cd "$WORK" && PUB_TMP_LOG="$WORK/pub-sha-tmp.log" sh "$PUB_SHAT/packaging/setup-pk/publish.sh" --version 1.7.0 --dry-run 2>&1); c=$?
   set -e
-  _tmppath=$(sed -n '1p' "$WORK/pub-sha-curl.log" 2>/dev/null || true)
+  _tmppath=$(sed -n '1p' "$WORK/pub-sha-tmp.log" 2>/dev/null || true)
   if [ "$c" = 4 ] && printf '%s\n' "$out" | grep -qF "系统 shasum 执行失败" \
      && [ -n "$_tmppath" ] && [ ! -e "$_tmppath" ]; then
-    ok "publish.sh：下载后的 sha256_of 工具失败 exit 4 且清理临时文件"
+    ok "publish.sh：本地 tag 取出的 install.sh 走 sha256_of，工具失败 exit 4 且清理临时文件"
   else
     bad "publish.sh sha256_of 调用点失败处理不对（exit ${c}，tmp=${_tmppath}）：${out}"
   fi

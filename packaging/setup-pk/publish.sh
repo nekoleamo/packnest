@@ -86,19 +86,18 @@ fi
 case "$VERSION" in v*) VERSION=${VERSION#v} ;; esac
 valid_ver "$VERSION" || { echo "版本必须是纯数字三段 X.Y.Z：${VERSION}" >&2; exit 2; }
 
-# sha256 默认现算：pin 的是**那个 tag 上的** install.sh，而不是工作树里的
+# sha256 默认现算：pin 的是**那个 tag 上的** install.sh，从本机 git 仓库的 tag 取
+# （不信任下载面现算：下载面被换就等于 TOFU 自证）
 if [ -z "$SHA256" ]; then
-  url="https://gitee.com/${GITEE_REPO}/raw/v${VERSION}/scripts/install.sh"
-  echo "取 ${url} 的 sha256 …"
+  GITBIN=$(sysbin git || true)
+  [ -n "$GITBIN" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：git）（扫描范围：$(sysbin_scan_dirs)，不查 PATH），拒绝继续" >&2; exit 4; }
+  if ! _commit=$("$GITBIN" rev-parse -q --verify "v${VERSION}^{commit}" 2>/dev/null); then
+    echo "本机仓库没有 tag v${VERSION}（先 git fetch --tags，或用 --sha256 显式指定）" >&2
+    exit 3
+  fi
   tmp=$("$MKTEMPBIN")
-  _dl_code=0; _dl_rc=0
-  _dl_code=$("$CURLBIN" -fsSL --max-time 60 -o "$tmp" -w '%{http_code}' "$url" 2>/dev/null) || _dl_rc=$?
-  if [ "$_dl_rc" != 0 ]; then
-    if [ "$_dl_code" = "404" ] || [ "$_dl_code" = "410" ]; then
-      echo "tag v${VERSION} 上缺 scripts/install.sh（HTTP ${_dl_code}）" >&2
-    else
-      echo "下载 scripts/install.sh 失败（网络/HTTP ${_dl_code:-000}，curl rc=${_dl_rc}），可显式传 --sha256" >&2
-    fi
+  if ! "$GITBIN" show "${_commit}:scripts/install.sh" > "$tmp" 2>/dev/null || [ ! -s "$tmp" ]; then
+    echo "tag v${VERSION} 上没有 scripts/install.sh，或该文件为空" >&2
     "$RMBIN" -f "$tmp"
     exit 3
   fi

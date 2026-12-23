@@ -1909,6 +1909,12 @@
     "rule": "台账提交版被截断，历史证据在 HEAD 不可追溯",
     "sev": "medium"
   },
+  ".pi/wf/todo-state.json|新增 debt 条目键指向已被构建替换删除的旧产物文件": {
+    "file": ".pi/wf/todo-state.json",
+    "first_seen": "2026-12-24 02:00",
+    "rule": "新增 debt 条目键指向已被构建替换删除的旧产物文件",
+    "sev": "low"
+  },
   "Makefile|MCP 协议冒烟未接入任何门禁": {
     "closed_at": "2026-12-20 01:17",
     "evidence": "card:review-20261219-235406-b0e302.json",
@@ -2151,6 +2157,12 @@
     "status": "wontfix",
     "verified_by": "human"
   },
+  "README.en.md|「一行式传不了开关」与新 -File 一行式及同文档 204 行矛盾": {
+    "file": "README.en.md",
+    "first_seen": "2026-12-24 02:00",
+    "rule": "「一行式传不了开关」与新 -File 一行式及同文档 204 行矛盾",
+    "sev": "low"
+  },
   "README.en.md|「只有同源不认账时才硬失败」与 verify.go 双条件不符": {
     "closed_at": "2026-12-23 19:43",
     "evidence": "card:review-20261223-185634-711c56.json",
@@ -2161,6 +2173,12 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "README.en.md|一行式 -SkipVerify 口径文档间互相矛盾": {
+    "file": "README.en.md",
+    "first_seen": "2026-12-24 02:00",
+    "rule": "一行式 -SkipVerify 口径文档间互相矛盾",
+    "sev": "medium"
   },
   "README.en.md|下载失败时回退执行 TEMP 残留旧脚本": {
     "file": "README.en.md",
@@ -2534,6 +2552,12 @@
     "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "README.md|「一行式传不了开关」与新 -File 一行式及同文档 204 行矛盾": {
+    "file": "README.md",
+    "first_seen": "2026-12-24 02:00",
+    "rule": "「一行式传不了开关」与新 -File 一行式及同文档 204 行矛盾",
+    "sev": "low"
   },
   "README.md|「只有同源不认账时才硬失败」与 verify.go 双条件不符": {
     "closed_at": "2026-12-23 19:25",
@@ -2914,6 +2938,12 @@
     "status": "wontfix",
     "verified_by": "human"
   },
+  "cmd/pk-desktop/frontend/dist/assets/index-Bm41610N.js|可执行构建产物整体重建且 diff 巨大不可逐行审阅，内嵌安装命令与 /api/": {
+    "file": "cmd/pk-desktop/frontend/dist/assets/index-Bm41610N.js",
+    "first_seen": "2026-12-24 01:58",
+    "rule": "可执行构建产物整体重建且 diff 巨大不可逐行审阅，内嵌安装命令与 /api/* 请求逻辑，来源无法从 diff 验证",
+    "sev": "low"
+  },
   "cmd/pk-desktop/frontend/dist/assets/index-CWlMby6P.js|ExecutionPolicy 回归：默认 Restricted 下安装命令失效": {
     "closed_at": "2026-12-24 01:07",
     "evidence": "human: 2026-12-24 PowerShell 一行式已改 -ExecutionPolicy Bypass -File + 随机临时名（旧 dist 文件已重建删除，此项为已删旧产物的陈旧报告）",
@@ -2974,6 +3004,12 @@
     "weak_streak": 1,
     "weak_streak_at": "2026-12-24 00:13"
   },
+  "cmd/pk-desktop/frontend/dist/index.html|运行时 main 地标在引导态丢失（静态占位挂载即销毁）": {
+    "file": "cmd/pk-desktop/frontend/dist/index.html",
+    "first_seen": "2026-12-24 02:00",
+    "rule": "运行时 main 地标在引导态丢失（静态占位挂载即销毁）",
+    "sev": "medium"
+  },
   "cmd/pk-desktop/frontend/dist/index.html|静态 <main id=app> 容器挂载后保留，与 App.vue 的 <ma": {
     "closed_at": "2026-12-24 01:07",
     "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
@@ -2984,6 +3020,12 @@
     "sev": "low",
     "status": "wontfix",
     "verified_by": "human"
+  },
+  "cmd/pk-desktop/frontend/index.html|运行时 main 地标在引导态丢失（静态占位挂载即销毁）": {
+    "file": "cmd/pk-desktop/frontend/index.html",
+    "first_seen": "2026-12-24 02:00",
+    "rule": "运行时 main 地标在引导态丢失（静态占位挂载即销毁）",
+    "sev": "medium"
   },
   "cmd/pk-desktop/frontend/index.html|静态 <main id=app> 容器挂载后保留，与 App.vue 的 <ma": {
     "closed_at": "2026-12-24 01:07",
@@ -3051,6 +3093,12 @@
     "status": "fixed",
     "verified_by": "human"
   },
+  "cmd/pk-desktop/frontend/src/App.vue|运行时 main 地标在引导态丢失（静态占位挂载即销毁）": {
+    "file": "cmd/pk-desktop/frontend/src/App.vue",
+    "first_seen": "2026-12-24 02:00",
+    "rule": "运行时 main 地标在引导态丢失（静态占位挂载即销毁）",
+    "sev": "medium"
+  },
   "cmd/pk-desktop/frontend/src/App.vue|链尾 Remove-Item 吞掉整行退出码，下载/安装器失败仍退出 0": {
     "closed_at": "2026-12-24 01:07",
     "evidence": "human: 2026-12-23/24 批处理已修（落盘口径/守卫扩面/退出码/文档）",
@@ -3097,6 +3145,12 @@
     "sev": "high",
     "status": "fixed",
     "verified_by": "human"
+  },
+  "cmd/pk-desktop/i18n.go|PowerShell 一行式 $LASTEXITCODE 残留旧值可致静默成功": {
+    "file": "cmd/pk-desktop/i18n.go",
+    "first_seen": "2026-12-24 02:00",
+    "rule": "PowerShell 一行式 $LASTEXITCODE 残留旧值可致静默成功",
+    "sev": "low"
   },
   "cmd/pk-desktop/i18n.go|doc-command-pitfall": {
     "file": "cmd/pk-desktop/i18n.go",
@@ -5437,6 +5491,12 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "docs/cli.md|PowerShell 一行式 $LASTEXITCODE 残留旧值可致静默成功": {
+    "file": "docs/cli.md",
+    "first_seen": "2026-12-24 02:00",
+    "rule": "PowerShell 一行式 $LASTEXITCODE 残留旧值可致静默成功",
+    "sev": "low"
+  },
   "docs/cli.md|doc-impl-mismatch": {
     "closed_at": "2026-12-20 20:35",
     "evidence": "card:review-20261220-182723-1ad0b3.json",
@@ -5877,6 +5937,12 @@
     "weak_streak": 1,
     "weak_streak_at": "2026-12-21 22:35"
   },
+  "docs/en/cli.md|PowerShell 一行式 $LASTEXITCODE 残留旧值可致静默成功": {
+    "file": "docs/en/cli.md",
+    "first_seen": "2026-12-24 02:00",
+    "rule": "PowerShell 一行式 $LASTEXITCODE 残留旧值可致静默成功",
+    "sev": "low"
+  },
   "docs/en/cli.md|Section structure differs from Chinese v": {
     "closed_at": "2026-12-23 15:01",
     "evidence": "card:review-20261223-140321-11e828.json",
@@ -6205,6 +6271,12 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "docs/en/gui.md|PowerShell 一行式 $LASTEXITCODE 残留旧值可致静默成功": {
+    "file": "docs/en/gui.md",
+    "first_seen": "2026-12-24 02:00",
+    "rule": "PowerShell 一行式 $LASTEXITCODE 残留旧值可致静默成功",
+    "sev": "low"
+  },
   "docs/en/gui.md|doc-command-pitfall": {
     "closed_at": "2026-12-24 01:07",
     "evidence": "human: 2026-12-23/24 批处理已修（落盘口径/守卫扩面/退出码/文档）",
@@ -6293,6 +6365,12 @@
     "status": "wontfix",
     "verified_by": "human"
   },
+  "docs/en/gui.md|一行式 -SkipVerify 口径文档间互相矛盾": {
+    "file": "docs/en/gui.md",
+    "first_seen": "2026-12-24 02:00",
+    "rule": "一行式 -SkipVerify 口径文档间互相矛盾",
+    "sev": "medium"
+  },
   "docs/en/gui.md|多种失败原因共用一条误导消息": {
     "closed_at": "2026-12-24 01:07",
     "evidence": "human: 2026-12-23/24 批处理已修（落盘口径/守卫扩面/退出码/文档）",
@@ -6326,6 +6404,12 @@
     "status": "fixed",
     "verified_by": "human"
   },
+  "docs/en/gui.md|故障排查行指向的章节缺 Windows 一行式": {
+    "file": "docs/en/gui.md",
+    "first_seen": "2026-12-24 02:00",
+    "rule": "故障排查行指向的章节缺 Windows 一行式",
+    "sev": "medium"
+  },
   "docs/en/gui.md|文档与实现不符：产物数量陈述过期": {
     "closed_at": "2026-12-19 22:40",
     "evidence": "code:docs/en/gui.md:13 已改为 five platform artifacts（+checksums.txt/.sig）",
@@ -6351,6 +6435,12 @@
     "verified_by": "wf-code-20261219",
     "weak_streak": 1,
     "weak_streak_at": "2026-12-18 19:51"
+  },
+  "docs/en/gui.md|文档与本次更新口径冲突（一行式能否传 -SkipVerify）": {
+    "file": "docs/en/gui.md",
+    "first_seen": "2026-12-24 02:00",
+    "rule": "文档与本次更新口径冲突（一行式能否传 -SkipVerify）",
+    "sev": "medium"
   },
   "docs/en/gui.md|文档声称 1.0.0 做过五项人工验证，与自己引用的记录矛盾": {
     "closed_at": "2026-12-15 04:33",
@@ -6871,6 +6961,12 @@
     "weak_streak": 1,
     "weak_streak_at": "2026-12-23 23:25"
   },
+  "docs/gui.md|PowerShell 一行式 $LASTEXITCODE 残留旧值可致静默成功": {
+    "file": "docs/gui.md",
+    "first_seen": "2026-12-24 02:00",
+    "rule": "PowerShell 一行式 $LASTEXITCODE 残留旧值可致静默成功",
+    "sev": "low"
+  },
   "docs/gui.md|doc-command-pitfall": {
     "closed_at": "2026-12-24 01:07",
     "evidence": "human: 2026-12-23/24 批处理已修（落盘口径/守卫扩面/退出码/文档）",
@@ -6941,6 +7037,12 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "docs/gui.md|一行式 -SkipVerify 口径文档间互相矛盾": {
+    "file": "docs/gui.md",
+    "first_seen": "2026-12-24 02:00",
+    "rule": "一行式 -SkipVerify 口径文档间互相矛盾",
+    "sev": "medium"
+  },
   "docs/gui.md|先装 CLI 的推荐命令同样吞掉 404": {
     "closed_at": "2026-12-24 01:07",
     "evidence": "human: 2026-12-23/24 批处理已修（落盘口径/守卫扩面/退出码/文档）",
@@ -6984,6 +7086,18 @@
     "sev": "high",
     "status": "fixed",
     "verified_by": "human"
+  },
+  "docs/gui.md|故障排查行指向的章节缺 Windows 一行式": {
+    "file": "docs/gui.md",
+    "first_seen": "2026-12-24 02:00",
+    "rule": "故障排查行指向的章节缺 Windows 一行式",
+    "sev": "medium"
+  },
+  "docs/gui.md|文档与本次更新口径冲突（一行式能否传 -SkipVerify）": {
+    "file": "docs/gui.md",
+    "first_seen": "2026-12-24 02:00",
+    "rule": "文档与本次更新口径冲突（一行式能否传 -SkipVerify）",
+    "sev": "medium"
   },
   "docs/gui.md|文档中英不一致且与实现不符": {
     "closed_at": "2026-12-19 22:40",
@@ -7916,6 +8030,12 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "docs/troubleshooting.md|一行式 -SkipVerify 口径文档间互相矛盾": {
+    "file": "docs/troubleshooting.md",
+    "first_seen": "2026-12-24 02:00",
+    "rule": "一行式 -SkipVerify 口径文档间互相矛盾",
+    "sev": "medium"
+  },
   "docs/troubleshooting.md|中英文档版本号不一致": {
     "closed_at": "2026-12-21 23:36",
     "evidence": "card:review-20261221-213752-5e9bd3.json",
@@ -8143,6 +8263,12 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "docs/troubleshooting.md|空文件守卫自相矛盾：空文件时静默退出 0 且缺策略放行": {
+    "file": "docs/troubleshooting.md",
+    "first_seen": "2026-12-24 02:00",
+    "rule": "空文件守卫自相矛盾：空文件时静默退出 0 且缺策略放行",
+    "sev": "medium"
   },
   "docs/troubleshooting.md|缺工具「原文」引文未更新为本轮新文案（缺扫描范围后缀）": {
     "closed_at": "2026-12-23 22:30",
@@ -9615,6 +9741,12 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "packaging/setup-pk/README.md|文档推荐 pin 来源与自身威胁模型矛盾（下载面现算）": {
+    "file": "packaging/setup-pk/README.md",
+    "first_seen": "2026-12-24 02:00",
+    "rule": "文档推荐 pin 来源与自身威胁模型矛盾（下载面现算）",
+    "sev": "high"
+  },
   "packaging/setup-pk/README.md|文档推荐命令在 404 时静默产出空串哈希": {
     "closed_at": "2026-12-24 01:07",
     "evidence": "human: 2026-12-23/24 批处理已修（落盘口径/守卫扩面/退出码/文档）",
@@ -10114,6 +10246,12 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "packaging/setup-pk/publish.sh|文档推荐 pin 来源与自身威胁模型矛盾（下载面现算）": {
+    "file": "packaging/setup-pk/publish.sh",
+    "first_seen": "2026-12-24 02:00",
+    "rule": "文档推荐 pin 来源与自身威胁模型矛盾（下载面现算）",
+    "sev": "high"
   },
   "packaging/setup-pk/publish.sh|新增大小写归一分支无任何测试覆盖": {
     "closed_at": "2026-12-23 11:04",
@@ -10741,6 +10879,12 @@
     "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "scripts/install-gui.ps1|ps1 单引号串嵌套引号未双写，脚本解析失败": {
+    "file": "scripts/install-gui.ps1",
+    "first_seen": "2026-12-24 02:00",
+    "rule": "ps1 单引号串嵌套引号未双写，脚本解析失败",
+    "sev": "critical"
   },
   "scripts/install-gui.ps1|ps1 安装脚本从 latest/API 取得的版本号未做格式白名单即拼入下载 ": {
     "closed_at": "2026-12-20 20:35",
@@ -11775,6 +11919,12 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "scripts/install.ps1|diff 正文截断（sec_truncated）：T2 用户机器执行面（inst": {
+    "file": "scripts/install.ps1",
+    "first_seen": "2026-12-24 01:58",
+    "rule": "diff 正文截断（sec_truncated）：T2 用户机器执行面（install.ps1/install-gui.ps1/install.sh/install-gui.sh/test-installers.sh）及 sync-versions.sh、App.vue、i18n.go 未展开，无法定性",
+    "sev": "low"
   },
   "scripts/install.ps1|diff 正文截断（sec_truncated）：scripts/install": {
     "closed_at": "2026-12-24 01:07",

@@ -134,7 +134,7 @@ git remote add origin git@github.com:nekoleamo/setup-pk.git && git push -q -u or
 #    PK_VERSION 必须 ≥ 1.8（warm 断言依赖 PK_CACHE/alias 上游摘要别名），示例取当前 1.10.0
 V=1.10.0
 gh variable set PK_VERSION --repo nekoleamo/setup-pk --body "${V}"
-#    PK_INSTALLER_SHA256：最省事是直接跑 publish.sh（按 tag 取 install.sh 现算并设变量，tag 内容可核）；
+#    PK_INSTALLER_SHA256：最省事是直接跑 publish.sh（在本机 git 仓库按 v<版本> tag 取 scripts/install.sh 现算并设变量，不从下载面拉）；
 #    手动设就按上面「怎么算这个 installer-sha256」那节跑验签链（checksums.txt.sig 验签 →
 #    provenance.json 的 commit 与本地 tag 互证 → 与下载内容逐字比对）得出的哈希再贴进来
 _sha=<上面那节输出的 64 位哈希>

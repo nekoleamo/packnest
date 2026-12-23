@@ -20,7 +20,7 @@
 ```powershell
 # 1) 存到本地再跑（便于看报错、可加重试）
 iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.ps1 -UseB -OutFile pk.ps1
-if ((Get-Item pk.ps1).Length -gt 0) { .\pk.ps1 }   # 空文件（HTTP 200 空内容）时不会静默退出 0
+$ok=((Test-Path pk.ps1) -and (Get-Item pk.ps1).Length -gt 0); if ($ok) { $ok=$false; powershell -NoProfile -ExecutionPolicy Bypass -File pk.ps1; $ok=($? -and ($LASTEXITCODE -eq 0)) }; if (-not $ok) { throw 'packnest install failed' }   # 下载失败/空文件（HTTP 200 空内容）显式报错，不静默退出 0
 
 # 2) 自己下 zip 再用本地静态源装
 #    <base>/latest（一行版本号）＋ <base>/v<版本>/packnest_<版本>_windows_amd64.zip + checksums.txt + checksums.txt.sig
