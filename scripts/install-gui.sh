@@ -1,7 +1,7 @@
 #!/bin/sh
 # packnest **桌面端（GUI）** 安装脚本 —— 与 CLI 分开装，且**必须先装 CLI**。
 #
-#   curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.sh | sh
+#   f=$(mktemp) && curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.sh -o "$f" && [ -s "$f" ] && sh "$f"; _rc=$?; rm -f "$f"; [ "$_rc" = 0 ]
 #
 # 选项：
 #   --base URL         任意静态源（指向一个 gui-v<版本> 的目录），优先级最高
@@ -195,7 +195,7 @@ fi
 if [ "$_pk_found" = 0 ]; then
   "$CATBIN" >&2 <<'MSG'
 先装 CLI，再装桌面端：
-  curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.sh | sh
+  f=$(mktemp) && curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.sh -o "$f" && [ -s "$f" ] && sh "$f"; _rc=$?; rm -f "$f"; [ "$_rc" = 0 ]
 MSG
   exit 3
 fi

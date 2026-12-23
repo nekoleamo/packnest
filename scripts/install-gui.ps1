@@ -2,22 +2,22 @@
 #
 #   $f="$env:TEMP\pk-gui-"+[IO.Path]::GetRandomFileName()+".ps1";
 #   iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.ps1 -UseB -OutFile $f;
-#   if ($? -and (Test-Path $f) -and (Get-Item $f).Length -gt 0) { powershell -NoProfile -ExecutionPolicy Bypass -File $f }; Remove-Item $f -ErrorAction SilentlyContinue
+#   $ok=($? -and (Test-Path $f) -and (Get-Item $f).Length -gt 0); if ($ok) { powershell -NoProfile -ExecutionPolicy Bypass -File $f; $ok=($LASTEXITCODE -eq 0) }; Remove-Item $f -ErrorAction SilentlyContinue; if (-not $ok) { throw 'packnest install failed' }
 #
 # Options:
 #   -Base URL          any static host base pointing at a gui-v<version> folder (highest priority)
 #   -Version vX.Y.Z    GUI version (default: newest gui-v* release)
 #   -Dir DIR           install dir (default: $env:LOCALAPPDATA\packnest\gui)
 #   -Repo owner/name   gitee repo (default null_593_5354/packnest)
-#   -SkipVerify        skip signature + sha256 check (not recommended); piped via iwr|iex use $env:PK_SKIP_VERIFY=1
+#   -SkipVerify        skip signature + sha256 check (not recommended); with the saved-file one-liner pass it after -File $f, in a piped (iwr|iex) session use $env:PK_SKIP_VERIFY=1
 #   -DryRun            print the plan only
 #
 # Verification equals the CLI installer: verify the sshsig of checksums.txt first, then the
 # artifact sha256. The GUI binary is unsigned (no code-signing cert), so SmartScreen may warn
 # on first launch -- this script says so instead of pretending everything is fine.
 #
-# NOTE: every user-facing message is ASCII on purpose (`iwr | iex` decodes with the console
-# codepage; a UTF-8 body turns Chinese literals into mojibake). Comments stay Chinese.
+# NOTE: every user-facing message is ASCII on purpose (the legacy `iwr | iex` path decodes
+# with the console codepage; a UTF-8 body turns Chinese literals into mojibake). Comments stay Chinese.
 param(
   [string]$Base = $env:PK_GUI_BASE,
   [string]$Version = '',
@@ -101,7 +101,7 @@ if (-not $pkPath) {
   if ($pkCmd -and (Test-PkFile $pkCmd.Source)) { $pkPath = $pkCmd.Source }
 }
 if (-not $pkPath) {
-  throw 'Install the CLI first: iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.ps1 -UseB | iex'
+  throw 'Install the CLI first: $f="$env:TEMP\pk-"+[IO.Path]::GetRandomFileName()+".ps1"; iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.ps1 -UseB -OutFile $f; $ok=($? -and (Test-Path $f) -and (Get-Item $f).Length -gt 0); if ($ok) { powershell -NoProfile -ExecutionPolicy Bypass -File $f; $ok=($LASTEXITCODE -eq 0) }; Remove-Item $f -ErrorAction SilentlyContinue; if (-not $ok) { throw 'packnest install failed' }'
 }
 # 两个分支统一按“该目录是否已在任一层 PATH 上”判定，不凭“候选 / PATH 查找”分支猜状态。
 $pkOnPath = Test-DirOnAnyPath (Split-Path -Parent $pkPath)

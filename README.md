@@ -23,7 +23,7 @@ f=$(mktemp) && curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scri
 f=$(mktemp) && curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.sh -o "$f" && [ -s "$f" ] && sh "$f"; _rc=$?; rm -f "$f"; [ "$_rc" = 0 ]
 
 # ② Windows PowerShell 一行（先落盘校验非空再执行，404/断网直接失败）
-$f="$env:TEMP\pk-"+[IO.Path]::GetRandomFileName()+".ps1"; iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.ps1 -UseB -OutFile $f; if ($? -and (Test-Path $f) -and (Get-Item $f).Length -gt 0) { powershell -NoProfile -ExecutionPolicy Bypass -File $f }; Remove-Item $f -ErrorAction SilentlyContinue
+$f="$env:TEMP\pk-"+[IO.Path]::GetRandomFileName()+".ps1"; iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.ps1 -UseB -OutFile $f; $ok=($? -and (Test-Path $f) -and (Get-Item $f).Length -gt 0); if ($ok) { powershell -NoProfile -ExecutionPolicy Bypass -File $f; $ok=($LASTEXITCODE -eq 0) }; Remove-Item $f -ErrorAction SilentlyContinue; if (-not $ok) { throw 'packnest install failed' }
 
 # ③ Homebrew（自有 tap；formula 名 packnest，命令名 pk）
 brew install nekoleamo/packnest/packnest
@@ -59,7 +59,7 @@ GUI（`pk-desktop`，当前 **1.0.1**，原生界面）只是 CLI 的可视化�
 |---|---|---|---|
 | **macOS**（arm64） | 脚本一行（推荐） | `f=$(mktemp) && curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.sh -o "$f" && [ -s "$f" ] && sh "$f"; _rc=$?; rm -f "$f"; [ "$_rc" = 0 ]`<br>可选 `--base URL`（权威源）/ `--repo owner/name` / `--version` / `--dir`（默认 `~/Applications`）/ `--dry-run` / `--skip-verify` | 先验 `checksums.txt.sig`（sshsig）再比 sha256（默认 fail-closed：缺 `.sig`/缺 `ssh-keygen`/缺公钥拒绝安装，仅显式 `--skip-verify` 或设 `PK_SKIP_VERIFY=1` 放行；PowerShell 一行式传不了开关，只能用 `PK_SKIP_VERIFY=1`） |
 | | 手动 | `packnest-desktop_<版本>_darwin_arm64.app.zip` → 解压 → `open packnest.app` | 自己对清单 |
-| **Windows**（amd64 / **arm64**） | PowerShell 一行（推荐） | `$f="$env:TEMP\pk-gui-"+[IO.Path]::GetRandomFileName()+".ps1"; iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.ps1 -UseB -OutFile $f; if ($? -and (Test-Path $f) -and (Get-Item $f).Length -gt 0) { powershell -NoProfile -ExecutionPolicy Bypass -File $f }; Remove-Item $f -ErrorAction SilentlyContinue` | 同 macOS（sshsig + sha256；默认 fail-closed） |
+| **Windows**（amd64 / **arm64**） | PowerShell 一行（推荐） | `$f="$env:TEMP\pk-gui-"+[IO.Path]::GetRandomFileName()+".ps1"; iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.ps1 -UseB -OutFile $f; $ok=($? -and (Test-Path $f) -and (Get-Item $f).Length -gt 0); if ($ok) { powershell -NoProfile -ExecutionPolicy Bypass -File $f; $ok=($LASTEXITCODE -eq 0) }; Remove-Item $f -ErrorAction SilentlyContinue; if (-not $ok) { throw 'packnest install failed' }` | 同 macOS（sshsig + sha256；默认 fail-closed） |
 | | Scoop | `scoop bucket add nekoleamo https://github.com/nekoleamo/scoop-bucket`<br>`scoop install packnest-desktop`（`depends: packnest`，会先装 CLI） | 清单里的 sha256 |
 | | 手动 | `packnest-desktop_<版本>_windows_amd64.zip` 或 `…_windows_arm64.zip` → 解压 → `pk-desktop.exe` | 自己对清单 |
 | **Linux**（amd64 / **arm64**） | 手动（无安装脚本） | `packnest-desktop_<版本>_linux_<arch>.tar.gz` → 解压 → `./pk-desktop`<br>依赖：只要 GTK3；**托盘**另需 `libayatana-appindicator3`（缺了无托盘，关窗即退） | 自己对清单 |
@@ -201,7 +201,7 @@ pk install node@22 --dry-run   # 只打印版本/产物 URL/校验方式：不�
 - **TOFU + 多源交叉验证**：首次装要求 ≥2 个源给出相同摘要（否则标 `weak`），写进 `state/known.json`；此后同版本**完全离线可验证**
 - 源之间矛盾 → 硬失败并说明"产物与哪个源一致"，`--insecure` 可放行（标 unverified，且不写 TOFU 表，后续离线/打包流程不可用）；仅在**与产物同 host 的校验源认可新摘要且另一 host 给出不同摘要**（跨源分裂）时才按 `weak` 接受并改写 TOFU 记录（无需 `--insecure` / `--force-rehash`）——这不是无条件默认行为，同源不认账或没有另一 host 给出不同摘要时仍硬失败；且该判定只以 host 溯源为准（同 host 校验源与产物下载面并非独立信任根），写死在 TOFU 的既有记录会被这个条件覆写；拿不到任何校验和源时 `--insecure` 也会标 unverified，但写入 unverified 条目（离线重装可用，仍标未校验）
 - **发布签名**（1.6 起）：`checksums.txt` 带 `checksums.txt.sig`（`ssh-keygen -Y` 的 sshsig，namespace `pk-release`）。
-  `install.sh` / `install.ps1` / `install-gui.sh` / `install-gui.ps1` 在比对 sha256 之前先验签，镜像站与自托管源都改不了清单；**默认 fail-closed**：缺 `.sig`、缺 `ssh-keygen`、缺内置公钥一律拒绝安装（`install.sh` exit 4；`.ps1` throw），只有显式 `--skip-verify`（ps1 是 `-SkipVerify`）或设 `PK_SKIP_VERIFY=1` 才跳过签名与 sha256 校验（不再校验任何完整性）。
+  `install.sh` / `install.ps1` / `install-gui.sh` / `install-gui.ps1` 在比对 sha256 之前先验签，镜像站与自托管源都改不了清单；**默认 fail-closed**：缺 `.sig`、缺 `ssh-keygen`、缺内置公钥一律拒绝安装（`install.sh` exit 4；`.ps1` throw），只有显式 `--skip-verify`（ps1 是 `-SkipVerify`）或设 `PK_SKIP_VERIFY=1` 才跳过签名与 sha256 校验（不再校验任何完整性）；PowerShell 一行式传不了开关，只能设 `$env:PK_SKIP_VERIFY=1`（或把 `-File $f` 改成 `-File $f -SkipVerify`）。
   `brew` / `scoop` 只认 sha256，这是渠道能力边界
 - **发布物 10 件**（1.8 起）：6 归档 + `provenance.json`（commit / Go 版本 / ldflags / 可重复构建基准，无时间戳所以可复现）
   + `sbom.cdx.json`（CycloneDX 1.5，`trivy sbom` 可解析）+ `checksums.txt` + `checksums.txt.sig`；GUI 是独立 tag，自己一份清单 + 签名

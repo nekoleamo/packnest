@@ -59,7 +59,7 @@ The one-time Gatekeeper approval **has been verified** (2026-11-15, GUI 0.11.2 +
 f=$(mktemp) && curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.sh -o "$f" && [ -s "$f" ] && sh "$f"; _rc=$?; rm -f "$f"; [ "$_rc" = 0 ]
 
 # Windows (PowerShell one-liner: land in a file, check non-empty, then run)
-$f="$env:TEMP\pk-gui-"+[IO.Path]::GetRandomFileName()+".ps1"; iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.ps1 -UseB -OutFile $f; if ($? -and (Test-Path $f) -and (Get-Item $f).Length -gt 0) { powershell -NoProfile -ExecutionPolicy Bypass -File $f }; Remove-Item $f -ErrorAction SilentlyContinue
+$f="$env:TEMP\pk-gui-"+[IO.Path]::GetRandomFileName()+".ps1"; iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.ps1 -UseB -OutFile $f; $ok=($? -and (Test-Path $f) -and (Get-Item $f).Length -gt 0); if ($ok) { powershell -NoProfile -ExecutionPolicy Bypass -File $f; $ok=($LASTEXITCODE -eq 0) }; Remove-Item $f -ErrorAction SilentlyContinue; if (-not $ok) { throw 'packnest install failed' }
 ```
 
 The script checks that `pk` is on `PATH` first: **the desktop app is only a visual shell over the CLI, so it has
@@ -144,7 +144,8 @@ need `?token=` or `Authorization: Bearer <token>`.
 
 | Symptom | Cause / fix |
 |---|---|
-| "cannot find pk" | CLI not installed, or `pk` not on `PATH`: run `pk env --write` and reopen; installing both into the same bin dir also works |
+| "cannot find pk" (CLI not installed) | install the CLI first (see section 2 above for the write-to-file, verify-non-empty one-liner) |
+| "cannot find pk" (installed but not on `PATH`) | run `pk env --write` and reopen; installing both into the same bin dir also works |
 | "another pk is running" | CLI exit code 5 (`state/lock` held): wait for the running install/uninstall |
 | 404 / 401 | `--serve --addr` on a non-loopback address without `--token`: add one, or pass the token in the browser |
 | macOS refuses to open the app | ad-hoc signature: System Settings → Privacy & Security → "Open Anyway" once |

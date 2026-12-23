@@ -20,7 +20,7 @@
 ```powershell
 # 1) 存到本地再跑（便于看报错、可加重试）
 iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.ps1 -UseB -OutFile pk.ps1
-.\pk.ps1
+if ((Get-Item pk.ps1).Length -gt 0) { .\pk.ps1 }   # 空文件（HTTP 200 空内容）时不会静默退出 0
 
 # 2) 自己下 zip 再用本地静态源装
 #    <base>/latest（一行版本号）＋ <base>/v<版本>/packnest_<版本>_windows_amd64.zip + checksums.txt + checksums.txt.sig
@@ -279,7 +279,7 @@ rm -rf ~/.packnest      # 回到"没装过"，这是"无损"的最强定义（�
 
 ## 安装时报"签名校验失败"（退出码 4）
 
-1.6 起 `install.sh` / `install.ps1` 会先验 `checksums.txt.sig`（sshsig）再比 sha256；GUI 安装脚本 `install-gui.sh` / `install-gui.ps1` 走同一套 fail-closed 校验。下表按脚本列出对应提示（放行方式：sh 侧 `--skip-verify` 或 `PK_SKIP_VERIFY=1`，ps1 侧 `-SkipVerify`；PowerShell 一行式传不了开关，只能用 `$env:PK_SKIP_VERIFY=1`；各行只在标注的脚本成立）。
+1.6 起 `install.sh` / `install.ps1` 会先验 `checksums.txt.sig`（sshsig）再比 sha256；GUI 安装脚本 `install-gui.sh` / `install-gui.ps1` 走同一套 fail-closed 校验。下表按脚本列出对应提示（放行方式：sh 侧 `--skip-verify` 或 `PK_SKIP_VERIFY=1`，ps1 侧 `-SkipVerify`；PowerShell 一行式在 `-File $f` 后加 `-SkipVerify` 即可（旧 `iwr|iex` 才传不了），或设 `$env:PK_SKIP_VERIFY=1`；各行只在标注的脚本成立）。
 
 | 现象 | 含义 | 怎么办 |
 |---|---|---|

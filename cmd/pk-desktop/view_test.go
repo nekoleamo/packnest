@@ -12,6 +12,7 @@ import (
 	"log"
 	"math"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -869,11 +870,35 @@ func TestInstallCmdAppVueParity(t *testing.T) {
 	if err != nil {
 		t.Fatalf("读不到 App.vue：%v", err)
 	}
-	// 源码里 JS 单引号字符串把反斜杠写成 \，归一后再逐字比
+	// 源码里 JS 单引号字符串把反斜杠写成 \、单引号写成 \'，归一后再逐字比
 	app := strings.ReplaceAll(string(b), `\\`, `\`)
+	app = strings.ReplaceAll(app, `\'`, `'`)
 	for _, c := range []string{installCmd("windows"), installCmd("linux")} {
 		if !strings.Contains(app, c) {
 			t.Fatalf("App.vue 的 installCmd 与 i18n.go 不一致，缺：%s", c)
+		}
+	}
+}
+
+// dist bundle 与 src 漂移守卫（2026-12-24）：frontend/dist 被 go:embed 进 GUI 发布物，
+// 改 App.vue 忘 npm run build 会把旧安装命令静默带进发布物 → 逐字比对 dist 里的字面量。
+func TestInstallCmdDistBundleParity(t *testing.T) {
+	matches, err := filepath.Glob("frontend/dist/assets/*.js")
+	if err != nil || len(matches) == 0 {
+		t.Fatalf("找不到 frontend/dist/assets/*.js（%v）", err)
+	}
+	var blob string
+	for _, p := range matches {
+		b, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatalf("读不了 %s：%v", p, err)
+		}
+		blob += strings.ReplaceAll(string(b), `\\`, `\`)
+		blob = strings.ReplaceAll(blob, `\'`, `'`)
+	}
+	for _, c := range []string{installCmd("windows"), installCmd("linux")} {
+		if !strings.Contains(blob, c) {
+			t.Fatalf("dist bundle 与 i18n.go installCmd 不一致（改了 App.vue 忘 rebuild？），缺：%s", c)
 		}
 	}
 }

@@ -1,5 +1,5 @@
 #!/bin/sh
-# 版本指针一致性门禁（`make sync`）：版本号散在 Makefile、两个 main.go 与 6 份文档里，
+# 版本指针一致性门禁（`make sync`）：版本号散在 Makefile、两个 main.go 与 5 份文档里，
 # 人工同步必然出错（0.14.0 与 0.15.0 混着出现过三次，文档里的下载 URL 就指到旧 tag）。
 #
 # 真源只有两个文件：scripts/latest（CLI 已发布版本）、scripts/latest-gui（GUI 已发布版本）。

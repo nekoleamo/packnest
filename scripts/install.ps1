@@ -3,7 +3,7 @@ packnest installer for Windows (never touches GitHub)
 
   $f="$env:TEMP\pk-"+[IO.Path]::GetRandomFileName()+".ps1";
   iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.ps1 -UseB -OutFile $f;
-  if ($? -and (Test-Path $f) -and (Get-Item $f).Length -gt 0) { powershell -NoProfile -ExecutionPolicy Bypass -File $f }; Remove-Item $f -ErrorAction SilentlyContinue
+  $ok=($? -and (Test-Path $f) -and (Get-Item $f).Length -gt 0); if ($ok) { powershell -NoProfile -ExecutionPolicy Bypass -File $f; $ok=($LASTEXITCODE -eq 0) }; Remove-Item $f -ErrorAction SilentlyContinue; if (-not $ok) { throw 'packnest install failed' }
   (比 iwr ... | iex 安全：404/断网不会被管道吞成退出 0，也不会执行截断响应)
 
   -Mirror default|cn   default = gitee release zip (fast in China too, recommended)
@@ -12,12 +12,13 @@ packnest installer for Windows (never touches GitHub)
   -Version vX.Y.Z      exact version
   -Dir DIR             install dir (default: $env:LOCALAPPDATA\packnest\bin)
   -SkipVerify          skip signature + sha256 verification (not recommended; fail-closed refuses install when .sig/ssh-keygen is missing; only when you trust the source).
-                       iwr|iex cannot pass switches: set $env:PK_SKIP_VERIFY=1 instead.
+                       with the saved-file one-liner pass -SkipVerify after -File $f; in a piped (`iwr|iex`) session set $env:PK_SKIP_VERIFY=1 instead.
   -DryRun              print the plan only
 
-NOTE: every user-facing message is ASCII on purpose. This script is executed via
-`iwr ... | iex`, which decodes the response with the console codepage; on a GBK/legacy
-console a UTF-8 body turns Chinese literals into mojibake. Comments stay Chinese (harmless).
+NOTE: every user-facing message is ASCII on purpose. Recommended use is the saved-file
+one-liner (`iwr -OutFile` then `powershell -File`, see README); the legacy `iwr ... | iex`
+form decodes the response with the console codepage, so on a GBK/legacy console a UTF-8
+body turns Chinese literals into mojibake. Comments stay Chinese (harmless).
 #>
 param(
   [ValidateSet('default', 'cn')][string]$Mirror = 'default',
@@ -211,7 +212,7 @@ function Get-LatestVersion {
   throw "Cannot detect the latest version ($gwhy; $lwhy); pass -Version explicitly."
 }
 
-# `iwr | iex` 传不了开关，用环境变量代替；白名单与 sh 侧一致（1/true/yes 开，0/false/no/空 关，其它 fail-closed），
+# 管道 `iwr | iex` 传不了开关（保存后用 -File 跑可加 -SkipVerify），用环境变量代替；白名单与 sh 侧一致（1/true/yes 开，0/false/no/空 关，其它 fail-closed），
 # 但 ps1 先 Trim 再归一（两侧空白被忽略，" 1 " 等同 1），sh 侧不裁剪（" 1 " 直接拒绝）—— 口径差异见 docs/troubleshooting.md。
 $skipRaw = $env:PK_SKIP_VERIFY
 $skipEnv = if ($null -ne $skipRaw) { $skipRaw.Trim().ToLowerInvariant() } else { '' }

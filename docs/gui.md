@@ -53,7 +53,7 @@ macOS 只发 arm64（Apple Silicon）；Intel Mac 需要自己 `make gui-app`（
 f=$(mktemp) && curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.sh -o "$f" && [ -s "$f" ] && sh "$f"; _rc=$?; rm -f "$f"; [ "$_rc" = 0 ]
 
 # Windows（PowerShell 一行，先落盘校验非空再执行）
-$f="$env:TEMP\pk-gui-"+[IO.Path]::GetRandomFileName()+".ps1"; iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.ps1 -UseB -OutFile $f; if ($? -and (Test-Path $f) -and (Get-Item $f).Length -gt 0) { powershell -NoProfile -ExecutionPolicy Bypass -File $f }; Remove-Item $f -ErrorAction SilentlyContinue
+$f="$env:TEMP\pk-gui-"+[IO.Path]::GetRandomFileName()+".ps1"; iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.ps1 -UseB -OutFile $f; $ok=($? -and (Test-Path $f) -and (Get-Item $f).Length -gt 0); if ($ok) { powershell -NoProfile -ExecutionPolicy Bypass -File $f; $ok=($LASTEXITCODE -eq 0) }; Remove-Item $f -ErrorAction SilentlyContinue; if (-not $ok) { throw 'packnest install failed' }
 ```
 
 新版脚本会先检查 `pk` 在不在 PATH 上：**桌面端只是 CLI 的可视化壳，没装 CLI 装了也打不开东西**。
@@ -145,7 +145,8 @@ pk-desktop --serve --addr 0.0.0.0:7799 --token <随机串>   # 绑非回环地�
 
 | 现象 | 原因 / 处置 |
 |---|---|
-| 顶部显示"找不到 pk" | 没装 CLI，或 `pk` 不在 `PATH`：`pk env --write` 后重开窗口；也可以把 GUI 和 `pk` 装在同一个 bin 目录 |
+| 顶部显示"找不到 pk"（没装 CLI） | 先装 CLI（见上面「二、先装 CLI」的落盘校验非空一行式） |
+| 顶部显示"找不到 pk"（装了但不在 `PATH`） | `pk env --write` 后重开窗口；也可以把 GUI 和 `pk` 装在同一个 bin 目录 |
 | "另一个 pk 正在运行" | CLI 退出码 5（`state/lock` 被占用）：等当前安装/卸载结束 |
 | 404 / 401 | `--serve --addr` 绑了非回环地址却没给 `--token`：加 `--token <随机串>`，或在浏览器带上 token |
 | macOS 提示"无法验证开发者" | ad-hoc 签名：系统设置 → 隐私与安全性 → 「仍要打开」一次即可 |

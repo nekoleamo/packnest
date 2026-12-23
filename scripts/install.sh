@@ -1,7 +1,7 @@
 #!/bin/sh
 # packnest 安装脚本（不访问 GitHub）
 #
-#   curl -fsSL https://gitee.com/${GITEE_REPO}/raw/main/scripts/install.sh | sh
+#   f=$(mktemp) && curl -fsSL https://gitee.com/${GITEE_REPO}/raw/main/scripts/install.sh -o "$f" && [ -s "$f" ] && sh "$f"; _rc=$?; rm -f "$f"; [ "$_rc" = 0 ]
 #
 # 选项：
 #   --base URL            任意静态源基地址（自己托管的 OSS/CDN/内网），优先级最高

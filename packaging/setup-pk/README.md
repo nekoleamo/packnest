@@ -44,8 +44,9 @@ curl -fsSL -o "$tmp/install.sh" "$raw/scripts/install.sh" && [ -s "$tmp/install.
   && curl -fsSL -o "$tmp/provenance.json" "$rel/provenance.json" && [ -s "$tmp/provenance.json" ] \
   && curl -fsSL -o "$tmp/allowed_signers" "$raw/internal/verify/keys/allowed_signers" && [ -s "$tmp/allowed_signers" ] \
   || { echo "下载失败（404/断网），未产出哈希" >&2; rm -rf "$tmp"; exit 1; }
-# 独立校验通道（不能只从下载面现算——那等于 TOFU 自证，镜像被换就 pin 了恶意脚本）：
-# ① 用仓库公布的发布公钥验 checksums.txt.sig（sshsig，与 pk 内置那份同源）
+# 校验链（注意 ① 的 allowed_signers 与产物同取一个下载面，只算 TOFU 层、不是独立信任根；
+# 真正的独立锚是 ③ 本机 git 仓库 tag 互证）：
+# ① 用仓库下载的发布公钥验 checksums.txt.sig（sshsig）
 ssh-keygen -Y verify -f "$tmp/allowed_signers" -I release@packnest.dev -n pk-release \
   -s "$tmp/checksums.txt.sig" < "$tmp/checksums.txt" >/dev/null 2>&1 \
   || { echo "checksums.txt.sig 验签失败，拒绝 pin" >&2; rm -rf "$tmp"; exit 1; }
@@ -62,7 +63,7 @@ shasum -a 256 "$tmp/install.sh" | cut -d' ' -f1; rm -rf "$tmp"
 # 输出就是 installer-sha256 的值（也记录在仓库 docs/publishing.md 的发版清单里）
 ```
 
-实例（v1.6.0 的值）：
+实例（v1.6.0 的值，**仅为格式展示**——已人工核验；新版本禁止照抄这条现算命令，按上面 ① ② ③ 的验签链算）：
 
 ```bash
 $ tmp=$(mktemp) && curl -fsSL -o "$tmp" "https://gitee.com/null_593_5354/packnest/raw/v1.6.0/scripts/install.sh" && [ -s "$tmp" ] && shasum -a 256 "$tmp" | cut -d' ' -f1; rm -f "$tmp"
@@ -133,8 +134,9 @@ git remote add origin git@github.com:nekoleamo/setup-pk.git && git push -q -u or
 #    PK_VERSION 必须 ≥ 1.8（warm 断言依赖 PK_CACHE/alias 上游摘要别名），示例取当前 1.10.0
 V=1.10.0
 gh variable set PK_VERSION --repo nekoleamo/setup-pk --body "${V}"
-#    PK_INSTALLER_SHA256 不要在这里从下载面现算（TOFU 自证）：按上面「怎么算这个 installer-sha256」那节
-#    跑出验签过的哈希（checksums.txt.sig 验签 → provenance.json 的 commit 与本地 tag 互证 → 与下载内容逐字比对），再贴进来
+#    PK_INSTALLER_SHA256：最省事是直接跑 publish.sh（按 tag 取 install.sh 现算并设变量，tag 内容可核）；
+#    手动设就按上面「怎么算这个 installer-sha256」那节跑验签链（checksums.txt.sig 验签 →
+#    provenance.json 的 commit 与本地 tag 互证 → 与下载内容逐字比对）得出的哈希再贴进来
 _sha=<上面那节输出的 64 位哈希>
 [ ${#_sha} -eq 64 ] || { echo "installer sha256 必须是 64 位（按上面那节算，别现算）" >&2; exit 1; }
 gh variable set PK_INSTALLER_SHA256 --repo nekoleamo/setup-pk --body "$_sha"
