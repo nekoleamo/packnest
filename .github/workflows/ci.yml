@@ -292,6 +292,8 @@ jobs:
           command -v ruby >/dev/null 2>&1 || { echo "需要 ruby（stdlib YAML）做 setup-go 版本门禁"; exit 1; }
           gate=$(mktemp)
           fx=$(mktemp -d)
+          [ -n "$gate" ] && [ -f "$gate" ] || { echo "门禁临时脚本路径 \$gate 异常：${gate:-<空>}"; exit 1; }
+          [ -n "$fx" ] && [ -d "$fx" ] && [ "$fx" != "/" ] || { echo "夹具临时目录 \$fx 异常：${fx:-<空>}（拒绝向非临时目录写夹具）"; exit 1; }
           trap 'rm -rf "$gate" "$fx"' EXIT
           cat > "$gate" <<'RB'
           require File.expand_path(File.join(ENV.fetch('RUNNER_TEMP'), 'wf-scan-lib.rb'))
@@ -655,6 +657,22 @@ jobs:
           expect_gate_fail '超大 workflow 文件仍放行' '文件过大'
           rm -f "$huge"
           echo "Go 工具链版本门禁正反向用例通过（块式/流式/引号键/缺版本/引号/浮点样未加引号/未登记 job/大小写/复合 action/根 action/symlink/中间目录 symlink/go.mod symlink/非目录/根目录非目录与 symlink/中间路径段非目录与 symlink/叶子非普通文件/10MB 边界放行与超大文件均判红且原因准确）"
+      - name: setup-pk 主版本 tag v1 指向白名单 commit 核验
+        run: |
+          set -eu
+          # 钉 SHA 守卫仅对 packaging/setup-pk/ 下两个已发布文件的 `nekoleamo/setup-pk@v1` 豁免：
+          # v1 是可变 tag，供应链安全依赖两层：1) setup-pk 仓库自身开启 tag 保护（限制仅维护者可推/不可改）；
+          # 2) 本步骤每轮用 git ls-remote 把 v1 解析成 40 位 commit SHA，与下面白名单对齐，tag 被移动即红。
+          # 发版脚本 packaging/setup-pk/publish.sh 重打 v1 后，需同步更新白名单。
+          want=352c01505779244d6b4b8a9167712eee350a03fb  # 2026-12-23 git ls-remote nekoleamo/setup-pk refs/tags/v1^{}
+          if ! out=$(git ls-remote https://github.com/nekoleamo/setup-pk.git 'refs/tags/v1^{}' 2>&1); then
+            echo "无法查询 setup-pk v1 tag（网络/仓库不可达，fail-closed）：$out"; exit 1
+          fi
+          got=$(printf '%s\n' "$out" | awk 'NR==1{print $1}')
+          [ "$got" = "$want" ] || {
+            echo "setup-pk v1 指向 ${got:-<空>}，与白名单 $want 不符（tag 可能被移动/劫持）；确认发版后更新白名单"; exit 2
+          }
+          echo "setup-pk v1 指向白名单 commit $want"
       - name: 第三方 action 必须钉 commit SHA（防 tag 劫持）
         run: |
           set -eu
@@ -664,6 +682,7 @@ jobs:
           # 的 ```yaml/```yml 代码块（文档示例同样过闸；文档侧同样要求 40 位全 commit SHA（不允缩写），仍拒绝 v1/main 等可变 tag）。
           # 显式豁免：packaging/setup-pk/ 是独立仓库（按主版本 tag v1 对外分发），其文档/示例里的
           # `nekoleamo/setup-pk@v1` 自引用是用户用法本身；仅此一处豁免，其它第三方 action 仍必须钉 40 位 SHA。
+          # v1 是可移动 tag，依赖 setup-pk 仓库自身 tag 保护 + 上一步每轮核验 v1 指向白名单 commit，且只豁免两个已发布文件。
           # 用真 YAML 解析（Ruby Psych 标准库）枚举所有映射里的 uses 键：块式/流式/引号键/锚点别名
           # 都走同一白名单，不在 run 脚本等标量文本里误报；目录/读取/解析/围栏未闭合/缩进嵌套 yaml 围栏一律 fail-closed。
           # 现钉的 checkout/setup-go/upload-artifact/configure-pages/upload-pages-artifact/deploy-pages/cache
@@ -672,6 +691,8 @@ jobs:
           command -v ruby >/dev/null 2>&1 || { echo "需要 ruby（stdlib YAML）做钉 SHA 守卫"; exit 1; }
           guard=$(mktemp)
           fx=$(mktemp -d)
+          [ -n "$guard" ] && [ -f "$guard" ] || { echo "守卫临时脚本路径 \$guard 异常：${guard:-<空>}"; exit 1; }
+          [ -n "$fx" ] && [ -d "$fx" ] && [ "$fx" != "/" ] || { echo "夹具临时目录 \$fx 异常：${fx:-<空>}（拒绝向非临时目录写夹具）"; exit 1; }
           trap 'rm -rf "$guard" "$fx"' EXIT
           cat > "$guard" <<'RB'
           require File.expand_path(File.join(ENV.fetch('RUNNER_TEMP'), 'wf-scan-lib.rb'))
@@ -768,10 +789,19 @@ jobs:
           end
 
           # 显式豁免：packaging/setup-pk 是独立仓库自身（按主版本 tag v1 对外分发），
-          # 其文档/示例必须展示 `nekoleamo/setup-pk@v1` 这个用户用法；只豁免该路径下这一条自引用。
+          # 其文档/示例必须展示 `nekoleamo/setup-pk@v1` 这个用户用法。
+          # 供应链说明：v1 是可变 tag，不能钉 SHA；该豁免依赖 nekoleamo/setup-pk 仓库自身开启 tag 保护，
+          # 并由 workflow 的“setup-pk 主版本 tag v1 指向白名单 commit 核验”步骤每轮用 git ls-remote 把 v1
+          # 解析成 40 位 commit SHA 与白名单对齐（tag 被移动即红）。豁免只覆盖下面两个已发布文件中的
+          # 这一精确值，其它路径/文件/版本号一律判红（新增文件不得沾光）。
+          SETUP_PK_SELF_REF_EXEMPT = [
+            ['packaging/setup-pk/README.md', 'nekoleamo/setup-pk@v1'],
+            ['packaging/setup-pk/examples/ci.yml', 'nekoleamo/setup-pk@v1'],
+          ].freeze
+
           def pinned_or_exempt?(rel, val)
             return true if pinned?(val)
-            rel.start_with?('packaging/setup-pk/') && val == 'nekoleamo/setup-pk@v1'
+            SETUP_PK_SELF_REF_EXEMPT.include?([rel, val])
           end
 
           def scan_uses(scan, node, anchors, file, bad, pred, stats = nil, visited = {}, line_offset = 0)
@@ -1141,6 +1171,28 @@ jobs:
           esac
           printf '%s\n' 'steps:' '  - uses: nekoleamo/setup-pk@v1' '  - uses: ./' > "$fx/packaging/setup-pk/examples/ci.yml"
           check_pins "$fx"
+          # 豁免边界回归：同文件写 @v2、其它文件（docs）写 @v1、同目录新增文件写 @v1 都必须判红（防豁免放宽成按 owner 或目录前缀）。
+          printf '%s\n' '```yaml' '- uses: nekoleamo/setup-pk@v2' '```' > "$fx/packaging/setup-pk/README.md"
+          if out=$(check_pins "$fx" 2>&1); then echo "守卫漏检：setup-pk 同文件写 @v2"; exit 1; fi
+          case "$out" in
+            *"packaging/setup-pk/README.md:"*"uses=\"nekoleamo/setup-pk@v2\""*) ;;
+            *) echo "setup-pk @v2 判红原因不对：${out}"; exit 1 ;;
+          esac
+          printf '%s\n' '```yaml' '- uses: nekoleamo/setup-pk@v1' '```' > "$fx/docs/guide.md"
+          if out=$(check_pins "$fx" 2>&1); then echo "守卫漏检：setup-pk @v1 出现在 docs 下"; exit 1; fi
+          case "$out" in
+            *"docs/guide.md:"*"uses=\"nekoleamo/setup-pk@v1\""*) ;;
+            *) echo "setup-pk 跨目录判红原因不对：${out}"; exit 1 ;;
+          esac
+          printf '%s\n' '```yaml' '- uses: nekoleamo/setup-pk@v1' '```' > "$fx/packaging/setup-pk/extra.md"
+          if out=$(check_pins "$fx" 2>&1); then echo "守卫漏检：setup-pk @v1 出现在新增文件"; exit 1; fi
+          case "$out" in
+            *"packaging/setup-pk/extra.md:"*"uses=\"nekoleamo/setup-pk@v1\""*) ;;
+            *) echo "setup-pk 新增文件判红原因不对：${out}"; exit 1 ;;
+          esac
+          rm -f "$fx/packaging/setup-pk/extra.md"
+          printf '%s\n' '```yaml' '- uses: nekoleamo/setup-pk@v1' '```' > "$fx/packaging/setup-pk/README.md"
+          printf '%s\n' '```yaml' "- uses: actions/checkout@${sha}" '```' > "$fx/docs/guide.md"
           # 短 SHA 缩写（7~39 位）在文档示例里同样判红（边界：7 位与 39 位判红，40 位放行）。
           for shortsha in 11d5960 11d5960a326750d5838078e36cf38b85af67726; do
             printf '%s\n' '```yaml' "- uses: actions/checkout@${shortsha}" '```' > "$fx/README.md"
