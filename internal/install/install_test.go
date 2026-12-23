@@ -33,7 +33,9 @@ func fakeLookup(fm *testkit.FakeNode) func(string) (*provider.Provider, error) {
 		case "npm":
 			return fm.NPMProvider, nil
 		}
-		return nil, errors.New("未知工具 " + id)
+		// 与 provider.Get 同口径：未知工具给带码错误（provider.unknown_tool + 工具名 + 可用工具），
+		// 这样测试才能按码断言，而不是只靠子串匹配。
+		return nil, coded.New(provider.CodeUnknownTool, id, "node / npm")
 	}
 }
 
@@ -225,13 +227,7 @@ func TestInstallNpmPinConflict(t *testing.T) {
 	}
 	// 失败不该留下任何目录
 	root := rootOf(t, inst)
-	entries, rerr := os.ReadDir(root.Tool("node"))
-	if rerr != nil && !os.IsNotExist(rerr) {
-		t.Fatalf("读 node 目录失败: %v", rerr)
-	}
-	if len(entries) != 0 {
-		t.Fatalf("失败后不该留残目录: %v", entries)
-	}
+	assertDirEmpty(t, root.Tool("node"), "失败后不该留残目录")
 }
 
 func TestInstallPatchLevelBoundary(t *testing.T) {
@@ -315,9 +311,7 @@ func TestInstallChecksumFailureLeavesNothing(t *testing.T) {
 		t.Fatalf("产物被篡改应返回 ErrChecksum，得到 %v", err)
 	}
 	root := rootOf(t, inst)
-	if entries, _ := os.ReadDir(root.Tool("node")); len(entries) != 0 {
-		t.Fatalf("校验失败不该留残目录: %v", entries)
-	}
+	assertDirEmpty(t, root.Tool("node"), "校验失败不该留残目录")
 	if _, err := os.Stat(filepath.Join(root.CacheArchives(), "node-22.22.2-darwin-arm64.tar.gz")); !os.IsNotExist(err) {
 		t.Fatal("校验失败的缓存应被清掉")
 	}
@@ -621,8 +615,8 @@ func TestResolveVersionInvalid(t *testing.T) {
 	if _, err := inst.Install(context.Background(), "node", "14"); !hasCode(err, provider.CodeNoMatch) {
 		t.Fatalf("索引里没有的版本应报 index.no_match，得到 %v", err)
 	}
-	if _, err := inst.Install(context.Background(), "rust", "1"); err == nil || !strings.Contains(errText(err), "rust") {
-		t.Fatalf("未知工具应报错并指出工具名，得到 %v", err)
+	if _, err := inst.Install(context.Background(), "rust", "1"); err == nil || !hasCode(err, provider.CodeUnknownTool) || !strings.Contains(errText(err), "rust") {
+		t.Fatalf("未知工具应报 provider.unknown_tool 并指出工具名，得到 %v", err)
 	}
 }
 
@@ -1214,9 +1208,7 @@ func TestInstallDryRun(t *testing.T) {
 	}
 	// 什么都没下、没落盘
 	root := rootOf(t, inst)
-	if entries, _ := os.ReadDir(root.CacheArchives()); len(entries) != 0 {
-		t.Fatalf("dry-run 不该下产物: %v", entries)
-	}
+	assertDirEmpty(t, root.CacheArchives(), "dry-run 不该下产物")
 	if _, err := os.Stat(root.ToolVersion("node", "22.22.2")); !os.IsNotExist(err) {
 		t.Fatal("dry-run 不该落盘")
 	}
@@ -1382,6 +1374,19 @@ func TestCacheOutsideRoot(t *testing.T) {
 	}
 	if entries, err := os.ReadDir(filepath.Join(cacheDir, "archives")); err != nil || len(entries) == 0 {
 		t.Fatalf("卸载不该删独立缓存: %v %v", entries, err)
+	}
+}
+
+// assertDirEmpty 断言目录不存在或为空。ReadDir 报错（除"不存在"外）必须硬失败——
+// 否则看不见的读错误会让"不留残目录 / 不下产物"的断言静默变绿。
+func assertDirEmpty(t *testing.T, dir, what string) {
+	t.Helper()
+	entries, err := os.ReadDir(dir)
+	if err != nil && !os.IsNotExist(err) {
+		t.Fatalf("读目录 %s 失败: %v", dir, err)
+	}
+	if len(entries) != 0 {
+		t.Fatalf("%s: %v", what, entries)
 	}
 }
 

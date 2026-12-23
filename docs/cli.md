@@ -96,7 +96,7 @@ provider 装的 `pnpm` 永远优先）。**只有 node ≤24 自带 corepack**�
 
 ```bash
 $ pk install pnpm            # 没装 node 时
-pk: pnpm@ 安装失败: pnpm 需要 node：先 `pk install node` 再装 pnpm（我们不隐式安装运行时）
+pk: 缺少前置工具：pnpm 需要 node，先 `pk install node` 再装 pnpm（我们不隐式安装运行时）
 ```
 
 ### 1.3 先看会做什么（不下载、不动盘）
@@ -146,7 +146,7 @@ $ pk install              # 按 pk.toml 装，并生成/更新 pk.lock
 
 $ pk install --frozen     # CI：严格按锁，不做解析
 $ pk.toml 改成 24 后再 --frozen
-pk: 清单与 pk.lock 不一致（--frozen 不做解析）：
+pk: 锁与清单不一致：清单与 pk.lock 不一致（--frozen 不做解析）：
   node 锁的是 22.23.4，不满足 pk.toml 的 "24"
 建议：本地 `pk install` 更新锁并提交
 ```
@@ -233,7 +233,7 @@ node：可装 877 个版本（索引最新 26.13.0 · lts 26.13.0）
          26.12.0
          26.12.1
          26.13.0  latest · lts: Lithium
-         …还有前面 872 个更旧的版本（pk list node --all 看全部，或 --limit N）
+         …还有前面 857 个更旧的版本（pk list node --all 看全部，或 --limit N）
   想装某个版本：pk install node@<版本>
 
 $ pk list node --all               # 全部 877 个 → 自动换成网格
@@ -714,14 +714,18 @@ pk install node@22
 ### 12.6 纯离线安装（先把产物带进来）
 
 ```bash
-# 联网机器：装一次 → 复制缓存目录
-pk install node@22
-tar czf packnest-cache.tgz -C ~/.packnest cache
+# 联网机器：装一次 → 打包缓存目录 + TOFU 摘要表
+pk install node@22.23.4
+tar czf packnest-cache.tgz -C ~/.packnest cache state/known.json
 
-# 离线机器：解回缓存后 --offline 安装
+# 离线机器：解回后 --offline 安装（给精确版本号）
 tar xzf packnest-cache.tgz -C ~/.packnest
-pk --offline install node@22
+pk --offline install node@22.23.4
 ```
+
+离线要同时带走 `cache/` 和 `state/known.json`：缓存里的归档是内容寻址名（`<sha256>.<ext>`），
+没有 TOFU 表就认不出是哪份文件，校验也拿不到 SHASUMS（`--offline` 下首次校验不允许联网）。
+版本号要写精确的：`node@22` 这种别名要查索引，离线时就地解析失败。
 
 ### 12.7 脚本里判断结果
 

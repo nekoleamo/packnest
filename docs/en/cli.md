@@ -40,11 +40,11 @@ downloading node@22.23.4: 47.7 MB
 verified node@22.23.4 (network)
 downloading npm@12.2.2: 2.9 MB
 companion npm@12.2.2 (replaced 11.20.9)
-installed node@22.23.4 → /Users/you/.packnest/tools/node/22.23.4 (npm 12.2.2 ← bundled 11.20.9)  (set as global default)
+installed node@22.23.4 -> /Users/you/.packnest/tools/node/22.23.4 (npm 12.2.2 <- bundled 11.20.9)  (now the global default)
 
 # make the shim directory visible to your shell
 $ pk env --write
-wrote the managed block in /Users/you/.zshrc (nothing outside the block touched; backup at /Users/you/.zshrc.pk.bak)
+wrote the managed block into /Users/you/.zshrc (nothing outside it changed; backup at /Users/you/.zshrc.pk.bak)
 $ source ~/.zshrc
 
 $ node -v && npm -v
@@ -99,7 +99,7 @@ corepack's first fetch of pnpm/yarn goes online through `COREPACK_NPM_REGISTRY` 
 
 ```bash
 $ pk install pnpm            # when node is not installed yet
-pk: failed to install pnpm@: pnpm requires node: run `pk install node` first, then install pnpm (we never install runtimes implicitly)
+pk: missing prerequisite: pnpm needs node; run `pk install node` before installing pnpm (we never install runtimes implicitly)
 ```
 
 ### 1.3 See what would happen (no download, no disk writes)
@@ -146,14 +146,14 @@ npm  = "auto"
 
 $ pk install              # install per pk.toml and write/refresh pk.lock
 resolved node@22.23.4
-installed node@22.23.4 → …/tools/node/22.23.4 (npm 12.2.2 ← bundled 11.20.9)
+installed node@22.23.4 -> …/tools/node/22.23.4 (npm 12.2.2 <- bundled 11.20.9)
 updated pk.lock (node@22.23.4, npm@12.2.2)
 
 $ pk install --frozen     # CI: follow the lock strictly, no resolution
 $ after changing node to 24 in pk.toml, --frozen says:
-pk: manifest and pk.lock disagree (--frozen does no resolution):
-  node is locked to 22.23.4, which does not satisfy pk.toml's "24"
-advice: run `pk install` locally to refresh the lock and commit it
+pk: lock mismatch: pk.toml and pk.lock disagree (--frozen never resolves):
+  node is locked at 22.23.4, which does not satisfy "24" from pk.toml
+suggestion: run `pk install` locally, then commit the lock
 ```
 
 **No pk.toml? `package.json` is enough (since 1.5).** When the directory only has a `package.json`,
@@ -234,27 +234,27 @@ $ pk list --available --json
 
 ```bash
 $ pk list node                     # newest 20 by default
-node: 877 versions installable (index latest 26.13.0 · lts 26.13.0)
-  installed  * 22.23.4
-  available  (latest 20 shown, oldest → newest, newest at the bottom)
-             26.11.0
-             26.11.1
-             26.12.0
-             26.12.1
-             26.13.0  latest · lts: Lithium
-             …872 older ones above (pk list node --all, or --limit N)
-  install one: pk install node@<version>
+node: installable 877 version(s) (latest in index 26.13.0 · lts 26.13.0)
+  installed * 22.23.4
+  installable   (latest 20, oldest first, newest at the bottom)
+         26.11.0
+         26.11.1
+         26.12.0
+         26.12.1
+         26.13.0  latest · lts: Lithium
+         ...857 older versions not shown (pk list node --all, or --limit N)
+  to install one: pk install node@<version>
 
-$ pk list node --all               # all 877 → switches to the grouped grid
-node: 877 versions installable (index latest 26.13.0 · lts 26.13.0)
-  installed  (nothing yet)
-  available  (all 877, oldest → newest, newest at the bottom)
+$ pk list node --all               # all 877 -> switches to the grouped grid
+node: installable 877 version(s) (latest in index 26.13.0 · lts 26.13.0)
+  installed   (not installed locally)
+  installable   (all 877, oldest first, newest at the bottom)
    22.x  22.0.0     22.1.0     22.2.0     22.3.0     22.4.0     22.5.0     22.6.0
         22.7.0     22.8.0     22.9.0     22.10.0    22.11.0l   22.11.1l …
    24.x  24.0.0     24.0.1     …
    26.x  26.0.0     …         26.13.0 *
          legend: * latest · l LTS · + installed · @ current default
-  install one: pk install node@<version>
+  to install one: pk install node@<version>
 
 $ pk list node --limit 5           # just the newest 5
 $ pk list node --major 22          # every 22.x
@@ -297,7 +297,7 @@ $ pk which npm
 /Users/you/.packnest/tools/node/22.23.4/bin/npm
 
 $ pk which nope
-pk: command "nope" is not in /Users/you/.packnest/bin (`pk list` shows installed tools, `pk env` checks PATH)
+pk: command "nope" is not in /Users/you/.packnest/bin (see `pk list` for installed tools, `pk env` for PATH)
 ```
 
 ---
@@ -389,7 +389,7 @@ their own manager command.
 
 ```bash
 $ pk uninstall node@20.18.1
-pk: node@20.18.1 is still referenced (global:), add --force if you really want it gone
+pk: node@20.18.1 is still referenced (global:); add --force to delete anyway
 
 $ pk uninstall node@20.18.1 --force
 uninstalled node@20.18.1 (cache kept, offline reinstall still works)
@@ -764,14 +764,19 @@ pk install node@22
 ### 12.6 Pure offline install (bring the artifact in first)
 
 ```bash
-# networked machine: install once → copy the cache directory
-pk install node@22
-tar czf packnest-cache.tgz -C ~/.packnest cache
+# networked machine: install once → pack the cache dir + the TOFU digest table
+pk install node@22.23.4
+tar czf packnest-cache.tgz -C ~/.packnest cache state/known.json
 
-# offline machine: unpack the cache, then --offline install
+# offline machine: unpack, then --offline install (use an exact version)
 tar xzf packnest-cache.tgz -C ~/.packnest
-pk --offline install node@22
+pk --offline install node@22.23.4
 ```
+
+Bring both `cache/` and `state/known.json`: cached archives are content-addressed (`<sha256>.<ext>`),
+so without the TOFU table the offline machine cannot find the file, and the first verification needs
+the SHASUMS file (`--offline` forbids that network call). Use an exact version — aliases such as
+`node@22` need an index lookup, which fails offline.
 
 ### 12.7 Check results from scripts
 
