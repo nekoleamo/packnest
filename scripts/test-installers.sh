@@ -1420,6 +1420,7 @@ for entry in \
   "sign-release.sh|固定系统位置缺少本脚本需要的工具（/usr/bin：cat/sed）" \
   "lib/secrets.sh|固定系统位置缺少凭据解析需要的工具（/usr/bin：" \
   "packaging/setup-pk/publish.sh|固定系统位置缺少本脚本需要的工具（/usr/bin：mktemp/rm/tr/cut/sed/grep/sort/tail/cp/mkdir/cat）" \
+  "packaging/setup-pk/publish.sh|固定系统位置缺少本脚本需要的工具（/usr/bin：git）" \
   "lib/sign.sh|固定系统位置缺少本脚本需要的工具（/usr/bin：mktemp/rm/cat）" \
   "install.sh|该源没有这个文件" \
   "install-gui.sh|该源没有这个文件" \
@@ -3483,6 +3484,14 @@ SH
   PUB_T="$WORK/pub-test"; mkdir -p "$PUB_T/packaging/setup-pk" "$PUB_T/scripts/lib"
   cp "$ROOT/scripts/lib/sign.sh" "$PUB_T/scripts/lib/"
   cp "$ROOT/packaging/setup-pk/publish.sh" "$PUB_T/packaging/setup-pk/publish.sh"
+  cat > "$WORK/pub-fake-git-ok" <<'SH'
+#!/bin/sh
+for a in "$@"; do
+  if [ "$a" = rev-parse ]; then printf '1111111111111111111111111111111111111111\n'; exit 0; fi
+done
+exit 0
+SH
+  chmod +x "$WORK/pub-fake-git-ok"
   cat > "$WORK/pub-fake-git-notag" <<'SH'
 #!/bin/sh
 case "$1 $2" in
@@ -3506,15 +3515,15 @@ esac
 exit 0
 SH
   chmod +x "$WORK/pub-fake-git-empty"
-  "$PY" - "$PUB_T/packaging/setup-pk/publish.sh" "$WORK/pub-fake-git-notag" "$WORK/pub-fake-git-empty" "$WORK/pub-fake-git-norepo" <<'PY'
+  "$PY" - "$PUB_T/packaging/setup-pk/publish.sh" "$WORK/pub-fake-git-notag" "$WORK/pub-fake-git-empty" "$WORK/pub-fake-git-norepo" "$WORK/pub-fake-git-ok" <<'PY'
 import sys
-p, notag, empty, norepo = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
+p, notag, empty, norepo, okfake = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5]
 txt = open(p, encoding="utf-8").read()
 old = '. scripts/lib/sign.sh'
 if old not in txt:
     sys.exit('publish.sh 找不到 sign.sh source 行')
 ov = ('sysbin() { if [ "$1" = git ]; then case "${PUB_FAKE_GIT:-notag}" in '
-      'notag) printf "%s\\n" "' + notag + '" ;; empty) printf "%s\\n" "' + empty + '" ;; norepo) printf "%s\\n" "' + norepo + '" ;; esac; return 0; fi; '
+      'notag) printf "%s\\n" "' + notag + '" ;; empty) printf "%s\\n" "' + empty + '" ;; norepo) printf "%s\\n" "' + norepo + '" ;; ok) printf "%s\\n" "' + okfake + '" ;; esac; return 0; fi; '
       'for d in /usr/bin /bin /sbin /usr/sbin /c/Windows/System32/OpenSSH; do '
       '[ -x "$d/$1" ] && { printf "%s\\n" "$d/$1"; return 0; }; done; return 1; }')
 txt = txt.replace(old, old + '\n' + ov, 1)
@@ -3551,6 +3560,46 @@ SH
     ok "publish.sh：tag 上缺 install.sh 或内容为空 exit 3"
   else
     bad "publish.sh tag 缺 install.sh 文案不对（exit ${c}）：${out}"
+  fi
+  # 默认版本路径：tag --list 乱序 + gui-v* 排除 → 选最高三段版本
+  PUB_VT="$WORK/pub-ver-test"; rm -rf "$PUB_VT"; mkdir -p "$PUB_VT/packaging/setup-pk" "$PUB_VT/scripts/lib"
+  cp "$ROOT/scripts/lib/sign.sh" "$PUB_VT/scripts/lib/"
+  cp "$ROOT/packaging/setup-pk/action.yml" "$ROOT/packaging/setup-pk/README.md" "$PUB_VT/packaging/setup-pk/"
+  cp -R "$ROOT/packaging/setup-pk/examples" "$PUB_VT/packaging/setup-pk/"
+  cp "$ROOT/packaging/setup-pk/publish.sh" "$PUB_VT/packaging/setup-pk/publish.sh"
+  cat > "$WORK/pub-ver-git" <<'SH'
+#!/bin/sh
+case "$1 $2" in
+  "rev-parse --is-inside-work-tree") printf 'true\n'; exit 0 ;;
+  "tag --list") printf 'v1.9.0\ngui-v9.9.9\nv1.10.0\nv0.2.3\n'; exit 0 ;;
+esac
+case "$1" in
+  rev-parse) printf 'deadbeef\n'; exit 0 ;;
+  show) printf 'fake-install-script\n'; exit 0 ;;
+esac
+exit 0
+SH
+  chmod +x "$WORK/pub-ver-git"
+  "$PY" - "$PUB_VT/packaging/setup-pk/publish.sh" "$WORK/pub-ver-git" <<'PY'
+import sys
+p, git = sys.argv[1], sys.argv[2]
+txt = open(p, encoding="utf-8").read()
+old = '. scripts/lib/sign.sh'
+if old not in txt:
+    sys.exit('publish.sh 找不到 sign.sh source 行')
+ov = ('sysbin() { if [ "$1" = git ]; then printf "%s\\n" "' + git + '"; return 0; fi; '
+      'for d in /usr/bin /bin /sbin /usr/sbin /c/Windows/System32/OpenSSH; do '
+      '[ -x "$d/$1" ] && { printf "%s\\n" "$d/$1"; return 0; }; done; return 1; }')
+txt = txt.replace(old, old + '\n' + ov, 1)
+open(p, 'w', encoding='utf-8').write(txt)
+PY
+  set +e
+  out=$(sh "$PUB_VT/packaging/setup-pk/publish.sh" --dry-run --owner ok 2>&1); c=$?
+  set -e
+  if [ "$c" = 0 ] && printf '%s\n' "$out" | grep -qF "版本 v1.10.0"; then
+    ok "publish.sh：默认版本从 tag 列表选最高三段（v1.10.0 > v1.9.0，排除 gui-v9.9.9）"
+  else
+    bad "publish.sh 默认版本选择不对（exit ${c}）：${out}"
   fi
   # publish.sh sha256_of 调用点端到端：哈希工具失败必须 exit 4 且清理临时文件
   PUB_SHAT="$WORK/pub-sha-test"; rm -rf "$PUB_SHAT"; mkdir -p "$PUB_SHAT/packaging/setup-pk" "$PUB_SHAT/scripts/lib"
@@ -3619,7 +3668,7 @@ PY
   printf '#!/bin/sh\nfor a in "$@"; do\n  if [ "$a" = rev-parse ]; then printf "%%s\\n" 1111111111111111111111111111111111111111; exit 0; fi\ndone\nexit 0\n' > "$PUB_RB/git"
   chmod +x "$PUB_RB/gh" "$PUB_RB/git"
   set +e
-  out=$(cd "$WORK" && PK_GH_OWNER= PK_SETUP_REPO= PATH="$PUB_RB:$PATH" sh "$PUB_T/packaging/setup-pk/publish.sh" --version 1.7.0 --sha256 "$_p_sha" --owner Nekoleamo --repo Setup-PK 2>&1); c=$?
+  out=$(cd "$WORK" && PK_GH_OWNER= PK_SETUP_REPO= PUB_FAKE_GIT=ok PATH="$PUB_RB:$PATH" sh "$PUB_T/packaging/setup-pk/publish.sh" --version 1.7.0 --sha256 "$_p_sha" --owner Nekoleamo --repo Setup-PK 2>&1); c=$?
   set -e
   if [ "$c" = 0 ] && contains "$out" "⚠ 必做" && contains "$out" "更新为 1111111111111111111111111111111111111111" && ! contains "$out" "不涉及"; then
     ok "publish.sh：--owner Nekoleamo --repo Setup-PK 大小写归一后命中「必做」白名单提醒"
@@ -3627,7 +3676,7 @@ PY
     bad "publish.sh 大写 owner/repo 提醒分支不对（exit ${c}）：${out}"
   fi
   set +e
-  out=$(cd "$WORK" && PK_GH_OWNER= PK_SETUP_REPO= PATH="$PUB_RB:$PATH" sh "$PUB_T/packaging/setup-pk/publish.sh" --version 1.7.0 --sha256 "$_p_sha" 2>&1); c=$?
+  out=$(cd "$WORK" && PK_GH_OWNER= PK_SETUP_REPO= PUB_FAKE_GIT=ok PATH="$PUB_RB:$PATH" sh "$PUB_T/packaging/setup-pk/publish.sh" --version 1.7.0 --sha256 "$_p_sha" 2>&1); c=$?
   set -e
   if [ "$c" = 0 ] && contains "$out" "⚠ 必做" && ! contains "$out" "不涉及"; then
     ok "publish.sh：默认 owner/repo（nekoleamo/setup-pk）命中「必做」白名单提醒"
@@ -3635,7 +3684,7 @@ PY
     bad "publish.sh 默认 owner/repo 提醒分支不对（exit ${c}）：${out}"
   fi
   set +e
-  out=$(cd "$WORK" && PK_GH_OWNER= PK_SETUP_REPO= PATH="$PUB_RB:$PATH" sh "$PUB_T/packaging/setup-pk/publish.sh" --version 1.7.0 --sha256 "$_p_sha" --owner okowner 2>&1); c=$?
+  out=$(cd "$WORK" && PK_GH_OWNER= PK_SETUP_REPO= PUB_FAKE_GIT=ok PATH="$PUB_RB:$PATH" sh "$PUB_T/packaging/setup-pk/publish.sh" --version 1.7.0 --sha256 "$_p_sha" --owner okowner 2>&1); c=$?
   set -e
   if [ "$c" = 0 ] && contains "$out" "不涉及" && ! contains "$out" "必做"; then
     ok "publish.sh：非 nekoleamo/setup-pk 仓库命中「不涉及」提醒"

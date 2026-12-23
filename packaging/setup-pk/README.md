@@ -111,7 +111,7 @@ sh packaging/setup-pk/publish.sh             # 建仓 + 推四件 + 设变量 + 
 
 它默认取**最近一个 `vX.Y.Z` tag**（按数字三段排序，`gui-v*` 等别的 tag 不算），并用那个 tag 上 `scripts/install.sh` 的 sha256 做 pin；
 要换版本：`sh packaging/setup-pk/publish.sh --version <版本>`。
-需要在本仓库的 git clone 内运行、且本地已有对应 `v<版本>` tag（缺 tag 先 `git fetch --tags`；也可显式传 `--sha256`）。
+需要在本仓库的 git clone 内运行、且本地已有对应 `v<版本>` tag（缺 tag 先 `git fetch --tags`；也可显式传 `--sha256`；`--version` 与 `--sha256` 都给时无需本地 clone/tag）。
 
 > 打完 `v1` 后脚本会打印新的 peeled commit SHA（`V1_COMMIT`）；若发布的是 `nekoleamo/setup-pk`，**必须**把 packnest 仓库 `.github/workflows/ci.yml` 里 `setup-pk` v1 白名单的 `want=` 一行同步改成这个 SHA，否则 main 的 check job 会因 v1 指向与白名单不符而判红而判红（发版强制重打 v1，CI 每轮用 `git ls-remote` 核验 tag 指向）。发布其它 owner/repo 不涉及。
 

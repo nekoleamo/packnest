@@ -6768,6 +6768,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "docs/en/troubleshooting.md|publish.sh 新增 git exit-4 与两条 exit 3 文案未进": {
+    "closed_at": "2026-12-24 03:01",
+    "evidence": "human:本轮修复（publish.sh 默认版本空 tag 报 exit 3+git 仓库先判定、发布段全用 GITBIN、故障表补 git 变体与 exit 3 行、test-installers 补 tag 排序测试、README 补 --version+--sha256 说明）",
+    "file": "docs/en/troubleshooting.md",
+    "first_seen": "2026-12-24 02:58",
+    "note": "人工修，test-installers 749 通过",
+    "rule": "publish.sh 新增 git exit-4 与两条 exit 3 文案未进两份故障表",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "docs/en/troubleshooting.md|sha256 与本地记录不一致行漏同步同源自动接受": {
     "closed_at": "2026-12-23 19:43",
     "evidence": "card:review-20261223-185634-711c56.json",
@@ -8130,6 +8141,17 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "docs/troubleshooting.md|publish.sh 新增 git exit-4 与两条 exit 3 文案未进": {
+    "closed_at": "2026-12-24 03:01",
+    "evidence": "human:本轮修复（publish.sh 默认版本空 tag 报 exit 3+git 仓库先判定、发布段全用 GITBIN、故障表补 git 变体与 exit 3 行、test-installers 补 tag 排序测试、README 补 --version+--sha256 说明）",
+    "file": "docs/troubleshooting.md",
+    "first_seen": "2026-12-24 02:58",
+    "note": "人工修，test-installers 749 通过",
+    "rule": "publish.sh 新增 git exit-4 与两条 exit 3 文案未进两份故障表",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "docs/troubleshooting.md|sha256 与本地记录不一致行漏同步同源自动接受": {
     "file": "docs/troubleshooting.md",
@@ -9786,6 +9808,17 @@
     "weak_streak": 1,
     "weak_streak_at": "2026-12-23 21:01"
   },
+  "packaging/setup-pk/README.md|「必须在本仓库 clone 内运行」未覆盖 --version+--sha256": {
+    "closed_at": "2026-12-24 03:01",
+    "evidence": "human:本轮修复（publish.sh 默认版本空 tag 报 exit 3+git 仓库先判定、发布段全用 GITBIN、故障表补 git 变体与 exit 3 行、test-installers 补 tag 排序测试、README 补 --version+--sha256 说明）",
+    "file": "packaging/setup-pk/README.md",
+    "first_seen": "2026-12-24 02:58",
+    "note": "人工修，test-installers 749 通过",
+    "rule": "「必须在本仓库 clone 内运行」未覆盖 --version+--sha256 双给场景",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "packaging/setup-pk/README.md|供应链 pin 流程保留 TOFU 现算哈希实例，与同 diff 新增的『别现算": {
     "closed_at": "2026-12-24 01:07",
     "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
@@ -10382,6 +10415,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "packaging/setup-pk/publish.sh|发布步骤仍走 PATH 裸 git，与同脚本 sysbin 固定目录策略不一致": {
+    "closed_at": "2026-12-24 03:01",
+    "evidence": "human:本轮修复（publish.sh 默认版本空 tag 报 exit 3+git 仓库先判定、发布段全用 GITBIN、故障表补 git 变体与 exit 3 行、test-installers 补 tag 排序测试、README 补 --version+--sha256 说明）",
+    "file": "packaging/setup-pk/publish.sh",
+    "first_seen": null,
+    "note": "人工修，test-installers 749 通过",
+    "rule": "发布步骤仍走 PATH 裸 git，与同脚本 sysbin 固定目录策略不一致",
+    "sev": null,
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "packaging/setup-pk/publish.sh|发版强制重打 v1 与 CI 白名单无联动，每次发版后 CI 恒红": {
     "closed_at": "2026-12-23 09:37",
     "evidence": "card:review-20261223-084454-43fa0c.json",
@@ -10466,6 +10510,17 @@
     "sev": "low",
     "weak_streak": 1,
     "weak_streak_at": "2026-12-23 10:13"
+  },
+  "packaging/setup-pk/publish.sh|无 --version 时仓内无 tag 落成空值「版本必须是纯数字三段」exi": {
+    "closed_at": "2026-12-24 03:01",
+    "evidence": "human:本轮修复（publish.sh 默认版本空 tag 报 exit 3+git 仓库先判定、发布段全用 GITBIN、故障表补 git 变体与 exit 3 行、test-installers 补 tag 排序测试、README 补 --version+--sha256 说明）",
+    "file": "packaging/setup-pk/publish.sh",
+    "first_seen": null,
+    "note": "人工修，test-installers 749 通过",
+    "rule": "无 --version 时仓内无 tag 落成空值「版本必须是纯数字三段」exit 2",
+    "sev": null,
+    "status": "fixed",
+    "verified_by": "human"
   },
   "packaging/setup-pk/publish.sh|本轮新增的错误分支零测试覆盖": {
     "closed_at": "2026-12-21 05:05",
@@ -15876,6 +15931,28 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "scripts/test-installers.sh|publish.sh 新增 git exit-4 与两条 exit 3 文案未进": {
+    "closed_at": "2026-12-24 03:01",
+    "evidence": "human:本轮修复（publish.sh 默认版本空 tag 报 exit 3+git 仓库先判定、发布段全用 GITBIN、故障表补 git 变体与 exit 3 行、test-installers 补 tag 排序测试、README 补 --version+--sha256 说明）",
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-24 02:58",
+    "note": "人工修，test-installers 749 通过",
+    "rule": "publish.sh 新增 git exit-4 与两条 exit 3 文案未进两份故障表",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
+  },
+  "scripts/test-installers.sh|publish.sh 默认版本路径（tag 列表排序、gui-v 排除）无测试": {
+    "closed_at": "2026-12-24 03:01",
+    "evidence": "human:本轮修复（publish.sh 默认版本空 tag 报 exit 3+git 仓库先判定、发布段全用 GITBIN、故障表补 git 变体与 exit 3 行、test-installers 补 tag 排序测试、README 补 --version+--sha256 说明）",
+    "file": "scripts/test-installers.sh",
+    "first_seen": null,
+    "note": "人工修，test-installers 749 通过",
+    "rule": "publish.sh 默认版本路径（tag 列表排序、gui-v 排除）无测试",
+    "sev": null,
+    "status": "fixed",
+    "verified_by": "human"
   },
   "scripts/test-installers.sh|release-gitee.sh/release-gui.sh 用例未用假 PA": {
     "closed_at": "2026-12-20 22:42",

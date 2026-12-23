@@ -85,7 +85,15 @@ _need_git() {
 # 默认版本：最近一个 v* tag（GUI 的 gui-v* 不算；仅此时需要 git）
 if [ -z "$VERSION" ]; then
   _need_git
+  if [ "$("$GITBIN" rev-parse --is-inside-work-tree 2>/dev/null)" != "true" ]; then
+    echo "当前目录不是 git 仓库：publish.sh 需在 packnest 仓库的 clone 内运行（或用 --version 与 --sha256 显式指定）" >&2
+    exit 3
+  fi
   VERSION=$("$GITBIN" tag --list 'v[0-9]*' | "$SEDBIN" 's/^v//' | "$GREPBIN" -E '^[0-9]+\.[0-9]+\.[0-9]+$' | "$SORTBIN" -t. -k1,1n -k2,2n -k3,3n | "$TAILBIN" -1)
+  if [ -z "$VERSION" ]; then
+    echo "本机仓库没有 vX.Y.Z tag（先 git fetch --tags，或用 --version 指定）" >&2
+    exit 3
+  fi
 fi
 case "$VERSION" in v*) VERSION=${VERSION#v} ;; esac
 valid_ver "$VERSION" || { echo "版本必须是纯数字三段 X.Y.Z：${VERSION}" >&2; exit 2; }
@@ -153,6 +161,7 @@ else
 fi
 
 # 2) 只推那四件（用临时工作树，避免把 packnest 整棵树带过去）
+_need_git
 work=$("$MKTEMPBIN" -d)
 trap '"$RMBIN" -rf "$work"' EXIT
 "$CPBIN" "$SRC/action.yml" "$work/action.yml"
@@ -166,13 +175,13 @@ EOF
 
 (
   cd "$work"
-  git init -q
-  git add -A
-  git -c user.name="packnest release" -c user.email="release@packnest.invalid" \
+  "$GITBIN" init -q
+  "$GITBIN" add -A
+  "$GITBIN" -c user.name="packnest release" -c user.email="release@packnest.invalid" \
     commit -q -m "setup-packnest action v1（pin v${VERSION}）"
-  git branch -M main
-  git remote add origin "https://github.com/${OWNER}/${REPO}.git"
-  git push -q -u origin main --force
+  "$GITBIN" branch -M main
+  "$GITBIN" remote add origin "https://github.com/${OWNER}/${REPO}.git"
+  "$GITBIN" push -q -u origin main --force
 )
 echo "已推送代码"
 
@@ -184,10 +193,10 @@ echo "已设置变量 PK_VERSION / PK_INSTALLER_SHA256"
 # 4) 主版本标签（外部仓库按 @v1 引用，改 action 不用改所有调用方）
 (
   cd "$work"
-  git tag -a v1 -m "setup-packnest v1" -f
-  git push -q -f origin v1
+  "$GITBIN" tag -a v1 -m "setup-packnest v1" -f
+  "$GITBIN" push -q -f origin v1
 )
-V1_COMMIT=$(git -C "$work" rev-parse 'v1^{commit}')
+V1_COMMIT=$("$GITBIN" -C "$work" rev-parse 'v1^{commit}')
 echo "已打标签 v1（指向 commit ${V1_COMMIT}）"
 
 echo ""
