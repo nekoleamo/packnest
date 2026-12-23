@@ -108,7 +108,7 @@ while [ $# -gt 0 ]; do
     --repo) GITEE_REPO="$2"; shift 2 ;;
     --skip-verify) SKIP_VERIFY=1; shift ;;
     --dry-run) DRY_RUN=1; shift ;;
-    -h|--help) "$SEDBIN" -n '2,17p' "$0"; exit 0 ;;
+    -h|--help) "$SEDBIN" -n '2,15p' "$0"; exit 0 ;;
     *) echo "未知参数: $1" >&2; exit 2 ;;
   esac
 done

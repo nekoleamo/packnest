@@ -49,9 +49,19 @@ $arch = switch ($env:PROCESSOR_ARCHITECTURE) {
   default { throw "Unsupported architecture: $env:PROCESSOR_ARCHITECTURE" }
 }
 
-# 先装 CLI：GUI 只是 pk 的可视化壳
-$pk = Get-Command pk -ErrorAction SilentlyContinue
-if (-not $pk) {
+# 先装 CLI：GUI 只是 pk 的可视化壳。与 install-gui.sh 同构：
+# 先查固定候选目录（install.ps1 默认装到 $env:LOCALAPPDATA\packnest\bin，pk 自己
+# 的 ~/.packnest/bin），再退回 PATH —— 刚装完 CLI 还没重开终端（用户级 PATH 注册表
+# 未生效）也能过，同时不把 PATH 命中当唯一判据。
+$pkFound = $false
+$pkCandidates = @()
+if ($env:LOCALAPPDATA) { $pkCandidates += (Join-Path $env:LOCALAPPDATA 'packnest\bin\pk.exe') }
+if ($HOME) { $pkCandidates += (Join-Path $HOME '.packnest\bin\pk.exe') }
+foreach ($cand in $pkCandidates) {
+  if (Test-Path -LiteralPath $cand -PathType Leaf) { $pkFound = $true; break }
+}
+if (-not $pkFound -and (Get-Command pk -ErrorAction SilentlyContinue)) { $pkFound = $true }
+if (-not $pkFound) {
   throw 'Install the CLI first: iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.ps1 -UseB | iex'
 }
 

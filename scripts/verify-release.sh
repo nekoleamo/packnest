@@ -181,9 +181,9 @@ check_members() { # $1=文件名 $2=本地路径
 }
 
 fail=0
-# 工具类失败（sha256 工具执行失败/输出为空）单独记账：不能与「产物与清单不一致」混报，
-# 否则用户会去重传产物/重推渠道清单，实际是固定系统目录缺 sha256 工具。
-tool_fail=0
+# 失败按类别记账：最终摘要块只输出真正命中的类别，不能把「指针过期/成员异常/下载失败」
+# 说成「产物与 checksums.txt 不一致」，也不能把工具类失败说成产物问题。
+tool_fail=0; mismatch_fail=0; member_fail=0; dl_fail=0; badname_fail=0; pointer_fail=0
 echo "核对签名信任根：${SIGNERS}"
 if [ "$GUI" = "1" ]; then
   printf '核对 GUI %s 的已发布产物：%s\n' "$TAG" "$BASE"
@@ -236,11 +236,11 @@ while read -r want file; do
   file=${file#\*}   # sha256sum -b 二进制模式的 `*文件名` 前缀
   # 文件名锚定白名单：拒绝路径穿越（斜杠/..）、隐藏文件与非 [A-Za-z0-9._-] 字符，再拼进 $tmp 落盘
   case "$file" in
-    */*|.*|*[!A-Za-z0-9._-]*) echo "  非法产物名（拒绝拼路径）：${file}" >&2; fail=1; continue ;;
+    */*|.*|*[!A-Za-z0-9._-]*) echo "  非法产物名（拒绝拼路径）：${file}" >&2; fail=1; badname_fail=1; continue ;;
   esac
   printf '  %-46s ' "$file"
   if ! "$CURLBIN" -fsSL --max-time 300 -o "$tmp/$file" "$BASE/$file"; then
-    echo "下载失败"; fail=1; continue
+    echo "下载失败"; fail=1; dl_fail=1; continue
   fi
   if ! got=$(sha256_of "$tmp/$file"); then
     echo "sha256 工具执行失败/输出为空（不是哈希不符）"
@@ -252,12 +252,12 @@ while read -r want file; do
     else
       echo "成员异常"
       printf '      %s\n' "$miss"
-      fail=1
+      fail=1; member_fail=1
     fi
   else
     echo "不符"
     printf '      清单 %s\n      实际 %s\n' "$want" "$got"
-    fail=1
+    fail=1; mismatch_fail=1
   fi
 done < "$SUMS"
 
@@ -269,41 +269,71 @@ if [ "$GUI" = "0" ]; then
     pinned=$("$SEDBIN" 's/^[[:space:]]*//; s/[[:space:]]*$//' < scripts/latest)
     if [ "$pinned" != "$VER" ]; then
       echo "scripts/latest = ${pinned}，但发布版本是 ${VER}（安装脚本的兜底版本源过期）" >&2
-      fail=1
+      fail=1; pointer_fail=1
     fi
   else
     echo "缺少 scripts/latest（安装脚本的兜底版本源）" >&2
-    fail=1
+    fail=1; pointer_fail=1
   fi
 else
   if [ -f scripts/latest-gui ]; then
     pinned=$("$SEDBIN" 's/^[[:space:]]*//; s/[[:space:]]*$//' < scripts/latest-gui)
     if [ "$pinned" != "$VER" ]; then
       echo "scripts/latest-gui = ${pinned}，但核对的是 ${VER}（GUI 自更新只读它，指针过期等于装到旧版）" >&2
-      fail=1
+      fail=1; pointer_fail=1
     fi
   else
     echo "缺少 scripts/latest-gui（GUI 自更新的版本源）" >&2
-    fail=1
+    fail=1; pointer_fail=1
   fi
 fi
 
 if [ "$fail" -ne 0 ]; then
-  if [ "$tool_fail" -ne 0 ]; then
+  # 按实际命中的失败类别汇总（不命中就不提，避免指错排查方向）
+  _cats=""
+  _add_cat() { _cats="${_cats}${_cats:+、}$1"; }
+  if [ "$tool_fail" = 1 ]; then _add_cat "sha256 工具不可用"; fi
+  if [ "$badname_fail" = 1 ]; then _add_cat "清单里有非法产物名"; fi
+  if [ "$dl_fail" = 1 ]; then _add_cat "产物下载失败"; fi
+  if [ "$mismatch_fail" = 1 ]; then _add_cat "产物与 checksums.txt 不一致"; fi
+  if [ "$member_fail" = 1 ]; then _add_cat "归档成员异常"; fi
+  if [ "$pointer_fail" = 1 ]; then _add_cat "版本指针过期/缺失"; fi
+  printf '\n核对未通过（%s）。\n' "$_cats" >&2
+  if [ "$tool_fail" = 1 ]; then
     "$CATBIN" >&2 <<'EOS'
-
-核对未通过：固定系统目录（/usr/bin/shasum 或 /usr/bin/sha256sum）里的 sha256 工具执行失败/输出为空。
-这不是「产物与 checksums.txt 不一致」——别急着重传产物：先确认装了 coreutils/OpenSSH 自带的哈希工具，
-且在固定系统目录里可执行，然后重跑本脚本。
+  · sha256 工具：固定系统目录（/usr/bin/shasum 或 /usr/bin/sha256sum）里的工具执行失败/输出为空。
+    这属于工具缺失，不是产物与清单不一致——别急着重传产物：先确认装了 coreutils/OpenSSH 自带的哈希工具，
+    且在固定系统目录里可执行，然后重跑本脚本。
 EOS
-  else
+  fi
+  if [ "$mismatch_fail" = 1 ]; then
     "$CATBIN" >&2 <<'EOS'
-
-有产物与 checksums.txt 不一致。常见原因与处置：
-  1) 发布后又重跑了一次 make release（同一版本被重新构建）→ 重新上传产物，或按当前
-     checksums.txt 重新生成并推送渠道清单：sh scripts/gen-manifests.sh && sh scripts/release-taps.sh
-  2) Homebrew/Scoop 的用户侧清单不是从这份 checksums.txt 生成的 → 同上，重推清单
-  3) 上传过程中被截断 → 重新上传该文件
+  · 产物与 checksums.txt 不一致：常见原因与处置：
+      1) 发布后又重跑了一次 make release（同一版本被重新构建）→ 重新上传产物，或按当前
+         checksums.txt 重新生成并推送渠道清单：sh scripts/gen-manifests.sh && sh scripts/release-taps.sh
+      2) Homebrew/Scoop 的用户侧清单不是从这份 checksums.txt 生成的 → 同上，重推清单
+      3) 上传过程中被截断 → 重新上传该文件
+EOS
+  fi
+  if [ "$member_fail" = 1 ]; then
+    "$CATBIN" >&2 <<'EOS'
+  · 归档成员异常：固定系统目录缺 tar/unzip、归档读不了，或归档里缺预期成员。
+    检查 /usr/bin 的 tar/unzip 是否可用、归档是否完整；确认无误后重新上传该产物。
+EOS
+  fi
+  if [ "$dl_fail" = 1 ]; then
+    "$CATBIN" >&2 <<'EOS'
+  · 产物下载失败：清单里有该条目但产物拉不到。重试一次；仍失败就检查网络/该 release 是否漏传该文件。
+EOS
+  fi
+  if [ "$badname_fail" = 1 ]; then
+    "$CATBIN" >&2 <<'EOS'
+  · 清单里有非法产物名：checksums.txt 的文件名只允许 [A-Za-z0-9._-]，不得含 '/'、'..' 或隐藏文件前缀。
+EOS
+  fi
+  if [ "$pointer_fail" = 1 ]; then
+    "$CATBIN" >&2 <<'EOS'
+  · 版本指针过期/缺失：把 scripts/latest（CLI）或 scripts/latest-gui（GUI）更新到本次发布版本并推送到主分支。
 EOS
   fi
   exit 1

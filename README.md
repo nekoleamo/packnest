@@ -121,7 +121,7 @@ pk upgrade --self           # 升级 pk 自己：下载 → 验签（sshsig+sha2
 ## 桌面端（可选）
 
 `pk-desktop` 是 CLI 的**可视化补充**（原生界面，mygo 的 ui 包：**纯 Go、无 cgo、无 webview**，独立模块）：**必须先装 `pk`**，
-界面里每个动作都是子进程调 `pk <命令> --json`，没有自己的下载器、台账或更新器 —— 卸载/升级仍指回 CLI。
+界面里每个动作都是子进程调 `pk <命令> --json` 干活，没有自己的台账（工具链的卸载/升级仍指回 CLI），但桌面端自更新会验签 + 比 sha256 后替换自身产物。
 
 | 界面 | 背后的命令 |
 |---|---|
@@ -384,7 +384,7 @@ Windows 上系统不允许删除正在运行的 exe，会打印出要你执行�
 ## 已知限制
 
 - python 的索引只声明 npmmirror（官方 GitHub 无目录列举接口）；go 的索引只声明官方 `?mode=json&include=all`，拉不到时用 24h stale 缓存
-- pnpm 走 registry 平台包 `@pnpm/exe.<os>-<arch>`（真二进制），不再有"启动器首次运行自己下平台二进制"的下载面；代价是它只从 **11.0.0** 起发布，`pk install pnpm@10` 会立即报错并建议 corepack
+- pnpm 走 registry 平台包 `@pnpm/exe.<os>-<arch>`（真二进制），不再有"启动器首次运行自己下平台二进制"的下载面；平台包上游从 **11.0.0-rc.3** 才发布（pk 的 `min_version` 门槛是 11.0.0），`pk install pnpm@10` 会立即报错并建议 corepack 或 `npm i -g pnpm@10`
 - 缓存按内容寻址：`cache/archives/<sha256>.<ext>`（TOFU 表里已知摘要时直接按内容找，同内容跨版本只存一份）；
   `cache/alias/<algo>-<hex>` 记「上游公布的摘要 → 归档」的映射，所以**换一台机器（state 全空）也能只凭
   热缓存 + 一次几 KB 的校验和请求命中归档**，不必先下 50MB（R-CACHE-1，1.8 解决）

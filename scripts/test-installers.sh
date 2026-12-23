@@ -780,6 +780,37 @@ if [ "$WANT_SH" = "1" ]; then
   expect_exit "GUI：缺 CLI 时拒绝" 3 "$c"
   expect_in "GUI：缺 CLI 给安装命令" "$WORK/gui.nopk.log" "先装 CLI"
 
+  # --help 只输出用法注释，不夹带实现行（set -eu / 内部变量等）
+  out=$(sh "$WORK/install-gui-it.sh" --help 2>&1)
+  if printf '%s\n' "$out" | grep -qF -- "--base" && ! printf '%s\n' "$out" | grep -qF "set -eu" \
+     && ! printf '%s\n' "$out" | grep -qF "脚本所在目录"; then
+    ok "GUI --help：只输出用法注释（不夹带实现行）"
+  else
+    bad "GUI --help 输出夹带实现行或缺选项说明：${out}"
+  fi
+
+  # 候选目录回退正例：PATH 里没有 pk，但 HOME 下 ~/.local/bin/pk 或 ~/.packnest/bin/pk 存在时必须放行
+  # （刚装完 CLI 未重开 shell、PATH 未刷新的主流场景；防候选分支被回归成 PATH-only 仍全绿）
+  for candsub in ".local/bin" ".packnest/bin"; do
+    cname=$(printf '%s' "$candsub" | tr '/.' '--')
+    CANDHOME="$WORK/fakebin-local-$cname"
+    mkdir -p "$CANDHOME/$candsub"
+    printf '#!/bin/sh\necho "packnest %s"\n' "$VERSION" > "$CANDHOME/$candsub/pk"
+    chmod +x "$CANDHOME/$candsub/pk"
+    set +e
+    HOME="$CANDHOME" PATH="$WORK/fakebin-nopk:/usr/bin:/bin" sh "$WORK/install-gui-it.sh" \
+      --base "$BASE/v$VERSION" --version "$VERSION" --dir "$WORK/gui-cand-$cname" \
+      > "$WORK/gui.cand-$cname.log" 2>&1
+    c=$?
+    set -e
+    expect_exit "GUI：候选目录 ~/${candsub}/pk 命中（PATH 无 pk）放行" 0 "$c"
+    if [ -d "$WORK/gui-cand-$cname/packnest.app" ]; then
+      ok "GUI：候选目录 ~/${candsub}/pk 命中装到 --dir"
+    else
+      bad "GUI：候选目录 ~/${candsub}/pk 命中但 --dir 里没有 packnest.app"
+    fi
+  done
+
   restore
   tamper_gui
   c=$(run_gui tampered)
@@ -2195,6 +2226,100 @@ PY
   else
     bad "verify-release .sig 网络失败归类不对：exit=${c} out=${out}"
   fi
+
+  # 最终失败摘要按实际命中的失败类别输出（指针过期/成员异常/下载失败/工具不可用不能被归因成「产物与清单不一致」）
+  vr_mkcopy() { # $1=目标树 $2=GUI 产物/清单/签名源目录
+    rm -rf "$1"; mkdir -p "$1/scripts/lib" "$1/dist"
+    cp "$ROOT/scripts/verify-release.sh" "$1/scripts/"
+    cp "$ROOT/scripts/lib/sign.sh" "$1/scripts/lib/"
+    cp "$ROOT/scripts/latest-gui" "$1/scripts/"
+    cp -R "$2" "$1/dist/gui"
+  }
+  VRGZIP="packnest-desktop_${VRS_VER}_darwin_arm64.app.zip"
+
+  # ① 版本指针过期：只报指针，不提产物不一致/工具失败
+  VRT="$WORK/vr-ptr"; vr_mkcopy "$VRT" "$VRGUI"
+  printf '0.0.0\n' > "$VRT/scripts/latest-gui"
+  set +e
+  out=$(DIST="$VRT/dist" sh "$VRT/scripts/verify-release.sh" --gui --base "file://$VRT/dist/gui" --signers "$WORK/vr-signers" 2>&1)
+  c=$?
+  set -e
+  if [ "$c" = 1 ] && printf '%s\n' "$out" | grep -qF "核对未通过（版本指针过期/缺失）" \
+     && printf '%s\n' "$out" | grep -qF "scripts/latest-gui" \
+     && ! printf '%s\n' "$out" | grep -qF "产物与 checksums.txt 不一致" \
+     && ! printf '%s\n' "$out" | grep -qF "sha256 工具不可用"; then
+    ok "verify-release 摘要：指针过期只归因版本指针（不误报产物不一致/工具失败）"
+  else
+    bad "verify-release 指针过期摘要归因不对：exit=${c} out=${out}"
+  fi
+
+  # ② 产物与清单不一致：只报不一致
+  VRGM="$WORK/vr-mm-base"; rm -rf "$VRGM"; cp -R "$VRGUI" "$VRGM"
+  printf 'tamper\n' >> "$VRGM/$VRGZIP"
+  VRT="$WORK/vr-mm"; vr_mkcopy "$VRT" "$VRGM"
+  set +e
+  out=$(DIST="$VRT/dist" sh "$VRT/scripts/verify-release.sh" --gui --base "file://$VRT/dist/gui" --signers "$WORK/vr-signers" 2>&1)
+  c=$?
+  set -e
+  if [ "$c" = 1 ] && printf '%s\n' "$out" | grep -qF "核对未通过（产物与 checksums.txt 不一致）" \
+     && printf '%s\n' "$out" | grep -qF "发布后又重跑了一次 make release" \
+     && ! printf '%s\n' "$out" | grep -qF "sha256 工具不可用" \
+     && ! printf '%s\n' "$out" | grep -qF "版本指针过期/缺失"; then
+    ok "verify-release 摘要：哈希不符只归因产物不一致"
+  else
+    bad "verify-release 哈希不符摘要归因不对：exit=${c} out=${out}"
+  fi
+
+  # ③ 归档成员异常（sha 对得上但缺 packnest.app/Contents/MacOS/pk-desktop）：不得说成清单不一致
+  VRGM2="$WORK/vr-mb-base"; rm -rf "$VRGM2"; mkdir -p "$VRGM2"
+  printf '%s\n' "$VRS_VER" > "$VRGM2/latest"
+  "$PY" - "$VRGM2" "$VRS_VER" <<'PY'
+import os, sys, zipfile
+d, ver = sys.argv[1], sys.argv[2]
+name = os.path.join(d, f"packnest-desktop_{ver}_darwin_arm64.app.zip")
+with zipfile.ZipFile(name, "w", zipfile.ZIP_STORED) as z:
+    z.writestr("packnest.app/Contents/Info.plist", "<plist>fake</plist>")
+PY
+  ( cd "$VRGM2" && { shasum -a 256 "$VRGZIP" 2>/dev/null || sha256sum "$VRGZIP"; } ) > "$VRGM2/checksums.txt"
+  rm -f "$VRGM2/checksums.txt.sig"
+  "$SSHKEYGEN" -Y sign -f "$WORK/key" -n "$NS" "$VRGM2/checksums.txt" >/dev/null 2>&1
+  VRT="$WORK/vr-mb"; vr_mkcopy "$VRT" "$VRGM2"
+  set +e
+  out=$(DIST="$VRT/dist" sh "$VRT/scripts/verify-release.sh" --gui --base "file://$VRT/dist/gui" --signers "$WORK/vr-signers" 2>&1)
+  c=$?
+  set -e
+  if [ "$c" = 1 ] && printf '%s\n' "$out" | grep -qF "核对未通过（归档成员异常）" \
+     && ! printf '%s\n' "$out" | grep -qF "产物与 checksums.txt 不一致" \
+     && ! printf '%s\n' "$out" | grep -qF "sha256 工具不可用"; then
+    ok "verify-release 摘要：成员异常只归因归档成员（不说成清单不一致）"
+  else
+    bad "verify-release 成员异常摘要归因不对：exit=${c} out=${out}"
+  fi
+
+  # ④ 工具类失败端到端：sha256 工具执行失败时只报工具块，且不误报清单不一致/指针过期
+  printf '#!/bin/sh\nexit 1\n' > "$WORK/vr-sha-fail"; chmod +x "$WORK/vr-sha-fail"
+  VRT="$WORK/vr-tool"; vr_mkcopy "$VRT" "$VRGUI"
+  "$PY" - "$VRT/scripts/lib/sign.sh" <<'PY'
+import sys
+path = sys.argv[1]
+src = open(path, encoding="utf-8").read()
+old = "sysbin() {\n"
+assert old in src, "sign.sh 找不到 sysbin()"
+add = old + '  if [ -n "${PK_TEST_FAKE_SHA:-}" ] && { [ "$1" = shasum ] || [ "$1" = sha256sum ]; }; then printf \'%s\\n\' "$PK_TEST_FAKE_SHA"; return 0; fi\n'
+open(path, "w", encoding="utf-8").write(src.replace(old, add, 1))
+PY
+  set +e
+  out=$(DIST="$VRT/dist" PK_TEST_FAKE_SHA="$WORK/vr-sha-fail" sh "$VRT/scripts/verify-release.sh" --gui --base "file://$VRT/dist/gui" --signers "$WORK/vr-signers" 2>&1)
+  c=$?
+  set -e
+  if [ "$c" = 1 ] && printf '%s\n' "$out" | grep -qF "核对未通过（sha256 工具不可用）" \
+     && printf '%s\n' "$out" | grep -qF "固定系统目录" \
+     && ! printf '%s\n' "$out" | grep -qF "产物与 checksums.txt 不一致" \
+     && ! printf '%s\n' "$out" | grep -qF "版本指针过期/缺失"; then
+    ok "verify-release 摘要：sha256 工具失败端到端只归因工具缺失"
+  else
+    bad "verify-release 工具失败端到端摘要归因不对：exit=${c} out=${out}"
+  fi
 fi
 
 if [ "$WANT_SH" = "1" ]; then
@@ -2598,8 +2723,17 @@ SH
   else
     bad "release-gitee 查看键名命令缺绝对路径：${diag}"
   fi
+  # 不再 eval 被测脚本输出：测试自己按已知值构造期望命令串，先逐字比对脚本打印的文本，
+  # 再用自己构造的命令（位置参数直调 sh -c）执行——被测脚本输出只用于比对，不进 shell 求值。
+  _want_sd=$(cd "$ROOT/scripts" && pwd)
+  _want_diag="sh -c '. \"\$1/lib/secrets.sh\"; secret_diagnose \"\$2\"' _ '${_want_sd}' '${RGS}/secrets.env'"
+  if [ "$diag" = "$_want_diag" ]; then
+    ok "release-gitee 查看键名命令逐字匹配期望（sh -c + 绝对路径，无附加片段）"
+  else
+    bad "release-gitee 查看键名命令与期望不符：got=${diag} want=${_want_diag}"
+  fi
   set +e
-  diag_out=$(cd / && eval "$diag" 2>&1); dc=$?
+  diag_out=$(cd / && sh -c '. "$1/lib/secrets.sh"; secret_diagnose "$2"' _ "$_want_sd" "$RGS/secrets.env" 2>&1); dc=$?
   set -e
   if [ "$dc" = 0 ] && printf '%s\n' "$diag_out" | grep -qF "文件存在且可读" \
      && printf '%s\n' "$diag_out" | grep -qF "OTHER_KEY" \
@@ -3843,6 +3977,18 @@ run_ps_gui_ver() { # $1=名字 $2=显式 Version（测非法值）
   set -e
   printf '%s' "$code"
 }
+run_ps_gui_cand() { # $1=名字 $2=LOCALAPPDATA $3=HOME/USERPROFILE（候选目录模式：PATH 无 pk）
+  name=$1; glocal=$2; ghome=$3
+  set +e
+  PROCESSOR_ARCHITECTURE="${PS_ARCH:-AMD64}" SystemRoot="${PS_SYSROOT:-${SystemRoot:-}}" \
+    PATH="$(W "$WORK/psempty")" LOCALAPPDATA="$(W "$glocal")" HOME="$(W "$ghome")" USERPROFILE="$(W "$ghome")" \
+    "$(command -v pwsh)" -NoProfile -NonInteractive -File "$(W "$WORK/install-gui-it.ps1")" \
+    -Base "$BASE/v$VERSION" -Version "$VERSION" -Dir "$(W "$WORK/gui-ps-$name")" \
+    > "$WORK/psgui.$name.log" 2>&1
+  code=$?
+  set -e
+  printf '%s' "$code"
+}
 run_ps_gui_baseonly() { # $1=名字 $2=baseURL（不传 -Version，验证 latest 读取 / 权威源）
   name=$1; gbase=$2
   set +e
@@ -4141,6 +4287,37 @@ if [ "$WANT_PS1" = "1" ]; then
   else
     if [ "$c" = "0" ]; then ok "GUI ps1 正常安装（exit 0）"; else bad "GUI ps1 正常安装失败（exit ${c}）"; fi
   fi
+
+  # 候选目录回退正例（与 install-gui.sh 同构）：PATH 无 pk，但 $env:LOCALAPPDATA\packnest\bin\pk.exe
+  # 或 $HOME\.packnest\bin\pk.exe 存在时必须放行（刚装完 CLI 未重开终端、PATH 未刷新的主流场景）
+  mkdir -p "$WORK/psempty"
+  for candmode in localappdata home; do
+    if [ "$candmode" = localappdata ]; then ctag=loc; else ctag=home; fi
+    CANDHOST="$WORK/ps-cand-$ctag"; rm -rf "$CANDHOST"; mkdir -p "$CANDHOST"
+    "$PY" - "$CANDHOST" <<'PY'
+import os, sys
+base = sys.argv[1]
+if os.name == 'nt':
+    d = os.path.join(base, 'packnest', 'bin')
+    os.makedirs(d, exist_ok=True)
+    open(os.path.join(d, 'pk.exe'), 'w').write('fake')
+else:
+    # PowerShell Join-Path 用 Windows 分隔符（脚本只面向 Windows）；非 Windows pwsh 测试按字面文件名造命中
+    open(os.path.join(base, 'packnest\\bin\\pk.exe'), 'w').write('fake')
+PY
+    if [ "$candmode" = localappdata ]; then
+      c=$(run_ps_gui_cand cand-$ctag "$CANDHOST" "$WORK/psempty")
+    else
+      c=$(run_ps_gui_cand cand-$ctag "$WORK/psempty" "$CANDHOST")
+    fi
+    clog="$WORK/psgui.cand-$ctag.log"
+    if grep -qF "verify: sha256 OK" "$clog" 2>/dev/null \
+       && [ -f "$WORK/gui-ps-cand-$ctag/pk-desktop.exe" ]; then
+      ok "GUI ps1 候选目录（${candmode}）命中（PATH 无 pk）：验签通过且产物落地"
+    else
+      bad "GUI ps1 候选目录（${candmode}）未命中或未落地（exit ${c}）：$(tail -2 "$clog" 2>/dev/null | tr '\n' ' ')"
+    fi
+  done
 
   restore
   tamper_gui
