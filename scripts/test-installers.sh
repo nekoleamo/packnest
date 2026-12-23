@@ -1305,7 +1305,26 @@ for entry in \
   "sign-release.sh|固定系统位置缺少本脚本需要的工具（/usr/bin：cat/sed）" \
   "lib/secrets.sh|固定系统位置缺少凭据解析需要的工具（/usr/bin：" \
   "packaging/setup-pk/publish.sh|固定系统位置缺少本脚本需要的工具（/usr/bin：curl/mktemp/rm/tr/cut/sed/grep/sort/tail/cp/mkdir/cat）" \
-  "lib/sign.sh|固定系统位置缺少本脚本需要的工具（/usr/bin：mktemp/rm/cat）"; do
+  "lib/sign.sh|固定系统位置缺少本脚本需要的工具（/usr/bin：mktemp/rm/cat）" \
+  "install.sh|该源没有这个文件" \
+  "install-gui.sh|该源没有这个文件" \
+  "install.sh|该源返回 HTTP 200 但内容为空" \
+  "install-gui.sh|该源返回 HTTP 200 但内容为空" \
+  "install.sh|响应可能不完整" \
+  "install-gui.sh|响应可能不完整" \
+  "install.ps1|No packnest artifact for version" \
+  "install-gui.ps1|No packnest desktop artifact for version" \
+  "install.ps1|Cannot fetch" \
+  "install-gui.ps1|Cannot fetch" \
+  "install-gui.ps1|No checksums.txt for version" \
+  "install.ps1|Missing release signature" \
+  "install-gui.ps1|Missing release signature" \
+  "install.ps1|Failed to download release signature" \
+  "install-gui.ps1|Failed to download release signature" \
+  "install.ps1|Cannot detect the latest version" \
+  "install-gui.ps1|Cannot detect the GUI version" \
+  "install.sh|拿不到最新版本" \
+  "install-gui.sh|拿不到 GUI 版本"; do
   s=${entry%%|*}; want=${entry#*|}
   if [ -f "$ROOT/$s" ]; then sp="$ROOT/$s"; else sp="$ROOT/scripts/$s"; fi
   if grep -qF -- "$want" "$sp"; then
@@ -1321,6 +1340,80 @@ for entry in \
     fi
   done
 done
+
+# 版本探测失败分支文案（install-gui.sh 的 gitee 探测细分 + 兜底文案）与故障表关键分类同步
+say ""
+say "== 版本探测失败文案与故障表同步"
+if "$PY" - "$ROOT" <<'PY'
+import pathlib, sys
+root = pathlib.Path(sys.argv[1])
+gui = (root / "scripts/install-gui.sh").read_text(encoding="utf-8")
+branches = [
+    "gitee API 拉取失败（响应可能不完整",
+    "gitee API 拉取失败（连接失败/无 HTTP 响应",
+    "gitee API 请求失败（HTTP",
+    "gitee release 列表为空",
+    "gitee release 接口返回的不是 JSON 数组",
+    "gitee release 列表里没有 gui-v",
+]
+missing = [x for x in branches if x not in gui]
+if missing:
+    sys.exit(f"install-gui.sh 缺版本探测分支文案：{missing}")
+zh = (root / "docs/troubleshooting.md").read_text(encoding="utf-8")
+en = (root / "docs/en/troubleshooting.md").read_text(encoding="utf-8")
+for tok in ("gitee API", "release 列表为空", "gui-vX.Y.Z"):
+    if tok not in zh:
+        sys.exit(f"docs/troubleshooting.md 缺版本探测分类：{tok}")
+for tok in ("gitee API", "release list is empty", "gui-vX.Y.Z"):
+    if tok not in en:
+        sys.exit(f"docs/en/troubleshooting.md 缺版本探测分类：{tok}")
+print("OK")
+PY
+then
+  ok "版本探测失败分支文案（6 条 gitee 细分）与 zh/en 故障表分类一致"
+else
+  bad "版本探测失败文案或故障表分类不同步"
+fi
+
+# zh/en 故障表内容完整性：标题层级/编号章节与表格行数必须一一对应（防新增章节/行只写一侧）
+say ""
+say "== zh/en 故障表章节与表格结构同步"
+if "$PY" - "$ROOT/docs/troubleshooting.md" "$ROOT/docs/en/troubleshooting.md" <<'PY'
+import re, sys
+
+def parse(path):
+    text = open(path, encoding="utf-8").read()
+    lines = text.splitlines()
+    heads = []
+    in_fence = False
+    for line in lines:
+        if line.strip().startswith("```"):
+            in_fence = not in_fence
+            continue
+        if in_fence:
+            continue
+        m = re.match(r"^(#{1,6})\s+(.*)$", line)
+        if not m:
+            continue
+        num = re.match(r"^(\d+(?:\.\d+)*)", m.group(2))
+        heads.append((len(m.group(1)), num.group(1) if num else None))
+    tables = [l for l in lines if l.startswith("|")]
+    return heads, tables
+
+zh_path, en_path = sys.argv[1], sys.argv[2]
+zh_h, zh_t = parse(zh_path)
+en_h, en_t = parse(en_path)
+if zh_h != en_h:
+    sys.exit(f"zh/en 故障表标题结构不一致：zh={zh_h} en={en_h}")
+if len(zh_t) != len(en_t):
+    sys.exit(f"zh/en 故障表表格行数不一致：zh={len(zh_t)} en={len(en_t)}")
+print(f"OK headings={len(zh_h)} tables={len(zh_t)}")
+PY
+then
+  ok "zh/en 故障表标题层级/编号章节与表格行数一一对应"
+else
+  bad "zh/en 故障表结构不同步（章节/编号/表格行缺失）"
+fi
 
 # PK_CURL_BIN 测试钩子：故障表列的脚本清单必须与真正实现 hook 的脚本一致（漏列 install*.sh 会漂移）
 say ""
@@ -1526,7 +1619,8 @@ else
   bad "workflow 管道 SIGPIPE 防护失败"
 fi
 
-# 各 sh 脚本 valid_ver 副本（11 份 + publish.sh）与 ps1 正则 / action.yml bash 正则必须同一样本集判定一致
+# 各 sh 脚本 valid_ver 副本（scripts/*.sh 动态 glob 11 份 + packaging/setup-pk/publish.sh = 12 份；
+# ci.yml 内联 valid_ver 由上方 workflow 版本闸 parity 分支覆盖）与 ps1 正则 / action.yml bash 正则必须同一样本集判定一致
 # （防手抄副本漂移；action.yml 用 bash [[ =~ ]] 白名单、ps1 用 -notmatch 白名单）。
 say ""
 say "== 版本白名单 parity（sh 副本 + ps1 正则 + action.yml 正则）"
@@ -1539,6 +1633,16 @@ scripts = [
     "scripts/release-taps.sh", "scripts/sign-release.sh", "scripts/verify-release.sh",
     "packaging/setup-pk/publish.sh",
 ]
+expected_sh = set(scripts) - {"packaging/setup-pk/publish.sh"}
+found_sh = {
+    str(p.relative_to(root))
+    for p in sorted((root / "scripts").glob("*.sh"))
+    if any(re.match(r"^valid_ver\(\)\s*\{", l) for l in p.read_text(encoding="utf-8").splitlines())
+}
+if found_sh != expected_sh:
+    sys.exit(f"scripts/*.sh 里定义 valid_ver() 的脚本集合变了：实际 {sorted(found_sh)} / 列表 {sorted(expected_sh)}")
+if not any(re.match(r"^valid_ver\(\)\s*\{", l) for l in (root / "packaging/setup-pk/publish.sh").read_text(encoding="utf-8").splitlines()):
+    sys.exit("packaging/setup-pk/publish.sh 不再定义 valid_ver()，parity 列表需同步")
 valid = ["1.2.3", "0.0.0", "10.20.30"]
 invalid = ["", "1.2", "1.2.3.4", "1.2.3;x", "1..2", ".1.2", "1.2.", "v1.2.3", "1.2.3-rc1", "1.2 .3", "1. 2.3", "../1.2.3", ".", ".."]
 for s in scripts:
@@ -1814,6 +1918,21 @@ if r.returncode != 4 or "64 位十六进制" not in (r.stderr + r.stdout):
 r = subprocess.run(["bash", dl], env=dict(env_dl, INPUT_SHA="b"*64), capture_output=True, text=True)
 if r.returncode != 4 or "sha256 不符" not in (r.stderr + r.stdout):
     sys.exit(f"installer-sha256 不匹配应 exit 4：rc={r.returncode} out={r.stderr}{r.stdout}")
+# 下载 install.sh 的 404/410 与网络失败分支：假 curl 返回 404/500/连接失败，均 exit 3 且文案分流正确
+for tag, body, rc, want in [
+    ("404", "printf 404; exit 22", 22, "tag v1.2.3 上没有 scripts/install.sh（HTTP 404）"),
+    ("500", "printf 500; exit 22", 22, "下载 scripts/install.sh 失败（网络/HTTP 500，curl rc=22）"),
+    ("net", "exit 7", 7, "下载 scripts/install.sh 失败（网络/HTTP 000，curl rc=7）"),
+]:
+    fbn = os.path.join(work, f"act-fakebin-{tag}"); os.makedirs(fbn, exist_ok=True)
+    with open(os.path.join(fbn, "curl"), "w", encoding="utf-8") as f:
+        f.write("#!/bin/sh\n" + body + "\n")
+    os.chmod(os.path.join(fbn, "curl"), 0o755)
+    r = subprocess.run(["bash", dl], env=dict(env_dl, PATH=fbn + os.pathsep + env.get("PATH", ""), INPUT_SHA="a"*64),
+                       capture_output=True, text=True)
+    msg = r.stderr + r.stdout
+    if r.returncode != 3 or want not in msg or "sha256" in msg:
+        sys.exit(f"下载 install.sh {tag} 应 exit 3 且报 {want!r}：rc={r.returncode} out={msg}")
 # 安装步骤：含空格 install-dir 不得被拆参；pk --version 多行输出不得注入 GITHUB_OUTPUT
 ist = os.path.join(work, "action_install_step.sh")
 pathlib.Path(ist).write_text(block_after("id: install"), encoding="utf-8")
@@ -2296,6 +2415,31 @@ PY
     bad "verify-release 成员异常摘要归因不对：exit=${c} out=${out}"
   fi
 
+  # ③b 未知归档名/未知产物名也记 member_fail：摘要必须列出该成因并给全 sysbin 五目录排查范围
+  for ucase in "mystery.tar.gz|未知归档名" "notes.txt|未知产物名"; do
+    ufname=${ucase%%|*}; uwant=${ucase#*|}
+    VRGU="$WORK/vr-unk-$ufname"; rm -rf "$VRGU"; mkdir -p "$VRGU"
+    printf '%s\n' "$VRS_VER" > "$VRGU/latest"
+    printf 'payload\n' > "$VRGU/$ufname"
+    ( cd "$VRGU" && { shasum -a 256 "$ufname" 2>/dev/null || sha256sum "$ufname"; } ) > "$VRGU/checksums.txt"
+    rm -f "$VRGU/checksums.txt.sig"
+    "$SSHKEYGEN" -Y sign -f "$WORK/key" -n "$NS" "$VRGU/checksums.txt" >/dev/null 2>&1
+    VRT="$WORK/vr-unk-run"; vr_mkcopy "$VRT" "$VRGU"
+    set +e
+    out=$(DIST="$VRT/dist" sh "$VRT/scripts/verify-release.sh" --gui --base "file://$VRT/dist/gui" --signers "$WORK/vr-signers" 2>&1)
+    c=$?
+    set -e
+    if [ "$c" = 1 ] && printf '%s\n' "$out" | grep -qF "核对未通过（归档成员异常）" \
+       && printf '%s\n' "$out" | grep -qF "清单含未知归档/产物名" \
+       && printf '%s\n' "$out" | grep -qF "$uwant" \
+       && printf '%s\n' "$out" | grep -qF "/usr/bin、/bin、/sbin、/usr/sbin 及 OpenSSH 目录" \
+       && ! printf '%s\n' "$out" | grep -qF "产物与 checksums.txt 不一致"; then
+      ok "verify-release 摘要：未知归档/产物名（${ufname}）归因归档成员异常并给全五目录排查范围"
+    else
+      bad "verify-release 未知名摘要不对（${ufname}）：exit=${c} out=${out}"
+    fi
+  done
+
   # ④ 工具类失败端到端：sha256 工具执行失败时只报工具块，且不误报清单不一致/指针过期
   printf '#!/bin/sh\nexit 1\n' > "$WORK/vr-sha-fail"; chmod +x "$WORK/vr-sha-fail"
   VRT="$WORK/vr-tool"; vr_mkcopy "$VRT" "$VRGUI"
@@ -2314,6 +2458,7 @@ PY
   set -e
   if [ "$c" = 1 ] && printf '%s\n' "$out" | grep -qF "核对未通过（sha256 工具不可用）" \
      && printf '%s\n' "$out" | grep -qF "固定系统目录" \
+     && printf '%s\n' "$out" | grep -qF "/usr/bin、/bin、/sbin、/usr/sbin 及 OpenSSH 目录" \
      && ! printf '%s\n' "$out" | grep -qF "产物与 checksums.txt 不一致" \
      && ! printf '%s\n' "$out" | grep -qF "版本指针过期/缺失"; then
     ok "verify-release 摘要：sha256 工具失败端到端只归因工具缺失"
@@ -2717,7 +2862,7 @@ SH
   else
     bad "release-gitee 缺 token 提示不对：exit=${c} out=${out}"
   fi
-  diag=$(printf '%s\n' "$out" | sed -n 's/^.*查看键名：//p' | head -n1)
+  diag=$(printf '%s\n' "$out" | sed -n 's/^.*查看键名：//p' | sed -n '1p')
   if [ -n "$diag" ] && printf '%s\n' "$diag" | grep -qF "$ROOT/scripts"; then
     ok "release-gitee 查看键名命令已展开脚本绝对路径"
   else
@@ -2909,6 +3054,47 @@ PY
     ok "publish.sh：下载网络失败报网络/HTTP，不误报 tag 缺文件"
   else
     bad "publish.sh 网络失败文案不对（exit ${c}）：${out}"
+  fi
+  # publish.sh sha256_of 调用点端到端：哈希工具失败必须 exit 4 且清理临时下载文件（不只测 awk 抽出的函数副本）
+  PUB_SHAT="$WORK/pub-sha-test"; rm -rf "$PUB_SHAT"; mkdir -p "$PUB_SHAT/packaging/setup-pk" "$PUB_SHAT/scripts/lib"
+  cp "$ROOT/scripts/lib/sign.sh" "$PUB_SHAT/scripts/lib/"
+  cp "$ROOT/packaging/setup-pk/publish.sh" "$PUB_SHAT/packaging/setup-pk/publish.sh"
+  cat > "$WORK/pub-sha-curl" <<'SH'
+#!/bin/sh
+out=""
+while [ $# -gt 0 ]; do
+  case "$1" in -o) out="$2"; shift 2 ;; *) shift ;; esac
+done
+printf '%s\n' "$out" >> "$PUB_CURL_LOG"
+printf 'fake-install-script\n' > "$out"
+printf 200
+exit 0
+SH
+  chmod +x "$WORK/pub-sha-curl"
+  printf '#!/bin/sh\nexit 1\n' > "$WORK/pub-sha-fail"; chmod +x "$WORK/pub-sha-fail"
+  "$PY" - "$PUB_SHAT/packaging/setup-pk/publish.sh" "$WORK/pub-sha-curl" "$WORK/pub-sha-fail" <<'PY'
+import sys
+p, curl, shafail = sys.argv[1], sys.argv[2], sys.argv[3]
+txt = open(p, encoding="utf-8").read()
+old = '. scripts/lib/sign.sh'
+if old not in txt:
+    sys.exit('publish.sh 找不到 sign.sh source 行')
+ov = ('sysbin() { if [ "$1" = curl ]; then printf "%s\\n" "' + curl + '"; return 0; fi; '
+      'if [ "$1" = shasum ]; then printf "%s\\n" "' + shafail + '"; return 0; fi; '
+      'for d in /usr/bin /bin /sbin /usr/sbin /c/Windows/System32/OpenSSH; do '
+      '[ -x "$d/$1" ] && { printf "%s\\n" "$d/$1"; return 0; }; done; return 1; }')
+txt = txt.replace(old, old + '\n' + ov, 1)
+open(p, 'w', encoding='utf-8').write(txt)
+PY
+  set +e
+  out=$(cd "$WORK" && PUB_CURL_LOG="$WORK/pub-sha-curl.log" sh "$PUB_SHAT/packaging/setup-pk/publish.sh" --version 1.7.0 --dry-run 2>&1); c=$?
+  set -e
+  _tmppath=$(sed -n '1p' "$WORK/pub-sha-curl.log" 2>/dev/null || true)
+  if [ "$c" = 4 ] && printf '%s\n' "$out" | grep -qF "系统 shasum 执行失败" \
+     && [ -n "$_tmppath" ] && [ ! -e "$_tmppath" ]; then
+    ok "publish.sh：下载后的 sha256_of 工具失败 exit 4 且清理临时文件"
+  else
+    bad "publish.sh sha256_of 调用点失败处理不对（exit ${c}，tmp=${_tmppath}）：${out}"
   fi
   PUB_GHB="$WORK/pub-ghbin"; mkdir -p "$PUB_GHB"
   printf '#!/bin/sh\ncase "$1 $2" in\n  "repo view") echo "HTTP 401: Bad credentials" >&2; exit 1 ;;\n  "repo create") echo "should not create" >&2; exit 99 ;;\nesac\nexit 0\n' > "$PUB_GHB/gh"; chmod +x "$PUB_GHB/gh"
@@ -4306,18 +4492,27 @@ else:
     open(os.path.join(base, 'packnest\\bin\\pk.exe'), 'w').write('fake')
 PY
     if [ "$candmode" = localappdata ]; then
-      c=$(run_ps_gui_cand cand-$ctag "$CANDHOST" "$WORK/psempty")
+      c=$(run_ps_gui_cand "cand-$ctag" "$CANDHOST" "$WORK/psempty")
     else
-      c=$(run_ps_gui_cand cand-$ctag "$WORK/psempty" "$CANDHOST")
+      c=$(run_ps_gui_cand "cand-$ctag" "$WORK/psempty" "$CANDHOST")
     fi
     clog="$WORK/psgui.cand-$ctag.log"
-    if grep -qF "verify: sha256 OK" "$clog" 2>/dev/null \
+    if [ "$c" = "0" ] && grep -qF "verify: sha256 OK" "$clog" 2>/dev/null \
        && [ -f "$WORK/gui-ps-cand-$ctag/pk-desktop.exe" ]; then
       ok "GUI ps1 候选目录（${candmode}）命中（PATH 无 pk）：验签通过且产物落地"
     else
       bad "GUI ps1 候选目录（${candmode}）未命中或未落地（exit ${c}）：$(tail -2 "$clog" 2>/dev/null | tr '\n' ' ')"
     fi
   done
+
+  # 负例：两个候选目录都为空且 PATH 无 pk，必须拒绝（防候选判空逻辑回归成恒放行）
+  CANDEMPTY="$WORK/ps-cand-empty"; rm -rf "$CANDEMPTY"; mkdir -p "$CANDEMPTY"
+  c=$(run_ps_gui_cand cand-empty "$CANDEMPTY" "$WORK/psempty")
+  if [ "$c" != "0" ] && grep -qF "Install the CLI first" "$WORK/psgui.cand-empty.log" 2>/dev/null; then
+    ok "GUI ps1 无候选目录且 PATH 无 pk：拒绝安装（exit ${c}）"
+  else
+    bad "GUI ps1 无候选必须拒绝且报 Install the CLI first（exit ${c}）：$(tail -2 "$WORK/psgui.cand-empty.log" 2>/dev/null | tr '\n' ' ')"
+  fi
 
   restore
   tamper_gui

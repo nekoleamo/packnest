@@ -20,7 +20,7 @@ cd "$_sd/.."
 
 DIST="${DIST:-dist}"
 # 只解析本脚本实际调用的文本工具（共享 sysbin：固定目录，不经 PATH）；缺任一按校验失败 exit 4（防同名命令劫持改写校验结果）。
-__bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少本脚本需要的文本工具（/usr/bin：grep/tr/cat/sed），拒绝继续" >&2; exit 4; }; done; }
+__bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少本脚本需要的文本工具（/usr/bin：grep/tr/cat/sed）（扫描范围：/usr/bin、/bin、/sbin、/usr/sbin 及 OpenSSH 目录，不查 PATH），拒绝继续" >&2; exit 4; }; done; }
 GREPBIN=$(sysbin grep || true); TRBIN=$(sysbin tr || true); CATBIN=$(sysbin cat || true); SEDBIN=$(sysbin sed || true)
 __bins "$GREPBIN" "$TRBIN" "$CATBIN" "$SEDBIN"
 # 拉取 .sig / 产物也走固定目录 curl；测试钩子 PK_CURL_BIN 需同时满足：PK_TEST=1、
@@ -38,9 +38,9 @@ if [ "$_hook_ok" = 1 ]; then
   CURLBIN="$PK_CURL_BIN"
   echo "提示：PK_TEST=1，使用测试指定的 curl：${CURLBIN}（仅测试钩子）" >&2
 fi
-[ -n "$CURLBIN" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：curl），拒绝继续" >&2; exit 4; }
+[ -n "$CURLBIN" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：curl）（扫描范围：/usr/bin、/bin、/sbin、/usr/sbin 及 OpenSSH 目录，不查 PATH），拒绝继续" >&2; exit 4; }
 MKTEMPBIN=$(sysbin mktemp || true); RMBIN=$(sysbin rm || true)
-[ -n "$MKTEMPBIN" ] && [ -n "$RMBIN" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：mktemp/rm），拒绝继续" >&2; exit 4; }
+[ -n "$MKTEMPBIN" ] && [ -n "$RMBIN" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：mktemp/rm）（扫描范围：/usr/bin、/bin、/sbin、/usr/sbin 及 OpenSSH 目录，不查 PATH），拒绝继续" >&2; exit 4; }
 GITEE_REPO="${PK_GITEE_REPO:-null_593_5354/packnest}"
 # 验签信任根默认内置；生产核对禁止环境变量替换信任根（测试可用显式 --signers 参数）
 SIGNERS="internal/verify/keys/allowed_signers"
@@ -139,7 +139,7 @@ sha256_of() { # 输出 64 位 sha256；工具缺失/执行失败/空输出都返
     _out=$("$c" -a 256 "$1") || { echo "sha256 工具执行失败：$1（shasum 返回非 0）" >&2; return 1; }
   elif c=$(sysbin sha256sum); then
     _out=$("$c" "$1") || { echo "sha256 工具执行失败：$1（sha256sum 返回非 0）" >&2; return 1; }
-  else echo "找不到系统 sha256 工具（/usr/bin/shasum 或 /usr/bin/sha256sum）" >&2; return 1
+  else echo "找不到系统 sha256 工具（/usr/bin/shasum 或 /usr/bin/sha256sum；扫描范围 /usr/bin、/bin、/sbin、/usr/sbin 及 OpenSSH 目录）" >&2; return 1
   fi
   _h=${_out%% *}
   _h=${_h#\\}
@@ -301,7 +301,7 @@ if [ "$fail" -ne 0 ]; then
   printf '\n核对未通过（%s）。\n' "$_cats" >&2
   if [ "$tool_fail" = 1 ]; then
     "$CATBIN" >&2 <<'EOS'
-  · sha256 工具：固定系统目录（/usr/bin/shasum 或 /usr/bin/sha256sum）里的工具执行失败/输出为空。
+  · sha256 工具：固定系统目录（/usr/bin、/bin、/sbin、/usr/sbin 及 OpenSSH 目录）里的 shasum/sha256sum 执行失败/输出为空。
     这属于工具缺失，不是产物与清单不一致——别急着重传产物：先确认装了 coreutils/OpenSSH 自带的哈希工具，
     且在固定系统目录里可执行，然后重跑本脚本。
 EOS
@@ -317,8 +317,8 @@ EOS
   fi
   if [ "$member_fail" = 1 ]; then
     "$CATBIN" >&2 <<'EOS'
-  · 归档成员异常：固定系统目录缺 tar/unzip、归档读不了，或归档里缺预期成员。
-    检查 /usr/bin 的 tar/unzip 是否可用、归档是否完整；确认无误后重新上传该产物。
+  · 归档成员异常：固定系统目录（/usr/bin、/bin、/sbin、/usr/sbin 及 OpenSSH 目录）缺 tar/unzip、归档读不了、归档里缺预期成员，或清单含未知归档/产物名。
+    检查上述固定系统目录的 tar/unzip 是否可用、归档是否完整；若是「未知归档名/未知产物名」，改归档命名或清单条目（不重传产物）。
 EOS
   fi
   if [ "$dl_fail" = 1 ]; then
