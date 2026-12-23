@@ -121,6 +121,14 @@ ls ~/.packnest/providers                  # filename must equal the id (zig.toml
 A broken external manifest **never** breaks `pk install node`: the file is skipped and recorded as an issue.
 `PK_PROVIDERS_DIR` is **additive** (multiple dirs via the path separator) and may not point at `http(s)://`.
 
+Two pitfalls when writing checksum sources:
+
+- `checksum.urls` is **required** (except `registry-integrity` / `index-inline`, whose digests live in the index); only
+  `mode = "none"` lets you omit it, and installs are then marked `unverified`.
+- On indexes without a file list (`github-releases` / `dirlist`), `{filename}` in a template **falls back to the last
+  segment of the artifact URL**, so `.../{version}/{filename}.sha256` works as-is (since 1.0.1; earlier it rendered to
+  an empty string and fetched `.../.sha256`, 404).
+
 ## 2.5.5 "Differs from the local record" - what to do
 
 First decide whether it is **an upstream re-release of the same version** (the artifact *and* upstream's own

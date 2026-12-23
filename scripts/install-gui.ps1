@@ -52,16 +52,20 @@ $arch = switch ($env:PROCESSOR_ARCHITECTURE) {
 # 先装 CLI：GUI 只是 pk 的可视化壳。与 install-gui.sh 同构：
 # 先查固定候选目录（install.ps1 默认装到 $env:LOCALAPPDATA\packnest\bin，pk 自己
 # 的 ~/.packnest/bin），再退回 PATH —— 刚装完 CLI 还没重开终端（用户级 PATH 注册表
-# 未生效）也能过，同时不把 PATH 命中当唯一判据。
-$pkFound = $false
+# 未生效）也能过，同时不把 PATH 命中当唯一判据。命中/解析到的绝对路径存入 $pkPath，
+# 只接受非空普通文件，后续提示与行为都以这一个二进制为准。
+$pkPath = $null
 $pkCandidates = @()
 if ($env:LOCALAPPDATA) { $pkCandidates += (Join-Path $env:LOCALAPPDATA 'packnest\bin\pk.exe') }
 if ($HOME) { $pkCandidates += (Join-Path $HOME '.packnest\bin\pk.exe') }
 foreach ($cand in $pkCandidates) {
-  if (Test-Path -LiteralPath $cand -PathType Leaf) { $pkFound = $true; break }
+  if ((Test-Path -LiteralPath $cand -PathType Leaf) -and ((Get-Item -LiteralPath $cand).Length -gt 0)) { $pkPath = $cand; break }
 }
-if (-not $pkFound -and (Get-Command pk -ErrorAction SilentlyContinue)) { $pkFound = $true }
-if (-not $pkFound) {
+if (-not $pkPath) {
+  $pkCmd = Get-Command pk -ErrorAction SilentlyContinue | Select-Object -First 1
+  if ($pkCmd) { $pkPath = if ($pkCmd.Source) { $pkCmd.Source } else { $pkCmd.Name } }
+}
+if (-not $pkPath) {
   throw 'Install the CLI first: iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.ps1 -UseB | iex'
 }
 
@@ -320,7 +324,7 @@ try {
 
   Write-Host "Installed: $(Join-Path $Dir 'pk-desktop.exe')"
   Write-Host 'First launch: SmartScreen may warn about an unknown publisher (unsigned build).'
-  Write-Host 'Next: open packnest from the Start Menu (it needs the pk CLI on PATH).'
+  Write-Host "Next: open packnest from the Start Menu (pk CLI: $pkPath; it must be on PATH)."
 } finally {
   Remove-Item $tmp.FullName -Recurse -Force -ErrorAction SilentlyContinue
 }

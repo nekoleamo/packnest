@@ -359,8 +359,9 @@ func TestTasklistPathMirrorParity(t *testing.T) {
 		t.Fatalf("tasklistSelection 与 proc_windows.go 的路径选择逻辑漂移：\nproc=%s\ntest=%s", pb, tb)
 	}
 	// tasklistPath 必须只是「取 SystemRoot + 转交 tasklistSelection」，不得另写一份解析逻辑
-	if lp := parseFuncBody(t, self, "tasklistPath"); !strings.Contains(lp, `tasklistSelection(os.Getenv("SystemRoot"))`) {
-		t.Fatalf("tasklistPath 应转交 tasklistSelection(os.Getenv(\"SystemRoot\"))，实际：%s", lp)
+	wantBody := `{ return tasklistSelection(os.Getenv("SystemRoot")) }`
+	if lp := strings.Join(strings.Fields(parseFuncBody(t, self, "tasklistPath")), " "); lp != wantBody {
+		t.Fatalf("tasklistPath 应只转交 tasklistSelection(os.Getenv(\"SystemRoot\"))，实际：%s", lp)
 	}
 	// 行为断言：空/不可信 root 用默认路径；合法 root 下存在 System32/tasklist.exe 时选中它
 	def := `C:\Windows\System32\tasklist.exe`
@@ -395,6 +396,11 @@ func TestTasklistPathMirrorParity(t *testing.T) {
 	t.Setenv("SystemRoot", `C:\a..b\c`)
 	if got := tasklistPath(); got != def {
 		t.Errorf("不可信 SystemRoot 时 tasklistPath 应回默认路径，得到 %q", got)
+	}
+	// tasklistPath 行为：合法 SystemRoot 且 System32/tasklist.exe 存在时必须走 env→命中分支
+	t.Setenv("SystemRoot", root)
+	if got := tasklistPath(); got != cand {
+		t.Errorf("合法 SystemRoot 下 tasklistPath 应命中 %q，得到 %q", cand, got)
 	}
 }
 

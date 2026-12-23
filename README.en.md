@@ -91,7 +91,7 @@ human stderr line and the exit code are unchanged, `code` is omitted when no sta
 
 `pk-desktop` is a **visual supplement** to the CLI (native UI, pure Go with no cgo and no webview; a separate module): the CLI must be installed first,
 and every action in the UI is a subprocess call to `pk <command> --json`. It has no ledger of its own: the CLI upgrades itself via
-`pk upgrade --self`, while the desktop app swaps **its own** artifacts. The in-app **Updates** card shows both versions,
+`pk upgrade --self`, while the desktop app replaces **its own** artifacts after verifying the signature and comparing sha256. The in-app **Updates** card shows both versions,
 picks the download source from current network conditions (gitee / GitHub) and asks for a restart after upgrading.
 
 **Install the CLI first**, then pick one row for your platform:

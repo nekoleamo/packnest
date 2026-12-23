@@ -2469,6 +2469,70 @@ fi
 
 if [ "$WANT_SH" = "1" ]; then
   say ""
+  say "== tools/keys-sync.sh 公钥同步 fail-closed"
+  KS="$WORK/keys-sync"; rm -rf "$KS"
+  mkdir -p "$KS/tools"
+  cp "$ROOT/tools/keys-sync.sh" "$KS/tools/keys-sync.sh"
+  kline='release@packnest.dev ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+  kfiles='internal/verify/keys/allowed_signers
+scripts/install.sh
+scripts/install.ps1
+scripts/install-gui.sh
+scripts/install-gui.ps1
+cmd/pk-desktop/internal/update/allowed_signers'
+  printf '%s\n' "$kfiles" | while IFS= read -r kf; do
+    [ -n "$kf" ] || continue
+    mkdir -p "$KS/$(dirname "$kf")"
+    printf '%s\n' "$kline" > "$KS/$kf"
+  done
+  set +e
+  out=$(cd "$KS" && sh tools/keys-sync.sh 2>&1); c=$?
+  set -e
+  if [ "$c" = "0" ] && printf '%s\n' "$out" | grep -qF "六处一致"; then
+    ok "keys-sync：六处公钥一致时 exit 0"
+  else
+    bad "keys-sync 正常夹具不对（exit ${c}）：${out}"
+  fi
+  # 不可读（chmod 000）必须 exit 1 报「不可读」，绝不能退成「没有公钥 → 源码构建跳过」
+  chmod 000 "$KS/scripts/install-gui.ps1"
+  if [ ! -r "$KS/scripts/install-gui.ps1" ]; then
+    set +e
+    out=$(cd "$KS" && sh tools/keys-sync.sh 2>&1); c=$?
+    set -e
+    if [ "$c" = "1" ] && printf '%s\n' "$out" | grep -qF "不可读" && ! printf '%s\n' "$out" | grep -qF "六处都没有公钥"; then
+      ok "keys-sync：公钥文件不可读 exit 1（不当作源码构建跳过）"
+    else
+      bad "keys-sync 不可读应 exit 1 报不可读：exit=${c} out=${out}"
+    fi
+  fi
+  chmod 644 "$KS/scripts/install-gui.ps1"
+  # 缺失必须 exit 1 报「找不到公钥文件」
+  rm -f "$KS/scripts/install.ps1"
+  set +e
+  out=$(cd "$KS" && sh tools/keys-sync.sh 2>&1); c=$?
+  set -e
+  if [ "$c" = "1" ] && printf '%s\n' "$out" | grep -qF "找不到公钥文件"; then
+    ok "keys-sync：公钥文件缺失 exit 1"
+  else
+    bad "keys-sync 缺失应 exit 1：exit=${c} out=${out}"
+  fi
+  # 六处全空 → 源码构建场景跳过 exit 0
+  printf '%s\n' "$kfiles" | while IFS= read -r kf; do
+    [ -n "$kf" ] || continue
+    : > "$KS/$kf"
+  done
+  set +e
+  out=$(cd "$KS" && sh tools/keys-sync.sh 2>&1); c=$?
+  set -e
+  if [ "$c" = "0" ] && printf '%s\n' "$out" | grep -qF "源码构建"; then
+    ok "keys-sync：六处均空（源码构建）跳过 exit 0"
+  else
+    bad "keys-sync 六处皆空应跳过 exit 0：exit=${c} out=${out}"
+  fi
+fi
+
+if [ "$WANT_SH" = "1" ]; then
+  say ""
   say "== 输入白名单 / 版本闸 / 告警文案（sh 脚本）"
   unset PK_VERSION || true
 
@@ -4498,6 +4562,7 @@ PY
     fi
     clog="$WORK/psgui.cand-$ctag.log"
     if [ "$c" = "0" ] && grep -qF "verify: sha256 OK" "$clog" 2>/dev/null \
+       && grep -qF "pk CLI:" "$clog" 2>/dev/null && grep -qF "pk.exe" "$clog" 2>/dev/null \
        && [ -f "$WORK/gui-ps-cand-$ctag/pk-desktop.exe" ]; then
       ok "GUI ps1 候选目录（${candmode}）命中（PATH 无 pk）：验签通过且产物落地"
     else
@@ -4512,6 +4577,22 @@ PY
     ok "GUI ps1 无候选目录且 PATH 无 pk：拒绝安装（exit ${c}）"
   else
     bad "GUI ps1 无候选必须拒绝且报 Install the CLI first（exit ${c}）：$(tail -2 "$WORK/psgui.cand-empty.log" 2>/dev/null | tr '\n' ' ')"
+  fi
+
+  # 负例：候选文件存在但为空（不可执行文件），不得仅凭 Test-Path 放行
+  CANDZERO="$WORK/ps-cand-zero"; rm -rf "$CANDZERO"; mkdir -p "$CANDZERO"
+  "$PY" - "$CANDZERO" <<'PY'
+import os, sys
+base = sys.argv[1]
+p = os.path.join(base, 'packnest', 'bin', 'pk.exe') if os.name == 'nt' else os.path.join(base, 'packnest\\bin\\pk.exe')
+os.makedirs(os.path.dirname(p), exist_ok=True)
+open(p, 'w').close()
+PY
+  c=$(run_ps_gui_cand cand-zero "$CANDZERO" "$WORK/psempty")
+  if [ "$c" != "0" ] && grep -qF "Install the CLI first" "$WORK/psgui.cand-zero.log" 2>/dev/null; then
+    ok "GUI ps1 候选文件为空（不可执行）：拒绝安装（exit ${c}）"
+  else
+    bad "GUI ps1 空候选文件必须拒绝且报 Install the CLI first（exit ${c}）：$(tail -2 "$WORK/psgui.cand-zero.log" 2>/dev/null | tr '\n' ' ')"
   fi
 
   restore
