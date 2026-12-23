@@ -2779,6 +2779,37 @@ PY
   else
     bad "publish.sh gh repo view 失败分类不对（exit ${c}）：${out}"
   fi
+  # publish.sh：白名单提醒分支（OWNER_LC/REPO_LC 大小写归一）真实路径覆盖（fake gh/git 全绿路径）
+  cp "$ROOT/packaging/setup-pk/action.yml" "$ROOT/packaging/setup-pk/README.md" "$PUB_T/packaging/setup-pk/"
+  cp -R "$ROOT/packaging/setup-pk/examples" "$PUB_T/packaging/setup-pk/"
+  PUB_RB="$WORK/pub-runbin"; mkdir -p "$PUB_RB"
+  printf '#!/bin/sh\nexit 0\n' > "$PUB_RB/gh"
+  printf '#!/bin/sh\nfor a in "$@"; do\n  if [ "$a" = rev-parse ]; then printf "%%s\\n" 1111111111111111111111111111111111111111; exit 0; fi\ndone\nexit 0\n' > "$PUB_RB/git"
+  chmod +x "$PUB_RB/gh" "$PUB_RB/git"
+  set +e
+  out=$(cd "$WORK" && PK_GH_OWNER= PK_SETUP_REPO= PATH="$PUB_RB:$PATH" sh "$PUB_T/packaging/setup-pk/publish.sh" --version 1.7.0 --sha256 "$_p_sha" --owner Nekoleamo --repo Setup-PK 2>&1); c=$?
+  set -e
+  if [ "$c" = 0 ] && contains "$out" "⚠ 必做" && contains "$out" "更新为 1111111111111111111111111111111111111111" && ! contains "$out" "不涉及"; then
+    ok "publish.sh：--owner Nekoleamo --repo Setup-PK 大小写归一后命中「必做」白名单提醒"
+  else
+    bad "publish.sh 大写 owner/repo 提醒分支不对（exit ${c}）：${out}"
+  fi
+  set +e
+  out=$(cd "$WORK" && PK_GH_OWNER= PK_SETUP_REPO= PATH="$PUB_RB:$PATH" sh "$PUB_T/packaging/setup-pk/publish.sh" --version 1.7.0 --sha256 "$_p_sha" 2>&1); c=$?
+  set -e
+  if [ "$c" = 0 ] && contains "$out" "⚠ 必做" && ! contains "$out" "不涉及"; then
+    ok "publish.sh：默认 owner/repo（nekoleamo/setup-pk）命中「必做」白名单提醒"
+  else
+    bad "publish.sh 默认 owner/repo 提醒分支不对（exit ${c}）：${out}"
+  fi
+  set +e
+  out=$(cd "$WORK" && PK_GH_OWNER= PK_SETUP_REPO= PATH="$PUB_RB:$PATH" sh "$PUB_T/packaging/setup-pk/publish.sh" --version 1.7.0 --sha256 "$_p_sha" --owner okowner 2>&1); c=$?
+  set -e
+  if [ "$c" = 0 ] && contains "$out" "不涉及" && ! contains "$out" "必做"; then
+    ok "publish.sh：非 nekoleamo/setup-pk 仓库命中「不涉及」提醒"
+  else
+    bad "publish.sh 其它仓库提醒分支不对（exit ${c}）：${out}"
+  fi
 
   # release-taps.sh --owner
   set +e
