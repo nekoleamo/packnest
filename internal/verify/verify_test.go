@@ -490,6 +490,51 @@ func TestVerifySameOriginRepublish(t *testing.T) {
 	}
 }
 
+// TestVerifySameOriginRepublishFirstInstall：首次安装（TOFU 无记录）时源之间不一致，
+// 同样只有「同 host 校验源认可新摘要 + 另一 host 给出不同摘要」两个条件同时成立才按 weak 放行并写入 TOFU；
+// 不成立（分歧源也在同 host）仍硬失败。
+func TestVerifySameOriginRepublishFirstInstall(t *testing.T) {
+	other, cur := testkit.Sha256Hex([]byte("old")), testkit.Sha256Hex([]byte("new"))
+	ff := &fakeFetcher{files: map[string][]byte{
+		"https://mirror.example/x.sha256":   []byte(other + "  x.tar.gz\n"),
+		"https://upstream.example/x.sha256": []byte(cur + "  x.tar.gz\n"),
+	}}
+	v := New(nil)
+	v.Fetch = ff.fetch
+	req := Request{
+		Tool: "x", Version: "1.0.0", Platform: "linux-amd64", Artifact: "x.tar.gz",
+		ArtifactURL: "https://upstream.example/download/x.tar.gz",
+		Digest:      cur, Format: "gnu-sums",
+		SumsURLs: []string{"https://mirror.example/x.sha256", "https://upstream.example/x.sha256"},
+	}
+	res, err := v.Verify(context.Background(), req)
+	if err != nil {
+		t.Fatalf("首次安装跨源分裂应放行: %v", err)
+	}
+	if res.Verified != VerifiedWeak || res.Mode != "network" || res.NoteCode != CodeSumRepublishNote {
+		t.Fatalf("应 weak/network 并带说明: %+v", res)
+	}
+	if entry, ok := v.Known.Get("x@1.0.0/linux-amd64"); !ok || entry.Digest != cur || entry.Verified != VerifiedWeak {
+		t.Fatalf("首次安装应写入 TOFU 新摘要且标 weak: %+v ok=%v", entry, ok)
+	}
+
+	// 负向：分歧源与产物同 host（没有另一 host 给出不同摘要）→ 仍硬失败，且不写 TOFU。
+	ff2 := &fakeFetcher{files: map[string][]byte{
+		"https://upstream.example/a.sha256": []byte(cur + "  x.tar.gz\n"),
+		"https://upstream.example/b.sha256": []byte(other + "  x.tar.gz\n"),
+	}}
+	v2 := New(nil)
+	v2.Fetch = ff2.fetch
+	req.SumsURLs = []string{"https://upstream.example/a.sha256", "https://upstream.example/b.sha256"}
+	_, err = v2.Verify(context.Background(), req)
+	if err == nil || (code(err) != CodeSumSourcesConflictMatch && code(err) != CodeSumSourcesConflictNone) {
+		t.Fatalf("没有另一 host 不同摘要时应硬失败: %v", err)
+	}
+	if _, ok := v2.Known.Get("x@1.0.0/linux-amd64"); ok {
+		t.Fatal("硬失败分支不该写 TOFU")
+	}
+}
+
 // TestVerifyNoSameOriginStillFails：只有异构镜像源时，摘要和本地记录不符依旧硬失败。
 func TestVerifyNoSameOriginStillFails(t *testing.T) {
 	old, cur := testkit.Sha256Hex([]byte("v1")), testkit.Sha256Hex([]byte("v2"))

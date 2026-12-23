@@ -755,7 +755,7 @@ fi
 | 装完 `node` 命令不存在 | `pk env --write && source ~/.zshrc`；`pk which node` 确认 |
 | `<tool> 的版本索引全部不可用` | `pk mirror probe`；`pk mirror use cn`；检查 `HTTPS_PROXY` |
 | `校验失败: 拿不到 <tool> 的校验和（所有源都不可用）` | 内网用 `PK_MIRROR_<TOOL>_CHECKSUM`；确认可信后 `--insecure`（标 unverified，并写入 unverified 条目供离线重装，但仍标未校验） |
-| `校验失败: <tool> 的校验和源之间不一致（…）` | 报错会写明"产物与哪个源一致"；确认后 `--insecure`（上游重发过产物也会这样；标 unverified 且不写 TOFU 表，后续离线/打包流程不可用）；若与产物同 host 的校验源认可新摘要、另一 host 仍给旧摘要（跨源分裂），会自动按 `weak` 接受并改写 TOFU 记录（无需 `--insecure` / `--force-rehash`），只有同源不认账时才报错 |
+| `校验失败: <tool> 的校验和源之间不一致（…）` | 报错会写明"产物与哪个源一致"；确认后 `--insecure`（上游重发过产物也会这样；标 unverified 且不写 TOFU 表，后续离线/打包流程不可用）；仅当与产物同 host 的校验源认可新摘要且另一 host 给出不同摘要（跨源分裂）时，才按 `weak` 接受并改写 TOFU 记录（无需 `--insecure` / `--force-rehash`）——这不是无条件默认行为，同源不认账或没有另一 host 给出不同摘要时仍硬失败；该判定只以 host 溯源为准（同 host 校验源与产物下载面并非独立信任根），既有 TOFU 钉记录会被覆写 |
 | `--frozen` 报不一致 | 本地跑 `pk use --lock` 或 `pk install` 更新锁并提交 |
 | `另一个 pk 正在运行` | 等它结束；确认无残留可删 `~/.packnest/state/lock` |
 | 想彻底回滚 | `rm -rf ~/.packnest` —— 回到"没装过" |

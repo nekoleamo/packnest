@@ -175,7 +175,7 @@ There is only ever one copy on disk; project scope means "pinning + PATH order",
 - Downloads: Range resume (`.part` + `.part.meta`), ETag/304, split timeouts (connect 5s / first byte 8s), at most 2 retries per source; **single connection** (CDN range sharding measured slower than one stream in China)
 - Checksums: `SHASUMS256.txt` / per-artifact `.sha256sum` / registry integrity (sha1 or sha512 SRI) / inline sha256 from the Go index
 - **TOFU + multi-source cross-check**: a first install requires ≥2 sources to agree (otherwise marked `weak`) and records the digest in `state/known.json`; afterwards that version verifies **fully offline**
-- Sources disagree → hard failure that states which source the artifact matches; `--insecure` lets it through (marked `unverified`, not written to the TOFU table, so later offline/packing flows are unavailable); however, if a checksum source on the artifact's own host already accepts the new digest while another host still reports the old one (cross-source split), it is accepted as `weak` and the TOFU record is rewritten automatically (no `--insecure` / `--force-rehash` needed), and the hard failure only fires when the same origin does not agree; when no checksum source is reachable, `--insecure` still marks it unverified but writes an unverified entry (offline reinstall works, still unverified)
+- Sources disagree → hard failure that states which source the artifact matches; `--insecure` lets it through (marked `unverified`, not written to the TOFU table, so later offline/packing flows are unavailable); only when **a checksum source on the artifact's own host accepts the new digest `and` a source on another host reports a different digest** (cross-source split) is it accepted as `weak` and the TOFU record rewritten (no `--insecure` / `--force-rehash` needed) - this is not the unconditional default: when the same origin does not agree or no other host reports a different digest it still fails hard; the check is host-provenance only (the same-host checksum source is not an independent trust root from the artifact download host), and an existing TOFU pin is overwritten by this condition; when no checksum source is reachable, `--insecure` still marks it unverified but writes an unverified entry (offline reinstall works, still unverified)
 
 ## External provider manifests (long-tail tools without waiting for a release)
 
@@ -207,10 +207,11 @@ Safety rules for external manifests (a violation only rejects that one file —
   `pinned` requires a `version`. A companion is part of its host: it is uninstalled/GC'd with the host and stays out of the ledger
 - one manifest ≤ 256KB (so a stray binary cannot masquerade as a manifest)
 
-- **Upstream re-publish** (the same version's artifact was replaced upstream): a TOFU mismatch no longer forces
-  `--force-rehash` when the checksum source on the **artifact's own host** agrees with the new digest *and* a source on
-  another host still reports the old one (cross-source split). It is accepted as `weak`, the record is rewritten, and the
-  `verify` event's `msg` explains why; a same-origin claim alone is still a hard failure (that could be a swapped mirror).
+- **Upstream re-publish** (the same version's artifact was replaced upstream): a TOFU mismatch only avoids forcing
+  `--force-rehash` when **both** hold: the checksum source on the **artifact's own host** agrees with the new digest *and* a source on
+  another host reports a different digest (cross-source split). It is accepted as `weak`, the record is rewritten (host-provenance alone can
+  overwrite an existing pin, so do not rely on this branch where a strong independent trust root is required), and the
+  `verify` event's `msg` explains why; when the same origin does not agree or no other host reports a different digest it still fails hard (that could be a swapped mirror).
 
 **Verification strength follows the checksum source, not the artifact**: if the artifact *and* the
 checksums come over http, the result caps at `weak`; artifact over http but ≥2 agreeing https

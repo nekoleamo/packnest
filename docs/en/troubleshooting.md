@@ -30,8 +30,8 @@ release asset into `%LOCALAPPDATA%\packnest\bin` as `packnest.exe` + `pk.exe`.
 |---|---|---|
 | `网络失败: 索引全部不可用` | wrong profile, or the proxy is not in effect | `pk mirror probe --tool node` to see which route answers; `pk mirror use cn`; make sure `HTTPS_PROXY` is exported |
 | `校验失败: 拿不到…校验和` | every checksum source is unreachable (first install, air-gapped network) | point at an internal source with `PK_MIRROR_<TOOL>_CHECKSUM=<url>`, else confirm the artifact's origin and use `--insecure` (marked `unverified` and written as an unverified entry so offline reinstall works, but it stays unverified; unlike a source conflict, which writes no TOFU entry and makes later offline/packing flows unavailable) |
-| `校验失败: 校验和源之间不一致` | the mirror is poisoned **or upstream re-published the artifact** | the error states which source the artifact matches; confirm, then use `--insecure` (also happens if upstream re-released; marked `unverified` and not written to the TOFU table, so later offline/packing flows are unavailable); if a checksum source on the artifact's own host accepts the new digest while another host still reports the old one (cross-source split), it is accepted as `weak` and the TOFU record is rewritten automatically (no `--insecure` / `--force-rehash` needed), and the error only fires when the same origin does not agree — never add it blindly |
-| `校验失败: sha256 与本地记录不一致` | the TOFU record differs from what was downloaded (upstream re-published, or the table went stale) | verify it is not a mirror problem, then `--force-rehash` re-evaluates and overwrites just that entry — no need to delete the whole table |
+| `校验失败: 校验和源之间不一致` | the mirror is poisoned **or upstream re-published the artifact** | the error states which source the artifact matches; confirm, then use `--insecure` (also happens if upstream re-released; marked `unverified` and not written to the TOFU table, so later offline/packing flows are unavailable); only when a checksum source on the artifact's own host accepts the new digest **and** a source on another host reports a different digest (cross-source split) is it accepted as `weak` and the TOFU record rewritten automatically (no `--insecure` / `--force-rehash` needed) - this is not the unconditional default: when the same origin does not agree or no other host reports a different digest it still fails hard; the check is host-provenance only (the same-host checksum source is not an independent trust root from the artifact download host), so an existing TOFU pin is overwritten - never add it blindly |
+| `校验失败: sha256 与本地记录不一致` | the TOFU record differs from what was downloaded (upstream re-published, or the table went stale) | verify it is not a mirror problem; an upstream re-release that matches the cross-source split (same-host checksum source accepts the new digest **and** another host reports a different digest) is auto-accepted as `weak` and rewritten, otherwise add `--force-rehash` which re-evaluates and overwrites just that entry - no need to delete the whole table |
 | `解压失败（产物可能被截断）` | the cached artifact is truncated | the cache entry is deleted automatically, retry; if it repeats, `pk gc --cache-max 1` empties the cache |
 | `--frozen` reports a mismatch | `pk.toml` drifted from `pk.lock` | run `pk install` locally, commit the refreshed lock; CI never resolves versions |
 
@@ -134,11 +134,9 @@ Two pitfalls when writing checksum sources:
 First decide whether it is **an upstream re-release of the same version** (the artifact *and* upstream's own
 checksum changed together):
 
-- `pk install <tool>@<version>` now handles that cross-source split automatically: when the same-host checksum
-  source accepts the new digest while another source's checksum differs from this artifact (usually still the old
-  digest - the condition is "differs", not "is the old one"), the artifact is accepted as `weak`
-  and the TOFU table is rewritten; the `verify` event's `msg` in `--json` says why.
-- When only one source disagrees with everyone else it still fails hard (that is what a mirror swapping both the
+- `pk install <tool>@<version>` only accepts that cross-source split as `weak` (rewriting the TOFU table) when **both** hold: a checksum source on the artifact's own host accepts the new digest, *and* a source on another host reports a digest that differs from this artifact (usually still the old
+  digest - the condition is "differs", not "is the old one"); the `verify` event's `msg` in `--json` says why. This is not the unconditional default, and the check is host-provenance only (the same-host checksum source is not an independent trust root from the artifact download host), so an existing TOFU pin can be overwritten.
+- When the same origin does not agree or no other host reports a different digest it still fails hard (that is what a mirror swapping both the
   artifact and the checksum looks like) - after confirming you trust the source, override once with
   `pk install <tool>@<version> --force-rehash`.
 - Installed from the old bytes earlier and the cache still holds them: run `pk gc` to drop the cache and install
