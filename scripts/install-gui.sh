@@ -54,7 +54,7 @@ sysbin_scan_dirs() {
 }
 
 # 只解析本脚本实际调用的文本工具（固定目录，不经 PATH）；缺任一按校验失败 exit 4（防同名命令劫持改写校验结果）。
-__bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少本脚本需要的文本工具（/usr/bin：awk/sed/cut/sort/tail/tr/cat），拒绝继续" >&2; exit 4; }; done; }
+__bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少本脚本需要的文本工具（/usr/bin：awk/sed/cut/sort/tail/tr/cat）（扫描范围：$(sysbin_scan_dirs)，不查 PATH），拒绝继续" >&2; exit 4; }; done; }
 AWKBIN=$(sysbin awk || true); SEDBIN=$(sysbin sed || true); CUTBIN=$(sysbin cut || true)
 SORTBIN=$(sysbin sort || true); TAILBIN=$(sysbin tail || true); TRBIN=$(sysbin tr || true); CATBIN=$(sysbin cat || true)
 __bins "$AWKBIN" "$SEDBIN" "$CUTBIN" "$SORTBIN" "$TAILBIN" "$TRBIN" "$CATBIN"
@@ -80,7 +80,7 @@ if [ "$_hook_ok" = 1 ]; then
   echo "提示：PK_TEST=1，使用测试指定的 curl：${CURLBIN}（仅测试钩子）" >&2
 fi
 for _p in "$CURLBIN" "$UNAMBIN" "$MKTEMPBIN"; do
-  [ -n "$_p" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：curl/uname/mktemp），拒绝继续" >&2; exit 4; }
+  [ -n "$_p" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：curl/uname/mktemp）（扫描范围：$(sysbin_scan_dirs)，不查 PATH），拒绝继续" >&2; exit 4; }
 done
 # PK_SKIP_VERIFY 归一：1/true/yes 开，0/false/no/空 关，其它值 fail-closed（不落进数值比较）
 case "$(printf '%s' "${PK_SKIP_VERIFY:-}" | "$TRBIN" '[:upper:]' '[:lower:]')" in
@@ -162,17 +162,24 @@ _pk_usable() {
 _dir_on_path() {
   _dop_dir=${1%/}
   [ -n "$_dop_dir" ] || return 1
+  # 关掉 glob 展开：PATH 段里的 `*`/`?`/`[` 若命中文件会被展开成别的路径，
+  # 把「不在 PATH 上」误判成命中（set -f 后只按 IFS=: 分段，不做路径名展开）
+  _dop_had_f=0
+  case "$-" in *f*) _dop_had_f=1 ;; esac
+  set -f
   _dop_oldifs=$IFS
   IFS=:
+  _dop_ret=1
   for _dop_seg in ${PATH:-}; do
     _dop_seg=${_dop_seg%/}
     if [ -n "$_dop_seg" ] && [ "$_dop_seg" = "$_dop_dir" ]; then
-      IFS=$_dop_oldifs
-      return 0
+      _dop_ret=0
+      break
     fi
   done
   IFS=$_dop_oldifs
-  return 1
+  [ "$_dop_had_f" = 1 ] || set +f
+  return $_dop_ret
 }
 _pk_found=0
 _pk_bin=""
@@ -290,7 +297,7 @@ echo "  目录: $DIR"
 UNZIP=$(sysbin unzip || true); MKDIRBIN=$(sysbin mkdir || true)
 RMBIN=$(sysbin rm || true); MVBIN=$(sysbin mv || true)
 for _p in "$UNZIP" "$MKDIRBIN" "$RMBIN" "$MVBIN"; do
-  [ -n "$_p" ] || { echo "固定系统位置缺少解包/落盘工具（unzip/mkdir/rm/mv），无法安装（/usr/bin）" >&2; exit 4; }
+  [ -n "$_p" ] || { echo "固定系统位置缺少解包/落盘工具（unzip/mkdir/rm/mv），无法安装（/usr/bin）（扫描范围：$(sysbin_scan_dirs)，不查 PATH）" >&2; exit 4; }
 done
 tmp=$("$MKTEMPBIN" -d)
 trap '"$RMBIN" -rf "$tmp"' EXIT
@@ -381,7 +388,7 @@ if [ "$SKIP_VERIFY" -eq 0 ]; then
   fi
   if [ -z "$ALLOWED_SIGNERS" ] || [ -z "$SSHBIN" ]; then
     [ -n "$ALLOWED_SIGNERS" ] || echo "  原因：脚本未内置发布公钥（ALLOWED_SIGNERS 为空）" >&2
-    [ -n "$SSHBIN" ] || echo "  原因：固定系统位置找不到 ssh-keygen（/usr/bin/ssh-keygen 等；装 OpenSSH 客户端）" >&2
+    [ -n "$SSHBIN" ] || echo "  原因：固定系统位置找不到 ssh-keygen（/usr/bin/ssh-keygen 等；扫描范围：$(sysbin_scan_dirs)；装 OpenSSH 客户端）" >&2
     echo "有发布签名 ${sums_url}.sig 但无法验签：默认 fail-closed 拒绝安装；确认来源可信后可显式加 --skip-verify" >&2
     exit 4
   fi

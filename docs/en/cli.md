@@ -377,8 +377,11 @@ $ pk uninstall --all --yes --purge --self   # also remove the pk binary itself (
 `--all` removes: ① every runtime directory ② the shims in `~/.packnest/bin` ③ the managed block in your
 shell rc (on Windows also the five user Path registry entries) ④ prints the command that removes the `pk`
 binary itself for your install channel. Without `--yes` it only prints the plan; `--purge --keep-cache`
-keeps `cache/` for offline reinstalls. Exit code: 0 all succeeded / 1 something was left behind (each
-listed).
+keeps only `cache/` (including the `cache/meta/` index cache) — `state/known.json` (the TOFU digest
+table) and everything else under `state/` is deleted as well; before an offline reinstall, save a copy
+of `state/known.json` (`--offline` needs it for the first checksum lookup and content-addressed cache
+hits; without it you must go online once to rebuild the TOFU table). Exit code: 0 all succeeded / 1
+something was left behind (each listed).
 
 The curl / iwr installers record `state/install.json` so `--self` can delete precisely: on macOS/Linux it
 unlinks the running binary (legal), and empty parent directories are removed; on Windows a running exe
@@ -716,7 +719,7 @@ is just human text, `exit` matches the process exit code. See [docs/json-schema.
 ### 12.1 Fresh machine (in China) from zero to usable
 
 ```bash
-curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.sh | sh          # recommended: fetched directly from gitee, no GitHub access
+f=$(mktemp) && curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.sh -o "$f" && [ -s "$f" ] && sh "$f"; _rc=$?; rm -f "$f"; [ "$_rc" = 0 ]   # recommended: land in a private mktemp file first, then run; 404/network errors fail loudly
 # Windows: iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.ps1 -UseB | iex
 # Or: brew install nekoleamo/packnest/packnest / scoop install packnest
 

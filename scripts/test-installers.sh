@@ -905,6 +905,8 @@ if [ "$WANT_SH" = "1" ]; then
   dop_case "空 PATH" 1 "" "$WORK/dopbin"
   dop_case "PATH 含 glob 字符时精确段命中" 0 "$WORK/no*shadow:$WORK/dopbin" "$WORK/dopbin"
   dop_case "PATH 含 glob 字符不误判未命中段" 1 "$WORK/no*shadow:$WORK/dopbin*2" "$WORK/dopbin"
+  # 回归：PATH 段里的通配符能 glob 到真实文件时不得被展开成别的路径（否则误判“已在 PATH 上”）
+  dop_case "PATH 通配符能命中真实目录不得误判命中" 1 "$WORK/dopb*" "$WORK/dopbin"
 
   restore
   tamper_gui
@@ -1377,12 +1379,21 @@ for entry in \
   else
     bad "${s} __bins 缺工具消息不符（want=${want} got=${out}）"
   fi
-  if [ "$s" = "install.sh" ] || [ "$s" = "release-gui.sh" ]; then
+  if [ "$s" = "install.sh" ] || [ "$s" = "install-gui.sh" ] || [ "$s" = "release-gui.sh" ]; then
     if printf '%s\n' "$out" | grep -qF -- "$_scan_show"; then
       ok "${s} __bins 缺工具：消息含由 SYBIN_DIRS 派生的五目录扫描范围"
     else
       bad "${s} __bins 缺工具消息缺派生五目录（want=${_scan_show} got=${out}）"
     fi
+    # 文档引用的「原文」必须是含扫描范围后缀的完整整句，不能再只匹配旧前缀（防再次漂移）
+    _full_msg="${want}（扫描范围：${_scan_show}，不查 PATH）"
+    for doc in "$ROOT/docs/troubleshooting.md" "$ROOT/docs/en/troubleshooting.md"; do
+      if grep -qF -- "$_full_msg" "$doc"; then
+        ok "$(basename "$doc") 收录 ${s} __bins 完整原文（含派生扫描范围）"
+      else
+        bad "$(basename "$doc") 缺少 ${s} __bins 完整原文（含扫描范围）：${_full_msg}"
+      fi
+    done
   fi
   for doc in "$ROOT/docs/troubleshooting.md" "$ROOT/docs/en/troubleshooting.md"; do
     if grep -qF -- "$want" "$doc"; then
@@ -1468,6 +1479,37 @@ for pat in \
     bad "release-gui.sh 缺工具/sha256 文案未含派生扫描范围：${pat}"
   fi
 done
+for pat in \
+  '固定系统位置缺少本脚本需要的文本工具（/usr/bin：awk/sed/cut/sort/tail/tr/cat）（扫描范围：$(sysbin_scan_dirs)' \
+  '固定系统位置缺少本脚本需要的工具（/usr/bin：curl/uname/mktemp）（扫描范围：$(sysbin_scan_dirs)' \
+  '固定系统位置缺少解包/落盘工具（unzip/mkdir/rm/mv），无法安装（/usr/bin）（扫描范围：$(sysbin_scan_dirs)' \
+  '原因：固定系统位置找不到 ssh-keygen（/usr/bin/ssh-keygen 等；扫描范围：$(sysbin_scan_dirs)'; do
+  if grep -qF -- "$pat" "$ROOT/scripts/install-gui.sh"; then
+    ok "install-gui.sh 缺工具文案含派生扫描范围：${pat}"
+  else
+    bad "install-gui.sh 缺工具文案未含派生扫描范围：${pat}"
+  fi
+done
+# 同族的「原文」全句（含派生扫描范围）脚本与 zh/en 故障表三方对齐：防只改一侧
+for entry in \
+  "install.sh|固定系统位置缺少本脚本需要的工具（/usr/bin：curl/uname/mktemp）" \
+  "install-gui.sh|固定系统位置缺少本脚本需要的工具（/usr/bin：curl/uname/mktemp）" \
+  "install.sh|固定系统位置缺少落盘/解包工具（tar/mkdir/install/ln/rm），无法安装（/usr/bin）" \
+  "install-gui.sh|固定系统位置缺少解包/落盘工具（unzip/mkdir/rm/mv），无法安装（/usr/bin）"; do
+  s=${entry%%|*}; want=${entry#*|}
+  if grep -qF -- "${want}（扫描范围：\$(sysbin_scan_dirs)，不查 PATH）" "$ROOT/scripts/$s"; then
+    ok "${s} 原文带派生扫描范围后缀：${want}"
+  else
+    bad "${s} 原文缺派生扫描范围后缀：${want}"
+  fi
+  for doc in "$ROOT/docs/troubleshooting.md" "$ROOT/docs/en/troubleshooting.md"; do
+    if grep -qF -- "${want}（扫描范围：${_scan_show}，不查 PATH）" "$doc"; then
+      ok "$(basename "$doc") 收录 ${s} 完整原文（含扫描范围）：${want}"
+    else
+      bad "$(basename "$doc") 缺 ${s} 完整原文（含扫描范围）：${want}"
+    fi
+  done
+done
 set +e
 out=$(sh -c 'sysbin() { return 1; }; . "$1"; _secrets_tool awk' _ "$ROOT/scripts/lib/secrets.sh" 2>&1); c=$?
 set -e
@@ -1476,6 +1518,14 @@ if [ "$c" = 1 ] && printf '%s\n' "$out" | grep -qF -- "固定系统位置缺少�
 else
   bad "lib/secrets.sh _secrets_tool 缺工具文案不对（exit=${c} out=${out}）"
 fi
+# 故障表里 secrets.sh 的「原文」也要带派生扫描范围，且明确标出它不是 exit 4（返回 2）
+for doc in "$ROOT/docs/troubleshooting.md" "$ROOT/docs/en/troubleshooting.md"; do
+  if grep -qF -- "固定系统位置缺少凭据解析需要的工具（/usr/bin：awk）（扫描范围：${_scan_show}，不查 PATH）" "$doc"; then
+    ok "$(basename "$doc") 收录 lib/secrets.sh 完整原文（含扫描范围）"
+  else
+    bad "$(basename "$doc") 缺 lib/secrets.sh 完整原文（含扫描范围）"
+  fi
+done
 
 say ""
 say "== 版本探测失败文案与故障表同步"
@@ -1562,14 +1612,19 @@ else
   done
 fi
 
-# 文档安装命令 pitfall 守卫（本卡 scope 内 docs/cli.md）：推荐命令不得用裸 curl | sh，
-# 否则 404/断网时 curl 失败被管道吞掉，sh 空跑退出 0（英文版与其它文档不在本卡 scope，记 leftover）
 say ""
-say "== 文档安装命令 pitfall 守卫（docs/cli.md）"
-if grep -qE '^[[:space:]]*curl[^#]*\|[[:space:]]*sh([[:space:]]|$)' "$ROOT/docs/cli.md"; then
-  bad "docs/cli.md 仍有裸 curl ... | sh 推荐命令（curl 失败被管道掩盖成退出 0）"
-else
-  ok "docs/cli.md 推荐安装命令先落盘校验非空再执行（无裸 curl|sh）"
+say "== 文档安装命令 pitfall 守卫（docs/cli.md / docs/en/cli.md / packaging/setup-pk/README.md）"
+_doc_pitfall_hits=0
+for df in "$ROOT/docs/cli.md" "$ROOT/docs/en/cli.md" "$ROOT/packaging/setup-pk/README.md"; do
+  rel=${df#"$ROOT"/}
+  # 推荐命令不得把 curl 直接接进管道：| sh 把 404/断网吞成退出 0，| shasum 在 404 时静默产出空串哈希
+  if grep -nE '(^|[[:space:]$])curl[^#]*\|[[:space:]]*(sh|shasum|sha256sum)([[:space:]]|$)' "$df" >/dev/null; then
+    bad "${rel} 仍有 curl ... | sh/shasum 推荐命令（404/断网被吞成退出 0 或空串哈希）"
+    _doc_pitfall_hits=$((_doc_pitfall_hits + 1))
+  fi
+done
+if [ "$_doc_pitfall_hits" = 0 ]; then
+  ok "文档推荐安装/取哈希命令均先落盘校验非空（无裸 curl|sh 或 curl|shasum）"
 fi
 
 # zh/en 故障表内容完整性：标题层级/编号章节与表格行数必须一一对应（防新增章节/行只写一侧）

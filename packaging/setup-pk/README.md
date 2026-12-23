@@ -31,15 +31,21 @@
 安装脚本会随每个 tag 发布，值必须**跟着版本换**：
 
 ```bash
-V=1.10.0   # 换成你要 pin 的版本（当前最新按 ERE 过滤 X.Y.Z + 数值三段排序取：git tag --list 'v[0-9]*' | sed 's/^v//' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -t. -k1,1n -k2,2n -k3,3n | tail -1）
-curl -fsSL "https://gitee.com/null_593_5354/packnest/raw/v${V}/scripts/install.sh" | shasum -a 256
+# 换成你要 pin 的版本；不写死时用下一行从 tag 推（推不出来直接失败，不把空串拼进 URL）
+V=1.10.0
+V=$(git tag --list 'v[0-9]*' | sed 's/^v//' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -t. -k1,1n -k2,2n -k3,3n | tail -1); [ -n "$V" ] || { echo "没找到 vX.Y.Z tag" >&2; exit 1; }
+# 先落盘再校验非空：404/断网时 curl -f 直接失败，不会拿空串去 shasum 出一个“合法”的 e3b0c…
+tmp=$(mktemp) || exit 1
+curl -fsSL -o "$tmp" "https://gitee.com/null_593_5354/packnest/raw/v${V}/scripts/install.sh" && [ -s "$tmp" ] \
+  || { echo "下载失败（404/断网），未产出哈希" >&2; rm -f "$tmp"; exit 1; }
+shasum -a 256 "$tmp"; rm -f "$tmp"
 # 输出就是 installer-sha256 的值（也记录在仓库 docs/publishing.md 的发版清单里）
 ```
 
 实例（v1.6.0 的值）：
 
 ```bash
-$ curl -fsSL "https://gitee.com/null_593_5354/packnest/raw/v1.6.0/scripts/install.sh" | shasum -a 256
+$ tmp=$(mktemp) && curl -fsSL -o "$tmp" "https://gitee.com/null_593_5354/packnest/raw/v1.6.0/scripts/install.sh" && [ -s "$tmp" ] && shasum -a 256 "$tmp"; rm -f "$tmp"
 f4cbfab385f94bd15d4cbbb5345a2ed37e4ef71a7024179dbec6827283a6729c
 ```
 
@@ -107,8 +113,10 @@ git remote add origin git@github.com:nekoleamo/setup-pk.git && git push -q -u or
 #    PK_VERSION 必须 ≥ 1.8（warm 断言依赖 PK_CACHE/alias 上游摘要别名），示例取当前 1.10.0
 V=1.10.0
 gh variable set PK_VERSION --repo nekoleamo/setup-pk --body "${V}"
-gh variable set PK_INSTALLER_SHA256 --repo nekoleamo/setup-pk \
-  --body "$(curl -fsSL "https://gitee.com/null_593_5354/packnest/raw/v${V}/scripts/install.sh" | shasum -a 256 | cut -d' ' -f1)"
+_sha_tmp=$(mktemp) && curl -fsSL -o "$_sha_tmp" "https://gitee.com/null_593_5354/packnest/raw/v${V}/scripts/install.sh" \
+  && [ -s "$_sha_tmp" ] && _sha=$(shasum -a 256 "$_sha_tmp" | cut -d' ' -f1); rm -f "$_sha_tmp"
+[ -n "${_sha:-}" ] || { echo "installer sha256 计算失败（下载 404/断网）" >&2; exit 1; }
+gh variable set PK_INSTALLER_SHA256 --repo nekoleamo/setup-pk --body "$_sha"
 
 # 4) 打 tag 让外部仓库能按主版本引用（`uses: nekoleamo/setup-pk@v1`）
 git tag -a v1 -m "setup-packnest v1" && git push -q origin v1

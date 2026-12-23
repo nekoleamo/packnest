@@ -668,7 +668,7 @@ PK_LANG=en pk list
 ### 12.1 新机器（国内）从零到可用
 
 ```bash
-curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.sh -o /tmp/pk-install.sh && [ -s /tmp/pk-install.sh ] && sh /tmp/pk-install.sh   # 推荐：先落盘再执行，404/断网会直接失败
+f=$(mktemp) && curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.sh -o "$f" && [ -s "$f" ] && sh "$f"; _rc=$?; rm -f "$f"; [ "$_rc" = 0 ]   # 推荐：mktemp 私有文件落盘再执行，404/断网直接失败（不留可预测临时路径）
 # Windows: iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.ps1 -UseB | iex
 # 也可以 brew install nekoleamo/packnest/packnest / scoop install packnest
 
