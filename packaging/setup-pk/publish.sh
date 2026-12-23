@@ -185,7 +185,10 @@ V1_COMMIT=$(git -C "$work" rev-parse 'v1^{commit}')
 echo "已打标签 v1（指向 commit ${V1_COMMIT}）"
 
 echo ""
-if [ "$OWNER" = "nekoleamo" ] && [ "$REPO" = "setup-pk" ]; then
+# GitHub owner/repo 大小写不敏感：比较前用固定位置 tr 归一成小写，避免 --owner Nekoleamo/--repo Setup-PK 走错分支
+OWNER_LC=$(printf '%s' "$OWNER" | "$TRBIN" 'A-Z' 'a-z')
+REPO_LC=$(printf '%s' "$REPO" | "$TRBIN" 'A-Z' 'a-z')
+if [ "$OWNER_LC" = "nekoleamo" ] && [ "$REPO_LC" = "setup-pk" ]; then
   echo "⚠ 必做：把 .github/workflows/ci.yml 里 setup-pk v1 白名单（want= 一行）更新为 ${V1_COMMIT}，"
   echo "   否则 main 的 check job 会因 v1 与白名单不符而判红（发版强制重打 v1，CI 每轮核验 tag 指向）。"
 else
