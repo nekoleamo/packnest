@@ -1459,10 +1459,11 @@ if [ -z "$_sha_dirs_line" ]; then
   bad "scripts/lib/sign.sh 缺 SYBIN_DIRS 定义，无法派生五目录"
 else
   want_sha_msg="已在 $(printf '%s' "$_sha_dirs_line" | awk '{gsub(/ /,"、")}1') 查找 shasum/sha256sum"
-  # 本轮已锚定共享 helper 的两个脚本（sign.sh 库本体 + standalone 的 install-gui.sh）：
+  # 已锚定共享 helper 的脚本（sign.sh 库本体 + standalone 的 install-gui.sh / install.sh；
+  # verify-release.sh 直接 . sign.sh，文案由下面的派生值逐字校验）：
   # 运行时跑抽出的 sysbin_scan_dirs 验证输出与 SYBIN_DIRS 逐字一致，不再靠源码里手抄字面
   want_dirs_show=$(printf '%s' "$_sha_dirs_line" | awk '{gsub(/ /,"、")}1')
-  for sf in scripts/lib/sign.sh scripts/install-gui.sh; do
+  for sf in scripts/lib/sign.sh scripts/install-gui.sh scripts/install.sh; do
     awk '/^SYBIN_DIRS="/{print} /^sysbin_scan_dirs\(\) \{/,/^\}/{print}' "$ROOT/$sf" > "$WORK/sha-scan.sh"
     set +e
     _got_dirs=$(sh -c '. "$1"; sysbin_scan_dirs' _ "$WORK/sha-scan.sh" 2>/dev/null)
@@ -1482,15 +1483,7 @@ else
     if grep -qF -- '$(sysbin_scan_dirs) 查找 shasum/sha256sum' "$ROOT/$sf"; then
       continue   # 已锚定 helper 的调用方（上面逐个验过）
     fi
-    if [ "$sf" = "scripts/verify-release.sh" ]; then
-      # verify-release.sh 用另一句「扫描范围 …」措辞（迁移进 helper 待下轮落卡）
-      if grep -qF '找不到系统 sha256 工具' "$ROOT/$sf" \
-         && grep -qF '扫描范围 /usr/bin、/bin、/sbin、/usr/sbin 及 OpenSSH 目录' "$ROOT/$sf"; then
-        ok "${sf} 报 sha256 工具缺失时给出五目录排查范围（已知另句措辞）"
-      else
-        bad "${sf} 的 sha256 工具缺失文案缺五目录排查范围"
-      fi
-    elif grep -qF -- "$want_sha_msg" "$ROOT/$sf"; then
+    if grep -qF -- "$want_sha_msg" "$ROOT/$sf"; then
       ok "${sf} 报 sha256 工具缺失时给出派生五目录扫描范围"
     else
       bad "${sf} 的 sha256 工具缺失文案仍只写 /usr/bin 或口径不一：缺「${want_sha_msg}」"
@@ -1876,7 +1869,7 @@ checks = {
     "scripts/lib/sign.sh": lambda: sysbin_dirs("scripts/lib/sign.sh"),
     "scripts/install-gui.sh": lambda: sysbin_dirs("scripts/install-gui.sh"),
     "scripts/lib/secrets.sh": lambda: one("scripts/lib/secrets.sh", r"for d in ([^;]+); do"),
-    "scripts/install.sh": lambda: one("scripts/install.sh", r"for d in ([^;]+); do"),
+    "scripts/install.sh": lambda: sysbin_dirs("scripts/install.sh"),
     "scripts/install.ps1": lambda: ps_dirs("scripts/install.ps1"),
     "scripts/install-gui.ps1": lambda: ps_dirs("scripts/install-gui.ps1"),
     "scripts/test-installers.sh": lambda: text("scripts/test-installers.sh").split('SYS_DIRS="', 1)[1].split('"', 1)[0].split(),
@@ -1901,6 +1894,11 @@ for p in list((root / "scripts").glob("*.sh")) + list((root / "scripts" / "lib")
         used.add(name)
     # 动态调用（secrets.sh 的 _secrets_tool <名>）按字面实参计入，防新增工具漏列
     for name in re.findall(r"_secrets_tool\s+([A-Za-z][A-Za-z0-9_-]*)", src):
+        used.add(name)
+# workflow / composite action 里内嵌脚本的 sysbin 调用同样计入（smoke.yml 等直接调 sysbin 解析工具）
+for p in list((root / ".github" / "workflows").glob("*.yml")) + list((root / ".github" / "actions").glob("*/action.yml")):
+    src = p.read_text(encoding="utf-8")
+    for name in re.findall(r"sysbin\s+([A-Za-z][A-Za-z0-9_-]*)", src):
         used.add(name)
 ti = text("scripts/test-installers.sh")
 def fake_list(anchor):
@@ -1941,7 +1939,8 @@ required = {
     "go.mod", "go.sum", "internal/**",
     "docs/troubleshooting.md", "docs/en/troubleshooting.md",
     "packaging/setup-pk/action.yml", "packaging/setup-pk/publish.sh",
-    "packaging/setup-pk/examples/self-test.yml",
+    "packaging/setup-pk/examples/self-test.yml", "packaging/setup-pk/README.md",
+    "tools/keys-sync.sh",
     "scripts/build-site.sh", "scripts/gen-manifests.sh",
     "scripts/install-gui.ps1", "scripts/install-gui.sh", "scripts/install.ps1", "scripts/install.sh",
     "scripts/latest", "scripts/latest-gui",
@@ -2297,15 +2296,35 @@ fi
 # install-gui.sh 的 --base 是权威源：缺 latest 直接 exit 3，绝不回退 gitee 的版本号
 say ""
 say "== install-gui.sh --base 权威源（缺 latest 拒绝）"
-mkdir -p "$WORK/nolatest"
+mkdir -p "$WORK/nolatest" "$SRV/latest-empty" "$SRV/latest-bad"
+: > "$SRV/latest-empty/latest"
+printf '1.2\n' > "$SRV/latest-bad/latest"
 set +e
 PATH="$WORK/fakebin:$PATH" PK_ROOT="$WORK/root-nolatest" \
-  sh "$WORK/install-gui-it.sh" --base "file://$WORK/nolatest" --dir "$WORK/gui-nolatest" \
+  sh "$WORK/install-gui-it.sh" --base "$BASE/no-such-latest-dir" --dir "$WORK/gui-nolatest" \
   > "$WORK/gui.nolatest.log" 2>&1
 c=$?
 set -e
 expect_exit "GUI --base 缺 latest 拒绝" 3 "$c"
-expect_in "GUI --base 缺 latest：报读不到 latest" "$WORK/gui.nolatest.log" "读不到"
+expect_in "GUI --base 缺 latest：明确报该源没有 latest（HTTP 404）" "$WORK/gui.nolatest.log" "该源没有 latest（HTTP 404）"
+expect_not_in "GUI --base 缺 latest：不误报成内容非法" "$WORK/gui.nolatest.log" "内容不是 X.Y.Z"
+set +e
+PATH="$WORK/fakebin:$PATH" PK_ROOT="$WORK/root-nolatest" \
+  sh "$WORK/install-gui-it.sh" --base "$BASE/latest-empty" --dir "$WORK/gui-nolatest" \
+  > "$WORK/gui.latestempty.log" 2>&1
+c=$?
+set -e
+expect_exit "GUI --base latest 空内容拒绝" 3 "$c"
+expect_in "GUI --base latest 空内容：报该源返回 HTTP 200 但内容为空" "$WORK/gui.latestempty.log" "该源返回 HTTP 200 但内容为空"
+set +e
+PATH="$WORK/fakebin:$PATH" PK_ROOT="$WORK/root-nolatest" \
+  sh "$WORK/install-gui-it.sh" --base "$BASE/latest-bad" --dir "$WORK/gui-nolatest" \
+  > "$WORK/gui.latestbad.log" 2>&1
+c=$?
+set -e
+expect_exit "GUI --base latest 内容非法拒绝" 3 "$c"
+expect_in "GUI --base latest 内容非法：报内容不是 X.Y.Z 纯数字三段（1.2）" "$WORK/gui.latestbad.log" "内容不是 X.Y.Z 纯数字三段（1.2）"
+expect_not_in "GUI --base latest 内容非法：不误报成缺文件" "$WORK/gui.latestbad.log" "该源没有 latest"
 
 # verify-release.sh：sums 二进制模式（*文件名）+ file:// 离线 GUI 源完整核对（签名/哈希/成员/版本指针）
 if [ "$WANT_SH" = "1" ]; then
@@ -2960,9 +2979,17 @@ SH
     bad "install.sh gitee API 截断处理不对：exit=${c} out=${out}"
   fi
   mkdir -p "$WORK/sh-nolatest"
-  c=$(run_sh shnolatest --base "file://$WORK/sh-nolatest")
+  c=$(run_sh shnolatest404 --base "$BASE/no-such-latest-dir")
   expect_exit "install.sh --base 缺 latest 拒绝" 3 "$c"
-  expect_in "install.sh --base 缺 latest：报读不到 latest" "$WORK/sh.shnolatest.log" "读不到"
+  expect_in "install.sh --base 缺 latest：明确报该源没有 latest（HTTP 404）" "$WORK/sh.shnolatest404.log" "该源没有 latest（HTTP 404）"
+  expect_not_in "install.sh --base 缺 latest：不误报成内容非法" "$WORK/sh.shnolatest404.log" "内容不是 X.Y.Z"
+  c=$(run_sh latestempty --base "$BASE/latest-empty")
+  expect_exit "install.sh --base latest 空内容拒绝" 3 "$c"
+  expect_in "install.sh --base latest 空内容：报该源返回 HTTP 200 但内容为空" "$WORK/sh.latestempty.log" "该源返回 HTTP 200 但内容为空"
+  c=$(run_sh latestbad --base "$BASE/latest-bad")
+  expect_exit "install.sh --base latest 内容非法拒绝" 3 "$c"
+  expect_in "install.sh --base latest 内容非法：报内容不是 X.Y.Z 纯数字三段（1.2）" "$WORK/sh.latestbad.log" "内容不是 X.Y.Z 纯数字三段（1.2）"
+  expect_not_in "install.sh --base latest 内容非法：不误报成缺文件" "$WORK/sh.latestbad.log" "该源没有 latest"
   set +e
   PATH="$WORK/fakebin:$PATH" PK_ROOT="$WORK/root-gui-badver" \
     sh "$WORK/install-gui-it.sh" --base "$BASE/v$VERSION" --version '1.2.3;x' --dir "$WORK/gui-badver" \
@@ -3057,6 +3084,35 @@ SH
     fi
   done
   printf '%s\n' "$VERSION" > "$RGD/latest"
+  # dist/v<版本> 是普通文件（不是目录）时必须报「不是目录」，不能误报成找不到
+  RGVF="$WORK/rg-verfile"; mkdir -p "$RGVF"; printf '%s\n' "$VERSION" > "$RGVF/latest"; printf 'x\n' > "$RGVF/v$VERSION"
+  set +e
+  out=$(cd "$ROOT" && DIST="$RGVF" PK_SECRETS_FILE="$WORK/no-such-secrets.env" sh scripts/release-gitee.sh --dry-run 2>&1); c=$?
+  set -e
+  if [ "$c" = 1 ] && printf '%s\n' "$out" | grep -qF "不是目录" && ! printf '%s\n' "$out" | grep -qF "找不到"; then
+    ok "release-gitee dist/v<版本> 是文件：exit 1 报不是目录（不误报找不到）"
+  else
+    bad "release-gitee dist/v<版本> 是文件应报不是目录：exit=${c} out=${out}"
+  fi
+
+  # release-gui 凭据读入口径（与 release-gitee 一致）：缺失/目录 → exit 3 + 分类报错（不落成用法错误 exit 2）
+  RGGD="$WORK/rg-gui-dist"; mkdir -p "$RGGD/gui" "$WORK/rg-creds-is-a-dir"
+  set +e
+  out=$(cd "$ROOT" && DIST="$RGGD" PK_SECRETS_FILE="$WORK/no-such-secrets.env" sh scripts/release-gui.sh --prune-only 2>&1); c=$?
+  set -e
+  if [ "$c" = 3 ] && printf '%s\n' "$out" | grep -qF "凭据文件不存在" && ! printf '%s\n' "$out" | grep -qF "没有 GITEE_TOKEN"; then
+    ok "release-gui 凭据文件缺失：exit 3 报文件不存在（不误报缺键）"
+  else
+    bad "release-gui 凭据文件缺失应 exit 3 报文件不存在：exit=${c} out=${out}"
+  fi
+  set +e
+  out=$(cd "$ROOT" && DIST="$RGGD" PK_SECRETS_FILE="$WORK/rg-creds-is-a-dir" sh scripts/release-gui.sh --prune-only 2>&1); c=$?
+  set -e
+  if [ "$c" = 3 ] && printf '%s\n' "$out" | grep -qF "不是普通文件" && ! printf '%s\n' "$out" | grep -qF "凭据文件不存在"; then
+    ok "release-gui 凭据路径是目录：exit 3 报不是普通文件（不误报不存在）"
+  else
+    bad "release-gui 凭据路径是目录应 exit 3 报不是普通文件：exit=${c} out=${out}"
+  fi
 
   # release-gitee 缺 token：「查看键名」提示必须是粘贴即用、路径已展开引用的命令（换 cwd 也能跑）
   RGS="$WORK/rg secrets dir"; mkdir -p "$RGS"
@@ -3809,6 +3865,52 @@ else
   bad "secrets.sh PATH 劫持：secret_diagnose 不对（exit ${c} out=${out}）"
 fi
 
+# secrets.sh 错误契约：文件缺失/目录/不可读一律报错 + return 2（secret_from_file / secret_keys /
+# secret_diagnose 同口径），存在但缺键时 secret_from_file 仍 0 + 空串（不误报文件问题）
+SECN="$WORK/no-such-secrets.env"
+SECDI="$WORK/secrets-is-a-dir"; mkdir -p "$SECDI"
+SECNO="$WORK/secrets-without-key.env"; printf 'OTHER_KEY=1\n' > "$SECNO"
+for sc_entry in \
+  "secret_from_file|$SECN|凭据文件不存在" \
+  "secret_from_file|$SECDI|不是普通文件" \
+  "secret_keys|$SECN|凭据文件不存在" \
+  "secret_keys|$SECDI|不是普通文件" \
+  "secret_diagnose|$SECN|文件不存在" \
+  "secret_diagnose|$SECDI|不是普通文件"; do
+  sc_fn=${sc_entry%%|*}; sc_rest=${sc_entry#*|}; sc_file=${sc_rest%%|*}; sc_want=${sc_rest#*|}
+  set +e
+  out=$(sh -c '. "$1"; "$2" "$3"' _ "$ROOT/scripts/lib/secrets.sh" "$sc_fn" "$sc_file" 2>&1); c=$?
+  set -e
+  if [ "$c" = 2 ] && printf '%s\n' "$out" | grep -qF "$sc_want"; then
+    ok "secrets.sh ${sc_fn}：$(basename "$sc_file") 报【${sc_want}】+ exit 2"
+  else
+    bad "secrets.sh ${sc_fn} 对 $(basename "$sc_file") 应 exit 2 报【${sc_want}】：exit=${c} out=${out}"
+  fi
+done
+set +e
+out=$(sh -c '. "$1"; secret_from_file "$2" GITEE_TOKEN' _ "$ROOT/scripts/lib/secrets.sh" "$SECNO" 2>&1); c=$?
+set -e
+if [ "$c" = 0 ] && [ -z "$out" ]; then
+  ok "secrets.sh secret_from_file：文件存在但缺键回 0 + 空串（不误报文件错误）"
+else
+  bad "secrets.sh secret_from_file 缺键应回 0 + 空串：exit=${c} out=${out}"
+fi
+# 不可读文件：root 下 chmod 000 仍可读，只在确实不可读时断言
+SECUR="$WORK/secrets-unreadable.env"; printf 'GITEE_TOKEN=x\n' > "$SECUR"; chmod 000 "$SECUR"
+if [ ! -r "$SECUR" ]; then
+  for sc_fn in secret_from_file secret_keys secret_diagnose; do
+    set +e
+    out=$(sh -c '. "$1"; "$2" "$3" GITEE_TOKEN' _ "$ROOT/scripts/lib/secrets.sh" "$sc_fn" "$SECUR" 2>&1); c=$?
+    set -e
+    if [ "$c" = 2 ] && printf '%s\n' "$out" | grep -qF "读"; then
+      ok "secrets.sh ${sc_fn}：不可读文件 exit 2 + 报读不了"
+    else
+      bad "secrets.sh ${sc_fn} 对不可读文件应 exit 2 报读不了：exit=${c} out=${out}"
+    fi
+  done
+fi
+chmod 644 "$SECUR" 2>/dev/null || true
+
 # scripts/lib/sign.sh --help 用 shell 内置 read（不经 PATH sed）
 set +e
 out=$(PATH="$RLFAKE:$PATH" sh "$ROOT/scripts/lib/sign.sh" --help 2>&1); c=$?
@@ -3937,6 +4039,7 @@ else
   printf '#!/bin/sh\nexit 1\n' > "$RGSH"; chmod +x "$RGSH"
   RGDIR="$WORK/rg-fail-repo/scripts"; mkdir -p "$RGDIR/lib" "$WORK/rg-fail-repo/cmd/pk-desktop"
   cp "$ROOT/scripts/lib/sign.sh" "$RGDIR/lib/"
+  cp "$ROOT/scripts/lib/secrets.sh" "$RGDIR/lib/"
   cp "$ROOT/cmd/pk-desktop/main.go" "$WORK/rg-fail-repo/cmd/pk-desktop/main.go"
   RGF="$RGDIR/release-gui.sh"
   "$PY" - "$ROOT/scripts/release-gui.sh" "$RGF" "$RGSH" <<'PY'

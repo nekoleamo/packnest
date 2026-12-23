@@ -1778,7 +1778,9 @@ pk: node@^^^ failed to install: cannot parse version spec "^^^": improper constr
 
 `publish.sh` 把"建仓四步"收成一条幂等命令：取/建 public 仓库 → 只推四件（`action.yml`、`README.md`、
 `.github/workflows/self-test.yml`、`examples/ci.yml`）→ 设仓库变量 `PK_VERSION` / `PK_INSTALLER_SHA256`
-→ 打 `v1` 标签。**sha256 现算**（下载该 tag 上的 `scripts/install.sh` 再 hash），不写死。
+→ 打 `v1` 标签；打完 `v1` 会打印新的 peeled commit SHA，若发布的是 `nekoleamo/setup-pk` 则**必须**同步改
+`.github/workflows/ci.yml` 里 `setup-pk` v1 白名单的 `want=` 一行（否则 main 的 check job 必红）。
+**sha256 现算**（下载该 tag 上的 `scripts/install.sh` 再 hash），不写死。
 `--dry-run` 已验证：`v1.6.0 · install.sh sha256 f4cbfab3…`。
 
 ### E7 收尾：`setup-pk` 建仓完成，self-test **两 job 全绿**（2026-11-14）

@@ -139,7 +139,7 @@ sha256_of() { # 输出 64 位 sha256；工具缺失/执行失败/空输出都返
     _out=$("$c" -a 256 "$1") || { echo "sha256 工具执行失败：$1（shasum 返回非 0）" >&2; return 1; }
   elif c=$(sysbin sha256sum); then
     _out=$("$c" "$1") || { echo "sha256 工具执行失败：$1（sha256sum 返回非 0）" >&2; return 1; }
-  else echo "找不到系统 sha256 工具（/usr/bin/shasum 或 /usr/bin/sha256sum；扫描范围 /usr/bin、/bin、/sbin、/usr/sbin 及 OpenSSH 目录）" >&2; return 1
+  else echo "找不到系统 sha256 工具（已在 $(sysbin_scan_dirs) 查找 shasum/sha256sum）" >&2; return 1
   fi
   _h=${_out%% *}
   _h=${_h#\\}

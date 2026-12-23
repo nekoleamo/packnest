@@ -86,7 +86,10 @@ valid_repo "$REPO" || { echo "--repo / PK_GITEE_REPO 必须形如 owner/name：$
 VERSION=$("$CATBIN" "$DIST/latest")
 valid_ver "$VERSION" || { echo "$DIST/latest 不是合法版本号（需 X.Y.Z 纯数字三段）：${VERSION}" >&2; exit 1; }
 VER_DIR="$DIST/v$VERSION"
-[ -d "$VER_DIR" ] || { echo "找不到 $VER_DIR" >&2; exit 1; }
+if [ ! -d "$VER_DIR" ]; then
+  if [ -e "$VER_DIR" ]; then echo "$VER_DIR 不是目录（dist/v<版本> 应是产物目录）" >&2; else echo "找不到 $VER_DIR" >&2; fi
+  exit 1
+fi
 [ -n "$TAG" ] || TAG="v$VERSION"
 case "$TAG" in v[0-9]*) ;; *) echo "--tag 必须是 vX.Y.Z：${TAG}" >&2; exit 2 ;; esac
 valid_ver "${TAG#v}" || { echo "--tag 必须是 vX.Y.Z：${TAG}" >&2; exit 2; }
@@ -101,11 +104,15 @@ done
 if [ "$DRY" -eq 1 ]; then echo "dry-run：没有上传"; exit 0; fi
 
 if [ -z "${GITEE_TOKEN:-}" ]; then
-  [ ! -e "$TOKEN_FILE" ] && { echo "凭据文件不存在：${TOKEN_FILE}（或设 GITEE_TOKEN 临时给）" >&2; exit 3; }
-  [ ! -f "$TOKEN_FILE" ] && { echo "凭据路径不是普通文件：${TOKEN_FILE}" >&2; exit 3; }
-  [ ! -r "$TOKEN_FILE" ] && { echo "凭据文件不可读：${TOKEN_FILE}" >&2; exit 3; }
+  [ -e "$TOKEN_FILE" ] || { echo "凭据文件不存在：${TOKEN_FILE}（或设 GITEE_TOKEN 临时给）" >&2; exit 3; }
+  [ -f "$TOKEN_FILE" ] || { echo "凭据路径不是普通文件（给了目录？）：${TOKEN_FILE}" >&2; exit 3; }
+  [ -r "$TOKEN_FILE" ] || { echo "凭据文件不可读（检查属主/权限）：${TOKEN_FILE}" >&2; exit 3; }
+  # 捕住 secret_from_file 的返回（缺固定目录工具/文件中途消失 → 2），按凭据类错误 exit 3，
+  # 不让 set -e 把它变成与「用法错误」碰撞的 exit 2
+  TOKEN=$(secret_from_file "$TOKEN_FILE" GITEE_TOKEN GITEE_ACCESS_TOKEN) || exit 3
+else
+  TOKEN="$GITEE_TOKEN"
 fi
-TOKEN="${GITEE_TOKEN:-$(secret_from_file "$TOKEN_FILE" GITEE_TOKEN GITEE_ACCESS_TOKEN)}"
 [ -n "$TOKEN" ] || { _diag="sh -c $(shq '. "$1/lib/secrets.sh"; secret_diagnose "$2"') _ $(shq "$_sd_abs") $(shq "$TOKEN_FILE")"; echo "凭据文件 ${TOKEN_FILE} 里没有 GITEE_TOKEN（或设 GITEE_TOKEN=xxx）；查看键名：${_diag}" >&2; exit 3; }
 # 凭据不落 argv：经 curl --config stdin 传 Authorization 头（令牌不得含破坏配置行的引号/反斜杠/换行）
 case "$TOKEN" in

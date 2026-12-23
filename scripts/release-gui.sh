@@ -48,6 +48,20 @@ if [ -n "$PRUNE" ]; then
 fi
 # 固定目录工具解析复用 scripts/lib/sign.sh 的共享 sysbin（固定 5 目录，含 Git Bash 的 System32/OpenSSH）
 . "$_sd/lib/sign.sh"
+. "$_sd/lib/secrets.sh"
+
+# load_gitee_token：凭据读入统一口径（与 release-gitee.sh 一致）：
+# 文件缺失/不是普通文件/不可读 → exit 3；secret_from_file 返回非 0（缺固定目录工具或读取中途消失）
+# 也按凭据类错误 exit 3（不让 set -e 落成与「用法错误」碰撞的 exit 2）。
+load_gitee_token() {
+  if [ -n "${GITEE_TOKEN:-}" ]; then TOKEN="$GITEE_TOKEN"; return 0; fi
+  _tf="${PK_SECRETS_FILE:-$HOME/.pi/agent/local/secrets.env}"
+  [ -e "$_tf" ] || { echo "凭据文件不存在：${_tf}（或设 GITEE_TOKEN）" >&2; exit 3; }
+  [ -f "$_tf" ] || { echo "凭据路径不是普通文件（给了目录？）：${_tf}" >&2; exit 3; }
+  [ -r "$_tf" ] || { echo "凭据文件不可读（检查属主/权限）：${_tf}" >&2; exit 3; }
+  TOKEN=$(secret_from_file "$_tf" GITEE_TOKEN GITEE_ACCESS_TOKEN) || exit 3
+  [ -n "$TOKEN" ] || { echo "凭据文件 ${_tf} 里没有 GITEE_TOKEN" >&2; exit 3; }
+}
 
 # 只解析本脚本实际调用的文本工具/python（共享 sysbin：固定目录，不经 PATH）；缺任一按校验失败 exit 4。
 # 放在 gui_version 首次调用之前（set -u 下未赋值即失败；曾导致默认发布路径/--prune-only 全挂）。
@@ -243,13 +257,7 @@ prune_gui() {
 # --prune-only：只要回收旧 release（不构建、不上传、不要求产物存在）
 if [ "$PRUNE_ONLY" = "1" ]; then
   [ -n "$PRUNE" ] || PRUNE=3
-  . "$_sd/lib/secrets.sh"
-  TOKEN_FILE="${PK_SECRETS_FILE:-$HOME/.pi/agent/local/secrets.env}"
-  TOKEN="${GITEE_TOKEN:-$(secret_from_file "$TOKEN_FILE" GITEE_TOKEN GITEE_ACCESS_TOKEN)}"
-  if [ -z "${GITEE_TOKEN:-}" ] && [ ! -f "$TOKEN_FILE" ]; then
-    echo "凭据文件不存在：${TOKEN_FILE}（或设 GITEE_TOKEN）" >&2; exit 3
-  fi
-  [ -n "$TOKEN" ] || { echo "凭据文件 ${TOKEN_FILE} 里没有 GITEE_TOKEN" >&2; exit 3; }
+  load_gitee_token
   check_token "$TOKEN"
   api="https://gitee.com/api/v5/repos/$GITEE_REPO"
   prune_gui "$PRUNE"
@@ -455,13 +463,7 @@ fi
 if [ "$DRY" -eq 1 ]; then echo "dry-run：没有上传"; exit 0; fi
 
 # 上传还是走"本机唯一发布者"：gitee 用 token（凭据文件），GitHub 用 gh
-. "$_sd/lib/secrets.sh"
-TOKEN_FILE="${PK_SECRETS_FILE:-$HOME/.pi/agent/local/secrets.env}"
-TOKEN="${GITEE_TOKEN:-$(secret_from_file "$TOKEN_FILE" GITEE_TOKEN GITEE_ACCESS_TOKEN)}"
-if [ -z "${GITEE_TOKEN:-}" ] && [ ! -f "$TOKEN_FILE" ]; then
-  echo "凭据文件不存在：${TOKEN_FILE}（或设 GITEE_TOKEN）" >&2; exit 3
-fi
-[ -n "$TOKEN" ] || { echo "凭据文件 ${TOKEN_FILE} 里没有 GITEE_TOKEN" >&2; exit 3; }
+load_gitee_token
 check_token "$TOKEN"
 api="https://gitee.com/api/v5/repos/$GITEE_REPO"
 if [ "$REPUBLISH" = "1" ]; then

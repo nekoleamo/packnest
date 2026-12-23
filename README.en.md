@@ -169,13 +169,30 @@ There is only ever one copy on disk; project scope means "pinning + PATH order",
 - Cache is the one exception: `PK_CACHE=<dir>` moves `archives/`, `alias/`, `meta/` and the corepack/npm caches elsewhere (CI volumes); ledger, shims and locks stay put
 - Never modifies existing user configuration by default: no writes to `~/.npmrc` (use `pk mirror write`, which backs up and is additive)
 - `go test ./...` is **offline** by default; real-network tests are `//go:build nettest` and stay out of the gate
+- **14 gates** (`make check`): gofmt+vet · per-package line budgets (`make loc`, totals reported only) · English coverage (`make lang`, baseline may only go down) · six-place signing-key consistency (`make keys`) ·
+  issue-code contract (`make codes`) · version-pointer consistency (`make sync`) · `-race` tests and coverage (one pass) · 6-platform cross compile · fuzz (five targets in parallel) · benchmark thresholds (ns/op + B/op + allocs/op) · `--json` golden · windowless GUI acceptance.
+  Fuzzing runs 5 targets in parallel, 30s each (`FUZZ_TARGETS` in the `Makefile`); `make codes` requires the doctor codes found in the code to match the issue-code table in
+  `docs/json-schema.md` exactly; `make sync` requires the version pointers in `scripts/latest*`, both `main.go` files and 6 docs to agree
 
 ## Downloads and verification
 
-- Downloads: Range resume (`.part` + `.part.meta`), ETag/304, split timeouts (connect 5s / first byte 8s), at most 2 retries per source; **single connection** (CDN range sharding measured slower than one stream in China)
+- Downloads: Range resume (`.part` + `.part.meta`), ETag/304, split timeouts (connect 5s / first byte 8s), at most 2 retries per source;
+  **multi-connection is on by default**: on a cold start, for artifacts ≥8MB from a Range-capable source it picks 2–8 segments by size (each ~8MB);
+  any anomaly (including a `.part` resume in progress or a source without Range) falls back to a single stream automatically; `--jobs 1` forces a single stream, `--jobs N` fixes the segment count, `PK_JOBS=N` changes the default.
+  Measured (npmmirror 48MB node package): 1.46s single stream → 0.84s with 8 segments (~1.7×);
+  shards use separate HTTP/1.1 connections (over HTTP/2 all shards share one TCP connection and the same flow control, which is slower)
 - Checksums: `SHASUMS256.txt` / per-artifact `.sha256sum` / registry integrity (sha1 or sha512 SRI) / inline sha256 from the Go index
 - **TOFU + multi-source cross-check**: a first install requires ≥2 sources to agree (otherwise marked `weak`) and records the digest in `state/known.json`; afterwards that version verifies **fully offline**
 - Sources disagree → hard failure that states which source the artifact matches; `--insecure` lets it through (marked `unverified`, not written to the TOFU table, so later offline/packing flows are unavailable); only when **a checksum source on the artifact's own host accepts the new digest `and` a source on another host reports a different digest** (cross-source split) is it accepted as `weak` and the TOFU record rewritten (no `--insecure` / `--force-rehash` needed) - this is not the unconditional default: when the same origin does not agree or no other host reports a different digest it still fails hard; the check is host-provenance only (the same-host checksum source is not an independent trust root from the artifact download host), and an existing TOFU pin is overwritten by this condition; when no checksum source is reachable, `--insecure` still marks it unverified but writes an unverified entry (offline reinstall works, still unverified)
+- **Release signing** (since 1.6): `checksums.txt` ships with `checksums.txt.sig` (`ssh-keygen -Y` sshsig, namespace `pk-release`).
+  `install.sh` / `install.ps1` / `install-gui.sh` / `install-gui.ps1` verify the signature before comparing sha256, so neither a mirror nor a self-hosted source can swap the manifest; **fail-closed by default**: missing `.sig`, missing `ssh-keygen` or no built-in public key refuses installation (`install.sh` exit 4; `.ps1` throws), and only an explicit `--skip-verify` (`-SkipVerify` on ps1) or `PK_SKIP_VERIFY=1` skips both signature and sha256 verification (no integrity check at all).
+  `brew` / `scoop` only check sha256 — a channel capability boundary
+- **10 release artifacts** (since 1.8): 6 archives + `provenance.json` (commit / Go version / ldflags / reproducible-build baseline, no timestamps so builds are reproducible)
+  + `sbom.cdx.json` (CycloneDX 1.5, parseable by `trivy sbom`) + `checksums.txt` + `checksums.txt.sig`; the GUI uses its own tag with its own manifest + signature
+- **Upstream re-publish** (the same version's artifact was replaced upstream): a local TOFU mismatch no longer demands `--force-rehash` outright —
+  only when **both** hold (the checksum source on the artifact's own host accepts the new digest **and** a source on another host reports a different digest, i.e. a cross-source split)
+  is it accepted as `weak` and the record rewritten (host-provenance alone can overwrite an existing pin, so do not rely on this branch where a strong independent trust root is required);
+  the `verify` event's `msg` explains why; when the same origin does not agree or no other host reports a different digest it still fails hard (that could be a swapped mirror)
 
 ## External provider manifests (long-tail tools without waiting for a release)
 
@@ -206,12 +223,6 @@ Safety rules for external manifests (a violation only rejects that one file —
   node→npm is the `latest-compatible` special case with engines lookup;
   `pinned` requires a `version`. A companion is part of its host: it is uninstalled/GC'd with the host and stays out of the ledger
 - one manifest ≤ 256KB (so a stray binary cannot masquerade as a manifest)
-
-- **Upstream re-publish** (the same version's artifact was replaced upstream): a TOFU mismatch only avoids forcing
-  `--force-rehash` when **both** hold: the checksum source on the **artifact's own host** agrees with the new digest *and* a source on
-  another host reports a different digest (cross-source split). It is accepted as `weak`, the record is rewritten (host-provenance alone can
-  overwrite an existing pin, so do not rely on this branch where a strong independent trust root is required), and the
-  `verify` event's `msg` explains why; when the same origin does not agree or no other host reports a different digest it still fails hard (that could be a swapped mirror).
 
 **Verification strength follows the checksum source, not the artifact**: if the artifact *and* the
 checksums come over http, the result caps at `weak`; artifact over http but ≥2 agreeing https
@@ -327,10 +338,18 @@ sh scripts/mcp-smoke.sh   # offline protocol smoke in this repo
 |---|---|
 | [docs/en/cli.md](docs/en/cli.md) | **CLI reference** — all ten commands with examples |
 | [docs/en/troubleshooting.md](docs/en/troubleshooting.md) | Troubleshooting, including coexistence with proto/nvm/mise |
+| [docs/en/gui.md](docs/en/gui.md) | **Desktop app guide**: download/install/first launch, UI-to-CLI mapping, troubleshooting |
+| [docs/en/README.md](docs/en/README.md) | Index of the English doc set |
 | [docs/json-schema.md](docs/json-schema.md) | The `--json` v1 contract (fields and issue codes) |
 | [docs/en/agents.md](docs/en/agents.md) | **Agent integration guide**: 10 commands, exit codes, NDJSON grouping, MCP |
 | [docs/cli.md](docs/cli.md) | The Chinese manual (more narrative detail) |
 | [docs/progress.md](docs/progress.md) | Milestone progress, per-round deliveries and pitfalls |
+| [docs/publishing.md](docs/publishing.md) | Release channels (gitee / brew / scoop), credentials, single-publisher rule |
+| [docs/verify-1.0.md](docs/verify-1.0.md) | Pre-1.0 verification record (6-platform matrix, issues found and fixed) |
+| [docs/providers.md](docs/providers.md) | **External manifest field reference**: legal values and placeholders for `[index]/[artifact]/[checksum]/[layout]/[companions]/[toolchain]` |
+| [docs/verify-manual.md](docs/verify-manual.md) | Steps and pass criteria for the two manual checks (Windows ARM64 runtime, macOS Gatekeeper first launch) — **both confirmed since 2026-11-15**, kept as a manual recheck list if CI breaks |
+| [docs/gui.md](docs/gui.md) | **Desktop app guide (Chinese)**: download/install/first launch, UI-to-CLI mapping, troubleshooting |
+| [cmd/pk-desktop/README.md](cmd/pk-desktop/README.md) | **GUI (visual companion)**: needs the CLI first, drives `pk --json` in a subprocess; `--serve` browser mode and macOS `.app` packaging |
 
 ## Uninstalling everything
 

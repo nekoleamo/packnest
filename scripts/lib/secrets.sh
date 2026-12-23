@@ -1,5 +1,5 @@
 #!/bin/sh
-# 凭据文件解析（被 release-gitee.sh / gen-manifests 等发布脚本共用）。
+# 凭据文件解析（被 release-gitee.sh / release-gui.sh 等发布脚本共用）。
 #
 # 容忍常见手写差异，避免"文件明明有却找不到"：
 #   前导 export / 键与等号之间空格 / 值两侧引号 / Windows CRLF / 行首缩进。
@@ -57,9 +57,11 @@ secret_from_file() {
   return 0
 }
 
-# secret_keys FILE —— 只列键名（用于诊断，不泄露值）
+# secret_keys FILE —— 只列键名（用于诊断，不泄露值）；文件类错误与 secret_from_file 同口径（报错 + return 2）
 secret_keys() {
-  [ -f "$1" ] || return 0
+  if [ ! -e "$1" ]; then echo "凭据文件不存在：$1" >&2; return 2; fi
+  if [ ! -f "$1" ]; then echo "凭据路径不是普通文件（给了目录？）：$1" >&2; return 2; fi
+  if [ ! -r "$1" ]; then echo "凭据文件存在但当前用户读不了（检查属主/权限）：$1" >&2; return 2; fi
   _awk=$(_secrets_tool awk) || return 2
   _sort=$(_secrets_tool sort) || return 2
   "$_awk" '{ line = $0; sub(/\r$/, "", line); sub(/^[ \t]*export[ \t]+/, "", line)
@@ -70,8 +72,9 @@ secret_keys() {
 # secret_diagnose FILE —— 说明"为什么读不到"，不含任何值
 secret_diagnose() {
   _f="$1"
-  if [ ! -e "$_f" ]; then echo "文件不存在：$_f"; return 0; fi
-  if [ ! -r "$_f" ]; then echo "文件存在但当前用户读不了（检查权限/属主）：$_f"; return 0; fi
+  if [ ! -e "$_f" ]; then echo "文件不存在：$_f"; return 2; fi
+  if [ ! -f "$_f" ]; then echo "不是普通文件（给了目录？）：$_f"; return 2; fi
+  if [ ! -r "$_f" ]; then echo "文件存在但当前用户读不了（检查权限/属主）：$_f"; return 2; fi
   _wc=$(_secrets_tool wc) || return 2
   _tr=$(_secrets_tool tr) || return 2
   _grep=$(_secrets_tool grep) || return 2
@@ -89,7 +92,7 @@ secret_diagnose() {
 totp_code() {
   [ -n "$1" ] || return 0
   _py=$(sysbin python3 || true)
-  [ -n "$_py" ] || { echo "totp_code 需要固定系统目录里的 python3（/usr/bin/python3 等）" >&2; return 1; }
+  [ -n "$_py" ] || { echo "totp_code 需要固定系统目录里的 python3（/usr/bin/python3 等）" >&2; return 2; }
   "$_py" - "$1" <<'PY'
 import base64, hashlib, hmac, struct, sys, time
 secret = sys.argv[1].strip().replace(' ', '')

@@ -2,6 +2,8 @@ package install
 
 import (
 	"context"
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -79,7 +81,9 @@ func TestPruneDanglingShims(t *testing.T) {
 	if err := os.Symlink(filepath.Join(dir, "gone.js"), filepath.Join(dir, "pnpm")); err != nil {
 		t.Fatal(err)
 	}
-	pruneDanglingShims(dir)
+	if err := pruneDanglingShims(dir); err != nil {
+		t.Fatalf("正常目录不应报错: %v", err)
+	}
 	if _, err := os.Lstat(filepath.Join(dir, "pnpm")); !os.IsNotExist(err) {
 		t.Fatalf("悬空软链应被删掉: %v", err)
 	}
@@ -88,5 +92,24 @@ func TestPruneDanglingShims(t *testing.T) {
 	}
 	if _, err := os.Lstat(live); err != nil {
 		t.Fatalf("普通文件不该被动: %v", err)
+	}
+}
+
+// TestPruneDanglingShimsReadDirFails：shim 目录读不了（不存在 / 路径是普通文件）必须返回错误，
+// 不得静默跳过（悬空 shim 会让后续 corepack enable 因 realpath 失败中断）。
+// 用「不存在」与「是普通文件」两种 unreadable 形态：不依赖 chmod（root 下仍可读，Windows 也不稳）。
+func TestPruneDanglingShimsReadDirFails(t *testing.T) {
+	missing := filepath.Join(t.TempDir(), "no-such-shim-dir")
+	if err := pruneDanglingShims(missing); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("目录不存在应返回 fs.ErrNotExist（实测 %v）", err)
+	}
+	notDir := filepath.Join(t.TempDir(), "plain-file")
+	if err := os.WriteFile(notDir, []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := pruneDanglingShims(notDir); err == nil {
+		t.Fatalf("路径是普通文件（读不了目录）必须返回错误")
+	} else if errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("普通文件不该被误报成不存在: %v", err)
 	}
 }
