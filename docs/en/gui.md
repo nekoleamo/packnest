@@ -59,7 +59,7 @@ The one-time Gatekeeper approval **has been verified** (2026-11-15, GUI 0.11.2 +
 f=$(mktemp) && curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.sh -o "$f" && [ -s "$f" ] && sh "$f"; _rc=$?; rm -f "$f"; [ "$_rc" = 0 ]
 
 # Windows (PowerShell one-liner: land in a file, check non-empty, then run)
-$f="$env:TEMP\pk-gui-"+[IO.Path]::GetRandomFileName()+".ps1"; iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.ps1 -UseB -OutFile $f; $ok=($? -and (Test-Path $f) -and (Get-Item $f).Length -gt 0); if ($ok) { powershell -NoProfile -ExecutionPolicy Bypass -File $f; $ok=($LASTEXITCODE -eq 0) }; Remove-Item $f -ErrorAction SilentlyContinue; if (-not $ok) { throw 'packnest install failed' }
+$f="$env:TEMP\pk-gui-"+[IO.Path]::GetRandomFileName()+".ps1"; iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.ps1 -UseB -OutFile $f; $ok=($? -and (Test-Path $f) -and (Get-Item $f).Length -gt 0); if ($ok) { $ok=$false; powershell -NoProfile -ExecutionPolicy Bypass -File $f; $ok=($? -and ($LASTEXITCODE -eq 0)) }; Remove-Item $f -ErrorAction SilentlyContinue; if (-not $ok) { throw 'packnest install failed' }
 ```
 
 The script checks that `pk` is on `PATH` first: **the desktop app is only a visual shell over the CLI, so it has
@@ -69,7 +69,7 @@ nothing to open without one**.
 
 | Channel | Status | Notes |
 |---|---|---|
-| Install script (curl / iwr) | ✅ available | Same release key and same manifest verification as the CLI; missing manifest / `.sig` / `ssh-keygen` refuses install by default; opt out only when you trust the source: `--skip-verify` (or `PK_SKIP_VERIFY=1`) for sh, `-SkipVerify` for ps1 (the PowerShell one-liner cannot pass switches, so set `$env:PK_SKIP_VERIFY=1`); `PK_SKIP_VERIFY` accepts only `1/true/yes` or `0/false/no` (case-insensitive), any other value aborts (sh exit 2, ps1 throws); surrounding whitespace: sh does not trim (so `" "` also exits 2), while ps1 trims before normalizing (`" 1 "` is treated as `1` and `" "` as unset/off) |
+| Install script (curl / iwr) | ✅ available | Same release key and same manifest verification as the CLI; missing manifest / `.sig` / `ssh-keygen` refuses install by default; opt out only when you trust the source: `--skip-verify` (or `PK_SKIP_VERIFY=1`) for sh, `-SkipVerify` for ps1 (the one-liner accepts `-File $f -SkipVerify`, or set `$env:PK_SKIP_VERIFY=1`; only the old `iwr|iex` form cannot pass switches); `PK_SKIP_VERIFY` accepts only `1/true/yes` or `0/false/no` (case-insensitive), any other value aborts (sh exit 2, ps1 throws); surrounding whitespace: sh does not trim (so `" "` also exits 2), while ps1 trims before normalizing (`" 1 "` is treated as `1` and `" "` as unset/off) |
 | Manual zip download | ✅ | See the table above; run `shasum -a 256` against the manifest first |
 | Scoop | ✅ published (1.0.1, amd64 + arm64) | `scoop install packnest-desktop` (`depends: packnest`, so the CLI comes first); the manifest ships `shortcuts` (Start menu) and keeps the GUI off `PATH`; the unsigned exe triggers a SmartScreen prompt on first launch. **The manifest only declares architectures that `checksums.txt` actually has** — never an empty hash |
 | **Homebrew cask** | ❌ **not planned** | The artifact is ad-hoc signed (not notarized) and cannot pass Gatekeeper, and Homebrew removed `--no-quarantine` and disables casks that fail the check. A cask needs a **Developer ID + notarization ($99/yr)** first; decided 2026-11-14 to **not schedule it** |
@@ -90,8 +90,12 @@ platform** (PowerShell on Windows, `sh` elsewhere) with a copy button, and the m
 downloads a second runtime itself.
 
 ```bash
+# macOS / Linux
 f=$(mktemp) && curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.sh -o "$f" && [ -s "$f" ] && sh "$f"; _rc=$?; rm -f "$f"; [ "$_rc" = 0 ]
 # or: brew install nekoleamo/packnest/packnest
+
+# Windows PowerShell (land in a file, check non-empty, then run)
+$f="$env:TEMP\pk-"+[IO.Path]::GetRandomFileName()+".ps1"; iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.ps1 -UseB -OutFile $f; $ok=($? -and (Test-Path $f) -and (Get-Item $f).Length -gt 0); if ($ok) { $ok=$false; powershell -NoProfile -ExecutionPolicy Bypass -File $f; $ok=($? -and ($LASTEXITCODE -eq 0)) }; Remove-Item $f -ErrorAction SilentlyContinue; if (-not $ok) { throw 'packnest install failed' }
 ```
 
 ## 2.5 Check for updates (since 1.9)

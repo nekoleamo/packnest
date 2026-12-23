@@ -11,7 +11,7 @@ _sd=${0%/*}; [ "$_sd" = "$0" ] && _sd=.
 . "$_sd/lib/sign.sh"
 
 # 只解析本脚本实际调用的文本工具（共享 sysbin：固定目录，不经 PATH）；缺任一按校验失败 exit 4（防同名命令劫持改写校验结果）。
-__bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少本脚本需要的文本工具（/usr/bin：awk/sed/grep/sort 等），拒绝继续" >&2; exit 4; }; done; }
+__bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少本脚本需要的文本工具（/usr/bin：awk/sed/grep/sort 等）（扫描范围：$(sysbin_scan_dirs)，不查 PATH），拒绝继续" >&2; exit 4; }; done; }
 AWKBIN=$(sysbin awk || true); SEDBIN=$(sysbin sed || true); GREPBIN=$(sysbin grep || true); SORTBIN=$(sysbin sort || true)
 TRBIN=$(sysbin tr || true); COMMBIN=$(sysbin comm || true); WCBIN=$(sysbin wc || true); DIRNAMEBIN=$(sysbin dirname || true)
 MKTEMPBIN=$(sysbin mktemp || true); RMBIN=$(sysbin rm || true); MKDIRBIN=$(sysbin mkdir || true); CATBIN=$(sysbin cat || true)

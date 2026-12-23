@@ -81,7 +81,7 @@ racecover:
 lang:
 	@go run tools/langcheck.go ./cmd/pk ./cmd/pk-desktop ./internal
 
-# 版本指针一致性：scripts/latest* 是真源，main.go 与 6 份文档必须跟它一致
+# 版本指针一致性：scripts/latest* 是真源，main.go 与 5 份文档必须跟它一致
 sync:
 	@sh tools/sync-versions.sh
 

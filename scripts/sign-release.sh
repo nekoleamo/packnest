@@ -21,10 +21,18 @@ valid_ver() { # 与安装脚本 / setup-pk 同口径：纯数字三段 X.Y.Z（�
 }
 CATBIN=$(sysbin cat || true); SEDBIN=$(sysbin sed || true)
 [ -n "$CATBIN" ] && [ -n "$SEDBIN" ] || {
-  echo "固定系统位置缺少本脚本需要的工具（/usr/bin：cat/sed），拒绝继续" >&2; exit 4; }
+  echo "固定系统位置缺少本脚本需要的工具（/usr/bin：cat/sed）（扫描范围：$(sysbin_scan_dirs)，不查 PATH），拒绝继续" >&2; exit 4; }
 VER="${PK_VERSION:-$("$CATBIN" "$DIST/latest" 2>/dev/null | "$SEDBIN" 's/^[[:space:]]*//; s/[[:space:]]*$//' || true)}"
 [ -n "$VER" ] || { echo "拿不到版本号（先 make release，或用 PK_VERSION=vX.Y.Z）" >&2; exit 1; }
 VER=${VER#v}
 valid_ver "$VER" || { echo "版本号必须是纯数字三段 X.Y.Z（PK_VERSION / $DIST/latest）：${VER}" >&2; exit 2; }
 
-sign_checksums "$DIST/v$VER"
+_rc=0
+sign_checksums "$DIST/v$VER" || _rc=$?
+if [ "$_rc" -ne 0 ]; then
+  case "$_rc" in
+    2) echo "签名前置失败（缺固定目录工具或 PK_SIGNING_KEY 不可用；sign_checksums 返回 2）" >&2; exit 4 ;;
+    1) echo "签名失败（ssh-keygen 签名或自验未通过；sign_checksums 返回 1）" >&2; exit 6 ;;
+    *) echo "签名失败（sign_checksums 返回 ${_rc}）" >&2; exit 6 ;;
+  esac
+fi

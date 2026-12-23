@@ -11,7 +11,7 @@ set -eu
 # 固定目录工具解析复用 scripts/lib/sign.sh 的共享 sysbin（固定 5 目录，不经 PATH，防同名命令劫持）
 _sd=${0%/*}; [ "$_sd" = "$0" ] && _sd=.
 . "$_sd/lib/sign.sh"
-__bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：git/sed/grep/head/rm/mkdir/find/cp/sort/tr），拒绝继续" >&2; exit 4; }; done; }
+__bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：git/sed/grep/head/rm/mkdir/find/cp/sort/tr）（扫描范围：$(sysbin_scan_dirs)，不查 PATH），拒绝继续" >&2; exit 4; }; done; }
 GITBIN=$(sysbin git || true); SEDBIN=$(sysbin sed || true); GREPBIN=$(sysbin grep || true)
 HEADBIN=$(sysbin head || true); RMBIN=$(sysbin rm || true); MKDIRBIN=$(sysbin mkdir || true)
 FINDBIN=$(sysbin find || true); CPBIN=$(sysbin cp || true); SORTBIN=$(sysbin sort || true); TRBIN=$(sysbin tr || true)

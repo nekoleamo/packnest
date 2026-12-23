@@ -14,7 +14,7 @@ _sd_abs=$(cd "$_sd" 2>/dev/null && pwd) || _sd_abs=$_sd
 . "$_sd/lib/secrets.sh"
 
 # 固定系统目录只认 python3（不回退 python2）；缺任一工具按校验失败 exit 4，不把解析错误压成空串。
-__bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：python3/mktemp/rm/cat/basename/du/cut），拒绝继续" >&2; exit 4; }; done; }
+__bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：python3/mktemp/rm/cat/basename/du/cut）（扫描范围：$(sysbin_scan_dirs)，不查 PATH），拒绝继续" >&2; exit 4; }; done; }
 PYBIN=$(sysbin python3 || true)
 MKTEMPBIN=$(sysbin mktemp || true); RMBIN=$(sysbin rm || true); CATBIN=$(sysbin cat || true)
 BASENAMEBIN=$(sysbin basename || true); DUBIN=$(sysbin du || true); CUTBIN=$(sysbin cut || true)
@@ -38,7 +38,7 @@ if [ "$_hook_ok" = 1 ]; then
   CURLBIN="$PK_CURL_BIN"
   echo "提示：PK_TEST=1，使用测试指定的 curl：${CURLBIN}（仅测试钩子）" >&2
 fi
-[ -n "$CURLBIN" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：curl），拒绝继续" >&2; exit 4; }
+[ -n "$CURLBIN" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：curl）（扫描范围：$(sysbin_scan_dirs)，不查 PATH），拒绝继续" >&2; exit 4; }
 
 valid_ver() { # 与安装脚本 / setup-pk 同口径：纯数字三段 X.Y.Z（拒后缀/元字符）
   case "$1" in ''|*[!0-9.]*|.*|*.|*..*) return 1 ;; esac

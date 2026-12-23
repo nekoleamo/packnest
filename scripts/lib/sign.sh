@@ -53,7 +53,7 @@ sign_checksums() {
   # 落盘/清理工具同样只走固定系统目录（不经 PATH，防同名命令劫持）
   _mb=$(sysbin mktemp || true); _rb=$(sysbin rm || true); _cb=$(sysbin cat || true)
   [ -n "$_mb" ] && [ -n "$_rb" ] && [ -n "$_cb" ] || {
-    echo "固定系统位置缺少本脚本需要的工具（/usr/bin：mktemp/rm/cat），拒绝继续" >&2; return 2; }
+    echo "固定系统位置缺少本脚本需要的工具（/usr/bin：mktemp/rm/cat）（扫描范围：$(sysbin_scan_dirs)，不查 PATH），拒绝继续" >&2; return 2; }
 
   [ -n "$_key" ] || {
     echo "需要 PK_SIGNING_KEY 指向离线私钥（如 /Volumes/usb/pk-release-2026）" >&2

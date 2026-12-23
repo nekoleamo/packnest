@@ -3,7 +3,7 @@ packnest installer for Windows (never touches GitHub)
 
   $f="$env:TEMP\pk-"+[IO.Path]::GetRandomFileName()+".ps1";
   iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.ps1 -UseB -OutFile $f;
-  $ok=($? -and (Test-Path $f) -and (Get-Item $f).Length -gt 0); if ($ok) { powershell -NoProfile -ExecutionPolicy Bypass -File $f; $ok=($LASTEXITCODE -eq 0) }; Remove-Item $f -ErrorAction SilentlyContinue; if (-not $ok) { throw 'packnest install failed' }
+  $ok=($? -and (Test-Path $f) -and (Get-Item $f).Length -gt 0); if ($ok) { $ok=$false; powershell -NoProfile -ExecutionPolicy Bypass -File $f; $ok=($? -and ($LASTEXITCODE -eq 0)) }; Remove-Item $f -ErrorAction SilentlyContinue; if (-not $ok) { throw 'packnest install failed' }
   (比 iwr ... | iex 安全：404/断网不会被管道吞成退出 0，也不会执行截断响应)
 
   -Mirror default|cn   default = gitee release zip (fast in China too, recommended)

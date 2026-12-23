@@ -22,7 +22,7 @@ f=$(mktemp) && curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scri
 f=$(mktemp) && curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.sh -o "$f" && [ -s "$f" ] && sh "$f"; _rc=$?; rm -f "$f"; [ "$_rc" = 0 ]
 
 # ② Windows PowerShell one-liner (lands in a file, checks non-empty, then runs — 404/network errors fail loudly)
-$f="$env:TEMP\pk-"+[IO.Path]::GetRandomFileName()+".ps1"; iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.ps1 -UseB -OutFile $f; $ok=($? -and (Test-Path $f) -and (Get-Item $f).Length -gt 0); if ($ok) { powershell -NoProfile -ExecutionPolicy Bypass -File $f; $ok=($LASTEXITCODE -eq 0) }; Remove-Item $f -ErrorAction SilentlyContinue; if (-not $ok) { throw 'packnest install failed' }
+$f="$env:TEMP\pk-"+[IO.Path]::GetRandomFileName()+".ps1"; iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.ps1 -UseB -OutFile $f; $ok=($? -and (Test-Path $f) -and (Get-Item $f).Length -gt 0); if ($ok) { $ok=$false; powershell -NoProfile -ExecutionPolicy Bypass -File $f; $ok=($? -and ($LASTEXITCODE -eq 0)) }; Remove-Item $f -ErrorAction SilentlyContinue; if (-not $ok) { throw 'packnest install failed' }
 
 # ③ Homebrew (own tap; formula is named packnest, the command is pk)
 brew install nekoleamo/packnest/packnest
@@ -98,9 +98,9 @@ picks the download source from current network conditions (gitee / GitHub) and a
 
 | Platform | Way | Command / file | Verification |
 |---|---|---|---|
-| **macOS** (arm64) | one-liner (recommended) | `f=$(mktemp) && curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.sh -o "$f" && [ -s "$f" ] && sh "$f"; _rc=$?; rm -f "$f"; [ "$_rc" = 0 ]`<br>options: `--base URL` (authoritative) / `--repo owner/name` / `--version` / `--dir` (default `~/Applications`) / `--skip-verify` / `--dry-run` (full list: script `--help`) | `checksums.txt.sig` (sshsig) first, then sha256; **fail-closed** (missing `.sig` / `ssh-keygen` refuses install), `--skip-verify` or `PK_SKIP_VERIFY=1` opts out (for the PowerShell one-liner set `$env:PK_SKIP_VERIFY=1` — it takes no switches; it also applies to `sh` piping) |
+| **macOS** (arm64) | one-liner (recommended) | `f=$(mktemp) && curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.sh -o "$f" && [ -s "$f" ] && sh "$f"; _rc=$?; rm -f "$f"; [ "$_rc" = 0 ]`<br>options: `--base URL` (authoritative) / `--repo owner/name` / `--version` / `--dir` (default `~/Applications`) / `--skip-verify` / `--dry-run` (full list: script `--help`) | `checksums.txt.sig` (sshsig) first, then sha256; **fail-closed** (missing `.sig` / `ssh-keygen` refuses install), `--skip-verify` or `PK_SKIP_VERIFY=1` opts out (for the PowerShell one-liner set `$env:PK_SKIP_VERIFY=1`, or change `-File $f` to `-File $f -SkipVerify`; it also applies to `sh` piping) |
 | | manual | `packnest-desktop_<version>_darwin_arm64.app.zip` → unzip → `open packnest.app` | check the manifest yourself |
-| **Windows** (amd64 / **arm64**) | PowerShell one-liner (recommended) | `$f="$env:TEMP\pk-gui-"+[IO.Path]::GetRandomFileName()+".ps1"; iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.ps1 -UseB -OutFile $f; $ok=($? -and (Test-Path $f) -and (Get-Item $f).Length -gt 0); if ($ok) { powershell -NoProfile -ExecutionPolicy Bypass -File $f; $ok=($LASTEXITCODE -eq 0) }; Remove-Item $f -ErrorAction SilentlyContinue; if (-not $ok) { throw 'packnest install failed' }` | same as macOS (sshsig + sha256; fail-closed) |
+| **Windows** (amd64 / **arm64**) | PowerShell one-liner (recommended) | `$f="$env:TEMP\pk-gui-"+[IO.Path]::GetRandomFileName()+".ps1"; iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.ps1 -UseB -OutFile $f; $ok=($? -and (Test-Path $f) -and (Get-Item $f).Length -gt 0); if ($ok) { $ok=$false; powershell -NoProfile -ExecutionPolicy Bypass -File $f; $ok=($? -and ($LASTEXITCODE -eq 0)) }; Remove-Item $f -ErrorAction SilentlyContinue; if (-not $ok) { throw 'packnest install failed' }` | same as macOS (sshsig + sha256; fail-closed) |
 | | Scoop | `scoop bucket add nekoleamo https://github.com/nekoleamo/scoop-bucket`<br>`scoop install packnest-desktop` (`depends: packnest`, installs the CLI first) | sha256 from the manifest |
 | | manual | `packnest-desktop_<version>_windows_{amd64,arm64}.zip` → unzip → `pk-desktop.exe` | check the manifest yourself |
 | **Linux** (amd64 / **arm64**) | manual (no script) | `packnest-desktop_<version>_linux_<arch>.tar.gz` → unpack → `./pk-desktop`<br>needs GTK3 only; the **tray** also wants `libayatana-appindicator3` | check the manifest yourself |
@@ -297,8 +297,8 @@ Releases are signed since 1.6: `checksums.txt.sig` (sshsig, namespace `pk-releas
 `install.sh` / `install.ps1` / `install-gui.sh` / `install-gui.ps1` before the sha256 comparison.
 They are **fail-closed by default**: missing `.sig`, missing `ssh-keygen`, or no built-in public key
 refuses installation (`install.sh` exits 4, `.ps1` throws), and only explicit `--skip-verify`
-(`-SkipVerify`) or `PK_SKIP_VERIFY=1` (`$env:PK_SKIP_VERIFY=1` in the PowerShell one-liner, which takes no
-switches) skips both signature and sha256 verification (no integrity check at all).
+(`-SkipVerify`) or `PK_SKIP_VERIFY=1` (`$env:PK_SKIP_VERIFY=1` in the PowerShell one-liner, or change `-File $f` to
+`-File $f -SkipVerify`) skips both signature and sha256 verification (no integrity check at all).
 `brew`/`scoop` only check sha256.
 
 ## Development

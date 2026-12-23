@@ -5,7 +5,7 @@
 #   cold：第一次跑，断言 cache-hit=false，且 pk install 的 NDJSON 里出现 download
 #   warm：复用 cold 存下的缓存，断言 cache-hit=true；清掉工具树与 state/（模拟**全新 runner**）
 #         后重装必须只出 cache 事件、不出 download（说明吃的是本地归档，不是又下了一遍）
-#   sha256-gate-negative：错误 installer-sha256 必须在下载校验步骤 exit 4
+#   sha256-gate-negative：错误 installer-sha256 必须在下载校验步骤 exit 4；HTTP 404/410 缺 tag 上的 install.sh 必须 exit 3 且不误报 sha256 不符
 #   install-dir-space：含空格的 install-dir 安装成功且 PATH/版本输出正确
 #
 # ⚠️ warm 的断言依赖 pk ≥ 1.8（R-CACHE-1：缓存目录里带 <PK_CACHE>/alias 上游摘要别名）。
@@ -151,7 +151,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - name: 提取下载校验步骤并验证错误 installer-sha256 均 exit 4
+      - name: 提取下载校验步骤并验证错误 installer-sha256 均 exit 4、HTTP 404/410 缺 tag 上的 install.sh exit 3
         run: |
           set -eu
           python3 - <<'PY'

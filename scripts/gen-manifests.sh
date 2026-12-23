@@ -5,7 +5,7 @@ set -eu
 # 固定目录工具解析复用 scripts/lib/sign.sh 的共享 sysbin（固定 5 目录，不经 PATH，防同名命令劫持）
 _sd=${0%/*}; [ "$_sd" = "$0" ] && _sd=.
 . "$_sd/lib/sign.sh"
-__bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：cat/awk/mkdir），拒绝继续" >&2; exit 4; }; done; }
+__bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：cat/awk/mkdir）（扫描范围：$(sysbin_scan_dirs)，不查 PATH），拒绝继续" >&2; exit 4; }; done; }
 CATBIN=$(sysbin cat || true); AWKBIN=$(sysbin awk || true); MKDIRBIN=$(sysbin mkdir || true)
 __bins "$CATBIN" "$AWKBIN" "$MKDIRBIN"
 DIST="${DIST:-dist}"

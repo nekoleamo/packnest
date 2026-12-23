@@ -10,6 +10,9 @@ export type Locale = "zh" | "en";
 const dict: Record<string, string> = {
   // ---- 顶部 ----
   "首次使用先装 CLI（窗口重开后自动接管）：": "Install the CLI first (this window picks it up on reopen):",
+  "首次使用先装 CLI": "Install the CLI first",
+  "窗口里还没有可用的 pk：先在终端跑下面这条安装命令，装完点顶栏「刷新」或重开窗口。":
+    "No usable pk yet: run this install command in a terminal, then hit Refresh or reopen the window.",
   "复制": "Copy",
   "已复制": "Copied",
   "跟随系统": "System",

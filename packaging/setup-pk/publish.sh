@@ -24,7 +24,7 @@ TRBIN=$(sysbin tr || true); CUTBIN=$(sysbin cut || true); SEDBIN=$(sysbin sed ||
 GREPBIN=$(sysbin grep || true); SORTBIN=$(sysbin sort || true); TAILBIN=$(sysbin tail || true)
 CPBIN=$(sysbin cp || true); MKDIRBIN=$(sysbin mkdir || true); CATBIN=$(sysbin cat || true)
 for _p in "$CURLBIN" "$MKTEMPBIN" "$RMBIN" "$TRBIN" "$CUTBIN" "$SEDBIN" "$GREPBIN" "$SORTBIN" "$TAILBIN" "$CPBIN" "$MKDIRBIN" "$CATBIN"; do
-  [ -n "$_p" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：curl/mktemp/rm/tr/cut/sed/grep/sort/tail/cp/mkdir/cat），拒绝继续" >&2; exit 4; }
+  [ -n "$_p" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：curl/mktemp/rm/tr/cut/sed/grep/sort/tail/cp/mkdir/cat）（扫描范围：$(sysbin_scan_dirs)，不查 PATH），拒绝继续" >&2; exit 4; }
 done
 
 OWNER="${PK_GH_OWNER:-nekoleamo}"

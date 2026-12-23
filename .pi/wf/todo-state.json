@@ -2937,9 +2937,20 @@
     "verified_by": "human"
   },
   "cmd/pk-desktop/frontend/dist/assets/index-D6oce9sy.js|dist 兜底页与 src 漂移无守卫，parity 测试只覆盖 App.vue": {
+    "closed_at": "2026-12-24 01:54",
+    "evidence": "human:旧产物哈希文件名已被重新构建替换（新文件名 index-CSBkmKK3.js），该键无法复验；按 finding 改用稳定路径 cmd/pk-desktop/frontend/dist/index.html 记账（wontfix：低档 dist 兜底页漂移守卫）",
+    "file": "cmd/pk-desktop/frontend/dist/assets/index-D6oce9sy.js",
+    "first_seen": "2026-12-24 01:03",
+    "note": "旧产物哈希文件名已被重新构建替换（新文件名 index-CSBkmKK3.js），该键无法复验；按 finding 改用稳定路径 cmd/pk-desktop/frontend/dist/index.html 记账（wontfix：低档 dist 兜底页漂移守卫）",
+    "rule": "dist 兜底页与 src 漂移无守卫，parity 测试只覆盖 App.vue↔i18n.go",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
+  },
+  "cmd/pk-desktop/frontend/dist/index.html|dist 兜底页与 src 漂移无守卫，parity 测试只覆盖 App.vue↔i18n.go": {
     "closed_at": "2026-12-24 01:07",
     "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
-    "file": "cmd/pk-desktop/frontend/dist/assets/index-D6oce9sy.js",
+    "file": "cmd/pk-desktop/frontend/dist/index.html",
     "first_seen": "2026-12-24 01:03",
     "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
     "rule": "dist 兜底页与 src 漂移无守卫，parity 测试只覆盖 App.vue↔i18n.go",

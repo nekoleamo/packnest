@@ -108,7 +108,7 @@ async function loadStatus() {
 // Windows 一行式用 -ExecutionPolicy Bypass -File 越过 WinPS 默认 Restricted。
 const installCmd = computed(() =>
   status.value.platform === "windows"
-    ? '$f="$env:TEMP\\pk-"+[IO.Path]::GetRandomFileName()+".ps1"; iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.ps1 -UseB -OutFile $f; $ok=($? -and (Test-Path $f) -and (Get-Item $f).Length -gt 0); if ($ok) { powershell -NoProfile -ExecutionPolicy Bypass -File $f; $ok=($LASTEXITCODE -eq 0) }; Remove-Item $f -ErrorAction SilentlyContinue; if (-not $ok) { throw \'packnest install failed\' }'
+    ? '$f="$env:TEMP\\pk-"+[IO.Path]::GetRandomFileName()+".ps1"; iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.ps1 -UseB -OutFile $f; $ok=($? -and (Test-Path $f) -and (Get-Item $f).Length -gt 0); if ($ok) { $ok=$false; powershell -NoProfile -ExecutionPolicy Bypass -File $f; $ok=($? -and ($LASTEXITCODE -eq 0)) }; Remove-Item $f -ErrorAction SilentlyContinue; if (-not $ok) { throw \'packnest install failed\' }'
     : 'f=$(mktemp) && curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.sh -o "$f" && [ -s "$f" ] && sh "$f"; _rc=$?; rm -f "$f"; [ "$_rc" = 0 ]',
 );
 const copiedHint = ref(false);
@@ -553,7 +553,17 @@ onMounted(async () => {
     </div>
   </header>
 
-  <main v-if="status.ok">
+  <main>
+    <section v-if="!status.ok">
+      <h2>{{ t("首次使用先装 CLI") }}</h2>
+      <p class="hint">{{ t("窗口里还没有可用的 pk：先在终端跑下面这条安装命令，装完点顶栏「刷新」或重开窗口。") }}</p>
+      <div class="row">
+        <code class="mono">{{ installCmd }}</code>
+        <button @click="copyInstallCmd" :title="'复制安装命令'">{{ copiedHint ? "已复制" : "复制" }}</button>
+      </div>
+      <p v-if="status.reason" class="hint">{{ status.reason }}</p>
+    </section>
+    <template v-if="status.ok">
     <p v-if="err" class="err">⚠ {{ err }}</p>
     <section>
       <h2>{{ t("已装工具") }}</h2>
@@ -853,6 +863,7 @@ onMounted(async () => {
         {{ t("这是") }} <b>pk</b> {{ t("的可视化补充：所有操作都通过调用本机已安装的") }} <code>pk</code>{{ t("（子进程 +") }} <code>--json</code>{{ t("）完成，没有装 CLI 时这里不会自己下载任何东西。") }}
       </p>
     </section>
+    </template>
   </main>
 </template>
 

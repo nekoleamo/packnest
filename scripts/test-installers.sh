@@ -4024,8 +4024,8 @@ SGN_DIST="$WORK/sign-dist-valid"; mkdir -p "$SGN_DIST"; printf '1.2.3\n' > "$SGN
 set +e
 out=$(cd "$ROOT" && PATH="$RLFAKE:$PATH" DIST="$SGN_DIST" PK_SIGNING_KEY= sh scripts/sign-release.sh 2>&1); c=$?
 set -e
-if [ "$c" = 2 ] && printf '%s\n' "$out" | grep -qF "需要 PK_SIGNING_KEY"; then
-  ok "sign-release.sh PATH 劫持：假 cat/tr 不被采信（仍读到 dist/latest，后续才因缺私钥 exit 2）"
+if [ "$c" = 4 ] && printf '%s\n' "$out" | grep -qF "需要 PK_SIGNING_KEY"; then
+  ok "sign-release.sh PATH 劫持：假 cat/tr 不被采信（仍读到 dist/latest，后续才因缺私钥 exit 4）"
 else
   bad "sign-release.sh PATH 劫持：读版本回退了 PATH（exit ${c}）：${out}"
 fi
