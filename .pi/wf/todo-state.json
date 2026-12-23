@@ -120,6 +120,20 @@
     "sev": "low",
     "status": "skipped"
   },
+  "(skipped)|code_light:e343963ebfbd..fa157c5b2552682ce08710afee52975cf8bba33d": {
+    "at": "2026-12-24 02:00",
+    "chars": 123820,
+    "file": "（跳过）",
+    "files": [
+      ".pi/wf/todo-state.json"
+    ],
+    "kind": "code_light",
+    "range": "e343963ebfbd..fa157c5b2552682ce08710afee52975cf8bba33d",
+    "rule": "code_light：1 文件 / 123820 字符",
+    "run": "20261224-020048-5e2cf5",
+    "sev": "low",
+    "status": "skipped"
+  },
   ".agents/skills/pk/SKILL.md|技能文档硬编码本机绝对路径，其他机器上不可用且误导 agent": {
     "closed_at": "2026-12-22 21:39",
     "evidence": "card:review-debt-burn-20261221-005559.json",
@@ -1910,10 +1924,15 @@
     "sev": "medium"
   },
   ".pi/wf/todo-state.json|新增 debt 条目键指向已被构建替换删除的旧产物文件": {
+    "closed_at": "2026-12-24 02:03",
+    "evidence": "human:c85162d 修复（App.vue <main> 无条件渲染并重建 dist；PS 一行式 $ok 初始化+$? 校验；缺工具文案加扫描范围；README/docs 口径同步；缺工具扫描范围后缀）",
     "file": ".pi/wf/todo-state.json",
     "first_seen": "2026-12-24 02:00",
+    "note": "c85162d 人工修，make check + test-installers 通过",
     "rule": "新增 debt 条目键指向已被构建替换删除的旧产物文件",
-    "sev": "low"
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "Makefile|MCP 协议冒烟未接入任何门禁": {
     "closed_at": "2026-12-20 01:17",
@@ -2157,11 +2176,27 @@
     "status": "wontfix",
     "verified_by": "human"
   },
+  "README.en.md|zh 验签段新增一行式开关说明未同步到 en（en 反向仍写过时结论）": {
+    "closed_at": "2026-12-24 02:04",
+    "evidence": "human:c85162d/4c8331d 已修（App.vue main 地标、PS $LASTEXITCODE、缺工具扫描范围、README/docs 口径同步、install-gui.ps1 引号、publish.sh 本机 git）",
+    "file": "README.en.md",
+    "first_seen": null,
+    "note": "人工复核已修",
+    "rule": "zh 验签段新增一行式开关说明未同步到 en（en 反向仍写过时结论）",
+    "sev": null,
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "README.en.md|「一行式传不了开关」与新 -File 一行式及同文档 204 行矛盾": {
+    "closed_at": "2026-12-24 02:03",
+    "evidence": "human:c85162d 修复（App.vue <main> 无条件渲染并重建 dist；PS 一行式 $ok 初始化+$? 校验；缺工具文案加扫描范围；README/docs 口径同步；缺工具扫描范围后缀）",
     "file": "README.en.md",
     "first_seen": "2026-12-24 02:00",
+    "note": "c85162d 人工修，make check + test-installers 通过",
     "rule": "「一行式传不了开关」与新 -File 一行式及同文档 204 行矛盾",
-    "sev": "low"
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "README.en.md|「只有同源不认账时才硬失败」与 verify.go 双条件不符": {
     "closed_at": "2026-12-23 19:43",
@@ -2175,10 +2210,15 @@
     "verified_by": "card"
   },
   "README.en.md|一行式 -SkipVerify 口径文档间互相矛盾": {
+    "closed_at": "2026-12-24 02:03",
+    "evidence": "human:c85162d 修复（App.vue <main> 无条件渲染并重建 dist；PS 一行式 $ok 初始化+$? 校验；缺工具文案加扫描范围；README/docs 口径同步；缺工具扫描范围后缀）",
     "file": "README.en.md",
     "first_seen": "2026-12-24 02:00",
+    "note": "c85162d 人工修，make check + test-installers 通过",
     "rule": "一行式 -SkipVerify 口径文档间互相矛盾",
-    "sev": "medium"
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "README.en.md|下载失败时回退执行 TEMP 残留旧脚本": {
     "file": "README.en.md",
@@ -2554,10 +2594,15 @@
     "verified_by": "card"
   },
   "README.md|「一行式传不了开关」与新 -File 一行式及同文档 204 行矛盾": {
+    "closed_at": "2026-12-24 02:03",
+    "evidence": "human:c85162d 修复（App.vue <main> 无条件渲染并重建 dist；PS 一行式 $ok 初始化+$? 校验；缺工具文案加扫描范围；README/docs 口径同步；缺工具扫描范围后缀）",
     "file": "README.md",
     "first_seen": "2026-12-24 02:00",
+    "note": "c85162d 人工修，make check + test-installers 通过",
     "rule": "「一行式传不了开关」与新 -File 一行式及同文档 204 行矛盾",
-    "sev": "low"
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "README.md|「只有同源不认账时才硬失败」与 verify.go 双条件不符": {
     "closed_at": "2026-12-23 19:25",
@@ -2569,6 +2614,17 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "README.md|一行式 -SkipVerify 口径文档间互相矛盾": {
+    "closed_at": "2026-12-24 02:04",
+    "evidence": "human:c85162d/4c8331d 已修（App.vue main 地标、PS $LASTEXITCODE、缺工具扫描范围、README/docs 口径同步、install-gui.ps1 引号、publish.sh 本机 git）",
+    "file": "README.md",
+    "first_seen": null,
+    "note": "人工复核已修",
+    "rule": "一行式 -SkipVerify 口径文档间互相矛盾",
+    "sev": null,
+    "status": "fixed",
+    "verified_by": "human"
   },
   "README.md|下载失败时回退执行 TEMP 残留旧脚本": {
     "file": "README.md",
@@ -2939,10 +2995,15 @@
     "verified_by": "human"
   },
   "cmd/pk-desktop/frontend/dist/assets/index-Bm41610N.js|可执行构建产物整体重建且 diff 巨大不可逐行审阅，内嵌安装命令与 /api/": {
+    "closed_at": "2026-12-24 02:03",
+    "evidence": "human:构建产物重建不可逐行审；来源=App.vue/i18n.ts 源码重建，加 view_test.go installcmd-drift/parity 守卫",
     "file": "cmd/pk-desktop/frontend/dist/assets/index-Bm41610N.js",
     "first_seen": "2026-12-24 01:58",
+    "note": "dist bundle 重建为 index-CSBkmKK3.js；产物由源码构建+单测守卫，非手改",
     "rule": "可执行构建产物整体重建且 diff 巨大不可逐行审阅，内嵌安装命令与 /api/* 请求逻辑，来源无法从 diff 验证",
-    "sev": "low"
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "cmd/pk-desktop/frontend/dist/assets/index-CWlMby6P.js|ExecutionPolicy 回归：默认 Restricted 下安装命令失效": {
     "closed_at": "2026-12-24 01:07",
@@ -3005,10 +3066,15 @@
     "weak_streak_at": "2026-12-24 00:13"
   },
   "cmd/pk-desktop/frontend/dist/index.html|运行时 main 地标在引导态丢失（静态占位挂载即销毁）": {
+    "closed_at": "2026-12-24 02:03",
+    "evidence": "human:c85162d 修复（App.vue <main> 无条件渲染并重建 dist；PS 一行式 $ok 初始化+$? 校验；缺工具文案加扫描范围；README/docs 口径同步；缺工具扫描范围后缀）",
     "file": "cmd/pk-desktop/frontend/dist/index.html",
     "first_seen": "2026-12-24 02:00",
+    "note": "c85162d 人工修，make check + test-installers 通过",
     "rule": "运行时 main 地标在引导态丢失（静态占位挂载即销毁）",
-    "sev": "medium"
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "cmd/pk-desktop/frontend/dist/index.html|静态 <main id=app> 容器挂载后保留，与 App.vue 的 <ma": {
     "closed_at": "2026-12-24 01:07",
@@ -3022,10 +3088,15 @@
     "verified_by": "human"
   },
   "cmd/pk-desktop/frontend/index.html|运行时 main 地标在引导态丢失（静态占位挂载即销毁）": {
+    "closed_at": "2026-12-24 02:03",
+    "evidence": "human:c85162d 修复（App.vue <main> 无条件渲染并重建 dist；PS 一行式 $ok 初始化+$? 校验；缺工具文案加扫描范围；README/docs 口径同步；缺工具扫描范围后缀）",
     "file": "cmd/pk-desktop/frontend/index.html",
     "first_seen": "2026-12-24 02:00",
+    "note": "c85162d 人工修，make check + test-installers 通过",
     "rule": "运行时 main 地标在引导态丢失（静态占位挂载即销毁）",
-    "sev": "medium"
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "cmd/pk-desktop/frontend/index.html|静态 <main id=app> 容器挂载后保留，与 App.vue 的 <ma": {
     "closed_at": "2026-12-24 01:07",
@@ -3094,10 +3165,15 @@
     "verified_by": "human"
   },
   "cmd/pk-desktop/frontend/src/App.vue|运行时 main 地标在引导态丢失（静态占位挂载即销毁）": {
+    "closed_at": "2026-12-24 02:03",
+    "evidence": "human:c85162d 修复（App.vue <main> 无条件渲染并重建 dist；PS 一行式 $ok 初始化+$? 校验；缺工具文案加扫描范围；README/docs 口径同步；缺工具扫描范围后缀）",
     "file": "cmd/pk-desktop/frontend/src/App.vue",
     "first_seen": "2026-12-24 02:00",
+    "note": "c85162d 人工修，make check + test-installers 通过",
     "rule": "运行时 main 地标在引导态丢失（静态占位挂载即销毁）",
-    "sev": "medium"
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "cmd/pk-desktop/frontend/src/App.vue|链尾 Remove-Item 吞掉整行退出码，下载/安装器失败仍退出 0": {
     "closed_at": "2026-12-24 01:07",
@@ -3147,10 +3223,15 @@
     "verified_by": "human"
   },
   "cmd/pk-desktop/i18n.go|PowerShell 一行式 $LASTEXITCODE 残留旧值可致静默成功": {
+    "closed_at": "2026-12-24 02:03",
+    "evidence": "human:c85162d 修复（App.vue <main> 无条件渲染并重建 dist；PS 一行式 $ok 初始化+$? 校验；缺工具文案加扫描范围；README/docs 口径同步；缺工具扫描范围后缀）",
     "file": "cmd/pk-desktop/i18n.go",
     "first_seen": "2026-12-24 02:00",
+    "note": "c85162d 人工修，make check + test-installers 通过",
     "rule": "PowerShell 一行式 $LASTEXITCODE 残留旧值可致静默成功",
-    "sev": "low"
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "cmd/pk-desktop/i18n.go|doc-command-pitfall": {
     "file": "cmd/pk-desktop/i18n.go",
@@ -5492,10 +5573,15 @@
     "verified_by": "card"
   },
   "docs/cli.md|PowerShell 一行式 $LASTEXITCODE 残留旧值可致静默成功": {
+    "closed_at": "2026-12-24 02:03",
+    "evidence": "human:c85162d 修复（App.vue <main> 无条件渲染并重建 dist；PS 一行式 $ok 初始化+$? 校验；缺工具文案加扫描范围；README/docs 口径同步；缺工具扫描范围后缀）",
     "file": "docs/cli.md",
     "first_seen": "2026-12-24 02:00",
+    "note": "c85162d 人工修，make check + test-installers 通过",
     "rule": "PowerShell 一行式 $LASTEXITCODE 残留旧值可致静默成功",
-    "sev": "low"
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "docs/cli.md|doc-impl-mismatch": {
     "closed_at": "2026-12-20 20:35",
@@ -5938,10 +6024,15 @@
     "weak_streak_at": "2026-12-21 22:35"
   },
   "docs/en/cli.md|PowerShell 一行式 $LASTEXITCODE 残留旧值可致静默成功": {
+    "closed_at": "2026-12-24 02:03",
+    "evidence": "human:c85162d 修复（App.vue <main> 无条件渲染并重建 dist；PS 一行式 $ok 初始化+$? 校验；缺工具文案加扫描范围；README/docs 口径同步；缺工具扫描范围后缀）",
     "file": "docs/en/cli.md",
     "first_seen": "2026-12-24 02:00",
+    "note": "c85162d 人工修，make check + test-installers 通过",
     "rule": "PowerShell 一行式 $LASTEXITCODE 残留旧值可致静默成功",
-    "sev": "low"
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "docs/en/cli.md|Section structure differs from Chinese v": {
     "closed_at": "2026-12-23 15:01",
@@ -6272,10 +6363,15 @@
     "verified_by": "card"
   },
   "docs/en/gui.md|PowerShell 一行式 $LASTEXITCODE 残留旧值可致静默成功": {
+    "closed_at": "2026-12-24 02:03",
+    "evidence": "human:c85162d 修复（App.vue <main> 无条件渲染并重建 dist；PS 一行式 $ok 初始化+$? 校验；缺工具文案加扫描范围；README/docs 口径同步；缺工具扫描范围后缀）",
     "file": "docs/en/gui.md",
     "first_seen": "2026-12-24 02:00",
+    "note": "c85162d 人工修，make check + test-installers 通过",
     "rule": "PowerShell 一行式 $LASTEXITCODE 残留旧值可致静默成功",
-    "sev": "low"
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "docs/en/gui.md|doc-command-pitfall": {
     "closed_at": "2026-12-24 01:07",
@@ -6366,10 +6462,15 @@
     "verified_by": "human"
   },
   "docs/en/gui.md|一行式 -SkipVerify 口径文档间互相矛盾": {
+    "closed_at": "2026-12-24 02:03",
+    "evidence": "human:c85162d 修复（App.vue <main> 无条件渲染并重建 dist；PS 一行式 $ok 初始化+$? 校验；缺工具文案加扫描范围；README/docs 口径同步；缺工具扫描范围后缀）",
     "file": "docs/en/gui.md",
     "first_seen": "2026-12-24 02:00",
+    "note": "c85162d 人工修，make check + test-installers 通过",
     "rule": "一行式 -SkipVerify 口径文档间互相矛盾",
-    "sev": "medium"
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "docs/en/gui.md|多种失败原因共用一条误导消息": {
     "closed_at": "2026-12-24 01:07",
@@ -6405,10 +6506,15 @@
     "verified_by": "human"
   },
   "docs/en/gui.md|故障排查行指向的章节缺 Windows 一行式": {
+    "closed_at": "2026-12-24 02:03",
+    "evidence": "human:c85162d 修复（App.vue <main> 无条件渲染并重建 dist；PS 一行式 $ok 初始化+$? 校验；缺工具文案加扫描范围；README/docs 口径同步；缺工具扫描范围后缀）",
     "file": "docs/en/gui.md",
     "first_seen": "2026-12-24 02:00",
+    "note": "c85162d 人工修，make check + test-installers 通过",
     "rule": "故障排查行指向的章节缺 Windows 一行式",
-    "sev": "medium"
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "docs/en/gui.md|文档与实现不符：产物数量陈述过期": {
     "closed_at": "2026-12-19 22:40",
@@ -6437,10 +6543,15 @@
     "weak_streak_at": "2026-12-18 19:51"
   },
   "docs/en/gui.md|文档与本次更新口径冲突（一行式能否传 -SkipVerify）": {
+    "closed_at": "2026-12-24 02:03",
+    "evidence": "human:c85162d 修复（App.vue <main> 无条件渲染并重建 dist；PS 一行式 $ok 初始化+$? 校验；缺工具文案加扫描范围；README/docs 口径同步；缺工具扫描范围后缀）",
     "file": "docs/en/gui.md",
     "first_seen": "2026-12-24 02:00",
+    "note": "c85162d 人工修，make check + test-installers 通过",
     "rule": "文档与本次更新口径冲突（一行式能否传 -SkipVerify）",
-    "sev": "medium"
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "docs/en/gui.md|文档声称 1.0.0 做过五项人工验证，与自己引用的记录矛盾": {
     "closed_at": "2026-12-15 04:33",
@@ -6962,10 +7073,15 @@
     "weak_streak_at": "2026-12-23 23:25"
   },
   "docs/gui.md|PowerShell 一行式 $LASTEXITCODE 残留旧值可致静默成功": {
+    "closed_at": "2026-12-24 02:03",
+    "evidence": "human:c85162d 修复（App.vue <main> 无条件渲染并重建 dist；PS 一行式 $ok 初始化+$? 校验；缺工具文案加扫描范围；README/docs 口径同步；缺工具扫描范围后缀）",
     "file": "docs/gui.md",
     "first_seen": "2026-12-24 02:00",
+    "note": "c85162d 人工修，make check + test-installers 通过",
     "rule": "PowerShell 一行式 $LASTEXITCODE 残留旧值可致静默成功",
-    "sev": "low"
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "docs/gui.md|doc-command-pitfall": {
     "closed_at": "2026-12-24 01:07",
@@ -7038,10 +7154,15 @@
     "verified_by": "card"
   },
   "docs/gui.md|一行式 -SkipVerify 口径文档间互相矛盾": {
+    "closed_at": "2026-12-24 02:03",
+    "evidence": "human:c85162d 修复（App.vue <main> 无条件渲染并重建 dist；PS 一行式 $ok 初始化+$? 校验；缺工具文案加扫描范围；README/docs 口径同步；缺工具扫描范围后缀）",
     "file": "docs/gui.md",
     "first_seen": "2026-12-24 02:00",
+    "note": "c85162d 人工修，make check + test-installers 通过",
     "rule": "一行式 -SkipVerify 口径文档间互相矛盾",
-    "sev": "medium"
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "docs/gui.md|先装 CLI 的推荐命令同样吞掉 404": {
     "closed_at": "2026-12-24 01:07",
@@ -7088,16 +7209,26 @@
     "verified_by": "human"
   },
   "docs/gui.md|故障排查行指向的章节缺 Windows 一行式": {
+    "closed_at": "2026-12-24 02:03",
+    "evidence": "human:c85162d 修复（App.vue <main> 无条件渲染并重建 dist；PS 一行式 $ok 初始化+$? 校验；缺工具文案加扫描范围；README/docs 口径同步；缺工具扫描范围后缀）",
     "file": "docs/gui.md",
     "first_seen": "2026-12-24 02:00",
+    "note": "c85162d 人工修，make check + test-installers 通过",
     "rule": "故障排查行指向的章节缺 Windows 一行式",
-    "sev": "medium"
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "docs/gui.md|文档与本次更新口径冲突（一行式能否传 -SkipVerify）": {
+    "closed_at": "2026-12-24 02:03",
+    "evidence": "human:c85162d 修复（App.vue <main> 无条件渲染并重建 dist；PS 一行式 $ok 初始化+$? 校验；缺工具文案加扫描范围；README/docs 口径同步；缺工具扫描范围后缀）",
     "file": "docs/gui.md",
     "first_seen": "2026-12-24 02:00",
+    "note": "c85162d 人工修，make check + test-installers 通过",
     "rule": "文档与本次更新口径冲突（一行式能否传 -SkipVerify）",
-    "sev": "medium"
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "docs/gui.md|文档中英不一致且与实现不符": {
     "closed_at": "2026-12-19 22:40",
@@ -8031,10 +8162,15 @@
     "verified_by": "card"
   },
   "docs/troubleshooting.md|一行式 -SkipVerify 口径文档间互相矛盾": {
+    "closed_at": "2026-12-24 02:03",
+    "evidence": "human:c85162d 修复（App.vue <main> 无条件渲染并重建 dist；PS 一行式 $ok 初始化+$? 校验；缺工具文案加扫描范围；README/docs 口径同步；缺工具扫描范围后缀）",
     "file": "docs/troubleshooting.md",
     "first_seen": "2026-12-24 02:00",
+    "note": "c85162d 人工修，make check + test-installers 通过",
     "rule": "一行式 -SkipVerify 口径文档间互相矛盾",
-    "sev": "medium"
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "docs/troubleshooting.md|中英文档版本号不一致": {
     "closed_at": "2026-12-21 23:36",
@@ -8265,10 +8401,15 @@
     "verified_by": "card"
   },
   "docs/troubleshooting.md|空文件守卫自相矛盾：空文件时静默退出 0 且缺策略放行": {
+    "closed_at": "2026-12-24 02:03",
+    "evidence": "human:4c8331d 修复（install-gui.ps1 引号双写；publish.sh 改本机 git tag 取 install.sh；README 同步；troubleshooting 空文件守卫改 Bypass -File）",
     "file": "docs/troubleshooting.md",
     "first_seen": "2026-12-24 02:00",
+    "note": "4c8331d 人工修，test-installers 744 通过",
     "rule": "空文件守卫自相矛盾：空文件时静默退出 0 且缺策略放行",
-    "sev": "medium"
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "docs/troubleshooting.md|缺工具「原文」引文未更新为本轮新文案（缺扫描范围后缀）": {
     "closed_at": "2026-12-23 22:30",
@@ -9742,10 +9883,15 @@
     "verified_by": "card"
   },
   "packaging/setup-pk/README.md|文档推荐 pin 来源与自身威胁模型矛盾（下载面现算）": {
+    "closed_at": "2026-12-24 02:03",
+    "evidence": "human:4c8331d 修复（install-gui.ps1 引号双写；publish.sh 改本机 git tag 取 install.sh；README 同步；troubleshooting 空文件守卫改 Bypass -File）",
     "file": "packaging/setup-pk/README.md",
     "first_seen": "2026-12-24 02:00",
+    "note": "4c8331d 人工修，test-installers 744 通过",
     "rule": "文档推荐 pin 来源与自身威胁模型矛盾（下载面现算）",
-    "sev": "high"
+    "sev": "high",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "packaging/setup-pk/README.md|文档推荐命令在 404 时静默产出空串哈希": {
     "closed_at": "2026-12-24 01:07",
@@ -10248,10 +10394,15 @@
     "verified_by": "card"
   },
   "packaging/setup-pk/publish.sh|文档推荐 pin 来源与自身威胁模型矛盾（下载面现算）": {
+    "closed_at": "2026-12-24 02:03",
+    "evidence": "human:4c8331d 修复（install-gui.ps1 引号双写；publish.sh 改本机 git tag 取 install.sh；README 同步；troubleshooting 空文件守卫改 Bypass -File）",
     "file": "packaging/setup-pk/publish.sh",
     "first_seen": "2026-12-24 02:00",
+    "note": "4c8331d 人工修，test-installers 744 通过",
     "rule": "文档推荐 pin 来源与自身威胁模型矛盾（下载面现算）",
-    "sev": "high"
+    "sev": "high",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "packaging/setup-pk/publish.sh|新增大小写归一分支无任何测试覆盖": {
     "closed_at": "2026-12-23 11:04",
@@ -10881,10 +11032,15 @@
     "verified_by": "card"
   },
   "scripts/install-gui.ps1|ps1 单引号串嵌套引号未双写，脚本解析失败": {
+    "closed_at": "2026-12-24 02:03",
+    "evidence": "human:4c8331d 修复（install-gui.ps1 引号双写；publish.sh 改本机 git tag 取 install.sh；README 同步；troubleshooting 空文件守卫改 Bypass -File）",
     "file": "scripts/install-gui.ps1",
     "first_seen": "2026-12-24 02:00",
+    "note": "4c8331d 人工修，test-installers 744 通过",
     "rule": "ps1 单引号串嵌套引号未双写，脚本解析失败",
-    "sev": "critical"
+    "sev": "critical",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "scripts/install-gui.ps1|ps1 安装脚本从 latest/API 取得的版本号未做格式白名单即拼入下载 ": {
     "closed_at": "2026-12-20 20:35",
@@ -11921,10 +12077,15 @@
     "verified_by": "card"
   },
   "scripts/install.ps1|diff 正文截断（sec_truncated）：T2 用户机器执行面（inst": {
+    "closed_at": "2026-12-24 02:03",
+    "evidence": "human:旧 range diff 截断导致 T2 安全面未覆盖；非代码缺陷，需时跑 wf-sec 补审",
     "file": "scripts/install.ps1",
     "first_seen": "2026-12-24 01:58",
+    "note": "旧 range 安全段截断信息项；发版前如需覆盖用 wf-sec --range 补测",
     "rule": "diff 正文截断（sec_truncated）：T2 用户机器执行面（install.ps1/install-gui.ps1/install.sh/install-gui.sh/test-installers.sh）及 sync-versions.sh、App.vue、i18n.go 未展开，无法定性",
-    "sev": "low"
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "scripts/install.ps1|diff 正文截断（sec_truncated）：scripts/install": {
     "closed_at": "2026-12-24 01:07",
