@@ -52,8 +52,8 @@ macOS 只发 arm64（Apple Silicon）；Intel Mac 需要自己 `make gui-app`（
 # macOS：验 checksums.txt 的 sshsig → 比 sha256 → 解压到 ~/Applications（只写用户目录，永不 sudo）
 f=$(mktemp) && curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.sh -o "$f" && [ -s "$f" ] && sh "$f"; _rc=$?; rm -f "$f"; [ "$_rc" = 0 ]
 
-# Windows（PowerShell）
-iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.ps1 -UseB | iex
+# Windows（PowerShell 一行，先落盘校验非空再执行）
+$f="$env:TEMP\pk-gui.ps1"; iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.ps1 -UseB -OutFile $f; if ((Get-Item $f).Length -gt 0) { & $f }
 ```
 
 新版脚本会先检查 `pk` 在不在 PATH 上：**桌面端只是 CLI 的可视化壳，没装 CLI 装了也打不开东西**。
@@ -101,9 +101,7 @@ f=$(mktemp) && curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scri
 # 或 brew install nekoleamo/packnest/packnest
 ```
 
-找不到时界面顶部会直接给出**当前平台**的安装命令（Windows 是 `iwr … install.ps1 -UseB | iex`，其余是
-`curl -fsSL … install.sh` 直接管道接 `sh` 的一行——未先落盘校验非空，404 会被管道吞成退出 0；推荐口径是 README 里
-mktemp 落盘校验非空再执行的一行，界面文案改造已记入下一轮），旁边有「复制」按钮。装完 CLI 点顶栏「刷新」即可，
+找不到时界面顶部会直接给出**当前平台**的安装命令（Windows 是 PowerShell 落盘 `-OutFile` 校验非空再执行的一行，其余是 mktemp 落盘校验非空再 `sh` 的一行——与 README 同口径），旁边有「复制」按钮。装完 CLI 点顶栏「刷新」即可，
 GUI 不会自己去下第二份运行时。
 
 ## 三、浏览器形态（`--serve`，已冻结）

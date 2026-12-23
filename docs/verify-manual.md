@@ -85,7 +85,7 @@ open packnest.app                                      # 期望：弹"无法验�
 同时确认 CLI 一侧（用户主路径）：
 
 ```bash
-curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.sh | sh
+f=$(mktemp) && curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.sh -o "$f" && [ -s "$f" ] && sh "$f"; _rc=$?; rm -f "$f"; [ "$_rc" = 0 ]
 pk --version      # brew/脚本装的 CLI 不在 Gatekeeper 管辖内（未签名二进制 + 无 quarantine 属性时可直接跑）
 ```
 

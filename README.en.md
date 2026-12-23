@@ -21,8 +21,8 @@ f=$(mktemp) && curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scri
 # ① one-liner (recommended; served by gitee, never touches GitHub; lands in a mktemp file, checks non-empty, then runs — 404/network errors fail loudly)
 f=$(mktemp) && curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.sh -o "$f" && [ -s "$f" ] && sh "$f"; _rc=$?; rm -f "$f"; [ "$_rc" = 0 ]
 
-# ② Windows PowerShell one-liner
-iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.ps1 -UseB | iex
+# ② Windows PowerShell one-liner (lands in a file, checks non-empty, then runs — 404/network errors fail loudly)
+$f="$env:TEMP\pk-install.ps1"; iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.ps1 -UseB -OutFile $f; if ((Get-Item $f).Length -gt 0) { & $f }
 
 # ③ Homebrew (own tap; formula is named packnest, the command is pk)
 brew install nekoleamo/packnest/packnest
@@ -100,7 +100,7 @@ picks the download source from current network conditions (gitee / GitHub) and a
 |---|---|---|---|
 | **macOS** (arm64) | one-liner (recommended) | `f=$(mktemp) && curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.sh -o "$f" && [ -s "$f" ] && sh "$f"; _rc=$?; rm -f "$f"; [ "$_rc" = 0 ]`<br>options: `--base URL` (authoritative) / `--repo owner/name` / `--version` / `--dir` (default `~/Applications`) / `--skip-verify` / `--dry-run` (full list: script `--help`) | `checksums.txt.sig` (sshsig) first, then sha256; **fail-closed** (missing `.sig` / `ssh-keygen` refuses install), `--skip-verify` or `PK_SKIP_VERIFY=1` opts out (for the `iwr | iex` one-liner set `$env:PK_SKIP_VERIFY=1` — the only switch alternative; it also applies to `sh` piping) |
 | | manual | `packnest-desktop_<version>_darwin_arm64.app.zip` → unzip → `open packnest.app` | check the manifest yourself |
-| **Windows** (amd64 / **arm64**) | PowerShell one-liner (recommended) | `iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.ps1 -UseB \| iex` | same as macOS (sshsig + sha256; fail-closed) |
+| **Windows** (amd64 / **arm64**) | PowerShell one-liner (recommended) | `$f="$env:TEMP\pk-gui.ps1"; iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.ps1 -UseB -OutFile $f; if ((Get-Item $f).Length -gt 0) { & $f }` | same as macOS (sshsig + sha256; fail-closed) |
 | | Scoop | `scoop bucket add nekoleamo https://github.com/nekoleamo/scoop-bucket`<br>`scoop install packnest-desktop` (`depends: packnest`, installs the CLI first) | sha256 from the manifest |
 | | manual | `packnest-desktop_<version>_windows_{amd64,arm64}.zip` → unzip → `pk-desktop.exe` | check the manifest yourself |
 | **Linux** (amd64 / **arm64**) | manual (no script) | `packnest-desktop_<version>_linux_<arch>.tar.gz` → unpack → `./pk-desktop`<br>needs GTK3 only; the **tray** also wants `libayatana-appindicator3` | check the manifest yourself |

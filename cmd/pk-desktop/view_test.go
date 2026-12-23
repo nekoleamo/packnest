@@ -833,3 +833,19 @@ func TestAcceptance_GUI13_NarrowLayout(t *testing.T) {
 		t.Fatalf("versions 页的顶栏下拉触发器是空的（只找到 %d 个「可选版本」）：%v", n, pick.Texts())
 	}
 }
+
+// 安装命令文案守卫（2026-12-23）：界面「复制安装命令」不得回到裸管道口径
+// （curl … | sh / irm … | iex 会把 404/断网吞成退出 0，截断响应还会被直接执行）。
+func TestInstallCmdSafeForms(t *testing.T) {
+	win := installCmd("windows")
+	if strings.Contains(win, "| iex") || !strings.Contains(win, "-OutFile") || !strings.Contains(win, "Length -gt 0") {
+		t.Fatalf("windows installCmd 不是落盘校验口径：%s", win)
+	}
+	sh := installCmd("linux")
+	if strings.Contains(sh, "| sh") || !strings.Contains(sh, "mktemp") || !strings.Contains(sh, `[ -s "$f" ]`) {
+		t.Fatalf("unix installCmd 不是落盘校验口径：%s", sh)
+	}
+	if installCmd("darwin") != sh {
+		t.Fatalf("非 windows 平台应共用同一 sh 口径")
+	}
+}

@@ -45,11 +45,14 @@ func (g *gui) relabelTray() {
 }
 
 // installCmd 给没装 CLI 的用户一条"对应平台"的命令。
+//
+// 2026-12-23：两分支都改成「落盘校验非空再执行」（与 README/文档同口径）；旧的裸管道
+// （curl … | sh / irm … | iex）会把 404/断网吞成退出 0，截断的响应还会被直接执行。
 func installCmd(platform string) string {
 	switch platform {
 	case "windows":
-		return `powershell -c "irm https://nekoleamo.github.io/packnest/install.ps1 | iex"`
+		return `$f="$env:TEMP\pk-install.ps1"; iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.ps1 -UseB -OutFile $f; if ((Get-Item $f).Length -gt 0) { & $f }`
 	default:
-		return "curl -fsSL https://nekoleamo.github.io/packnest/install.sh | sh"
+		return `f=$(mktemp) && curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.sh -o "$f" && [ -s "$f" ] && sh "$f"; _rc=$?; rm -f "$f"; [ "$_rc" = 0 ]`
 	}
 }

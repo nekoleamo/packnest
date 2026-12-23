@@ -120,7 +120,7 @@ make verify-release                                     # 缺 .sig 或无法验�
 - **撤销要清历史**：TM / 快照 / 云盘版本历史会留旧私钥副本。轮换或泄露处置后要一并删掉含旧钥的快照，
   否则六处公钥都删了，旧私钥仍能签出看起来合法的清单。
 - **brew / scoop 不验签名**（只认清单里的 sha256），这是渠道能力边界，别在文档里承诺覆盖。
-- **发版时顺手记下 `scripts/install.sh` 的 sha256**（**按 tag 取，不是工作树**：`curl -fsSL "https://gitee.com/null_593_5354/packnest/raw/v<ver>/scripts/install.sh" | shasum -a 256`；或直接跑 `sh packaging/setup-pk/publish.sh`，它会按 tag 现算并设仓库变量）：CI 侧用它做版本 pin
+- **发版时顺手记下 `scripts/install.sh` 的 sha256**（**按 tag 取，不是工作树**：`f=$(mktemp) && curl -fsSL "https://gitee.com/null_593_5354/packnest/raw/v<ver>/scripts/install.sh" -o "$f" && [ -s "$f" ] && shasum -a 256 "$f"; rm -f "$f"`；或直接跑 `sh packaging/setup-pk/publish.sh`，它会按 tag 现算并设仓库变量）：CI 侧用它做版本 pin
   （`packaging/setup-pk` 的 `installer-sha256` 输入），这样"执行的安装脚本"和"发布的产物"都能被独立核对。
   发布 `nekoleamo/setup-pk` 重打 `v1` 后必须把 `.github/workflows/ci.yml` 里 `setup-pk` v1 白名单的 `want=` 换成新 peeled commit SHA（publish.sh 会打印），否则 main 的 check job 会判红。
 
@@ -191,7 +191,7 @@ GUI 是**独立产物**（0.12 起纯 Go、`CGO_ENABLED=0`、无 webview；五�
 | 文件 | `packnest-desktop_<ver>_<os>_<arch>.{app.zip,zip,tar.gz}` |
 | 为什么单独 tag | gitee 的 release API 不返回附件 id，同名附件**删不掉也换不了**；GUI 会频繁重发，单独一个 release 才能整体删掉重建（`DELETE /releases/{id}`） |
 | 配额 | gitee **单仓库附件总量 1GB**（单文件 100MB），GUI 每版 ≈25–40MB → 用 `--prune N` 只保留最近 N 个 `gui-v*`（默认 3，回收前会打印清单，`--dry-run` 只打印不删） |
-| 用户怎么装 | `sh scripts/install-gui.sh`（macOS，验签+校验后解压到 `~/Applications`）· `iwr …/install-gui.ps1 -UseB \| iex`（Windows）· 手动下载 zip。**GUI 必须先装 CLI** |
+| 用户怎么装 | `sh scripts/install-gui.sh`（macOS，验签+校验后解压到 `~/Applications`）· PowerShell 一行（`iwr …/install-gui.ps1 -UseB -OutFile $f; if ((Get-Item $f).Length -gt 0) { & $f }`，先落盘再执行）· 手动下载 zip。**GUI 必须先装 CLI** |
 
 ### 本机打包（macOS 上构建五份产物）
 

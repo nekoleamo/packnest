@@ -669,7 +669,7 @@ PK_LANG=en pk list
 
 ```bash
 f=$(mktemp) && curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.sh -o "$f" && [ -s "$f" ] && sh "$f"; _rc=$?; rm -f "$f"; [ "$_rc" = 0 ]   # 推荐：mktemp 私有文件落盘再执行，404/断网直接失败（不留可预测临时路径）
-# Windows: iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.ps1 -UseB | iex
+# Windows PowerShell: $f="$env:TEMP\pk-install.ps1"; iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.ps1 -UseB -OutFile $f; if ((Get-Item $f).Length -gt 0) { & $f }
 # 也可以 brew install nekoleamo/packnest/packnest / scoop install packnest
 
 pk mirror use cn

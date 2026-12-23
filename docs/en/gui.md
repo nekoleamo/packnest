@@ -56,10 +56,10 @@ The one-time Gatekeeper approval **has been verified** (2026-11-15, GUI 0.11.2 +
 
 ```bash
 # macOS: verify checksums.txt's sshsig -> compare sha256 -> unpack into ~/Applications (user dir only, never sudo)
-curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.sh | sh
+f=$(mktemp) && curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.sh -o "$f" && [ -s "$f" ] && sh "$f"; _rc=$?; rm -f "$f"; [ "$_rc" = 0 ]
 
-# Windows (PowerShell)
-iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.ps1 -UseB | iex
+# Windows (PowerShell one-liner: land in a file, check non-empty, then run)
+$f="$env:TEMP\pk-gui.ps1"; iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.ps1 -UseB -OutFile $f; if ((Get-Item $f).Length -gt 0) { & $f }
 ```
 
 The script checks that `pk` is on `PATH` first: **the desktop app is only a visual shell over the CLI, so it has
@@ -90,7 +90,7 @@ platform** (PowerShell on Windows, `sh` elsewhere) with a copy button, and the m
 downloads a second runtime itself.
 
 ```bash
-curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.sh | sh
+f=$(mktemp) && curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.sh -o "$f" && [ -s "$f" ] && sh "$f"; _rc=$?; rm -f "$f"; [ "$_rc" = 0 ]
 # or: brew install nekoleamo/packnest/packnest
 ```
 

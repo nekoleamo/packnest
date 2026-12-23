@@ -1616,20 +1616,32 @@ else
 fi
 
 say ""
-say "== 文档安装命令 pitfall 守卫（docs/cli.md / docs/en/cli.md / packaging/setup-pk/README.md / README.md / README.en.md / docs/gui.md）"
+say "== 文档安装命令 pitfall 守卫（docs/cli.md / docs/en/cli.md / packaging/setup-pk/README.md / README.md / README.en.md / docs/gui.md / docs/en/gui.md / docs/publishing.md / docs/verify-manual.md）"
 _doc_pitfall_hits=0
 for df in "$ROOT/docs/cli.md" "$ROOT/docs/en/cli.md" "$ROOT/packaging/setup-pk/README.md" \
-          "$ROOT/README.md" "$ROOT/README.en.md" "$ROOT/docs/gui.md"; do
+          "$ROOT/README.md" "$ROOT/README.en.md" "$ROOT/docs/gui.md" \
+          "$ROOT/docs/en/gui.md" "$ROOT/docs/publishing.md" "$ROOT/docs/verify-manual.md"; do
   rel=${df#"$ROOT"/}
   # 推荐命令不得把 curl 直接接进管道：| sh 把 404/断网吞成退出 0，| shasum 在 404 时静默产出空串哈希
   # 行首允许反引号（内联代码片段里的推荐命令也算）：`curl … | sh` 同样会被复制执行
-  if grep -nE '(^|[[:space:]$`])curl[^#]*\|[[:space:]]*(sh|shasum|sha256sum)([[:space:]]|$)' "$df" >/dev/null; then
+  if grep -nE '(^|[[:space:]$`])curl[^#]*\|[[:space:]]*(sh|shasum|sha256sum)([[:space:]`]|$)' "$df" >/dev/null; then
     bad "${rel} 仍有 curl ... | sh/shasum 推荐命令（404/断网被吞成退出 0 或空串哈希）"
+    _doc_pitfall_hits=$((_doc_pitfall_hits + 1))
+  fi
+  # PowerShell 同源模式：iwr/irm … | iex 同样把 404/断网吞成退出 0（必须带 URL，避免正文里提 `iwr | iex` 误报）
+  if grep -nE '(^|[[:space:]$`])(iwr|irm)[^#]*https?://[^#]*\|[[:space:]]*iex([[:space:]`]|$)' "$df" >/dev/null; then
+    bad "${rel} 仍有 iwr/irm ... | iex 推荐命令（404/断网被吞成退出 0）"
     _doc_pitfall_hits=$((_doc_pitfall_hits + 1))
   fi
 done
 if [ "$_doc_pitfall_hits" = 0 ]; then
-  ok "文档推荐安装/取哈希命令均先落盘校验非空（无裸 curl|sh 或 curl|shasum）"
+  ok "文档推荐安装/取哈希命令均先落盘校验非空（无裸 curl|sh、curl|shasum 或 iwr|iex）"
+fi
+# 正例自测：守卫正则必须能命中反引号包裹的裸管道，写坏时不能静默通过
+if printf '%s\n' 'x `curl -fsSL https://x/a.sh | sh`' | grep -qE '(^|[[:space:]$`])curl[^#]*\|[[:space:]]*(sh|shasum|sha256sum)([[:space:]`]|$)'; then
+  ok "pitfall 正则正例自测：反引号包裹的 curl|sh 被命中"
+else
+  bad "pitfall 正则正例自测失败：反引号包裹的 curl|sh 未被命中"
 fi
 
 # zh/en 故障表内容完整性：标题层级/编号章节与表格行数必须一一对应（防新增章节/行只写一侧）

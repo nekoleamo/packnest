@@ -22,8 +22,8 @@ f=$(mktemp) && curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scri
 # ① 一行（推荐；从 gitee 直取，不访问 GitHub；mktemp 落盘校验非空再执行，404/断网直接失败）
 f=$(mktemp) && curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.sh -o "$f" && [ -s "$f" ] && sh "$f"; _rc=$?; rm -f "$f"; [ "$_rc" = 0 ]
 
-# ② Windows PowerShell 一行
-iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.ps1 -UseB | iex
+# ② Windows PowerShell 一行（先落盘校验非空再执行，404/断网直接失败）
+$f="$env:TEMP\pk-install.ps1"; iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.ps1 -UseB -OutFile $f; if ((Get-Item $f).Length -gt 0) { & $f }
 
 # ③ Homebrew（自有 tap；formula 名 packnest，命令名 pk）
 brew install nekoleamo/packnest/packnest
@@ -59,7 +59,7 @@ GUI（`pk-desktop`，当前 **1.0.1**，原生界面）只是 CLI 的可视化�
 |---|---|---|---|
 | **macOS**（arm64） | 脚本一行（推荐） | `f=$(mktemp) && curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.sh -o "$f" && [ -s "$f" ] && sh "$f"; _rc=$?; rm -f "$f"; [ "$_rc" = 0 ]`<br>可选 `--base URL`（权威源）/ `--repo owner/name` / `--version` / `--dir`（默认 `~/Applications`）/ `--dry-run` / `--skip-verify` | 先验 `checksums.txt.sig`（sshsig）再比 sha256（默认 fail-closed：缺 `.sig`/缺 `ssh-keygen`/缺公钥拒绝安装，仅显式 `--skip-verify` 或设 `PK_SKIP_VERIFY=1` 放行；`iwr | iex` 一行式只能用 `PK_SKIP_VERIFY=1`） |
 | | 手动 | `packnest-desktop_<版本>_darwin_arm64.app.zip` → 解压 → `open packnest.app` | 自己对清单 |
-| **Windows**（amd64 / **arm64**） | PowerShell 一行（推荐） | `iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.ps1 -UseB \| iex` | 同 macOS（sshsig + sha256；默认 fail-closed） |
+| **Windows**（amd64 / **arm64**） | PowerShell 一行（推荐） | `$f="$env:TEMP\pk-gui.ps1"; iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.ps1 -UseB -OutFile $f; if ((Get-Item $f).Length -gt 0) { & $f }` | 同 macOS（sshsig + sha256；默认 fail-closed） |
 | | Scoop | `scoop bucket add nekoleamo https://github.com/nekoleamo/scoop-bucket`<br>`scoop install packnest-desktop`（`depends: packnest`，会先装 CLI） | 清单里的 sha256 |
 | | 手动 | `packnest-desktop_<版本>_windows_amd64.zip` 或 `…_windows_arm64.zip` → 解压 → `pk-desktop.exe` | 自己对清单 |
 | **Linux**（amd64 / **arm64**） | 手动（无安装脚本） | `packnest-desktop_<版本>_linux_<arch>.tar.gz` → 解压 → `./pk-desktop`<br>依赖：只要 GTK3；**托盘**另需 `libayatana-appindicator3`（缺了无托盘，关窗即退） | 自己对清单 |
