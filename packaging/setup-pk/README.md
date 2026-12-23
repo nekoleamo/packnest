@@ -31,21 +31,41 @@
 安装脚本会随每个 tag 发布，值必须**跟着版本换**：
 
 ```bash
-# 换成你要 pin 的版本；不写死时用下一行从 tag 推（推不出来直接失败，不把空串拼进 URL）
+# 换成你要 pin 的版本；不写死时注释掉下面这行 V=1.10.0、取消注释它下一行的派生（同块只留一种 V 来源，否则会被派生行覆盖）
 V=1.10.0
-V=$(git tag --list 'v[0-9]*' | sed 's/^v//' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -t. -k1,1n -k2,2n -k3,3n | tail -1); [ -n "$V" ] || { echo "没找到 vX.Y.Z tag" >&2; exit 1; }
-# 先落盘再校验非空：404/断网时 curl -f 直接失败，不会拿空串去 shasum 出一个“合法”的 e3b0c…
-tmp=$(mktemp) || exit 1
-curl -fsSL -o "$tmp" "https://gitee.com/null_593_5354/packnest/raw/v${V}/scripts/install.sh" && [ -s "$tmp" ] \
-  || { echo "下载失败（404/断网），未产出哈希" >&2; rm -f "$tmp"; exit 1; }
-shasum -a 256 "$tmp"; rm -f "$tmp"
+# V=$(git tag --list 'v[0-9]*' | sed 's/^v//' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -t. -k1,1n -k2,2n -k3,3n | tail -1); [ -n "$V" ] || { echo "没找到 vX.Y.Z tag" >&2; exit 1; }
+rel="https://gitee.com/null_593_5354/packnest/releases/download/v${V}"
+raw="https://gitee.com/null_593_5354/packnest/raw/v${V}"
+tmp=$(mktemp -d) || exit 1
+# 全部先落盘再校验非空：404/断网时 curl -f 直接失败，不会拿空串去 shasum 出一个“合法”的 e3b0c…
+curl -fsSL -o "$tmp/install.sh" "$raw/scripts/install.sh" && [ -s "$tmp/install.sh" ] \
+  && curl -fsSL -o "$tmp/checksums.txt" "$rel/checksums.txt" && [ -s "$tmp/checksums.txt" ] \
+  && curl -fsSL -o "$tmp/checksums.txt.sig" "$rel/checksums.txt.sig" && [ -s "$tmp/checksums.txt.sig" ] \
+  && curl -fsSL -o "$tmp/provenance.json" "$rel/provenance.json" && [ -s "$tmp/provenance.json" ] \
+  && curl -fsSL -o "$tmp/allowed_signers" "$raw/internal/verify/keys/allowed_signers" && [ -s "$tmp/allowed_signers" ] \
+  || { echo "下载失败（404/断网），未产出哈希" >&2; rm -rf "$tmp"; exit 1; }
+# 独立校验通道（不能只从下载面现算——那等于 TOFU 自证，镜像被换就 pin 了恶意脚本）：
+# ① 用仓库公布的发布公钥验 checksums.txt.sig（sshsig，与 pk 内置那份同源）
+ssh-keygen -Y verify -f "$tmp/allowed_signers" -I release@packnest.dev -n pk-release \
+  -s "$tmp/checksums.txt.sig" < "$tmp/checksums.txt" >/dev/null 2>&1 \
+  || { echo "checksums.txt.sig 验签失败，拒绝 pin" >&2; rm -rf "$tmp"; exit 1; }
+# ② 验签过的清单里有 provenance.json（记着 commit），它的 sha256 必须与清单一致
+want=$(awk '$2=="provenance.json"{print $1}' "$tmp/checksums.txt")
+got=$(shasum -a 256 "$tmp/provenance.json" | cut -d' ' -f1)
+[ -n "$want" ] && [ "$want" = "$got" ] || { echo "provenance.json 与验签后的清单不一致，拒绝 pin" >&2; rm -rf "$tmp"; exit 1; }
+# ③ 该 commit 必须就是本机 git 仓库里 tag v${V} 指向的提交，且它上面的 scripts/install.sh 与下载内容逐字一致
+commit=$(sed -n 's/.*"commit"[[:space:]]*:[[:space:]]*"\([0-9a-f]\{40\}\)".*/\1/p' "$tmp/provenance.json")
+[ -n "$commit" ] && [ "$(git -C <本机 packnest 仓库> rev-parse "v${V}^{commit}")" = "$commit" ] \
+  && git -C <本机 packnest 仓库> show "${commit}:scripts/install.sh" | cmp -s - "$tmp/install.sh" \
+  || { echo "install.sh 与验签过的 commit 里那份不一致，拒绝 pin" >&2; rm -rf "$tmp"; exit 1; }
+shasum -a 256 "$tmp/install.sh" | cut -d' ' -f1; rm -rf "$tmp"
 # 输出就是 installer-sha256 的值（也记录在仓库 docs/publishing.md 的发版清单里）
 ```
 
 实例（v1.6.0 的值）：
 
 ```bash
-$ tmp=$(mktemp) && curl -fsSL -o "$tmp" "https://gitee.com/null_593_5354/packnest/raw/v1.6.0/scripts/install.sh" && [ -s "$tmp" ] && shasum -a 256 "$tmp"; rm -f "$tmp"
+$ tmp=$(mktemp) && curl -fsSL -o "$tmp" "https://gitee.com/null_593_5354/packnest/raw/v1.6.0/scripts/install.sh" && [ -s "$tmp" ] && shasum -a 256 "$tmp" | cut -d' ' -f1; rm -f "$tmp"
 f4cbfab385f94bd15d4cbbb5345a2ed37e4ef71a7024179dbec6827283a6729c
 ```
 
@@ -113,9 +133,10 @@ git remote add origin git@github.com:nekoleamo/setup-pk.git && git push -q -u or
 #    PK_VERSION 必须 ≥ 1.8（warm 断言依赖 PK_CACHE/alias 上游摘要别名），示例取当前 1.10.0
 V=1.10.0
 gh variable set PK_VERSION --repo nekoleamo/setup-pk --body "${V}"
-_sha_tmp=$(mktemp) && curl -fsSL -o "$_sha_tmp" "https://gitee.com/null_593_5354/packnest/raw/v${V}/scripts/install.sh" \
-  && [ -s "$_sha_tmp" ] && _sha=$(shasum -a 256 "$_sha_tmp" | cut -d' ' -f1); rm -f "$_sha_tmp"
-[ -n "${_sha:-}" ] || { echo "installer sha256 计算失败（下载 404/断网）" >&2; exit 1; }
+#    PK_INSTALLER_SHA256 不要在这里从下载面现算（TOFU 自证）：按上面「怎么算这个 installer-sha256」那节
+#    跑出验签过的哈希（checksums.txt.sig 验签 → provenance.json 的 commit 与本地 tag 互证 → 与下载内容逐字比对），再贴进来
+_sha=<上面那节输出的 64 位哈希>
+[ ${#_sha} -eq 64 ] || { echo "installer sha256 必须是 64 位（按上面那节算，别现算）" >&2; exit 1; }
 gh variable set PK_INSTALLER_SHA256 --repo nekoleamo/setup-pk --body "$_sha"
 
 # 4) 打 tag 让外部仓库能按主版本引用（`uses: nekoleamo/setup-pk@v1`）

@@ -1379,7 +1379,7 @@ for entry in \
   else
     bad "${s} __bins 缺工具消息不符（want=${want} got=${out}）"
   fi
-  if [ "$s" = "install.sh" ] || [ "$s" = "install-gui.sh" ] || [ "$s" = "release-gui.sh" ]; then
+  if [ "$s" = "install.sh" ] || [ "$s" = "install-gui.sh" ] || [ "$s" = "release-gui.sh" ] || [ "$s" = "verify-release.sh" ]; then
     if printf '%s\n' "$out" | grep -qF -- "$_scan_show"; then
       ok "${s} __bins 缺工具：消息含由 SYBIN_DIRS 派生的五目录扫描范围"
     else
@@ -1495,7 +1495,10 @@ for entry in \
   "install.sh|固定系统位置缺少本脚本需要的工具（/usr/bin：curl/uname/mktemp）" \
   "install-gui.sh|固定系统位置缺少本脚本需要的工具（/usr/bin：curl/uname/mktemp）" \
   "install.sh|固定系统位置缺少落盘/解包工具（tar/mkdir/install/ln/rm），无法安装（/usr/bin）" \
-  "install-gui.sh|固定系统位置缺少解包/落盘工具（unzip/mkdir/rm/mv），无法安装（/usr/bin）"; do
+  "install-gui.sh|固定系统位置缺少解包/落盘工具（unzip/mkdir/rm/mv），无法安装（/usr/bin）" \
+  "verify-release.sh|固定系统位置缺少本脚本需要的文本工具（/usr/bin：grep/tr/cat/sed）" \
+  "verify-release.sh|固定系统位置缺少本脚本需要的工具（/usr/bin：curl）" \
+  "verify-release.sh|固定系统位置缺少本脚本需要的工具（/usr/bin：mktemp/rm）"; do
   s=${entry%%|*}; want=${entry#*|}
   if grep -qF -- "${want}（扫描范围：\$(sysbin_scan_dirs)，不查 PATH）" "$ROOT/scripts/$s"; then
     ok "${s} 原文带派生扫描范围后缀：${want}"
@@ -1613,12 +1616,14 @@ else
 fi
 
 say ""
-say "== 文档安装命令 pitfall 守卫（docs/cli.md / docs/en/cli.md / packaging/setup-pk/README.md）"
+say "== 文档安装命令 pitfall 守卫（docs/cli.md / docs/en/cli.md / packaging/setup-pk/README.md / README.md / README.en.md / docs/gui.md）"
 _doc_pitfall_hits=0
-for df in "$ROOT/docs/cli.md" "$ROOT/docs/en/cli.md" "$ROOT/packaging/setup-pk/README.md"; do
+for df in "$ROOT/docs/cli.md" "$ROOT/docs/en/cli.md" "$ROOT/packaging/setup-pk/README.md" \
+          "$ROOT/README.md" "$ROOT/README.en.md" "$ROOT/docs/gui.md"; do
   rel=${df#"$ROOT"/}
   # 推荐命令不得把 curl 直接接进管道：| sh 把 404/断网吞成退出 0，| shasum 在 404 时静默产出空串哈希
-  if grep -nE '(^|[[:space:]$])curl[^#]*\|[[:space:]]*(sh|shasum|sha256sum)([[:space:]]|$)' "$df" >/dev/null; then
+  # 行首允许反引号（内联代码片段里的推荐命令也算）：`curl … | sh` 同样会被复制执行
+  if grep -nE '(^|[[:space:]$`])curl[^#]*\|[[:space:]]*(sh|shasum|sha256sum)([[:space:]]|$)' "$df" >/dev/null; then
     bad "${rel} 仍有 curl ... | sh/shasum 推荐命令（404/断网被吞成退出 0 或空串哈希）"
     _doc_pitfall_hits=$((_doc_pitfall_hits + 1))
   fi
@@ -2741,7 +2746,7 @@ PY
     if [ "$c" = 1 ] && printf '%s\n' "$out" | grep -qF "核对未通过（归档成员异常）" \
        && printf '%s\n' "$out" | grep -qF "清单含未知归档/产物名" \
        && printf '%s\n' "$out" | grep -qF "$uwant" \
-       && printf '%s\n' "$out" | grep -qF "/usr/bin、/bin、/sbin、/usr/sbin 及 OpenSSH 目录" \
+       && printf '%s\n' "$out" | grep -qF -- "$_scan_show" \
        && ! printf '%s\n' "$out" | grep -qF "产物与 checksums.txt 不一致"; then
       ok "verify-release 摘要：未知归档/产物名（${ufname}）归因归档成员异常并给全五目录排查范围"
     else
@@ -2767,7 +2772,7 @@ PY
   set -e
   if [ "$c" = 1 ] && printf '%s\n' "$out" | grep -qF "核对未通过（sha256 工具不可用）" \
      && printf '%s\n' "$out" | grep -qF "固定系统目录" \
-     && printf '%s\n' "$out" | grep -qF "/usr/bin、/bin、/sbin、/usr/sbin 及 OpenSSH 目录" \
+     && printf '%s\n' "$out" | grep -qF -- "$_scan_show" \
      && ! printf '%s\n' "$out" | grep -qF "产物与 checksums.txt 不一致" \
      && ! printf '%s\n' "$out" | grep -qF "版本指针过期/缺失"; then
     ok "verify-release 摘要：sha256 工具失败端到端只归因工具缺失"

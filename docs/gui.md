@@ -50,7 +50,7 @@ macOS 只发 arm64（Apple Silicon）；Intel Mac 需要自己 `make gui-app`（
 
 ```bash
 # macOS：验 checksums.txt 的 sshsig → 比 sha256 → 解压到 ~/Applications（只写用户目录，永不 sudo）
-curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.sh | sh
+f=$(mktemp) && curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.sh -o "$f" && [ -s "$f" ] && sh "$f"; _rc=$?; rm -f "$f"; [ "$_rc" = 0 ]
 
 # Windows（PowerShell）
 iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.ps1 -UseB | iex
@@ -97,12 +97,13 @@ GUI 启动时会按 `PATH` → 常见安装目录的顺序找 `pk`，并检查�
 
 ```bash
 # 还没装 CLI 的话
-curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.sh | sh
+f=$(mktemp) && curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.sh -o "$f" && [ -s "$f" ] && sh "$f"; _rc=$?; rm -f "$f"; [ "$_rc" = 0 ]
 # 或 brew install nekoleamo/packnest/packnest
 ```
 
 找不到时界面顶部会直接给出**当前平台**的安装命令（Windows 是 `iwr … install.ps1 -UseB | iex`，其余是
-`curl -fsSL … install.sh | sh`），旁边有「复制」按钮。装完 CLI 点顶栏「刷新」即可，
+`curl -fsSL … install.sh` 直接管道接 `sh` 的一行——未先落盘校验非空，404 会被管道吞成退出 0；推荐口径是 README 里
+mktemp 落盘校验非空再执行的一行，界面文案改造已记入下一轮），旁边有「复制」按钮。装完 CLI 点顶栏「刷新」即可，
 GUI 不会自己去下第二份运行时。
 
 ## 三、浏览器形态（`--serve`，已冻结）

@@ -8,7 +8,7 @@ Command name: `pk` (the `packnest` alias points at the same binary). A single Go
 probing, pairs the newest compatible npm after installing Node, and uninstalls back to zero residue.
 
 ```bash
-curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.sh | sh && pk install node@22
+f=$(mktemp) && curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.sh -o "$f" && [ -s "$f" ] && sh "$f"; _rc=$?; rm -f "$f"; [ "$_rc" = 0 ] && pk install node@22
 ```
 
 > Website (single page, zh + en): <https://nekoleamo.github.io/packnest/en/>
@@ -18,8 +18,8 @@ curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.sh 
 ## Install packnest itself
 
 ```bash
-# ① curl one-liner (recommended; served by gitee, never touches GitHub)
-curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.sh | sh
+# ① one-liner (recommended; served by gitee, never touches GitHub; lands in a mktemp file, checks non-empty, then runs — 404/network errors fail loudly)
+f=$(mktemp) && curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.sh -o "$f" && [ -s "$f" ] && sh "$f"; _rc=$?; rm -f "$f"; [ "$_rc" = 0 ]
 
 # ② Windows PowerShell one-liner
 iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.ps1 -UseB | iex
@@ -32,12 +32,12 @@ scoop bucket add nekoleamo https://github.com/nekoleamo/scoop-bucket
 scoop install packnest
 
 # ⑤ Self-hosted (drop the dist/ from `make release` on any static host)
-curl -fsSL https://your-host/install.sh | sh -s -- --base https://your-host/packnest
+f=$(mktemp) && curl -fsSL https://your-host/install.sh -o "$f" && [ -s "$f" ] && sh "$f" --base https://your-host/packnest; _rc=$?; rm -f "$f"; [ "$_rc" = 0 ]
 ```
 
 Outside China you can pull the very same artifacts from GitHub Releases (identical sha256; this source has no
 `latest` asset, so `--version <ver>` is required):
-`curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.sh | sh -s -- --base https://github.com/nekoleamo/packnest/releases/download --version <ver>`
+`f=$(mktemp) && curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.sh -o "$f" && [ -s "$f" ] && sh "$f" --base https://github.com/nekoleamo/packnest/releases/download --version <ver>; _rc=$?; rm -f "$f"; [ "$_rc" = 0 ]`
 
 Installer switches: `--from gitee|base` · `--base URL` · `--repo owner/name` · `--version` · `--dir` · `--skip-verify` ·
 `--dry-run` (`--mirror cn|default` is still accepted but both now mean gitee). The download verifies
@@ -98,7 +98,7 @@ picks the download source from current network conditions (gitee / GitHub) and a
 
 | Platform | Way | Command / file | Verification |
 |---|---|---|---|
-| **macOS** (arm64) | one-liner (recommended) | `curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.sh \| sh`<br>options: `--base URL` (authoritative) / `--repo owner/name` / `--version` / `--dir` (default `~/Applications`) / `--skip-verify` / `--dry-run` (full list: script `--help`) | `checksums.txt.sig` (sshsig) first, then sha256; **fail-closed** (missing `.sig` / `ssh-keygen` refuses install), `--skip-verify` or `PK_SKIP_VERIFY=1` opts out (for the `iwr | iex` one-liner set `$env:PK_SKIP_VERIFY=1` — the only switch alternative; it also applies to `sh` piping) |
+| **macOS** (arm64) | one-liner (recommended) | `f=$(mktemp) && curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.sh -o "$f" && [ -s "$f" ] && sh "$f"; _rc=$?; rm -f "$f"; [ "$_rc" = 0 ]`<br>options: `--base URL` (authoritative) / `--repo owner/name` / `--version` / `--dir` (default `~/Applications`) / `--skip-verify` / `--dry-run` (full list: script `--help`) | `checksums.txt.sig` (sshsig) first, then sha256; **fail-closed** (missing `.sig` / `ssh-keygen` refuses install), `--skip-verify` or `PK_SKIP_VERIFY=1` opts out (for the `iwr | iex` one-liner set `$env:PK_SKIP_VERIFY=1` — the only switch alternative; it also applies to `sh` piping) |
 | | manual | `packnest-desktop_<version>_darwin_arm64.app.zip` → unzip → `open packnest.app` | check the manifest yourself |
 | **Windows** (amd64 / **arm64**) | PowerShell one-liner (recommended) | `iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.ps1 -UseB \| iex` | same as macOS (sshsig + sha256; fail-closed) |
 | | Scoop | `scoop bucket add nekoleamo https://github.com/nekoleamo/scoop-bucket`<br>`scoop install packnest-desktop` (`depends: packnest`, installs the CLI first) | sha256 from the manifest |
@@ -172,7 +172,7 @@ There is only ever one copy on disk; project scope means "pinning + PATH order",
 - **14 gates** (`make check`): gofmt+vet · per-package line budgets (`make loc`, totals reported only) · English coverage (`make lang`, baseline may only go down) · six-place signing-key consistency (`make keys`) ·
   issue-code contract (`make codes`) · version-pointer consistency (`make sync`) · `-race` tests and coverage (one pass) · 6-platform cross compile · fuzz (five targets in parallel) · benchmark thresholds (ns/op + B/op + allocs/op) · `--json` golden · windowless GUI acceptance.
   Fuzzing runs 5 targets in parallel, 30s each (`FUZZ_TARGETS` in the `Makefile`); `make codes` requires the doctor codes found in the code to match the issue-code table in
-  `docs/json-schema.md` exactly; `make sync` requires the version pointers in `scripts/latest*`, both `main.go` files and 6 docs to agree
+  `docs/json-schema.md` exactly; `make sync` requires the version pointers in `scripts/latest*`, both `main.go` files and 5 docs to agree
 
 ## Downloads and verification
 

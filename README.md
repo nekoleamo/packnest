@@ -9,7 +9,7 @@
 node 装完自动配对「最新兼容的 npm」，卸载可回滚到零残留。
 
 ```bash
-curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.sh | sh && pk install node@22
+f=$(mktemp) && curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.sh -o "$f" && [ -s "$f" ] && sh "$f"; _rc=$?; rm -f "$f"; [ "$_rc" = 0 ] && pk install node@22
 ```
 
 > 官网（单页极简版）：<https://nekoleamo.github.io/packnest/> · 源码 [GitHub](https://github.com/nekoleamo/packnest) / 镜像 [gitee](https://gitee.com/null_593_5354/packnest)
@@ -19,8 +19,8 @@ curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.sh 
 ## 安装
 
 ```bash
-# ① curl 一行（推荐；从 gitee 直取，不访问 GitHub）
-curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.sh | sh
+# ① 一行（推荐；从 gitee 直取，不访问 GitHub；mktemp 落盘校验非空再执行，404/断网直接失败）
+f=$(mktemp) && curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.sh -o "$f" && [ -s "$f" ] && sh "$f"; _rc=$?; rm -f "$f"; [ "$_rc" = 0 ]
 
 # ② Windows PowerShell 一行
 iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.ps1 -UseB | iex
@@ -33,11 +33,11 @@ scoop bucket add nekoleamo https://github.com/nekoleamo/scoop-bucket
 scoop install packnest
 
 # ⑤ 自托管（把 make release 的 dist/ 丢到任意静态 host，零成本）
-curl -fsSL https://你的域名/install.sh | sh -s -- --base https://你的域名/packnest
+f=$(mktemp) && curl -fsSL https://你的域名/install.sh -o "$f" && [ -s "$f" ] && sh "$f" --base https://你的域名/packnest; _rc=$?; rm -f "$f"; [ "$_rc" = 0 ]
 ```
 
 海外用户可直接从 GitHub Releases 取同一批产物（sha256 与 gitee 完全一致；该源没有 `latest` 资产，必须显式带 `--version <版本>`）：
-`curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.sh | sh -s -- --base https://github.com/nekoleamo/packnest/releases/download --version <版本>`
+`f=$(mktemp) && curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install.sh -o "$f" && [ -s "$f" ] && sh "$f" --base https://github.com/nekoleamo/packnest/releases/download --version <版本>; _rc=$?; rm -f "$f"; [ "$_rc" = 0 ]`
 
 安装脚本开关：`--from gitee|base` · `--base URL` · `--repo owner/name` · `--version` · `--dir` · `--skip-verify` · `--dry-run`
 （`--mirror cn|default` 保留兼容，两者现在都走 gitee）。下载后**先验 `checksums.txt.sig`（sshsig）再比 sha256**，
@@ -57,7 +57,7 @@ GUI（`pk-desktop`，当前 **1.0.1**，原生界面）只是 CLI 的可视化�
 
 | 平台 | 方式 | 命令 / 文件 | 校验 |
 |---|---|---|---|
-| **macOS**（arm64） | 脚本一行（推荐） | `curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.sh \| sh`<br>可选 `--base URL`（权威源）/ `--repo owner/name` / `--version` / `--dir`（默认 `~/Applications`）/ `--dry-run` / `--skip-verify` | 先验 `checksums.txt.sig`（sshsig）再比 sha256（默认 fail-closed：缺 `.sig`/缺 `ssh-keygen`/缺公钥拒绝安装，仅显式 `--skip-verify` 或设 `PK_SKIP_VERIFY=1` 放行；`iwr | iex` 一行式只能用 `PK_SKIP_VERIFY=1`） |
+| **macOS**（arm64） | 脚本一行（推荐） | `f=$(mktemp) && curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.sh -o "$f" && [ -s "$f" ] && sh "$f"; _rc=$?; rm -f "$f"; [ "$_rc" = 0 ]`<br>可选 `--base URL`（权威源）/ `--repo owner/name` / `--version` / `--dir`（默认 `~/Applications`）/ `--dry-run` / `--skip-verify` | 先验 `checksums.txt.sig`（sshsig）再比 sha256（默认 fail-closed：缺 `.sig`/缺 `ssh-keygen`/缺公钥拒绝安装，仅显式 `--skip-verify` 或设 `PK_SKIP_VERIFY=1` 放行；`iwr | iex` 一行式只能用 `PK_SKIP_VERIFY=1`） |
 | | 手动 | `packnest-desktop_<版本>_darwin_arm64.app.zip` → 解压 → `open packnest.app` | 自己对清单 |
 | **Windows**（amd64 / **arm64**） | PowerShell 一行（推荐） | `iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.ps1 -UseB \| iex` | 同 macOS（sshsig + sha256；默认 fail-closed） |
 | | Scoop | `scoop bucket add nekoleamo https://github.com/nekoleamo/scoop-bucket`<br>`scoop install packnest-desktop`（`depends: packnest`，会先装 CLI） | 清单里的 sha256 |
@@ -188,7 +188,7 @@ pk install node@22 --dry-run   # 只打印版本/产物 URL/校验方式：不�
 - 门禁 **14 项**（`make check`）：gofmt+vet · 按包行数预算（`make loc`，总量只统计）· 英文覆盖（`make lang`，存量基线只许降）· 六处签名公钥一致（`make keys`）·
   问题码契约（`make codes`）· 版本指针一致（`make sync`）· `-race` 测试与覆盖率（一趟跑完）· 6 平台交叉编译 · fuzz（五目标并行）· benchmark 阈值（ns/op + B/op + allocs/op）· `--json` golden · GUI 无窗口验收。
   fuzz 是 5 个目标并行、各 30s（`Makefile` 的 `FUZZ_TARGETS`）；`make codes` 要求代码里扫出的 doctor 码与
-  `docs/json-schema.md` 的问题码表完全一致；`make sync` 要求 `scripts/latest*`、两个 `main.go` 与 6 份文档的版本指针一致
+  `docs/json-schema.md` 的问题码表完全一致；`make sync` 要求 `scripts/latest*`、两个 `main.go` 与 5 份文档的版本指针一致
 
 ## 下载与校验
 
