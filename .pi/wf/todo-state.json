@@ -15107,10 +15107,15 @@
     "verified_by": "card"
   },
   "scripts/test-installers.sh|curl 分支不要求 URL 与 ps 分支不对称": {
+    "closed_at": "2026-12-24 01:27",
+    "evidence": "human: 2026-12-24 已修（正则补 sudo sh|bash|sha256sum 与 iex (irm …)；正例补全分支+负例）",
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-24 01:22",
+    "note": "",
     "rule": "curl 分支不要求 URL 与 ps 分支不对称",
-    "sev": "low"
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "scripts/test-installers.sh|diff 正文截断（sec_truncated）：15 个改动文件中仅 .pi/": {
     "file": "scripts/test-installers.sh",
@@ -15892,6 +15897,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/test-installers.sh|守卫正则漏同源变体": {
+    "closed_at": "2026-12-24 01:27",
+    "evidence": "human: 2026-12-24 已修（正则补 sudo sh|bash|sha256sum 与 iex (irm …)；正例补全分支+负例）",
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-24 01:22",
+    "note": "",
+    "rule": "守卫正则漏同源变体",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "scripts/test-installers.sh|守卫清单漏同源文件，同类 pitfall 漏改": {
     "closed_at": "2026-12-24 00:13",
     "evidence": "verify:第1623行守卫清单已加入 docs/en/gui.md、publishing.md、verify-manual.md",
@@ -16163,10 +16179,15 @@
     "weak_streak_at": "2026-12-24 00:13"
   },
   "scripts/test-installers.sh|正例自测未覆盖 alternation 全部分支": {
+    "closed_at": "2026-12-24 01:27",
+    "evidence": "human: 2026-12-24 已修（正则补 sudo sh|bash|sha256sum 与 iex (irm …)；正例补全分支+负例）",
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-24 01:22",
+    "note": "",
     "rule": "正例自测未覆盖 alternation 全部分支",
-    "sev": "medium"
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "scripts/test-installers.sh|测试依赖门用 command -v，与被测脚本的固定路径口径不一致": {
     "closed_at": "2026-12-20 03:22",
