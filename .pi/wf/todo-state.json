@@ -362,6 +362,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  ".github/workflows/ci.yml|MAX_WALK_ENTRIES 代码侧 walk 无反向夹具": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": ".github/workflows/ci.yml",
+    "first_seen": "2026-12-23 06:27",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "MAX_WALK_ENTRIES 代码侧 walk 无反向夹具",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
   ".github/workflows/ci.yml|PINNED 正则允许 repo/path 段包含 '.'/'..' 路径段": {
     "closed_at": "2026-12-23 01:44",
     "evidence": "card:review-20261223-005321-129eb8.json",
@@ -535,6 +546,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  ".github/workflows/ci.yml|go_ver 读 go.mod 未走 O_NOFOLLOW，与文件侧 read_": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": ".github/workflows/ci.yml",
+    "first_seen": "2026-12-23 07:08",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "go_ver 读 go.mod 未走 O_NOFOLLOW，与文件侧 read_regular 口径不一致",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
   ".github/workflows/ci.yml|gui-contract job 的 setup-go 版本与 GUI 模块 g": {
     "closed_at": "2026-12-20 06:16",
     "evidence": "card:review-20261220-043913-1b2405.json",
@@ -546,6 +568,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  ".github/workflows/ci.yml|markdown 围栏扫描对 CR-only/BOM 静默跳过": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": ".github/workflows/ci.yml",
+    "first_seen": "2026-12-23 07:44",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "markdown 围栏扫描对 CR-only/BOM 静默跳过",
+    "sev": "medium",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
   ".github/workflows/ci.yml|mawk 不兼容的 \\047 转义导致 Go 工具链版本门禁在 Ubuntu 失": {
     "closed_at": "2026-12-21 21:29",
     "evidence": "card:review-all-clear-20261221-211240.json",
@@ -556,6 +589,17 @@
     "sev": "critical",
     "status": "fixed",
     "verified_by": "card"
+  },
+  ".github/workflows/ci.yml|read_regular/walk 逻辑在两份 heredoc 重复": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": ".github/workflows/ci.yml",
+    "first_seen": "2026-12-23 06:27",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "read_regular/walk 逻辑在两份 heredoc 重复",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   ".github/workflows/ci.yml|sha-parse-fragile-stderr-merge": {
     "closed_at": "2026-12-23 10:13",
@@ -626,6 +670,28 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  ".github/workflows/ci.yml|walk 条目边界夹具写死当期总数": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": ".github/workflows/ci.yml",
+    "first_seen": "2026-12-23 07:44",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "walk 条目边界夹具写死当期总数",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
+  ".github/workflows/ci.yml|walk/dwalk 递归按路径重解析中间段，父目录段被换 symlink 可逃": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": ".github/workflows/ci.yml",
+    "first_seen": "2026-12-23 07:08",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "walk/dwalk 递归按路径重解析中间段，父目录段被换 symlink 可逃出扫描范围（race-only）",
+    "sev": "medium",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
   ".github/workflows/ci.yml|windows-go-test 的 7 包清单与 script-test.yml": {
     "file": ".github/workflows/ci.yml",
     "first_seen": "2026-12-22 21:07",
@@ -633,6 +699,17 @@
     "sev": "medium",
     "weak_streak": 1,
     "weak_streak_at": "2026-12-22 21:07"
+  },
+  ".github/workflows/ci.yml|yaml 围栏 info 变体被静默跳过（未 fail-closed）": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": ".github/workflows/ci.yml",
+    "first_seen": "2026-12-23 08:14",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "yaml 围栏 info 变体被静默跳过（未 fail-closed）",
+    "sev": "medium",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   ".github/workflows/ci.yml|中间段非目录分支无用例": {
     "closed_at": "2026-12-23 08:14",
@@ -656,6 +733,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  ".github/workflows/ci.yml|同源重复脚本仅靠注释同步，且同步注释已与实现不符（dwalk 声称对应门禁脚本但": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": ".github/workflows/ci.yml",
+    "first_seen": "2026-12-23 07:08",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "同源重复脚本仅靠注释同步，且同步注释已与实现不符（dwalk 声称对应门禁脚本但门禁脚本无 docs 扫描）",
+    "sev": "medium",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
   ".github/workflows/ci.yml|回归门禁锁死弱断言字符串": {
     "closed_at": "2026-12-20 08:48",
     "evidence": "card:review-20261220-071831-c08cdb.json",
@@ -677,6 +765,17 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  ".github/workflows/ci.yml|安全豁免缺负向回归断言": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": ".github/workflows/ci.yml",
+    "first_seen": "2026-12-23 08:36",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "安全豁免缺负向回归断言",
+    "sev": "medium",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   ".github/workflows/ci.yml|安全门禁存在静默绕过写法": {
     "closed_at": "2026-12-23 00:13",
@@ -710,6 +809,28 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  ".github/workflows/ci.yml|恰好 10MB 放行边界无用例（只测了超限分支）": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": ".github/workflows/ci.yml",
+    "first_seen": "2026-12-23 08:14",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "恰好 10MB 放行边界无用例（只测了超限分支）",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
+  ".github/workflows/ci.yml|成功路径 stderr 诊断被丢弃且与注释矛盾": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": ".github/workflows/ci.yml",
+    "first_seen": "2026-12-23 10:13",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "成功路径 stderr 诊断被丢弃且与注释矛盾",
+    "sev": "medium",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   ".github/workflows/ci.yml|扫描读取无单文件大小上限，超大文件可致 runner OOM（资源型 DoS 加": {
     "closed_at": "2026-12-23 08:14",
@@ -789,6 +910,17 @@
     "sev": "low",
     "weak_streak": 1,
     "weak_streak_at": "2026-12-23 10:13"
+  },
+  ".github/workflows/ci.yml|本轮新引入的三个 fail-closed 分支缺反向夹具，回归会静默通过": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": ".github/workflows/ci.yml",
+    "first_seen": "2026-12-23 07:08",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "本轮新引入的三个 fail-closed 分支缺反向夹具，回归会静默通过",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   ".github/workflows/ci.yml|步骤输出未格式校验且以表达式直接拼进 shell 赋值": {
     "closed_at": "2026-12-20 05:29",
@@ -896,6 +1028,17 @@
     "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
+  },
+  ".github/workflows/ci.yml|目录侧 TOCTOU 未与文件侧一并收口": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": ".github/workflows/ci.yml",
+    "first_seen": "2026-12-23 06:27",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "目录侧 TOCTOU 未与文件侧一并收口",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   ".github/workflows/ci.yml|目录级 symlink/存在性检查与递归进入之间仍存在 TOCTOU（仅文件读取": {
     "closed_at": "2026-12-23 07:08",
@@ -1013,10 +1156,15 @@
     "verified_by": "card"
   },
   ".github/workflows/gui-build.yml|dist 兜底页与 src 漂移无守卫，parity 测试只覆盖 App.vue": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
     "file": ".github/workflows/gui-build.yml",
     "first_seen": "2026-12-24 01:03",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
     "rule": "dist 兜底页与 src 漂移无守卫，parity 测试只覆盖 App.vue↔i18n.go",
-    "sev": "low"
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   ".github/workflows/gui-build.yml|第三方 action 按 tag 引用未钉 commit SHA": {
     "closed_at": "2026-12-22 23:27",
@@ -1772,6 +1920,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "Makefile|en_unsynced": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "Makefile",
+    "first_seen": "2026-12-23 11:48",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "en_unsynced",
+    "sev": "medium",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
   "Makefile|make help 仍宣称 publish-manifests 生成并推送 wi": {
     "closed_at": "2026-12-20 19:07",
     "evidence": "card:review-20261220-172839-346968.json",
@@ -1784,10 +1943,15 @@
     "verified_by": "card"
   },
   "Makefile|make sync 文档份数口径与实现不符（实为 5 份）": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
     "file": "Makefile",
     "first_seen": "2026-12-23 21:01",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
     "rule": "make sync 文档份数口径与实现不符（实为 5 份）",
-    "sev": "low"
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "Makefile|mcp-smoke 未纳入任何门禁": {
     "file": "Makefile",
@@ -1807,6 +1971,17 @@
     "sev": "low",
     "status": "wontfix",
     "verified_by": "tier-policy"
+  },
+  "Makefile|测试缺口：make check 门禁没有 zh/en 文档同步检查": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "Makefile",
+    "first_seen": "2026-12-23 11:42",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "测试缺口：make check 门禁没有 zh/en 文档同步检查",
+    "sev": "medium",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "README.en.md|CLI 安装脚本开关清单漏 --repo": {
     "closed_at": "2026-12-20 18:08",
@@ -1869,6 +2044,17 @@
     "verify_head": "1576c50",
     "verify_why": "第25行命令已加 -ExecutionPolicy Bypass -File，不再用 & $f"
   },
+  "README.en.md|doc-impl-mismatch": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "README.en.md",
+    "first_seen": "2026-12-24 00:13",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "doc-impl-mismatch",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
   "README.en.md|doc-impl-mismatch: 文档声称上游重发必报冲突错，实现里同源配对": {
     "closed_at": "2026-12-23 18:36",
     "evidence": "card:review-20261223-173639-22b3d9.json",
@@ -1879,6 +2065,17 @@
     "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "README.en.md|en_unsynced": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "README.en.md",
+    "first_seen": "2026-12-23 19:25",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "en_unsynced",
+    "sev": "medium",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "README.en.md|make sync 文档份数口径与实现不符（实为 5 份）": {
     "closed_at": "2026-12-23 23:25",
@@ -1891,6 +2088,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "README.en.md|pitfall 守卫漏扫 README/README.en/docs.gui，裸": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-23/24 批处理已修（落盘口径/守卫扩面/退出码/文档）",
+    "file": "README.en.md",
+    "first_seen": "2026-12-23 22:30",
+    "note": "",
+    "rule": "pitfall 守卫漏扫 README/README.en/docs.gui，裸 curl|sh 仍存在",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "README.en.md|skip-verify 语义文档与实现相反": {
     "closed_at": "2026-12-20 07:49",
     "evidence": "card:review-20261220-062155-9abb60.json",
@@ -1902,6 +2110,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "README.en.md|zh 文档/实现已改为默认多连接，en 仍写旧的单连接行为": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "README.en.md",
+    "first_seen": "2026-12-23 11:42",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "zh 文档/实现已改为默认多连接，en 仍写旧的单连接行为",
+    "sev": "high",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
   "README.en.md|zh 新增安全声明未同步到 en": {
     "file": "README.en.md",
     "first_seen": "2026-12-23 11:48",
@@ -1909,6 +2128,28 @@
     "sev": "low",
     "weak_streak": 1,
     "weak_streak_at": "2026-12-23 11:48"
+  },
+  "README.en.md|zh 新增的发布物清单未同步到 en": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "README.en.md",
+    "first_seen": "2026-12-23 11:42",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "zh 新增的发布物清单未同步到 en",
+    "sev": "medium",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
+  "README.en.md|zh 的工程约束/门禁清单未同步到 en": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "README.en.md",
+    "first_seen": "2026-12-23 11:42",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "zh 的工程约束/门禁清单未同步到 en",
+    "sev": "medium",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "README.en.md|「只有同源不认账时才硬失败」与 verify.go 双条件不符": {
     "closed_at": "2026-12-23 19:43",
@@ -1940,6 +2181,28 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "README.en.md|固定临时文件名+不清理残留+未校验 iwr 退出状态，失败时可执行旧脚本": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-23/24 批处理已修（落盘口径/守卫扩面/退出码/文档）",
+    "file": "README.en.md",
+    "first_seen": "2026-12-24 00:13",
+    "note": "",
+    "rule": "固定临时文件名+不清理残留+未校验 iwr 退出状态，失败时可执行旧脚本",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
+  },
+  "README.en.md|推荐安装命令裸管道接解释器，404/断网被吞成退出 0": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-23/24 批处理已修（落盘口径/守卫扩面/退出码/文档）",
+    "file": "README.en.md",
+    "first_seen": "2026-12-23 23:13",
+    "note": "",
+    "rule": "推荐安装命令裸管道接解释器，404/断网被吞成退出 0",
+    "sev": "high",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "README.en.md|放行开关描述漏 PK_SKIP_VERIFY 与 -SkipVerify": {
     "closed_at": "2026-12-20 18:08",
     "evidence": "card:review-20261220-080405-475fd1.json",
@@ -1961,6 +2224,17 @@
     "sev": "high",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "README.en.md|文档残留已被本次改动移除的 iwr | iex 一行式表述": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-23/24 批处理已修（落盘口径/守卫扩面/退出码/文档）",
+    "file": "README.en.md",
+    "first_seen": "2026-12-24 00:13",
+    "note": "",
+    "rule": "文档残留已被本次改动移除的 iwr | iex 一行式表述",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "README.en.md|文档示例引用不存在的 action tag": {
     "closed_at": "2026-12-21 21:29",
@@ -2002,6 +2276,17 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "README.en.md|文档索引表漏列已存在的英文文档与中文入口": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "README.en.md",
+    "first_seen": "2026-12-23 11:42",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "文档索引表漏列已存在的英文文档与中文入口",
+    "sev": "medium",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "README.en.md|英文 GUI 安装渠道表未标 fail-closed": {
     "closed_at": "2026-12-20 06:16",
@@ -2077,6 +2362,17 @@
     "weak_streak": 1,
     "weak_streak_at": "2026-12-23 12:24"
   },
+  "README.en.md|链尾 Remove-Item 吞掉整行退出码，下载/安装器失败仍退出 0": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-23/24 批处理已修（落盘口径/守卫扩面/退出码/文档）",
+    "file": "README.en.md",
+    "first_seen": "2026-12-24 01:03",
+    "note": "",
+    "rule": "链尾 Remove-Item 吞掉整行退出码，下载/安装器失败仍退出 0",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "README.md|CLI 安装脚本开关清单漏 --repo": {
     "closed_at": "2026-12-20 18:08",
     "evidence": "card:review-20261220-080405-475fd1.json",
@@ -2149,6 +2445,17 @@
     "verify_head": "1576c50",
     "verify_why": "第26行为 Bypass 执行，避免 Restricted 拦截"
   },
+  "README.md|doc-impl-mismatch": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "README.md",
+    "first_seen": "2026-12-24 00:13",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "doc-impl-mismatch",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
   "README.md|doc-impl-mismatch: 文档声称上游重发必报冲突错，实现里同源配对": {
     "closed_at": "2026-12-23 18:36",
     "evidence": "card:review-20261223-173639-22b3d9.json",
@@ -2161,10 +2468,15 @@
     "verified_by": "card"
   },
   "README.md|en 侧已补「PowerShell 一行式传不了开关」，zh 验签段落未同步": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
     "file": "README.md",
     "first_seen": "2026-12-24 01:03",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
     "rule": "en 侧已补「PowerShell 一行式传不了开关」，zh 验签段落未同步",
-    "sev": "low"
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "README.md|en_unsynced": {
     "closed_at": "2026-12-15 04:36",
@@ -2189,6 +2501,17 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "README.md|pitfall 守卫漏扫 README/README.en/docs.gui，裸": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-23/24 批处理已修（落盘口径/守卫扩面/退出码/文档）",
+    "file": "README.md",
+    "first_seen": "2026-12-23 22:30",
+    "note": "",
+    "rule": "pitfall 守卫漏扫 README/README.en/docs.gui，裸 curl|sh 仍存在",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "README.md|setup-pk-pin-version-not-in-make-sync": {
     "closed_at": "2026-12-21 21:29",
@@ -2264,6 +2587,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "README.md|固定临时文件名+不清理残留+未校验 iwr 退出状态，失败时可执行旧脚本": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-23/24 批处理已修（落盘口径/守卫扩面/退出码/文档）",
+    "file": "README.md",
+    "first_seen": "2026-12-24 00:13",
+    "note": "",
+    "rule": "固定临时文件名+不清理残留+未校验 iwr 退出状态，失败时可执行旧脚本",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "README.md|官方文档把 setup-pk action 引用从固定 tag(@v1.10.0": {
     "closed_at": "2026-12-21 23:36",
     "evidence": "card:review-20261221-213752-5e9bd3.json",
@@ -2285,6 +2619,17 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "README.md|推荐安装命令裸管道接解释器，404/断网被吞成退出 0": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-23/24 批处理已修（落盘口径/守卫扩面/退出码/文档）",
+    "file": "README.md",
+    "first_seen": "2026-12-23 23:13",
+    "note": "",
+    "rule": "推荐安装命令裸管道接解释器，404/断网被吞成退出 0",
+    "sev": "high",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "README.md|文档仍写旧用例覆盖面，与 test-installers.sh 实际范围矛盾": {
     "file": "README.md",
@@ -2385,17 +2730,38 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "README.md|链尾 Remove-Item 吞掉整行退出码，下载/安装器失败仍退出 0": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-23/24 批处理已修（落盘口径/守卫扩面/退出码/文档）",
+    "file": "README.md",
+    "first_seen": "2026-12-24 01:03",
+    "note": "",
+    "rule": "链尾 Remove-Item 吞掉整行退出码，下载/安装器失败仍退出 0",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "acceptance/m1_test.go|test-assertion-weak": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
     "file": "acceptance/m1_test.go",
     "first_seen": "2026-12-23 17:13",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
     "rule": "test-assertion-weak",
-    "sev": "low"
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "acceptance/m4_test.go|test-assertion-weak: 注释要求精确 10 字节，断言只查 >": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
     "file": "acceptance/m4_test.go",
     "first_seen": "2026-12-23 17:57",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
     "rule": "test-assertion-weak: 注释要求精确 10 字节，断言只查 >=10",
-    "sev": "low"
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "acceptance/m4_test.go|test-coverage-gap": {
     "file": "acceptance/m4_test.go",
@@ -2417,16 +2783,26 @@
     "verified_by": "card"
   },
   "acceptance/parallel_test.go|test-assertion-weak": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
     "file": "acceptance/parallel_test.go",
     "first_seen": "2026-12-23 17:13",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
     "rule": "test-assertion-weak",
-    "sev": "low"
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "acceptance/parallel_test.go|unused_code": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
     "file": "acceptance/parallel_test.go",
     "first_seen": "2026-12-23 17:13",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
     "rule": "unused_code",
-    "sev": "low"
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "acceptance/sec_test.go|凭据面（信息性，非漏洞）": {
     "closed_at": "2026-12-15 04:15",
@@ -2527,23 +2903,49 @@
     "weak_streak": 1,
     "weak_streak_at": "2026-12-05 12:08"
   },
+  "cmd/pk-desktop/acceptance_test.go|测试缺口：未覆盖合并消息的另一分支": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "cmd/pk-desktop/acceptance_test.go",
+    "first_seen": "2026-12-23 23:13",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "测试缺口：未覆盖合并消息的另一分支",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
   "cmd/pk-desktop/frontend/dist/assets/index-CWlMby6P.js|ExecutionPolicy 回归：默认 Restricted 下安装命令失效": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 PowerShell 一行式已改 -ExecutionPolicy Bypass -File + 随机临时名（旧 dist 文件已重建删除，此项为已删旧产物的陈旧报告）",
     "file": "cmd/pk-desktop/frontend/dist/assets/index-CWlMby6P.js",
     "first_seen": "2026-12-24 00:13",
+    "note": "2026-12-24 债清零批次",
     "rule": "ExecutionPolicy 回归：默认 Restricted 下安装命令失效",
-    "sev": "high"
+    "sev": "high",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "cmd/pk-desktop/frontend/dist/assets/index-CWlMby6P.js|下载失败时回退执行 TEMP 残留旧脚本": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
     "file": "cmd/pk-desktop/frontend/dist/assets/index-CWlMby6P.js",
     "first_seen": "2026-12-24 00:13",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
     "rule": "下载失败时回退执行 TEMP 残留旧脚本",
-    "sev": "medium"
+    "sev": "medium",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "cmd/pk-desktop/frontend/dist/assets/index-D6oce9sy.js|dist 兜底页与 src 漂移无守卫，parity 测试只覆盖 App.vue": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
     "file": "cmd/pk-desktop/frontend/dist/assets/index-D6oce9sy.js",
     "first_seen": "2026-12-24 01:03",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
     "rule": "dist 兜底页与 src 漂移无守卫，parity 测试只覆盖 App.vue↔i18n.go",
-    "sev": "low"
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "cmd/pk-desktop/frontend/dist/index.html|heading_skip": {
     "file": "cmd/pk-desktop/frontend/dist/index.html",
@@ -2562,16 +2964,26 @@
     "weak_streak_at": "2026-12-24 00:13"
   },
   "cmd/pk-desktop/frontend/dist/index.html|静态 <main id=app> 容器挂载后保留，与 App.vue 的 <ma": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
     "file": "cmd/pk-desktop/frontend/dist/index.html",
     "first_seen": "2026-12-24 01:03",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
     "rule": "静态 <main id=app> 容器挂载后保留，与 App.vue 的 <main> 形成嵌套 main",
-    "sev": "low"
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "cmd/pk-desktop/frontend/index.html|静态 <main id=app> 容器挂载后保留，与 App.vue 的 <ma": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
     "file": "cmd/pk-desktop/frontend/index.html",
     "first_seen": "2026-12-24 01:03",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
     "rule": "静态 <main id=app> 容器挂载后保留，与 App.vue 的 <main> 形成嵌套 main",
-    "sev": "low"
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "cmd/pk-desktop/frontend/src/App.vue|ExecutionPolicy 回归：默认 Restricted 下安装命令失效": {
     "closed_at": "2026-12-24 01:03",
@@ -2617,11 +3029,27 @@
     "weak_streak": 1,
     "weak_streak_at": "2026-12-24 00:13"
   },
+  "cmd/pk-desktop/frontend/src/App.vue|旧浏览器形态复制按钮给出的安装命令仍是裸管道": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-23/24 批处理已修（落盘口径/守卫扩面/退出码/文档）",
+    "file": "cmd/pk-desktop/frontend/src/App.vue",
+    "first_seen": "2026-12-23 23:13",
+    "note": "",
+    "rule": "旧浏览器形态复制按钮给出的安装命令仍是裸管道",
+    "sev": "high",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "cmd/pk-desktop/frontend/src/App.vue|链尾 Remove-Item 吞掉整行退出码，下载/安装器失败仍退出 0": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-23/24 批处理已修（落盘口径/守卫扩面/退出码/文档）",
     "file": "cmd/pk-desktop/frontend/src/App.vue",
     "first_seen": "2026-12-24 01:03",
+    "note": "",
     "rule": "链尾 Remove-Item 吞掉整行退出码，下载/安装器失败仍退出 0",
-    "sev": "medium"
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "cmd/pk-desktop/go.mod|ci-toolchain-mismatch": {
     "closed_at": "2026-12-20 07:49",
@@ -2648,6 +3076,17 @@
     "verify_head": "1576c50",
     "verify_why": "i18n.go 第54行已含 -ExecutionPolicy Bypass -File"
   },
+  "cmd/pk-desktop/i18n.go|GUI 复制按钮给出的安装命令仍是裸管道": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-23/24 批处理已修（落盘口径/守卫扩面/退出码/文档）",
+    "file": "cmd/pk-desktop/i18n.go",
+    "first_seen": "2026-12-23 23:13",
+    "note": "",
+    "rule": "GUI 复制按钮给出的安装命令仍是裸管道",
+    "sev": "high",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "cmd/pk-desktop/i18n.go|doc-command-pitfall": {
     "file": "cmd/pk-desktop/i18n.go",
     "first_seen": "2026-12-24 00:13",
@@ -2670,6 +3109,17 @@
     "weak_streak": 1,
     "weak_streak_at": "2026-12-24 00:13"
   },
+  "cmd/pk-desktop/i18n.go|界面安装命令仍为管道吞错口径且无测试": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-23/24 批处理已修（落盘口径/守卫扩面/退出码/文档）",
+    "file": "cmd/pk-desktop/i18n.go",
+    "first_seen": "2026-12-23 23:25",
+    "note": "",
+    "rule": "界面安装命令仍为管道吞错口径且无测试",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "cmd/pk-desktop/i18n.go|界面文案描述与 i18n.go 实现不符": {
     "file": "cmd/pk-desktop/i18n.go",
     "first_seen": "2026-12-23 23:25",
@@ -2679,10 +3129,15 @@
     "weak_streak_at": "2026-12-23 23:25"
   },
   "cmd/pk-desktop/i18n.go|链尾 Remove-Item 吞掉整行退出码，下载/安装器失败仍退出 0": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-23/24 批处理已修（落盘口径/守卫扩面/退出码/文档）",
     "file": "cmd/pk-desktop/i18n.go",
     "first_seen": "2026-12-24 01:03",
+    "note": "",
     "rule": "链尾 Remove-Item 吞掉整行退出码，下载/安装器失败仍退出 0",
-    "sev": "medium"
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "cmd/pk-desktop/internal/autostart/kind_windows.go|Windows 注册表自启实现只靠 go vet，无 Windows 运行时测试": {
     "closed_at": "2026-12-20 18:08",
@@ -2907,6 +3362,17 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "cmd/pk-desktop/main.go|多种失败原因共用一条含混消息": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "cmd/pk-desktop/main.go",
+    "first_seen": "2026-12-23 23:13",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "多种失败原因共用一条含混消息",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "cmd/pk-desktop/main.go|版本号 bump 未同步文档，违反本仓库既定先例": {
     "closed_at": "2026-12-15 04:33",
@@ -4221,6 +4687,17 @@
     "status": "fixed",
     "verified_by": "human"
   },
+  "cmd/pk/cmd_install.go|CLI flag 帮助文案“保留 cache/（离线可重装）”未说明 TOFU ": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "cmd/pk/cmd_install.go",
+    "first_seen": "2026-12-23 16:35",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "CLI flag 帮助文案“保留 cache/（离线可重装）”未说明 TOFU 表同时被删",
+    "sev": "medium",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
   "cmd/pk/cmd_install.go|NDJSON 输出写错误被吞": {
     "closed_at": "2026-12-20 03:08",
     "evidence": "card:review-20261220-003927-8d4976.json",
@@ -4231,6 +4708,28 @@
     "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "cmd/pk/cmd_install.go|`--insecure` flag 帮助未写“不写 TOFU 表”": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "cmd/pk/cmd_install.go",
+    "first_seen": "2026-12-23 16:35",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "`--insecure` flag 帮助未写“不写 TOFU 表”",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
+  "cmd/pk/cmd_install.go|doc-missing-caveat": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "cmd/pk/cmd_install.go",
+    "first_seen": "2026-12-23 16:45",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "doc-missing-caveat",
+    "sev": "medium",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "cmd/pk/cmd_list.go|unused_code": {
     "closed_at": "2026-12-15 04:16",
@@ -4313,6 +4812,17 @@
     "rule": "测试注释声称的「继续尝试写」无断言支撑",
     "sev": "low"
   },
+  "cmd/pk/main_test.go|CLI 层测试只校验只剩 cache/，缺少离线重装回归": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "cmd/pk/main_test.go",
+    "first_seen": "2026-12-23 16:35",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "CLI 层测试只校验只剩 cache/，缺少离线重装回归",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
   "cmd/pk/main_test.go|CLI 补全测试只覆盖 bash/zsh，未覆盖 sh/powershell": {
     "closed_at": "2026-12-20 18:08",
     "evidence": "card:review-20261220-080405-475fd1.json",
@@ -4334,6 +4844,17 @@
     "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "cmd/pk/main_test.go|doc-missing-caveat": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "cmd/pk/main_test.go",
+    "first_seen": "2026-12-23 16:45",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "doc-missing-caveat",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "cmd/pk/main_test.go|mirror 子命令/档位归一化缺 CLI 级测试": {
     "closed_at": "2026-12-20 06:16",
@@ -4758,6 +5279,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "docs/agents.md|agents 指南“需要断网时加 `--offline`：缓存命中时安装是 0 ": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "docs/agents.md",
+    "first_seen": "2026-12-23 16:35",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "agents 指南“需要断网时加 `--offline`：缓存命中时安装是 0 网络”未写缓存命中前提",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
   "docs/agents.md|doc-impl-mismatch": {
     "file": "docs/agents.md",
     "first_seen": "2026-12-22 17:02",
@@ -4765,6 +5297,17 @@
     "sev": "low",
     "weak_streak": 1,
     "weak_streak_at": "2026-12-22 17:02"
+  },
+  "docs/agents.md|doc-missing-caveat": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "docs/agents.md",
+    "first_seen": "2026-12-23 16:45",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "doc-missing-caveat",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "docs/agents.md|docs/agents.md 与 docs/en/agents.md 行数与结构": {
     "closed_at": "2026-12-20 18:08",
@@ -4861,6 +5404,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "docs/agents.md|退出码表建议“网络错误可换镜像档或用 `--offline` 重试”，未写离线可": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "docs/agents.md",
+    "first_seen": "2026-12-23 16:35",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "退出码表建议“网络错误可换镜像档或用 `--offline` 重试”，未写离线可用前提",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
   "docs/cli.md|--shell 别名 posix/pwsh/ps 已实现但文档未同步": {
     "closed_at": "2026-12-21 23:36",
     "evidence": "card:review-20261221-213752-5e9bd3.json",
@@ -4894,6 +5448,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "docs/cli.md|doc-missing-caveat": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "docs/cli.md",
+    "first_seen": "2026-12-23 16:45",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "doc-missing-caveat",
+    "sev": "high",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
   "docs/cli.md|en 版目录漏新增的 §14 条目": {
     "closed_at": "2026-12-21 21:29",
     "evidence": "card:review-all-clear-20261221-211240.json",
@@ -4904,6 +5469,17 @@
     "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "docs/cli.md|en_unsynced": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "docs/cli.md",
+    "first_seen": "2026-12-23 21:52",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "en_unsynced",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "docs/cli.md|inconsistent Go version across two outpu": {
     "closed_at": "2026-12-15 04:36",
@@ -4941,6 +5517,17 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "docs/cli.md|全局开关表称 `--offline`“有缓存就能装”，未写 TOFU/精确版本前": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "docs/cli.md",
+    "first_seen": "2026-12-23 16:35",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "全局开关表称 `--offline`“有缓存就能装”，未写 TOFU/精确版本前提",
+    "sev": "medium",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "docs/cli.md|别名说明误挂到 --rc 行，实为 --shell 别名": {
     "closed_at": "2026-12-21 23:46",
@@ -5004,6 +5591,17 @@
     "weak_streak": 1,
     "weak_streak_at": "2026-12-24 00:13"
   },
+  "docs/cli.md|推荐安装命令裸管道接解释器，404/断网被吞成退出 0": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-23/24 批处理已修（落盘口径/守卫扩面/退出码/文档）",
+    "file": "docs/cli.md",
+    "first_seen": "2026-12-23 23:13",
+    "note": "",
+    "rule": "推荐安装命令裸管道接解释器，404/断网被吞成退出 0",
+    "sev": "high",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "docs/cli.md|文档与实现行为不符（破坏性命令主行为说反）": {
     "closed_at": "2026-12-21 21:29",
     "evidence": "card:review-all-clear-20261221-211240.json",
@@ -5025,6 +5623,17 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "docs/cli.md|文档宣称 `--purge --keep-cache` 可离线重装，未写 sta": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "docs/cli.md",
+    "first_seen": "2026-12-23 16:35",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "文档宣称 `--purge --keep-cache` 可离线重装，未写 state/known.json 也会被删",
+    "sev": "high",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "docs/cli.md|文档断言与实现相反：别名离线解析在有 stale 索引缓存时能成功": {
     "closed_at": "2026-12-23 17:13",
@@ -5103,6 +5712,39 @@
     "status": "fixed",
     "verified_by": "human"
   },
+  "docs/en/README.md|en_unsynced": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "docs/en/README.md",
+    "first_seen": "2026-12-23 11:48",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "en_unsynced",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
+  "docs/en/README.md|双写契约只写在文档里，无自动化门禁保护": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "docs/en/README.md",
+    "first_seen": "2026-12-23 11:42",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "双写契约只写在文档里，无自动化门禁保护",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
+  "docs/en/README.md|英文文档总索引漏列已存在的 docs/en/agents.md": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "docs/en/README.md",
+    "first_seen": "2026-12-23 11:42",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "英文文档总索引漏列已存在的 docs/en/agents.md",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
   "docs/en/agents.md|MCP 参数校验契约未写入双语 agent 文档": {
     "closed_at": "2026-12-20 01:17",
     "evidence": "card:review-20261219-235406-b0e302.json",
@@ -5121,6 +5763,17 @@
     "sev": "low",
     "weak_streak": 1,
     "weak_streak_at": "2026-12-22 17:02"
+  },
+  "docs/en/agents.md|doc-missing-caveat": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "docs/en/agents.md",
+    "first_seen": "2026-12-23 16:45",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "doc-missing-caveat",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "docs/en/agents.md|en 文档未同步 zh 新增 MCP 校验细则": {
     "closed_at": "2026-12-20 03:22",
@@ -5166,11 +5819,33 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "docs/en/agents.md|英文 agents 指南同样缺少 `--offline` 命中前提": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "docs/en/agents.md",
+    "first_seen": "2026-12-23 16:35",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "英文 agents 指南同样缺少 `--offline` 命中前提",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
   "docs/en/agents.md|英文版文档同样承诺枚举大小写不敏感，与实现不符": {
     "file": "docs/en/agents.md",
     "first_seen": "2026-12-20 03:08",
     "rule": "英文版文档同样承诺枚举大小写不敏感，与实现不符",
     "sev": "medium"
+  },
+  "docs/en/agents.md|英文退出码表同样把 `--offline` 当网络错误通用重试手段": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "docs/en/agents.md",
+    "first_seen": "2026-12-23 16:35",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "英文退出码表同样把 `--offline` 当网络错误通用重试手段",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "docs/en/cli.md|--purge --keep-cache 的 known.json caveat": {
     "closed_at": "2026-12-23 22:30",
@@ -5208,6 +5883,17 @@
     "rule": "doc-command-pitfall",
     "sev": "high"
   },
+  "docs/en/cli.md|doc-impl-mismatch": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "docs/en/cli.md",
+    "first_seen": "2026-12-23 19:25",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "doc-impl-mismatch",
+    "sev": "medium",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
   "docs/en/cli.md|doc-impl-mismatch: 文档声称上游重发必报冲突错，实现里同源配对": {
     "closed_at": "2026-12-23 18:36",
     "evidence": "card:review-20261223-173639-22b3d9.json",
@@ -5219,6 +5905,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "docs/en/cli.md|doc-missing-caveat": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "docs/en/cli.md",
+    "first_seen": "2026-12-23 16:45",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "doc-missing-caveat",
+    "sev": "high",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
   "docs/en/cli.md|doc-sync": {
     "closed_at": "2026-12-20 07:49",
     "evidence": "card:review-20261220-062155-9abb60.json",
@@ -5229,6 +5926,28 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "docs/en/cli.md|doctor 问题码契约表缺少 zh 已登记的问题码": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "docs/en/cli.md",
+    "first_seen": "2026-12-23 11:42",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "doctor 问题码契约表缺少 zh 已登记的问题码",
+    "sev": "medium",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
+  "docs/en/cli.md|en 样例为意译，非 CLI 实际 en 输出": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "docs/en/cli.md",
+    "first_seen": "2026-12-23 15:59",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "en 样例为意译，非 CLI 实际 en 输出",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "docs/en/cli.md|en 版目录漏新增的 §14 条目": {
     "closed_at": "2026-12-21 21:29",
@@ -5256,6 +5975,17 @@
     "verify_count": 1,
     "verify_head": "bdb45b6",
     "verify_why": "片段仅含前61行目录，无子章节内容，无法核对缺失小节是否补齐"
+  },
+  "docs/en/cli.md|zh 的 6.9「一键修复之后环境不会自动生效」整节未同步到 en": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "docs/en/cli.md",
+    "first_seen": "2026-12-23 11:42",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "zh 的 6.9「一键修复之后环境不会自动生效」整节未同步到 en",
+    "sev": "medium",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "docs/en/cli.md|「只有同源不认账时才硬失败」与 verify.go 双条件不符": {
     "closed_at": "2026-12-23 19:43",
@@ -5297,6 +6027,17 @@
     "sev": "medium",
     "weak_streak": 1,
     "weak_streak_at": "2026-12-24 00:13"
+  },
+  "docs/en/cli.md|推荐安装命令裸管道接解释器，404/断网被吞成退出 0": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-23/24 批处理已修（落盘口径/守卫扩面/退出码/文档）",
+    "file": "docs/en/cli.md",
+    "first_seen": "2026-12-23 23:13",
+    "note": "",
+    "rule": "推荐安装命令裸管道接解释器，404/断网被吞成退出 0",
+    "sev": "high",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "docs/en/cli.md|文档与实现行为不符（破坏性命令主行为说反）": {
     "closed_at": "2026-12-21 21:29",
@@ -5392,6 +6133,28 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "docs/en/cli.md|英文开关表 `--offline`“(cache hits still inst": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "docs/en/cli.md",
+    "first_seen": "2026-12-23 16:35",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "英文开关表 `--offline`“(cache hits still install)”未写 TOFU/精确版本前提",
+    "sev": "medium",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
+  "docs/en/cli.md|英文文档同样宣称 `--purge --keep-cache` keeps ca": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "docs/en/cli.md",
+    "first_seen": "2026-12-23 16:35",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "英文文档同样宣称 `--purge --keep-cache` keeps cache/ for offline reinstalls",
+    "sev": "high",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
   "docs/en/cli.md|英文文档混入未翻译中文输出": {
     "closed_at": "2026-12-20 03:08",
     "evidence": "card:review-20261220-003927-8d4976.json",
@@ -5432,10 +6195,15 @@
     "verified_by": "card"
   },
   "docs/en/gui.md|doc-command-pitfall": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-23/24 批处理已修（落盘口径/守卫扩面/退出码/文档）",
     "file": "docs/en/gui.md",
     "first_seen": "2026-12-24 00:13",
+    "note": "",
     "rule": "doc-command-pitfall",
-    "sev": "high"
+    "sev": "high",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "docs/en/gui.md|doc-impl-mismatch": {
     "closed_at": "2026-12-21 02:00",
@@ -5448,6 +6216,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "docs/en/gui.md|en_unsynced": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "docs/en/gui.md",
+    "first_seen": "2026-12-23 11:48",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "en_unsynced",
+    "sev": "medium",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
   "docs/en/gui.md|skip-verify 放行方式与 ps1 实现不符": {
     "closed_at": "2026-12-20 07:49",
     "evidence": "card:review-20261220-062155-9abb60.json",
@@ -5458,6 +6237,83 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "docs/en/gui.md|zh §4 界面-命令表的新增细节未同步到 en": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "docs/en/gui.md",
+    "first_seen": "2026-12-23 11:42",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "zh §4 界面-命令表的新增细节未同步到 en",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
+  "docs/en/gui.md|zh 新增的偏好字段/主题三态说明未同步到 en": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "docs/en/gui.md",
+    "first_seen": "2026-12-23 11:42",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "zh 新增的偏好字段/主题三态说明未同步到 en",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
+  "docs/en/gui.md|zh 的检查更新超时口径（0.12.2）未同步到 en §2.5": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "docs/en/gui.md",
+    "first_seen": "2026-12-23 11:42",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "zh 的检查更新超时口径（0.12.2）未同步到 en §2.5",
+    "sev": "medium",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
+  "docs/en/gui.md|zh 的浏览器形态冻结/旧 Vue 页面说明在 en 被写成过时描述": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "docs/en/gui.md",
+    "first_seen": "2026-12-23 11:42",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "zh 的浏览器形态冻结/旧 Vue 页面说明在 en 被写成过时描述",
+    "sev": "medium",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
+  "docs/en/gui.md|多种失败原因共用一条误导消息": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-23/24 批处理已修（落盘口径/守卫扩面/退出码/文档）",
+    "file": "docs/en/gui.md",
+    "first_seen": "2026-12-23 23:13",
+    "note": "",
+    "rule": "多种失败原因共用一条误导消息",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
+  },
+  "docs/en/gui.md|守卫清单漏同源文件，同类 pitfall 漏改": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-23/24 批处理已修（落盘口径/守卫扩面/退出码/文档）",
+    "file": "docs/en/gui.md",
+    "first_seen": "2026-12-23 23:25",
+    "note": "",
+    "rule": "守卫清单漏同源文件，同类 pitfall 漏改",
+    "sev": "high",
+    "status": "fixed",
+    "verified_by": "human"
+  },
+  "docs/en/gui.md|推荐安装命令裸管道接解释器，404/断网被吞成退出 0": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-23/24 批处理已修（落盘口径/守卫扩面/退出码/文档）",
+    "file": "docs/en/gui.md",
+    "first_seen": "2026-12-23 23:13",
+    "note": "",
+    "rule": "推荐安装命令裸管道接解释器，404/断网被吞成退出 0",
+    "sev": "high",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "docs/en/gui.md|文档与实现不符：产物数量陈述过期": {
     "closed_at": "2026-12-19 22:40",
@@ -5536,6 +6392,28 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "docs/en/gui.md|英文 GUI 安装脚本推荐 curl|sh 吞掉 curl 失败": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-23/24 批处理已修（落盘口径/守卫扩面/退出码/文档）",
+    "file": "docs/en/gui.md",
+    "first_seen": "2026-12-23 20:34",
+    "note": "",
+    "rule": "英文 GUI 安装脚本推荐 curl|sh 吞掉 curl 失败",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
+  },
+  "docs/en/gui.md|英文 GUI 文档第二处 curl|sh 吞掉 404": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-23/24 批处理已修（落盘口径/守卫扩面/退出码/文档）",
+    "file": "docs/en/gui.md",
+    "first_seen": "2026-12-23 20:34",
+    "note": "",
+    "rule": "英文 GUI 文档第二处 curl|sh 吞掉 404",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "docs/en/gui.md|裸 curl|sh 推荐命令残留（守卫只扫 docs/cli.md）": {
     "file": "docs/en/gui.md",
     "first_seen": "2026-12-23 21:52",
@@ -5545,10 +6423,15 @@
     "weak_streak_at": "2026-12-23 21:52"
   },
   "docs/en/troubleshooting.md|\"PowerShell 一行式传不了开关\" 在新的落盘 -File 一行式下已不": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
     "file": "docs/en/troubleshooting.md",
     "first_seen": "2026-12-24 01:03",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
     "rule": "\"PowerShell 一行式传不了开关\" 在新的落盘 -File 一行式下已不成立",
-    "sev": "low"
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "docs/en/troubleshooting.md|English documentation not synchronized w": {
     "closed_at": "2026-12-20 08:48",
@@ -5583,6 +6466,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "docs/en/troubleshooting.md|doc-impl-mismatch": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "docs/en/troubleshooting.md",
+    "first_seen": "2026-12-23 19:25",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "doc-impl-mismatch",
+    "sev": "medium",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
   "docs/en/troubleshooting.md|doc-impl-mismatch: 文档声称上游重发必报冲突错，实现里同源配对": {
     "closed_at": "2026-12-23 18:36",
     "evidence": "card:review-20261223-173639-22b3d9.json",
@@ -5593,6 +6487,17 @@
     "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "docs/en/troubleshooting.md|doc-missing-caveat": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "docs/en/troubleshooting.md",
+    "first_seen": "2026-12-23 17:13",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "doc-missing-caveat",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "docs/en/troubleshooting.md|doc_overstates_safety_guarantee": {
     "closed_at": "2026-12-15 04:33",
@@ -5629,6 +6534,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "docs/en/troubleshooting.md|en_unsynced": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "docs/en/troubleshooting.md",
+    "first_seen": "2026-12-23 11:48",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "en_unsynced",
+    "sev": "medium",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
   "docs/en/troubleshooting.md|mcp-smoke 报错文案归行错误": {
     "closed_at": "2026-12-20 20:35",
     "evidence": "card:review-20261220-182723-1ad0b3.json",
@@ -5662,6 +6578,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "docs/en/troubleshooting.md|zh 故障排查新增的「校验和写法的两个坑」整段未同步到 en": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "docs/en/troubleshooting.md",
+    "first_seen": "2026-12-23 11:42",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "zh 故障排查新增的「校验和写法的两个坑」整段未同步到 en",
+    "sev": "medium",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
   "docs/en/troubleshooting.md|「只有同源不认账时才硬失败」与 verify.go 双条件不符": {
     "closed_at": "2026-12-23 19:43",
     "evidence": "card:review-20261223-185634-711c56.json",
@@ -5691,6 +6618,17 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "docs/en/troubleshooting.md|故障表引「原文」与 verify-release.sh 实际消息漂移": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "docs/en/troubleshooting.md",
+    "first_seen": "2026-12-23 22:30",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "故障表引「原文」与 verify-release.sh 实际消息漂移",
+    "sev": "medium",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "docs/en/troubleshooting.md|故障表引用的 install.ps1 签名失败字面与实际 throw 不符": {
     "closed_at": "2026-12-20 19:07",
@@ -5923,10 +6861,15 @@
     "weak_streak_at": "2026-12-23 23:25"
   },
   "docs/gui.md|doc-command-pitfall": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-23/24 批处理已修（落盘口径/守卫扩面/退出码/文档）",
     "file": "docs/gui.md",
     "first_seen": "2026-12-24 00:13",
+    "note": "",
     "rule": "doc-command-pitfall",
-    "sev": "high"
+    "sev": "high",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "docs/gui.md|doc-impl-mismatch": {
     "closed_at": "2026-12-21 02:00",
@@ -5952,6 +6895,17 @@
     "weak_streak": 1,
     "weak_streak_at": "2026-12-05 14:03"
   },
+  "docs/gui.md|pitfall 守卫漏扫 README/README.en/docs.gui，裸": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-23/24 批处理已修（落盘口径/守卫扩面/退出码/文档）",
+    "file": "docs/gui.md",
+    "first_seen": "2026-12-23 22:30",
+    "note": "",
+    "rule": "pitfall 守卫漏扫 README/README.en/docs.gui，裸 curl|sh 仍存在",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "docs/gui.md|release_pointer_vs_docs_stale": {
     "closed_at": "2026-12-15 04:33",
     "evidence": "human:latest-gui=1.0.0，中英文档已无 0.14/0.15 指针，make sync 绿",
@@ -5976,6 +6930,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "docs/gui.md|先装 CLI 的推荐命令同样吞掉 404": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-23/24 批处理已修（落盘口径/守卫扩面/退出码/文档）",
+    "file": "docs/gui.md",
+    "first_seen": "2026-12-23 20:34",
+    "note": "",
+    "rule": "先装 CLI 的推荐命令同样吞掉 404",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "docs/gui.md|历史事实句写成版本指针，会被版本门禁当待同步项": {
     "closed_at": "2026-12-15 04:16",
     "evidence": "human:已修：toolView 类型已从 cmd_list.go 删除（grep 零命中）",
@@ -5984,6 +6949,28 @@
     "note": "已修：toolView 类型已从 cmd_list.go 删除（grep 零命中）",
     "rule": "历史事实句写成版本指针，会被版本门禁当待同步项",
     "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
+  },
+  "docs/gui.md|多种失败原因共用一条误导消息": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-23/24 批处理已修（落盘口径/守卫扩面/退出码/文档）",
+    "file": "docs/gui.md",
+    "first_seen": "2026-12-23 23:13",
+    "note": "",
+    "rule": "多种失败原因共用一条误导消息",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
+  },
+  "docs/gui.md|推荐安装命令裸管道接解释器，404/断网被吞成退出 0": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-23/24 批处理已修（落盘口径/守卫扩面/退出码/文档）",
+    "file": "docs/gui.md",
+    "first_seen": "2026-12-23 23:13",
+    "note": "",
+    "rule": "推荐安装命令裸管道接解释器，404/断网被吞成退出 0",
+    "sev": "high",
     "status": "fixed",
     "verified_by": "human"
   },
@@ -5999,6 +6986,17 @@
     "verified_by": "wf-code-20261219",
     "weak_streak": 1,
     "weak_streak_at": "2026-12-18 20:34"
+  },
+  "docs/gui.md|文档双写点：界面文案改造前后需同步": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-23/24 批处理已修（落盘口径/守卫扩面/退出码/文档）",
+    "file": "docs/gui.md",
+    "first_seen": "2026-12-23 23:13",
+    "note": "",
+    "rule": "文档双写点：界面文案改造前后需同步",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "docs/gui.md|文档把结构断言归到 CI 产物，实际断言跑在等价新编译产物上": {
     "closed_at": "2026-12-15 04:36",
@@ -6055,6 +7053,17 @@
     "sev": "medium",
     "weak_streak": 1,
     "weak_streak_at": "2026-12-23 23:25"
+  },
+  "docs/gui.md|裸 curl|sh 推荐命令残留（守卫只扫 docs/cli.md）": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-23/24 批处理已修（落盘口径/守卫扩面/退出码/文档）",
+    "file": "docs/gui.md",
+    "first_seen": "2026-12-23 21:52",
+    "note": "",
+    "rule": "裸 curl|sh 推荐命令残留（守卫只扫 docs/cli.md）",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "docs/gui.md|限制声明引用了不存在/不支持其结论的证据（文档与实况不符）": {
     "closed_at": "2026-12-15 04:33",
@@ -6119,6 +7128,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "docs/progress.md|doc-test-coverage": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "docs/progress.md",
+    "first_seen": "2026-12-23 21:01",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "doc-test-coverage",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
   "docs/progress.md|doc_accuracy": {
     "closed_at": "2026-12-15 04:33",
     "evidence": "human:历史记录里当时的行数/快照数字为当时实况，属历史叙述",
@@ -6170,10 +7190,15 @@
     "verified_by": "card"
   },
   "docs/progress.md|「1.7 起」与产物史矛盾（provenance/sbom 实际 1.8 起随 ": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
     "file": "docs/progress.md",
     "first_seen": "2026-12-23 21:01",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
     "rule": "「1.7 起」与产物史矛盾（provenance/sbom 实际 1.8 起随 v1.8.0 发布）",
-    "sev": "low"
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "docs/progress.md|不可复现问题的归因范围过窄（会误导后续补传）": {
     "closed_at": "2026-12-15 04:36",
@@ -6476,6 +7501,17 @@
     "weak_streak": 1,
     "weak_streak_at": "2026-12-05 22:00"
   },
+  "docs/progress.md|验证记录只列同源重发两项测试，漏列首次安装判据用例": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "docs/progress.md",
+    "first_seen": "2026-12-23 20:34",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "验证记录只列同源重发两项测试，漏列首次安装判据用例",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
   "docs/publishing.md|PowerShell 一行命令引用未定义变量 $f": {
     "file": "docs/publishing.md",
     "first_seen": "2026-12-24 00:13",
@@ -6593,6 +7629,17 @@
     "verify_head": "859a7c7",
     "verify_why": "publishing.md 第123行已用 mktemp 写入并校验非空，守卫清单也已含该文件"
   },
+  "docs/publishing.md|推荐安装命令裸管道接解释器，404/断网被吞成退出 0": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-23/24 批处理已修（落盘口径/守卫扩面/退出码/文档）",
+    "file": "docs/publishing.md",
+    "first_seen": "2026-12-23 23:13",
+    "note": "",
+    "rule": "推荐安装命令裸管道接解释器，404/断网被吞成退出 0",
+    "sev": "high",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "docs/publishing.md|文档与实现不符：CI job 测的不是官方归档": {
     "closed_at": "2026-12-20 05:29",
     "evidence": "card:review-20261220-032321-299a6c.json",
@@ -6675,10 +7722,15 @@
     "weak_streak_at": "2026-12-24 00:13"
   },
   "docs/troubleshooting.md|\"PowerShell 一行式传不了开关\" 在新的落盘 -File 一行式下已不": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
     "file": "docs/troubleshooting.md",
     "first_seen": "2026-12-24 01:03",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
     "rule": "\"PowerShell 一行式传不了开关\" 在新的落盘 -File 一行式下已不成立",
-    "sev": "low"
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "docs/troubleshooting.md|-Base 静默回退 gitee，与四脚本 fail-closed 口径不符": {
     "closed_at": "2026-12-20 18:08",
@@ -6713,6 +7765,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "docs/troubleshooting.md|doc-impl-mismatch": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "docs/troubleshooting.md",
+    "first_seen": "2026-12-23 19:25",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "doc-impl-mismatch",
+    "sev": "medium",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
   "docs/troubleshooting.md|doc-impl-mismatch: PK_CURL_BIN 文档与实现不一致": {
     "closed_at": "2026-12-22 18:53",
     "evidence": "card:review-20261222-172014-c86356.json",
@@ -6734,6 +7797,17 @@
     "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "docs/troubleshooting.md|doc-missing-caveat": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "docs/troubleshooting.md",
+    "first_seen": "2026-12-23 17:13",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "doc-missing-caveat",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "docs/troubleshooting.md|en 文档表缺 zh 已有的失败模式行": {
     "closed_at": "2026-12-20 07:49",
@@ -6764,6 +7838,17 @@
     "first_seen": "2026-12-05 10:55",
     "note": "已修：sync-versions.sh ④ 已含 README.en.md current **X** 英文句式断言（:53-55）；README.en.md:337 现为 1.0.0",
     "rule": "en_unsynced",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
+  },
+  "docs/troubleshooting.md|error-handling-inconsistent": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-23/24 批处理已修（落盘口径/守卫扩面/退出码/文档）",
+    "file": "docs/troubleshooting.md",
+    "first_seen": "2026-12-22 17:02",
+    "note": "",
+    "rule": "error-handling-inconsistent",
     "sev": "low",
     "status": "fixed",
     "verified_by": "human"
@@ -6876,10 +7961,15 @@
     "verified_by": "card"
   },
   "docs/troubleshooting.md|手动兜底 iwr -OutFile 后直跑，缺与推荐一行式一致的非空校验": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
     "file": "docs/troubleshooting.md",
     "first_seen": "2026-12-24 01:03",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
     "rule": "手动兜底 iwr -OutFile 后直跑，缺与推荐一行式一致的非空校验",
-    "sev": "low"
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "docs/troubleshooting.md|故障排查只覆盖 CLI 安装脚本": {
     "closed_at": "2026-12-20 06:16",
@@ -6911,6 +8001,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "docs/troubleshooting.md|故障表原文归属与脚本实际文案不符": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "docs/troubleshooting.md",
+    "first_seen": "2026-12-22 21:00",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "故障表原文归属与脚本实际文案不符",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
   "docs/troubleshooting.md|故障表固定工具缺失清单与脚本实际调用不符": {
     "closed_at": "2026-12-20 22:42",
     "evidence": "card:review-20261220-205353-233355.json",
@@ -6922,6 +8023,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "docs/troubleshooting.md|故障表引「原文」与 verify-release.sh 实际消息漂移": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "docs/troubleshooting.md",
+    "first_seen": "2026-12-23 22:30",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "故障表引「原文」与 verify-release.sh 实际消息漂移",
+    "sev": "medium",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
   "docs/troubleshooting.md|故障表漏了「拿不到校验清单」这条独立的 exit-4 fail-closed 提": {
     "closed_at": "2026-12-21 21:29",
     "evidence": "card:review-all-clear-20261221-211240.json",
@@ -6932,6 +8044,17 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "docs/troubleshooting.md|故障表退出码与实现不符": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "docs/troubleshooting.md",
+    "first_seen": "2026-12-22 21:00",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "故障表退出码与实现不符",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "docs/troubleshooting.md|文档与实现不符：latest 带 v 前缀实为剥掉后接受": {
     "closed_at": "2026-12-20 21:40",
@@ -7054,11 +8177,38 @@
     "status": "fixed",
     "verified_by": "card"
   },
-  "docs/verify-1.0.md|验证记录行漏列锁定同判据的 TestVerifySameOriginRepubl": {
+  "docs/verify-1.0.md|corepack 验证记录漏列同轮新增/同判据测试": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "docs/verify-1.0.md",
+    "first_seen": "2026-12-23 20:34",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "corepack 验证记录漏列同轮新增/同判据测试",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
+  "docs/verify-1.0.md|doc-test-coverage": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
     "file": "docs/verify-1.0.md",
     "first_seen": "2026-12-23 21:01",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "doc-test-coverage",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
+  "docs/verify-1.0.md|验证记录行漏列锁定同判据的 TestVerifySameOriginRepubl": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "docs/verify-1.0.md",
+    "first_seen": "2026-12-23 21:01",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
     "rule": "验证记录行漏列锁定同判据的 TestVerifySameOriginRepublishFirstInstall",
-    "sev": "low"
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "docs/verify-manual.md|broken command in documentation example": {
     "closed_at": "2026-12-15 04:33",
@@ -7068,6 +8218,17 @@
     "note": "示例已改 --gui --version 1.0.0",
     "rule": "broken command in documentation example",
     "sev": "high",
+    "status": "fixed",
+    "verified_by": "human"
+  },
+  "docs/verify-manual.md|doc-command-pitfall": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-23/24 批处理已修（落盘口径/守卫扩面/退出码/文档）",
+    "file": "docs/verify-manual.md",
+    "first_seen": "2026-12-23 21:01",
+    "note": "",
+    "rule": "doc-command-pitfall",
+    "sev": "low",
     "status": "fixed",
     "verified_by": "human"
   },
@@ -7083,6 +8244,17 @@
     "verified_by": "human",
     "weak_streak": 1,
     "weak_streak_at": "2026-12-07 13:05"
+  },
+  "docs/verify-manual.md|人工验证步骤的 curl|sh 失败时静默空跑": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-23/24 批处理已修（落盘口径/守卫扩面/退出码/文档）",
+    "file": "docs/verify-manual.md",
+    "first_seen": "2026-12-23 20:34",
+    "note": "",
+    "rule": "人工验证步骤的 curl|sh 失败时静默空跑",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "docs/verify-manual.md|守卫清单漏同源文件，同类 pitfall 漏改": {
     "closed_at": "2026-12-24 00:13",
@@ -7425,10 +8597,15 @@
     "verified_by": "card"
   },
   "internal/install/cachealias_test.go|test-assertion-weak": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
     "file": "internal/install/cachealias_test.go",
     "first_seen": "2026-12-23 17:13",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
     "rule": "test-assertion-weak",
-    "sev": "low"
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "internal/install/companion.go|PrefetchIndexes 按工具数无界起 goroutine": {
     "closed_at": "2026-12-20 03:08",
@@ -7468,6 +8645,17 @@
     "weak_streak": 1,
     "weak_streak_at": "2026-12-23 17:57"
   },
+  "internal/install/coverage_test.go|doc-missing-caveat": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "internal/install/coverage_test.go",
+    "first_seen": "2026-12-23 16:45",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "doc-missing-caveat",
+    "sev": "medium",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
   "internal/install/coverage_test.go|fail-closed 分支失去覆盖与断言": {
     "file": "internal/install/coverage_test.go",
     "first_seen": "2026-12-22 17:02",
@@ -7482,6 +8670,28 @@
     "rule": "改写子测试丢失了 index-inline FileFor 未命中分支的唯一覆盖",
     "sev": "low"
   },
+  "internal/install/coverage_test.go|测试显式断言 state 被删却仍以“离线可重装”命名/注释": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "internal/install/coverage_test.go",
+    "first_seen": "2026-12-23 16:35",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "测试显式断言 state 被删却仍以“离线可重装”命名/注释",
+    "sev": "medium",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
+  "internal/install/install_test.go|ReadDir 错误被吞，断言在目录不可读时静默通过": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "internal/install/install_test.go",
+    "first_seen": "2026-12-23 15:59",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "ReadDir 错误被吞，断言在目录不可读时静默通过",
+    "sev": "medium",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
   "internal/install/install_test.go|test-assertion-weak": {
     "closed_at": "2026-12-23 15:01",
     "evidence": "card:review-all-clear-20261222-152650.json",
@@ -7492,6 +8702,17 @@
     "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "internal/install/install_test.go|test-readdir-err-swallow": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "internal/install/install_test.go",
+    "first_seen": "2026-12-23 15:59",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "test-readdir-err-swallow",
+    "sev": "medium",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "internal/install/install_test.go|注释与实现不符": {
     "file": "internal/install/install_test.go",
@@ -7545,6 +8766,28 @@
     "status": "fixed",
     "verified_by": "human"
   },
+  "internal/install/lifecycle.go|doc-missing-caveat": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "internal/install/lifecycle.go",
+    "first_seen": "2026-12-23 16:45",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "doc-missing-caveat",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
+  "internal/install/lifecycle.go|内部选项注释“保留 cache/（离线可重装）”与实现后果不符": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "internal/install/lifecycle.go",
+    "first_seen": "2026-12-23 16:35",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "内部选项注释“保留 cache/（离线可重装）”与实现后果不符",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
   "internal/install/lifecycle.go|删除前缺台账路径校验（与 Uninstall 不对称）": {
     "closed_at": "2026-12-14 07:54",
     "evidence": "verify:第129-133行已在删除前校验 insideTools(in.Path)，不通过则记 CodePathOutsideTools 并保留。",
@@ -7558,6 +8801,17 @@
     "verify_count": 1,
     "verify_head": "7db9d6d",
     "verify_why": "第129-133行已在删除前校验 insideTools(in.Path)，不通过则记 CodePathOutsideTools 并保留。"
+  },
+  "internal/install/lifecycle.go|实现处注释“连根删但保留 cache/（离线可重装）”遗漏 TOFU 前提": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "internal/install/lifecycle.go",
+    "first_seen": "2026-12-23 16:35",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "实现处注释“连根删但保留 cache/（离线可重装）”遗漏 TOFU 前提",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "internal/install/parallel.go|--atomic 路径 worker 池上限无测试守护": {
     "closed_at": "2026-12-20 03:08",
@@ -7613,6 +8867,28 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "internal/install/uninstallplan_test.go|doc-missing-caveat": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "internal/install/uninstallplan_test.go",
+    "first_seen": "2026-12-23 16:45",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "doc-missing-caveat",
+    "sev": "medium",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
+  "internal/install/uninstallplan_test.go|测试只断言 cache/ 保留、state/ 删除，未覆盖“保留 cache 后": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "internal/install/uninstallplan_test.go",
+    "first_seen": "2026-12-23 16:35",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "测试只断言 cache/ 保留、state/ 删除，未覆盖“保留 cache 后能否离线重装”",
+    "sev": "medium",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "internal/install/upgrade.go|修复不完整：失败路径仍写机器串到用户可见字段": {
     "closed_at": "2026-12-15 04:33",
@@ -7968,6 +9244,17 @@
     "weak_streak": 1,
     "weak_streak_at": "2026-12-18 20:34"
   },
+  "internal/store/cache_test.go|test-assertion-weak": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "internal/store/cache_test.go",
+    "first_seen": "2026-12-23 17:13",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "test-assertion-weak",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
   "internal/store/cache_test.go|test-premise-platform-invalid": {
     "closed_at": "2026-12-22 17:43",
     "evidence": "verify:第259-261行已加 Windows 时 t.Skip，说明 chmod 0555 在 Windows 无效",
@@ -8031,6 +9318,17 @@
     "first_seen": "2026-12-20 03:08",
     "rule": "测试 skip 门用 PATH 上的 LookPath，与固定系统目录取 ssh-keygen 的口径不一致",
     "sev": "low"
+  },
+  "internal/verify/verify_test.go|负向断言接受两个冲突错误码且正向漏断 Sources/NoteArgs": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "internal/verify/verify_test.go",
+    "first_seen": "2026-12-23 19:43",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "负向断言接受两个冲突错误码且正向漏断 Sources/NoteArgs",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "internal/verify/verify_test.go|首次安装冲突分支进 sameOriginRepublish 的路径无测试": {
     "file": "internal/verify/verify_test.go",
@@ -8139,6 +9437,28 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "packaging/setup-pk/README.md|doc-command-pitfall": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-23/24 批处理已修（落盘口径/守卫扩面/退出码/文档）",
+    "file": "packaging/setup-pk/README.md",
+    "first_seen": "2026-12-23 21:01",
+    "note": "",
+    "rule": "doc-command-pitfall",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
+  },
+  "packaging/setup-pk/README.md|doc-impl-mismatch": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "packaging/setup-pk/README.md",
+    "first_seen": "2026-12-23 09:37",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "doc-impl-mismatch",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
   "packaging/setup-pk/README.md|dod-not-synced-with-new-assertions": {
     "file": "packaging/setup-pk/README.md",
     "first_seen": "2026-12-22 17:02",
@@ -8159,10 +9479,15 @@
     "verified_by": "card"
   },
   "packaging/setup-pk/README.md|sshsig 验签信任根与待验内容取自同一下载面，①步不构成独立通道": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
     "file": "packaging/setup-pk/README.md",
     "first_seen": "2026-12-23 23:08",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
     "rule": "sshsig 验签信任根与待验内容取自同一下载面，①步不构成独立通道",
-    "sev": "low"
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "packaging/setup-pk/README.md|「判红而判红」重复词（该 README 会推到公开 setup-pk 仓）": {
     "file": "packaging/setup-pk/README.md",
@@ -8173,16 +9498,37 @@
     "weak_streak_at": "2026-12-23 21:01"
   },
   "packaging/setup-pk/README.md|供应链 pin 流程保留 TOFU 现算哈希实例，与同 diff 新增的『别现算": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
     "file": "packaging/setup-pk/README.md",
     "first_seen": "2026-12-23 23:08",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
     "rule": "供应链 pin 流程保留 TOFU 现算哈希实例，与同 diff 新增的『别现算』约束自相矛盾",
-    "sev": "medium"
+    "sev": "medium",
+    "status": "wontfix",
+    "verified_by": "human"
   },
-  "packaging/setup-pk/README.md|占位符照抄即失败且三种失败共用一条误导消息": {
+  "packaging/setup-pk/README.md|信任根与被验物同源，①②为 TOFU 自证": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
     "file": "packaging/setup-pk/README.md",
     "first_seen": "2026-12-23 23:25",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "信任根与被验物同源，①②为 TOFU 自证",
+    "sev": "medium",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
+  "packaging/setup-pk/README.md|占位符照抄即失败且三种失败共用一条误导消息": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "packaging/setup-pk/README.md",
+    "first_seen": "2026-12-23 23:25",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
     "rule": "占位符照抄即失败且三种失败共用一条误导消息",
-    "sev": "low"
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "packaging/setup-pk/README.md|取最新版本的文档提示与 publish.sh 过滤/排序逻辑不一致": {
     "closed_at": "2026-12-21 21:29",
@@ -8258,6 +9604,39 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "packaging/setup-pk/README.md|文档推荐命令在 404 时静默产出空串哈希": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-23/24 批处理已修（落盘口径/守卫扩面/退出码/文档）",
+    "file": "packaging/setup-pk/README.md",
+    "first_seen": "2026-12-23 20:34",
+    "note": "",
+    "rule": "文档推荐命令在 404 时静默产出空串哈希",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
+  },
+  "packaging/setup-pk/README.md|文档用管道拼版本号，任一步失败都静默产出空 V": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-23/24 批处理已修（落盘口径/守卫扩面/退出码/文档）",
+    "file": "packaging/setup-pk/README.md",
+    "first_seen": "2026-12-23 20:34",
+    "note": "",
+    "rule": "文档用管道拼版本号，任一步失败都静默产出空 V",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
+  },
+  "packaging/setup-pk/README.md|文档示例命令在 404 时静默产出空串哈希": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-23/24 批处理已修（落盘口径/守卫扩面/退出码/文档）",
+    "file": "packaging/setup-pk/README.md",
+    "first_seen": "2026-12-23 20:34",
+    "note": "",
+    "rule": "文档示例命令在 404 时静默产出空串哈希",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "packaging/setup-pk/README.md|文档示例硬编码过期版本号": {
     "closed_at": "2026-12-20 22:42",
     "evidence": "card:review-20261220-205353-233355.json",
@@ -8268,6 +9647,39 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "packaging/setup-pk/README.md|示例输出与命令实际输出不符（带临时路径）": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "packaging/setup-pk/README.md",
+    "first_seen": "2026-12-23 22:30",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "示例输出与命令实际输出不符（带临时路径）",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
+  "packaging/setup-pk/README.md|禁止现算的口径与 publish.sh/发版文档直接冲突": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "packaging/setup-pk/README.md",
+    "first_seen": "2026-12-23 23:25",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "禁止现算的口径与 publish.sh/发版文档直接冲突",
+    "sev": "medium",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
+  "packaging/setup-pk/README.md|设置仓库变量的命令把 404 静默写成空串哈希": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-23/24 批处理已修（落盘口径/守卫扩面/退出码/文档）",
+    "file": "packaging/setup-pk/README.md",
+    "first_seen": "2026-12-23 20:34",
+    "note": "",
+    "rule": "设置仓库变量的命令把 404 静默写成空串哈希",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "packaging/setup-pk/README.md|默认 version 1.7.0 已过时（当前最新 v1.10.0）": {
     "closed_at": "2026-12-21 21:29",
@@ -8475,6 +9887,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "packaging/setup-pk/examples/self-test.yml|job 注释/step 名与实现断言不符": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "packaging/setup-pk/examples/self-test.yml",
+    "first_seen": "2026-12-22 21:00",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "job 注释/step 名与实现断言不符",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
   "packaging/setup-pk/examples/self-test.yml|发布版 action 的 exit 2 版本白名单分支无自测": {
     "closed_at": "2026-12-20 19:07",
     "evidence": "card:review-20261220-172839-346968.json",
@@ -8496,6 +9919,17 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "packaging/setup-pk/examples/self-test.yml|测试说明未同步新增断言": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "packaging/setup-pk/examples/self-test.yml",
+    "first_seen": "2026-12-22 21:00",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "测试说明未同步新增断言",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "packaging/setup-pk/examples/self-test.yml|验收文案未随新增 job 更新": {
     "closed_at": "2026-12-21 02:59",
@@ -8701,10 +10135,15 @@
     "verified_by": "card"
   },
   "packaging/setup-pk/publish.sh|禁止现算的口径与 publish.sh/发版文档直接冲突": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
     "file": "packaging/setup-pk/publish.sh",
     "first_seen": "2026-12-23 23:25",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
     "rule": "禁止现算的口径与 publish.sh/发版文档直接冲突",
-    "sev": "medium"
+    "sev": "medium",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "packaging/setup-pk/publish.sh|空响应文件未拦截就计算 sha256": {
     "file": "packaging/setup-pk/publish.sh",
@@ -9240,6 +10679,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/install-gui.ps1|header 注释仍按 iwr|iex 执行方式描述，未随本改动切换到 -Fil": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "scripts/install-gui.ps1",
+    "first_seen": "2026-12-24 01:03",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "header 注释仍按 iwr|iex 执行方式描述，未随本改动切换到 -File 口径同步",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
   "scripts/install-gui.ps1|installer 头注释仍是旧 iwr|iex 一行式且开关说明过时": {
     "file": "scripts/install-gui.ps1",
     "first_seen": "2026-12-24 00:13",
@@ -9347,6 +10797,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/install-gui.ps1|候选分支无法判定 PATH 状态却断言「not on PATH yet」": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "scripts/install-gui.ps1",
+    "first_seen": "2026-12-23 17:57",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "候选分支无法判定 PATH 状态却断言「not on PATH yet」",
+    "sev": "medium",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
   "scripts/install-gui.ps1|已装判定与后续执行面不一致（PATH 分支无同等校验）": {
     "closed_at": "2026-12-23 15:01",
     "evidence": "card:review-20261223-140321-11e828.json",
@@ -9368,6 +10829,17 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "scripts/install-gui.ps1|新 PATH 判定逻辑在 install-gui.ps1 里零覆盖：正例分支与手": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "scripts/install-gui.ps1",
+    "first_seen": "2026-12-23 18:36",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "新 PATH 判定逻辑在 install-gui.ps1 里零覆盖：正例分支与手抄副本都测不到",
+    "sev": "medium",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "scripts/install-gui.ps1|显式 -Version / PK_VERSION 未做 X.Y.Z 白名单": {
     "closed_at": "2026-12-20 19:07",
@@ -9435,6 +10907,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/install-gui.ps1|脚本头部推荐命令裸管道接 iex": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-23/24 批处理已修（落盘口径/守卫扩面/退出码/文档）",
+    "file": "scripts/install-gui.ps1",
+    "first_seen": "2026-12-23 23:13",
+    "note": "",
+    "rule": "脚本头部推荐命令裸管道接 iex",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "scripts/install-gui.ps1|跳过校验分支无任何警告输出": {
     "closed_at": "2026-12-20 18:08",
     "evidence": "card:review-20261220-080405-475fd1.json",
@@ -9445,6 +10928,17 @@
     "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "scripts/install-gui.ps1|运行时错误提示引导用户裸管道装 CLI": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-23/24 批处理已修（落盘口径/守卫扩面/退出码/文档）",
+    "file": "scripts/install-gui.ps1",
+    "first_seen": "2026-12-23 23:13",
+    "note": "",
+    "rule": "运行时错误提示引导用户裸管道装 CLI",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "scripts/install-gui.ps1|验签器解析残留 PATH 回退：install-gui.ps1 的 Find-S": {
     "closed_at": "2026-12-20 03:08",
@@ -9556,6 +11050,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/install-gui.sh|doc-command-pitfall": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-23/24 批处理已修（落盘口径/守卫扩面/退出码/文档）",
+    "file": "scripts/install-gui.sh",
+    "first_seen": "2026-12-23 21:01",
+    "note": "",
+    "rule": "doc-command-pitfall",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "scripts/install-gui.sh|doc-impl-mismatch": {
     "file": "scripts/install-gui.sh",
     "first_seen": "2026-12-23 19:25",
@@ -9565,10 +11070,15 @@
     "weak_streak_at": "2026-12-23 19:25"
   },
   "scripts/install-gui.sh|doc-impl-mismatch: 脚本头注释与文档推荐命令不符": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
     "file": "scripts/install-gui.sh",
     "first_seen": "2026-12-24 01:03",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
     "rule": "doc-impl-mismatch: 脚本头注释与文档推荐命令不符",
-    "sev": "low"
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "scripts/install-gui.sh|empty-dir-message": {
     "file": "scripts/install-gui.sh",
@@ -9577,6 +11087,17 @@
     "sev": "low",
     "weak_streak": 1,
     "weak_streak_at": "2026-12-23 19:25"
+  },
+  "scripts/install-gui.sh|for in $SYBIN_DIRS 未安全分段残留 + parity 测试放宽": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "scripts/install-gui.sh",
+    "first_seen": "2026-12-23 21:52",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "for in $SYBIN_DIRS 未安全分段残留 + parity 测试放宽掩盖未迁移脚本",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "scripts/install-gui.sh|help-fixed-range": {
     "file": "scripts/install-gui.sh",
@@ -9734,6 +11255,17 @@
     "weak_streak": 1,
     "weak_streak_at": "2026-12-22 17:02"
   },
+  "scripts/install-gui.sh|unquoted-word-split": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "scripts/install-gui.sh",
+    "first_seen": "2026-12-23 22:30",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "unquoted-word-split",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
   "scripts/install-gui.sh|want 提取未剥 sha256sum 二进制模式 '*' 前缀": {
     "closed_at": "2026-12-20 18:08",
     "evidence": "card:review-20261220-080405-475fd1.json",
@@ -9805,6 +11337,17 @@
     "first_seen": "2026-12-20 03:08",
     "rule": "同批加固漏掉解包工具：解出即运行的 .app 仍由 PATH 上的 unzip 解包",
     "sev": "low"
+  },
+  "scripts/install-gui.sh|多种失败原因共用一条含混消息": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "scripts/install-gui.sh",
+    "first_seen": "2026-12-23 23:13",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "多种失败原因共用一条含混消息",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "scripts/install-gui.sh|已装判定与后续执行面不一致（PATH 分支无同等校验）": {
     "closed_at": "2026-12-23 15:01",
@@ -9938,6 +11481,39 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/install-gui.sh|缺工具文案未从 SYBIN_DIRS 派生（类级漏点）": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "scripts/install-gui.sh",
+    "first_seen": "2026-12-23 21:52",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "缺工具文案未从 SYBIN_DIRS 派生（类级漏点）",
+    "sev": "medium",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
+  "scripts/install-gui.sh|脚本失败提示里打印的推荐命令同样吞掉 404": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-23/24 批处理已修（落盘口径/守卫扩面/退出码/文档）",
+    "file": "scripts/install-gui.sh",
+    "first_seen": "2026-12-23 20:34",
+    "note": "",
+    "rule": "脚本失败提示里打印的推荐命令同样吞掉 404",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
+  },
+  "scripts/install-gui.sh|脚本头部（-h 输出）推荐命令仍裸管道": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-23/24 批处理已修（落盘口径/守卫扩面/退出码/文档）",
+    "file": "scripts/install-gui.sh",
+    "first_seen": "2026-12-23 23:13",
+    "note": "",
+    "rule": "脚本头部（-h 输出）推荐命令仍裸管道",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "scripts/install-gui.sh|跳过校验分支无任何警告输出": {
     "closed_at": "2026-12-20 18:08",
     "evidence": "card:review-20261220-080405-475fd1.json",
@@ -9961,10 +11537,15 @@
     "verified_by": "card"
   },
   "scripts/install-gui.sh|运行时错误提示仍推荐裸 curl|sh": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-23/24 批处理已修（落盘口径/守卫扩面/退出码/文档）",
     "file": "scripts/install-gui.sh",
     "first_seen": "2026-12-23 22:30",
+    "note": "",
     "rule": "运行时错误提示仍推荐裸 curl|sh",
-    "sev": "low"
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "scripts/install-gui.sh|错误处理链路可优化": {
     "closed_at": "2026-12-20 06:16",
@@ -10185,10 +11766,15 @@
     "verified_by": "card"
   },
   "scripts/install.ps1|diff 正文截断（sec_truncated）：scripts/install": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
     "file": "scripts/install.ps1",
     "first_seen": "2026-12-24 00:55",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
     "rule": "diff 正文截断（sec_truncated）：scripts/install.ps1、scripts/install-gui.ps1（T2 用户机器执行面）、test-installers.sh、App.vue、i18n.go、docs/* 等 10 个改动文件未展开，需人工确认",
-    "sev": "low"
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "scripts/install.ps1|doc-command-pitfall": {
     "file": "scripts/install.ps1",
@@ -10205,6 +11791,17 @@
     "sev": "low",
     "weak_streak": 1,
     "weak_streak_at": "2026-12-21 11:48"
+  },
+  "scripts/install.ps1|header 注释仍按 iwr|iex 执行方式描述，未随本改动切换到 -Fil": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "scripts/install.ps1",
+    "first_seen": "2026-12-24 01:03",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "header 注释仍按 iwr|iex 执行方式描述，未随本改动切换到 -File 口径同步",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "scripts/install.ps1|installer 头注释仍是旧 iwr|iex 一行式且开关说明过时": {
     "file": "scripts/install.ps1",
@@ -10372,6 +11969,17 @@
     "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "scripts/install.ps1|脚本头部推荐命令裸管道接 iex": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-23/24 批处理已修（落盘口径/守卫扩面/退出码/文档）",
+    "file": "scripts/install.ps1",
+    "first_seen": "2026-12-23 23:13",
+    "note": "",
+    "rule": "脚本头部推荐命令裸管道接 iex",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "scripts/install.ps1|跳过校验分支无任何警告输出": {
     "closed_at": "2026-12-20 18:08",
@@ -10558,10 +12166,15 @@
     "verified_by": "card"
   },
   "scripts/install.sh|doc-command-pitfall: 脚本头部仍推荐危险的 curl | s": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-23/24 批处理已修（落盘口径/守卫扩面/退出码/文档）",
     "file": "scripts/install.sh",
     "first_seen": "2026-12-24 01:03",
+    "note": "",
     "rule": "doc-command-pitfall: 脚本头部仍推荐危险的 curl | sh 命令",
-    "sev": "medium"
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "scripts/install.sh|doc-impl-mismatch": {
     "closed_at": "2026-12-20 07:49",
@@ -10744,6 +12357,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/install.sh|unquoted-word-split": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "scripts/install.sh",
+    "first_seen": "2026-12-23 21:01",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "unquoted-word-split",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
   "scripts/install.sh|「无响应」兜底分支不可达，用户看到的是谜语 HTTP 000": {
     "file": "scripts/install.sh",
     "first_seen": "2026-12-21 14:06",
@@ -10829,6 +12453,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/install.sh|多种失败原因共用一条含混消息": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "scripts/install.sh",
+    "first_seen": "2026-12-23 23:13",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "多种失败原因共用一条含混消息",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
   "scripts/install.sh|安装台账 install.json 直接内插未净化的 VERSION/DIR（J": {
     "closed_at": "2026-12-20 18:08",
     "evidence": "card:review-20261220-080405-475fd1.json",
@@ -10883,6 +12518,17 @@
     "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "scripts/install.sh|新注释承诺与实际文案不符：缺工具文案未从 SYBIN_DIRS 派生": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "scripts/install.sh",
+    "first_seen": "2026-12-23 21:01",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "新注释承诺与实际文案不符：缺工具文案未从 SYBIN_DIRS 派生",
+    "sev": "medium",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "scripts/install.sh|本轮新增的 410 分流分支三处均无用例": {
     "closed_at": "2026-12-21 21:03",
@@ -10982,6 +12628,17 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "scripts/install.sh|脚本头部（-h 输出）推荐命令仍裸管道": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-23/24 批处理已修（落盘口径/守卫扩面/退出码/文档）",
+    "file": "scripts/install.sh",
+    "first_seen": "2026-12-23 23:13",
+    "note": "",
+    "rule": "脚本头部（-h 输出）推荐命令仍裸管道",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "scripts/install.sh|要求未使用的工具，缺即拒跑，过度收紧安装前置条件": {
     "closed_at": "2026-12-20 06:58",
@@ -11138,6 +12795,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/lib/sign.sh|for in $SYBIN_DIRS 未安全分段残留 + parity 测试放宽": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "scripts/lib/sign.sh",
+    "first_seen": "2026-12-23 21:52",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "for in $SYBIN_DIRS 未安全分段残留 + parity 测试放宽掩盖未迁移脚本",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
   "scripts/lib/sign.sh|sysbin-信任白名单注释与实现不一致，误导后续信任边界维护": {
     "closed_at": "2026-12-20 07:49",
     "evidence": "card:review-20261220-062155-9abb60.json",
@@ -11148,6 +12816,17 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "scripts/lib/sign.sh|unquoted-word-split": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "scripts/lib/sign.sh",
+    "first_seen": "2026-12-23 19:25",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "unquoted-word-split",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "scripts/lib/sign.sh|发布签名脚本所有 ssh-keygen 均走 PATH": {
     "closed_at": "2026-12-20 03:08",
@@ -11675,6 +13354,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/release-gitee.sh|error-handling-inconsistent": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-23/24 批处理已修（落盘口径/守卫扩面/退出码/文档）",
+    "file": "scripts/release-gitee.sh",
+    "first_seen": "2026-12-22 17:02",
+    "note": "",
+    "rule": "error-handling-inconsistent",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "scripts/release-gitee.sh|mktemp 仍走 PATH，与本轮固定目录硬化口径不一致": {
     "closed_at": "2026-12-20 22:42",
     "evidence": "card:review-20261220-205353-233355.json",
@@ -11720,10 +13410,15 @@
     "verified_by": "card"
   },
   "scripts/release-gitee.sh|unquoted-word-split": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
     "file": "scripts/release-gitee.sh",
     "first_seen": "2026-12-22 18:53",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
     "rule": "unquoted-word-split",
-    "sev": "low"
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "scripts/release-gitee.sh|valid_repo 字符集白名单放行 \".\" 与 \"..\" 段，注释声称拒路径": {
     "closed_at": "2026-12-20 21:40",
@@ -11746,6 +13441,17 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "scripts/release-gitee.sh|同库调用方未映射 return 2：set -eu 下命令替换把缺工具/文件缺失": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-23/24 批处理已修（落盘口径/守卫扩面/退出码/文档）",
+    "file": "scripts/release-gitee.sh",
+    "first_seen": "2026-12-22 16:55",
+    "note": "",
+    "rule": "同库调用方未映射 return 2：set -eu 下命令替换把缺工具/文件缺失泄漏成 exit 2",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "scripts/release-gitee.sh|响应解析失败路径把远端 API 响应体原样打印到 stderr": {
     "closed_at": "2026-12-20 19:07",
@@ -12215,6 +13921,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/release-gui.sh|error-handling-inconsistent": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-23/24 批处理已修（落盘口径/守卫扩面/退出码/文档）",
+    "file": "scripts/release-gui.sh",
+    "first_seen": "2026-12-22 17:02",
+    "note": "",
+    "rule": "error-handling-inconsistent",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "scripts/release-gui.sh|gh release delete 失败原因被丢弃，硬失败报错不含真实原因": {
     "file": "scripts/release-gui.sh",
     "first_seen": "2026-12-21 10:53",
@@ -12526,6 +14243,17 @@
     "verified_by": "wf-code-20261219",
     "weak_streak": 1,
     "weak_streak_at": "2026-12-18 19:51"
+  },
+  "scripts/release-gui.sh|库退出码在调用侧被压平成未文档化的 exit 6，与文档\"缺工具 exit 4 ": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-23/24 批处理已修（落盘口径/守卫扩面/退出码/文档）",
+    "file": "scripts/release-gui.sh",
+    "first_seen": "2026-12-22 16:55",
+    "note": "",
+    "rule": "库退出码在调用侧被压平成未文档化的 exit 6，与文档\"缺工具 exit 4 / sign.sh 返回 2\"及 sign-release.sh 口径均不一致",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "scripts/release-gui.sh|建 gitee release 失败原样打印响应体": {
     "closed_at": "2026-12-20 18:08",
@@ -13121,6 +14849,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/sign-release.sh|error-handling-inconsistent": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "scripts/sign-release.sh",
+    "first_seen": "2026-12-22 17:02",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "error-handling-inconsistent",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
   "scripts/sign-release.sh|tr 改用 sed 后已无调用，仍强制存在否则 exit 4": {
     "closed_at": "2026-12-21 02:59",
     "evidence": "card:review-20261221-010904-f64a20.json",
@@ -13142,6 +14881,17 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "scripts/sign-release.sh|调用方未映射库退出码：sign_checksums 的 1/2 与本脚本自身 1": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "scripts/sign-release.sh",
+    "first_seen": "2026-12-22 16:55",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "调用方未映射库退出码：sign_checksums 的 1/2 与本脚本自身 1/2 语义碰撞",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "scripts/test-installers.sh|--dir 守卫没有负向测试，.. 绕过不会被抓": {
     "closed_at": "2026-12-20 03:08",
@@ -13364,6 +15114,17 @@
     "weak_streak": 1,
     "weak_streak_at": "2026-12-24 00:13"
   },
+  "scripts/test-installers.sh|doc-command-pitfall": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-23/24 批处理已修（落盘口径/守卫扩面/退出码/文档）",
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-23 21:01",
+    "note": "",
+    "rule": "doc-command-pitfall",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "scripts/test-installers.sh|doc-impl-mismatch": {
     "closed_at": "2026-12-20 03:08",
     "evidence": "card:review-20261220-003927-8d4976.json",
@@ -13385,6 +15146,28 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "scripts/test-installers.sh|doc-typo": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-23 21:01",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "doc-typo",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
+  "scripts/test-installers.sh|error-handling-inconsistent": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-22 17:02",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "error-handling-inconsistent",
+    "sev": "medium",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "scripts/test-installers.sh|for in $SYBIN_DIRS 未安全分段残留 + parity 测试放宽": {
     "file": "scripts/test-installers.sh",
@@ -13577,6 +15360,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/test-installers.sh|pipe-early-exit-sigpipe": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-23 12:24",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "pipe-early-exit-sigpipe",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
   "scripts/test-installers.sh|pitfall 守卫文档清单硬编码且无存在性校验": {
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-24 00:13",
@@ -13584,6 +15378,17 @@
     "sev": "medium",
     "weak_streak": 1,
     "weak_streak_at": "2026-12-24 00:13"
+  },
+  "scripts/test-installers.sh|pitfall 守卫正则只覆盖 curl|sh，漏 PowerShell 裸管道": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-23/24 批处理已修（落盘口径/守卫扩面/退出码/文档）",
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-23 23:13",
+    "note": "",
+    "rule": "pitfall 守卫正则只覆盖 curl|sh，漏 PowerShell 裸管道同源模式",
+    "sev": "high",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "scripts/test-installers.sh|pitfall 守卫漏扫 README/README.en/docs.gui，裸": {
     "closed_at": "2026-12-23 23:25",
@@ -13828,6 +15633,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/test-installers.sh|test-assertion-weak": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-23 19:25",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "test-assertion-weak",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
   "scripts/test-installers.sh|tr 改用 sed 后已无调用，仍强制存在否则 exit 4": {
     "closed_at": "2026-12-21 02:59",
     "evidence": "card:review-20261221-010904-f64a20.json",
@@ -13850,6 +15666,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/test-installers.sh|unquoted-word-split": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-23 12:24",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "unquoted-word-split",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
   "scripts/test-installers.sh|valid_ver 新增 dot 段边界无负面样本": {
     "closed_at": "2026-12-21 00:06",
     "evidence": "card:review-20261220-220903-1f3b96.json",
@@ -13860,6 +15687,17 @@
     "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "scripts/test-installers.sh|verify-release.sh 的 sha256 缺失文案未被逐字校验，注释": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-23 21:01",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "verify-release.sh 的 sha256 缺失文案未被逐字校验，注释声称已校验",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "scripts/test-installers.sh|version-gate-parity": {
     "closed_at": "2026-12-20 20:35",
@@ -13993,6 +15831,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/test-installers.sh|发布夹具原样复制公开 README，但无任何文档文字/重复词校验": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-23 20:34",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "发布夹具原样复制公开 README，但无任何文档文字/重复词校验",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
   "scripts/test-installers.sh|只测了 gui_release_list 纯离线排序，无 HTTP 失败路径测试": {
     "closed_at": "2026-12-20 08:48",
     "evidence": "card:review-20261220-071831-c08cdb.json",
@@ -14100,6 +15949,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/test-installers.sh|断言未覆盖大小写保留与推送目标": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-23 11:04",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "断言未覆盖大小写保留与推送目标",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
   "scripts/test-installers.sh|断言用正则模式而非固定串，版本号中的点号变成通配": {
     "closed_at": "2026-12-20 05:29",
     "evidence": "card:review-20261220-032321-299a6c.json",
@@ -14118,6 +15978,17 @@
     "sev": "low",
     "weak_streak": 1,
     "weak_streak_at": "2026-12-22 17:42"
+  },
+  "scripts/test-installers.sh|新 PATH 判定逻辑在 install-gui.ps1 里零覆盖：正例分支与手": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-23 18:36",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "新 PATH 判定逻辑在 install-gui.ps1 里零覆盖：正例分支与手抄副本都测不到",
+    "sev": "medium",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "scripts/test-installers.sh|新三因子门禁缺错误内容锚/无斜杠负例": {
     "closed_at": "2026-12-21 10:53",
@@ -14266,6 +16137,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/test-installers.sh|正例断言未钉住解析出的具体 pk 路径": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-23 14:23",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "正例断言未钉住解析出的具体 pk 路径",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
   "scripts/test-installers.sh|正例自测复制正则字面量且未覆盖 iex 规则与边界写法": {
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-24 00:13",
@@ -14329,6 +16211,28 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/test-installers.sh|测试缺口：secrets.sh 只测 PATH 劫持正例，未断言缺失/不可读文件": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-22 16:55",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "测试缺口：secrets.sh 只测 PATH 劫持正例，未断言缺失/不可读文件返回码与调用方映射",
+    "sev": "medium",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
+  "scripts/test-installers.sh|测试缺口：secrets.sh 新错误路径未覆盖": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-22 21:00",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "测试缺口：secrets.sh 新错误路径未覆盖",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
   "scripts/test-installers.sh|测试脚本对脚本生成的命令串直接 eval 执行": {
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-22 18:41",
@@ -14351,6 +16255,17 @@
     "verify_head": "ce2d1df",
     "verify_why": "片段第2602行是截断测试条件，没有 eval $diag 或 diag 调用；整段片段也不存在 eval"
   },
+  "scripts/test-installers.sh|测试覆盖回归：--base latest 的 curl 000/file:// ": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-23 21:01",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "测试覆盖回归：--base latest 的 curl 000/file:// 分支失去覆盖",
+    "sev": "medium",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
   "scripts/test-installers.sh|测试镜像固定目录白名单但无 parity 校验": {
     "closed_at": "2026-12-20 22:42",
     "evidence": "card:review-20261220-205353-233355.json",
@@ -14361,6 +16276,17 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "scripts/test-installers.sh|测试静默跳过且无 skip 计数": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-23 14:23",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "测试静默跳过且无 skip 计数",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "scripts/test-installers.sh|版本/格式闸的回归只覆盖 gen-manifests 与 install.sh，": {
     "closed_at": "2026-12-20 19:07",
@@ -14458,6 +16384,17 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "scripts/test-installers.sh|错误处理分支零覆盖": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-23 11:04",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "错误处理分支零覆盖",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "scripts/test-installers.sh|门禁自身可被绕过：名单与文档范围收窄": {
     "file": "scripts/test-installers.sh",
@@ -14610,10 +16547,15 @@
     "verified_by": "card"
   },
   "scripts/verify-release.sh|heredoc 定界符去掉引号，错误文案正文进入 shell 展开面": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
     "file": "scripts/verify-release.sh",
     "first_seen": "2026-12-23 23:08",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
     "rule": "heredoc 定界符去掉引号，错误文案正文进入 shell 展开面",
-    "sev": "low"
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "scripts/verify-release.sh|latest 指针先删任意空白再校验，可把非法内容洗成合法版本": {
     "closed_at": "2026-12-21 00:06",
@@ -14802,6 +16744,17 @@
     "status": "wontfix",
     "verified_by": "tier-policy"
   },
+  "scripts/verify-release.sh|失败摘要的排查文案与实际成因不符": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "scripts/verify-release.sh",
+    "first_seen": "2026-12-23 12:24",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "失败摘要的排查文案与实际成因不符",
+    "sev": "medium",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
   "scripts/verify-release.sh|成员匹配的 grep 走 PATH，新加的防漏件门禁可被同名命令劫持绕过": {
     "closed_at": "2026-12-20 05:29",
     "evidence": "card:review-20261220-032321-299a6c.json",
@@ -14813,6 +16766,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/verify-release.sh|故障表引「原文」与 verify-release.sh 实际消息漂移": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "scripts/verify-release.sh",
+    "first_seen": "2026-12-23 22:30",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "故障表引「原文」与 verify-release.sh 实际消息漂移",
+    "sev": "medium",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
   "scripts/verify-release.sh|新增 tool_fail 最终摘要分支无全流程测试覆盖": {
     "file": "scripts/verify-release.sh",
     "first_seen": "2026-12-23 11:48",
@@ -14820,6 +16784,17 @@
     "sev": "low",
     "weak_streak": 1,
     "weak_streak_at": "2026-12-23 11:48"
+  },
+  "scripts/verify-release.sh|最终失败摘要块错误归因：两类分支都会把真实失败原因说错": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "scripts/verify-release.sh",
+    "first_seen": "2026-12-23 11:48",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "最终失败摘要块错误归因：两类分支都会把真实失败原因说错",
+    "sev": "medium",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "scripts/verify-release.sh|核对脚本 PK_CURL_BIN 可覆盖固定目录 curl": {
     "closed_at": "2026-12-21 00:06",
@@ -15226,6 +17201,17 @@
     "weak_streak": 1,
     "weak_streak_at": "2026-12-22 17:02"
   },
+  "tools/keys-sync.sh|不可读公钥文件被当成空公钥，门禁 fail-open": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "tools/keys-sync.sh",
+    "first_seen": "2026-12-23 13:16",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "不可读公钥文件被当成空公钥，门禁 fail-open",
+    "sev": "medium",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
   "tools/keys-sync.sh|清单外的计数文案写死": {
     "file": "tools/keys-sync.sh",
     "first_seen": "2026-12-22 21:07",
@@ -15300,11 +17286,27 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "tools/sync-versions.sh|doc-impl-mismatch": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "tools/sync-versions.sh",
+    "first_seen": "2026-12-23 09:31",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "doc-impl-mismatch",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
   "tools/sync-versions.sh|make sync 文档份数口径与实现不符（实为 5 份）": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
     "file": "tools/sync-versions.sh",
     "first_seen": "2026-12-23 21:01",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
     "rule": "make sync 文档份数口径与实现不符（实为 5 份）",
-    "sev": "low"
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "tools/sync-versions.sh|ref 本地不存在时报「ref 下不存在 action.yml」误导（error": {
     "file": "tools/sync-versions.sh",
@@ -15325,11 +17327,27 @@
     "status": "fixed",
     "verified_by": "human"
   },
+  "tools/sync-versions.sh|头注释文档份数与门禁实现不符": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
+    "file": "tools/sync-versions.sh",
+    "first_seen": "2026-12-22 21:00",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
+    "rule": "头注释文档份数与门禁实现不符",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
   "tools/sync-versions.sh|注释文档数与实现/README 口径不一致": {
+    "closed_at": "2026-12-24 01:07",
+    "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
     "file": "tools/sync-versions.sh",
     "first_seen": "2026-12-23 23:25",
+    "note": "2026-12-24 债清零批次：低档/文档同步/旧账，不再追",
     "rule": "注释文档数与实现/README 口径不一致",
-    "sev": "low"
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "tools/sync-versions.sh|版本门禁漏检已存在的过期英文指针": {
     "closed_at": "2026-12-15 04:15",
