@@ -82,13 +82,25 @@ GITBIN=$(sysbin git || true)
 _need_git() {
   [ -n "$GITBIN" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：git）（扫描范围：$(sysbin_scan_dirs)，不查 PATH），拒绝继续" >&2; exit 4; }
 }
+# 本机 git 仓库前提（默认版本/现算 sha256 两条路共用）：当前目录在 git 仓库内且 clone 指向官方 packnest 仓库；
+# pin 的版本/sha256 只信官方 clone 的 tag（fork/别的仓库 clone 一律拒，可显式传 --version/--sha256 绕过）
+_need_git_repo() { # $1=该调用处的显式指定建议文案
+  if [ "$("$GITBIN" rev-parse --is-inside-work-tree 2>/dev/null)" != "true" ]; then
+    echo "当前目录不是 git 仓库：publish.sh 需在 packnest 仓库的 clone 内运行（$1）" >&2
+    exit 3
+  fi
+  _url=$("$GITBIN" remote get-url origin 2>/dev/null || true)
+  case "$_url" in
+    *github.com[:/]nekoleamo/packnest|*github.com[:/]nekoleamo/packnest.git|*gitee.com[:/]null_593_5354/packnest|*gitee.com[:/]null_593_5354/packnest.git) ;;
+    *)
+      echo "当前 clone 不是官方 packnest 仓库（origin=${_url:-<无>}；只认 github.com/nekoleamo/packnest 或 gitee.com/null_593_5354/packnest）：pin 的 sha256/版本只信官方 clone 的 tag，拒绝继续（$1）" >&2
+      exit 3 ;;
+  esac
+}
 # 默认版本：最近一个 v* tag（GUI 的 gui-v* 不算；仅此时需要 git）
 if [ -z "$VERSION" ]; then
   _need_git
-  if [ "$("$GITBIN" rev-parse --is-inside-work-tree 2>/dev/null)" != "true" ]; then
-    echo "当前目录不是 git 仓库：publish.sh 需在 packnest 仓库的 clone 内运行（或用 --version 与 --sha256 显式指定）" >&2
-    exit 3
-  fi
+  _need_git_repo "或用 --version 与 --sha256 显式指定"
   VERSION=$("$GITBIN" tag --list 'v[0-9]*' | "$SEDBIN" 's/^v//' | "$GREPBIN" -E '^[0-9]+\.[0-9]+\.[0-9]+$' | "$SORTBIN" -t. -k1,1n -k2,2n -k3,3n | "$TAILBIN" -1)
   if [ -z "$VERSION" ]; then
     echo "本机仓库没有 vX.Y.Z tag（先 git fetch --tags，或用 --version 指定）" >&2
@@ -102,10 +114,7 @@ valid_ver "$VERSION" || { echo "版本必须是纯数字三段 X.Y.Z：${VERSION
 # （不信任下载面现算：下载面被换就等于 TOFU 自证）
 if [ -z "$SHA256" ]; then
   _need_git
-  if [ "$("$GITBIN" rev-parse --is-inside-work-tree 2>/dev/null)" != "true" ]; then
-    echo "当前目录不是 git 仓库：publish.sh 需在 packnest 仓库的 clone 内运行（或用 --sha256 显式指定）" >&2
-    exit 3
-  fi
+  _need_git_repo "或用 --sha256 显式指定"
   if ! _commit=$("$GITBIN" rev-parse -q --verify "v${VERSION}^{commit}" 2>/dev/null); then
     echo "本机仓库没有 tag v${VERSION}（先 git fetch --tags，或用 --sha256 显式指定）" >&2
     exit 3
@@ -140,9 +149,9 @@ if [ "$DRY" -eq 1 ]; then
   exit 0
 fi
 
-# 真正执行远端发布前才需要gh/git（dry-run 只需本地校验工具）
+# 真正执行远端发布前才需要 gh（走 PATH，brew 装）与 git（走 sysbin 固定目录，缺了按 exit 4 文案拒绝）
 command -v gh >/dev/null 2>&1 || { echo "需要 gh（brew install gh）" >&2; exit 1; }
-command -v git >/dev/null 2>&1 || { echo "需要 git" >&2; exit 1; }
+_need_git
 
 # 1) 取/建仓库
 _rv_err=$("$MKTEMPBIN")

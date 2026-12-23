@@ -6812,6 +6812,12 @@
     "status": "wontfix",
     "verified_by": "human"
   },
+  "docs/en/troubleshooting.md|zh 故障表 mktemp/rm/… 条目丢失 publish.sh 归属，与英": {
+    "file": "docs/en/troubleshooting.md",
+    "first_seen": "2026-12-24 03:34",
+    "rule": "zh 故障表 mktemp/rm/… 条目丢失 publish.sh 归属，与英文版不一致",
+    "sev": "low"
+  },
   "docs/en/troubleshooting.md|「只有同源不认账时才硬失败」与 verify.go 双条件不符": {
     "closed_at": "2026-12-23 19:43",
     "evidence": "card:review-20261223-185634-711c56.json",
@@ -7862,6 +7868,12 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "docs/publishing.md|「直接跑 publish.sh 按 tag 现算」未提新增的 clone+tag": {
+    "file": "docs/publishing.md",
+    "first_seen": "2026-12-24 03:34",
+    "rule": "「直接跑 publish.sh 按 tag 现算」未提新增的 clone+tag 前置（否则 exit 3）",
+    "sev": "low"
+  },
   "docs/publishing.md|发布前自检清单仍写旧门禁数量": {
     "closed_at": "2026-12-20 03:08",
     "evidence": "card:review-20261220-003927-8d4976.json",
@@ -8171,6 +8183,12 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "docs/troubleshooting.md|zh 故障表 mktemp/rm/… 条目丢失 publish.sh 归属，与英": {
+    "file": "docs/troubleshooting.md",
+    "first_seen": "2026-12-24 03:34",
+    "rule": "zh 故障表 mktemp/rm/… 条目丢失 publish.sh 归属，与英文版不一致",
+    "sev": "low"
   },
   "docs/troubleshooting.md|「只有同源不认账时才硬失败」与 verify.go 双条件不符": {
     "closed_at": "2026-12-23 19:43",
@@ -10297,6 +10315,12 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "packaging/setup-pk/publish.sh|PATH 裸 git 检查残留，绕过 sysbin 固定目录策略且与文档 exi": {
+    "file": "packaging/setup-pk/publish.sh",
+    "first_seen": "2026-12-24 03:34",
+    "rule": "PATH 裸 git 检查残留，绕过 sysbin 固定目录策略且与文档 exit 码/文案冲突",
+    "sev": "medium"
+  },
   "packaging/setup-pk/publish.sh|dead-tool-requirement": {
     "closed_at": "2026-12-24 02:29",
     "evidence": "human:d65be1a 修复（publish.sh 去 curl 依赖、git 仓库/tag 报错区分、README 补 clone+tag 说明）",
@@ -10351,6 +10375,12 @@
     "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "packaging/setup-pk/publish.sh|publish.sh 新增的 git 仓库判定只查 is-inside-work": {
+    "file": "packaging/setup-pk/publish.sh",
+    "first_seen": "2026-12-24 03:14",
+    "rule": "publish.sh 新增的 git 仓库判定只查 is-inside-work-tree，不校验 clone 是否指向官方 packnest 仓库，pin 的 sha256 来源与文档承诺的信任边界不一致",
+    "sev": "low"
   },
   "packaging/setup-pk/publish.sh|sha256 参数删内部空白后过白名单，可造出合法哈希": {
     "closed_at": "2026-12-21 00:06",
@@ -10491,6 +10521,12 @@
     "sev": "high",
     "status": "fixed",
     "verified_by": "human"
+  },
+  "packaging/setup-pk/publish.sh|新增 exit 3 空 tag 列表分支零测试覆盖": {
+    "file": "packaging/setup-pk/publish.sh",
+    "first_seen": "2026-12-24 03:34",
+    "rule": "新增 exit 3 空 tag 列表分支零测试覆盖",
+    "sev": "medium"
   },
   "packaging/setup-pk/publish.sh|新增大小写归一分支无任何测试覆盖": {
     "closed_at": "2026-12-23 11:04",
@@ -15932,6 +15968,12 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/test-installers.sh|publish.sh 新增 exit 3 四句文案未纳入文档字面同步清单": {
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-24 03:34",
+    "rule": "publish.sh 新增 exit 3 四句文案未纳入文档字面同步清单",
+    "sev": "low"
+  },
   "scripts/test-installers.sh|publish.sh 新增 git exit-4 与两条 exit 3 文案未进": {
     "closed_at": "2026-12-24 03:01",
     "evidence": "human:本轮修复（publish.sh 默认版本空 tag 报 exit 3+git 仓库先判定、发布段全用 GITBIN、故障表补 git 变体与 exit 3 行、test-installers 补 tag 排序测试、README 补 --version+--sha256 说明）",
@@ -16508,6 +16550,12 @@
     "sev": "low",
     "weak_streak": 1,
     "weak_streak_at": "2026-12-23 17:57"
+  },
+  "scripts/test-installers.sh|新增 exit 3 空 tag 列表分支零测试覆盖": {
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-24 03:34",
+    "rule": "新增 exit 3 空 tag 列表分支零测试覆盖",
+    "sev": "medium"
   },
   "scripts/test-installers.sh|新增 release-taps 非法 latest 用例依赖真实 gh 存在": {
     "closed_at": "2026-12-21 00:06",

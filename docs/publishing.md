@@ -120,7 +120,7 @@ make verify-release                                     # 缺 .sig 或无法验�
 - **撤销要清历史**：TM / 快照 / 云盘版本历史会留旧私钥副本。轮换或泄露处置后要一并删掉含旧钥的快照，
   否则六处公钥都删了，旧私钥仍能签出看起来合法的清单。
 - **brew / scoop 不验签名**（只认清单里的 sha256），这是渠道能力边界，别在文档里承诺覆盖。
-- **发版时顺手记下 `scripts/install.sh` 的 sha256**（**按 tag 取，不是工作树**：`f=$(mktemp) && curl -fsSL "https://gitee.com/null_593_5354/packnest/raw/v<ver>/scripts/install.sh" -o "$f" && [ -s "$f" ] && shasum -a 256 "$f"; _rc=$?; rm -f "$f"; [ "$_rc" = 0 ]`；或直接跑 `sh packaging/setup-pk/publish.sh`，它会按 tag 现算并设仓库变量）：CI 侧用它做版本 pin
+- **发版时顺手记下 `scripts/install.sh` 的 sha256**（**按 tag 取，不是工作树**：`f=$(mktemp) && curl -fsSL "https://gitee.com/null_593_5354/packnest/raw/v<ver>/scripts/install.sh" -o "$f" && [ -s "$f" ] && shasum -a 256 "$f"; _rc=$?; rm -f "$f"; [ "$_rc" = 0 ]`；或直接跑 `sh packaging/setup-pk/publish.sh`，它在**官方 packnest 仓库的 clone 内**按本地 `v<版本>` tag 现算（不在 clone 内 / origin 不是官方仓库 / 本地缺该 tag 都 `exit 3`，需先 `git fetch --tags`；也可 `--version <ver> --sha256 <值>` 显式指定）并设仓库变量）：CI 侧用它做版本 pin
   （`packaging/setup-pk` 的 `installer-sha256` 输入），这样"执行的安装脚本"和"发布的产物"都能被独立核对。
   发布 `nekoleamo/setup-pk` 重打 `v1` 后必须把 `.github/workflows/ci.yml` 里 `setup-pk` v1 白名单的 `want=` 换成新 peeled commit SHA（publish.sh 会打印），否则 main 的 check job 会判红。
 

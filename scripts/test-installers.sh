@@ -1421,6 +1421,12 @@ for entry in \
   "lib/secrets.sh|固定系统位置缺少凭据解析需要的工具（/usr/bin：" \
   "packaging/setup-pk/publish.sh|固定系统位置缺少本脚本需要的工具（/usr/bin：mktemp/rm/tr/cut/sed/grep/sort/tail/cp/mkdir/cat）" \
   "packaging/setup-pk/publish.sh|固定系统位置缺少本脚本需要的工具（/usr/bin：git）" \
+  "packaging/setup-pk/publish.sh|当前目录不是 git 仓库：publish.sh 需在 packnest 仓库的 clone 内运行" \
+  "packaging/setup-pk/publish.sh|当前 clone 不是官方 packnest 仓库" \
+  "packaging/setup-pk/publish.sh|本机仓库没有 vX.Y.Z tag（先 git fetch --tags，或用 --version 指定）" \
+  "packaging/setup-pk/publish.sh|本机仓库没有 tag v" \
+  "packaging/setup-pk/publish.sh|（先 git fetch --tags，或用 --sha256 显式指定）" \
+  "packaging/setup-pk/publish.sh|上没有 scripts/install.sh，或该文件为空" \
   "lib/sign.sh|固定系统位置缺少本脚本需要的工具（/usr/bin：mktemp/rm/cat）" \
   "install.sh|该源没有这个文件" \
   "install-gui.sh|该源没有这个文件" \
@@ -3496,6 +3502,7 @@ SH
 #!/bin/sh
 case "$1 $2" in
   "rev-parse --is-inside-work-tree") printf 'true\n'; exit 0 ;;
+  "remote get-url") printf 'git@github.com:nekoleamo/packnest.git\n'; exit 0 ;;
 esac
 case "$1" in
   rev-parse) exit 1 ;;
@@ -3507,6 +3514,7 @@ SH
 #!/bin/sh
 case "$1 $2" in
   "rev-parse --is-inside-work-tree") printf 'true\n'; exit 0 ;;
+  "remote get-url") printf 'git@github.com:nekoleamo/packnest.git\n'; exit 0 ;;
 esac
 case "$1" in
   rev-parse) printf 'deadbeef\n'; exit 0 ;;
@@ -3515,15 +3523,28 @@ esac
 exit 0
 SH
   chmod +x "$WORK/pub-fake-git-empty"
-  "$PY" - "$PUB_T/packaging/setup-pk/publish.sh" "$WORK/pub-fake-git-notag" "$WORK/pub-fake-git-empty" "$WORK/pub-fake-git-norepo" "$WORK/pub-fake-git-ok" <<'PY'
+  cat > "$WORK/pub-fake-git-fork" <<'SH'
+#!/bin/sh
+case "$1 $2" in
+  "rev-parse --is-inside-work-tree") printf 'true\n'; exit 0 ;;
+  "remote get-url") printf 'git@github.com:someone/packnest-fork.git\n'; exit 0 ;;
+esac
+case "$1" in
+  rev-parse) printf 'deadbeef\n'; exit 0 ;;
+  show) printf 'fake-install-script\n'; exit 0 ;;
+esac
+exit 0
+SH
+  chmod +x "$WORK/pub-fake-git-fork"
+  "$PY" - "$PUB_T/packaging/setup-pk/publish.sh" "$WORK/pub-fake-git-notag" "$WORK/pub-fake-git-empty" "$WORK/pub-fake-git-norepo" "$WORK/pub-fake-git-ok" "$WORK/pub-fake-git-fork" <<'PY'
 import sys
-p, notag, empty, norepo, okfake = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5]
+p, notag, empty, norepo, okfake, fork = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5], sys.argv[6]
 txt = open(p, encoding="utf-8").read()
 old = '. scripts/lib/sign.sh'
 if old not in txt:
     sys.exit('publish.sh 找不到 sign.sh source 行')
 ov = ('sysbin() { if [ "$1" = git ]; then case "${PUB_FAKE_GIT:-notag}" in '
-      'notag) printf "%s\\n" "' + notag + '" ;; empty) printf "%s\\n" "' + empty + '" ;; norepo) printf "%s\\n" "' + norepo + '" ;; ok) printf "%s\\n" "' + okfake + '" ;; esac; return 0; fi; '
+      'notag) printf "%s\\n" "' + notag + '" ;; empty) printf "%s\\n" "' + empty + '" ;; norepo) printf "%s\\n" "' + norepo + '" ;; fork) printf "%s\\n" "' + fork + '" ;; ok) printf "%s\\n" "' + okfake + '" ;; esac; return 0; fi; '
       'for d in /usr/bin /bin /sbin /usr/sbin /c/Windows/System32/OpenSSH; do '
       '[ -x "$d/$1" ] && { printf "%s\\n" "$d/$1"; return 0; }; done; return 1; }')
 txt = txt.replace(old, old + '\n' + ov, 1)
@@ -3561,6 +3582,14 @@ SH
   else
     bad "publish.sh tag 缺 install.sh 文案不对（exit ${c}）：${out}"
   fi
+  set +e
+  out=$(PUB_FAKE_GIT=fork sh "$PUB_T/packaging/setup-pk/publish.sh" --version 1.7.0 --owner ok --dry-run 2>&1); c=$?
+  set -e
+  if [ "$c" = 3 ] && contains "$out" "当前 clone 不是官方 packnest 仓库"; then
+    ok "publish.sh：现算 sha256 时 clone origin 非官方仓库 exit 3"
+  else
+    bad "publish.sh 非官方 clone（算 sha256 路径）文案不对（exit ${c}）：${out}"
+  fi
   # 默认版本路径：tag --list 乱序 + gui-v* 排除 → 选最高三段版本
   PUB_VT="$WORK/pub-ver-test"; rm -rf "$PUB_VT"; mkdir -p "$PUB_VT/packaging/setup-pk" "$PUB_VT/scripts/lib"
   cp "$ROOT/scripts/lib/sign.sh" "$PUB_VT/scripts/lib/"
@@ -3571,6 +3600,7 @@ SH
 #!/bin/sh
 case "$1 $2" in
   "rev-parse --is-inside-work-tree") printf 'true\n'; exit 0 ;;
+  "remote get-url") printf 'git@github.com:nekoleamo/packnest.git\n'; exit 0 ;;
   "tag --list") printf 'v1.9.0\ngui-v9.9.9\nv1.10.0\nv0.2.3\n'; exit 0 ;;
 esac
 case "$1" in
@@ -3601,6 +3631,54 @@ PY
   else
     bad "publish.sh 默认版本选择不对（exit ${c}）：${out}"
   fi
+  # 默认版本路径：tag --list 为空（不带 --version）→ exit 3；origin 非官方仓库 → exit 3
+  PUB_VTE="$WORK/pub-ver-empty-test"; rm -rf "$PUB_VTE"; mkdir -p "$PUB_VTE/packaging/setup-pk" "$PUB_VTE/scripts/lib"
+  cp "$ROOT/scripts/lib/sign.sh" "$PUB_VTE/scripts/lib/"
+  cp "$ROOT/packaging/setup-pk/action.yml" "$ROOT/packaging/setup-pk/README.md" "$PUB_VTE/packaging/setup-pk/"
+  cp -R "$ROOT/packaging/setup-pk/examples" "$PUB_VTE/packaging/setup-pk/"
+  cp "$ROOT/packaging/setup-pk/publish.sh" "$PUB_VTE/packaging/setup-pk/publish.sh"
+  cat > "$WORK/pub-ver-empty-git" <<'SH'
+#!/bin/sh
+case "$1 $2" in
+  "rev-parse --is-inside-work-tree") printf 'true\n'; exit 0 ;;
+  "remote get-url") if [ "${PUB_VTE_FORK:-0}" = 1 ]; then printf 'https://github.com/someone/packnest-fork.git\n'; else printf 'git@gitee.com:null_593_5354/packnest.git\n'; fi; exit 0 ;;
+  "tag --list") exit 0 ;;
+esac
+case "$1" in
+  rev-parse) exit 1 ;;
+esac
+exit 0
+SH
+  chmod +x "$WORK/pub-ver-empty-git"
+  "$PY" - "$PUB_VTE/packaging/setup-pk/publish.sh" "$WORK/pub-ver-empty-git" <<'PY'
+import sys
+p, git = sys.argv[1], sys.argv[2]
+txt = open(p, encoding="utf-8").read()
+old = '. scripts/lib/sign.sh'
+if old not in txt:
+    sys.exit('publish.sh 找不到 sign.sh source 行')
+ov = ('sysbin() { if [ "$1" = git ]; then printf "%s\\n" "' + git + '"; return 0; fi; '
+      'for d in /usr/bin /bin /sbin /usr/sbin /c/Windows/System32/OpenSSH; do '
+      '[ -x "$d/$1" ] && { printf "%s\\n" "$d/$1"; return 0; }; done; return 1; }')
+txt = txt.replace(old, old + '\n' + ov, 1)
+open(p, 'w', encoding='utf-8').write(txt)
+PY
+  set +e
+  out=$(sh "$PUB_VTE/packaging/setup-pk/publish.sh" --dry-run --owner ok 2>&1); c=$?
+  set -e
+  if [ "$c" = 3 ] && contains "$out" "本机仓库没有 vX.Y.Z tag（先 git fetch --tags，或用 --version 指定）"; then
+    ok "publish.sh：不带 --version 且 tag 列表为空报「没有 vX.Y.Z tag」exit 3"
+  else
+    bad "publish.sh 空 tag 列表文案不对（exit ${c}）：${out}"
+  fi
+  set +e
+  out=$(PUB_VTE_FORK=1 sh "$PUB_VTE/packaging/setup-pk/publish.sh" --dry-run --owner ok 2>&1); c=$?
+  set -e
+  if [ "$c" = 3 ] && contains "$out" "当前 clone 不是官方 packnest 仓库"; then
+    ok "publish.sh：默认版本路径 clone origin 非官方仓库 exit 3"
+  else
+    bad "publish.sh 非官方 clone（默认版本路径）文案不对（exit ${c}）：${out}"
+  fi
   # publish.sh sha256_of 调用点端到端：哈希工具失败必须 exit 4 且清理临时文件
   PUB_SHAT="$WORK/pub-sha-test"; rm -rf "$PUB_SHAT"; mkdir -p "$PUB_SHAT/packaging/setup-pk" "$PUB_SHAT/scripts/lib"
   cp "$ROOT/scripts/lib/sign.sh" "$PUB_SHAT/scripts/lib/"
@@ -3609,6 +3687,7 @@ PY
 #!/bin/sh
 case "$1 $2" in
   "rev-parse --is-inside-work-tree") printf 'true\n'; exit 0 ;;
+  "remote get-url") printf 'git@github.com:nekoleamo/packnest.git\n'; exit 0 ;;
 esac
 case "$1" in
   rev-parse) printf 'deadbeef\n'; exit 0 ;;
