@@ -15106,6 +15106,12 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/test-installers.sh|curl 分支不要求 URL 与 ps 分支不对称": {
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-24 01:22",
+    "rule": "curl 分支不要求 URL 与 ps 分支不对称",
+    "sev": "low"
+  },
   "scripts/test-installers.sh|diff 正文截断（sec_truncated）：15 个改动文件中仅 .pi/": {
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-24 00:03",
@@ -16155,6 +16161,12 @@
     "sev": "medium",
     "weak_streak": 1,
     "weak_streak_at": "2026-12-24 00:13"
+  },
+  "scripts/test-installers.sh|正例自测未覆盖 alternation 全部分支": {
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-24 01:22",
+    "rule": "正例自测未覆盖 alternation 全部分支",
+    "sev": "medium"
   },
   "scripts/test-installers.sh|测试依赖门用 command -v，与被测脚本的固定路径口径不一致": {
     "closed_at": "2026-12-20 03:22",
