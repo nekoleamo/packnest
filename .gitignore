@@ -56,3 +56,22 @@ secrets.env
 
 # 安装脚本测试的 curl 钩子哨兵（scripts/test-installers.sh 运行期写；kill -9 残留不进库）
 /scripts/.pk-test-curl-hook*
+
+# wf 运行态派生物（2026-12-24 U9：本机状态/账本/锁/备份不进库；保留 todo-state.json 与 review-policy.json）
+.pi/wf/backups/
+.pi/wf/loop.json
+.pi/wf/loop.json.bak-*
+.pi/wf/loop.log
+.pi/wf/loop-driver.out
+.pi/wf/loop.lock/
+.pi/wf/classes.json
+.pi/wf/debt-state.json
+.pi/wf/leftovers.json
+.pi/wf/TODO-debt.json
+.pi/wf/baseline.json
+.pi/wf/LATEST.json
+.pi/wf/TODO.json
+.pi/wf/state.json
+.pi/wf/todo-meta.json
+.pi/wf/tier-wontfix-*.md
+.pi/wf/*.bak-*

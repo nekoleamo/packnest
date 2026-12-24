@@ -6667,6 +6667,12 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "docs/en/troubleshooting.md|PK_GH_BIN 非法的 exit 4 分支文案两份排障表都缺": {
+    "file": "docs/en/troubleshooting.md",
+    "first_seen": "2026-12-24 17:07",
+    "rule": "PK_GH_BIN 非法的 exit 4 分支文案两份排障表都缺",
+    "sev": "low"
+  },
   "docs/en/troubleshooting.md|__bins fail-closed 脚本清单漏 mcp-smoke.sh": {
     "closed_at": "2026-12-20 08:48",
     "evidence": "card:review-20261220-071831-c08cdb.json",
@@ -6801,6 +6807,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "docs/en/troubleshooting.md|troubleshooting zh/en 与 setup-pk README ": {
+    "closed_at": "2026-12-24 17:07",
+    "evidence": "card:review-20261224-160235-53e1d9.json",
+    "file": "docs/en/troubleshooting.md",
+    "first_seen": "2026-12-24 16:30",
+    "note": "同类已扫 3 处（docs/en/troubleshooting.md、docs/troubleshooting.md、packaging/setup-pk/README.md）并同步：zh/en 故障表 publish.sh 工具缺失行补「（/usr/bin：gh）」新文案与固定目录说明，exit 3 行补 gh 固定解析口径；setup-pk README 建仓步骤与 publish.sh 头",
+    "rule": "troubleshooting zh/en 与 setup-pk README 均未同步 gh 固定目录要求与新文案",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "card"
+  },
   "docs/en/troubleshooting.md|zh 故障排查新增的「校验和写法的两个坑」整段未同步到 en": {
     "closed_at": "2026-12-24 01:07",
     "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
@@ -6816,7 +6833,9 @@
     "file": "docs/en/troubleshooting.md",
     "first_seen": "2026-12-24 03:34",
     "rule": "zh 故障表 mktemp/rm/… 条目丢失 publish.sh 归属，与英文版不一致",
-    "sev": "low"
+    "sev": "low",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-24 03:34"
   },
   "docs/en/troubleshooting.md|「只有同源不认账时才硬失败」与 verify.go 双条件不符": {
     "closed_at": "2026-12-23 19:43",
@@ -7872,7 +7891,9 @@
     "file": "docs/publishing.md",
     "first_seen": "2026-12-24 03:34",
     "rule": "「直接跑 publish.sh 按 tag 现算」未提新增的 clone+tag 前置（否则 exit 3）",
-    "sev": "low"
+    "sev": "low",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-24 03:34"
   },
   "docs/publishing.md|发布前自检清单仍写旧门禁数量": {
     "closed_at": "2026-12-20 03:08",
@@ -8033,6 +8054,12 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "docs/troubleshooting.md|PK_GH_BIN 非法的 exit 4 分支文案两份排障表都缺": {
+    "file": "docs/troubleshooting.md",
+    "first_seen": "2026-12-24 17:07",
+    "rule": "PK_GH_BIN 非法的 exit 4 分支文案两份排障表都缺",
+    "sev": "low"
+  },
   "docs/troubleshooting.md|__bins fail-closed 脚本清单漏 mcp-smoke.sh": {
     "closed_at": "2026-12-20 08:48",
     "evidence": "card:review-20261220-071831-c08cdb.json",
@@ -8188,7 +8215,9 @@
     "file": "docs/troubleshooting.md",
     "first_seen": "2026-12-24 03:34",
     "rule": "zh 故障表 mktemp/rm/… 条目丢失 publish.sh 归属，与英文版不一致",
-    "sev": "low"
+    "sev": "low",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-24 03:34"
   },
   "docs/troubleshooting.md|「只有同源不认账时才硬失败」与 verify.go 双条件不符": {
     "closed_at": "2026-12-23 19:43",
@@ -9755,6 +9784,14 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "packaging/setup-pk/README.md|README 未同步新增的官方 origin 前置条件": {
+    "file": "packaging/setup-pk/README.md",
+    "first_seen": "2026-12-24 07:37",
+    "rule": "README 未同步新增的官方 origin 前置条件",
+    "sev": "low",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-24 07:37"
+  },
   "packaging/setup-pk/README.md|doc-command-pitfall": {
     "closed_at": "2026-12-24 01:07",
     "evidence": "human: 2026-12-23/24 批处理已修（落盘口径/守卫扩面/退出码/文档）",
@@ -9817,6 +9854,17 @@
     "sev": "low",
     "status": "wontfix",
     "verified_by": "human"
+  },
+  "packaging/setup-pk/README.md|troubleshooting zh/en 与 setup-pk README ": {
+    "closed_at": "2026-12-24 17:07",
+    "evidence": "card:review-20261224-160235-53e1d9.json",
+    "file": "packaging/setup-pk/README.md",
+    "first_seen": "2026-12-24 16:30",
+    "note": "同类已扫 3 处（docs/en/troubleshooting.md、docs/troubleshooting.md、packaging/setup-pk/README.md）并同步：zh/en 故障表 publish.sh 工具缺失行补「（/usr/bin：gh）」新文案与固定目录说明，exit 3 行补 gh 固定解析口径；setup-pk README 建仓步骤与 publish.sh 头",
+    "rule": "troubleshooting zh/en 与 setup-pk README 均未同步 gh 固定目录要求与新文案",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "card"
   },
   "packaging/setup-pk/README.md|「判红而判红」重复词（该 README 会推到公开 setup-pk 仓）": {
     "file": "packaging/setup-pk/README.md",
@@ -10316,10 +10364,38 @@
     "verified_by": "card"
   },
   "packaging/setup-pk/publish.sh|PATH 裸 git 检查残留，绕过 sysbin 固定目录策略且与文档 exi": {
+    "closed_at": "2026-12-24 07:37",
+    "evidence": "card:review-20261224-030131-881898.json",
     "file": "packaging/setup-pk/publish.sh",
     "first_seen": "2026-12-24 03:34",
+    "note": "同类已扫 1 处（scripts/ + packaging/ 里 PATH 裸 git 检查仅 publish.sh:145，其余 git 调用早已全走 sysbin 的 GITBIN）；已删除 `command -v git` 改为 `_need_git`（缺 git 走固定目录 exit 4 文案，不再 exit 1「需要 git」），并在发布段前统一兜底；test-installers.sh",
     "rule": "PATH 裸 git 检查残留，绕过 sysbin 固定目录策略且与文档 exit 码/文案冲突",
-    "sev": "medium"
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "card"
+  },
+  "packaging/setup-pk/publish.sh|PK_GH_BIN 环境变量外部输入直接决定被执行的可执行文件路径": {
+    "file": "packaging/setup-pk/publish.sh",
+    "first_seen": "2026-12-24 17:06",
+    "rule": "PK_GH_BIN 环境变量外部输入直接决定被执行的可执行文件路径",
+    "sev": "low"
+  },
+  "packaging/setup-pk/publish.sh|_redact_url 漏掉无 scheme // 前缀 URL，凭据原样回显": {
+    "file": "packaging/setup-pk/publish.sh",
+    "first_seen": "2026-12-24 17:07",
+    "rule": "_redact_url 漏掉无 scheme // 前缀 URL，凭据原样回显",
+    "sev": "low"
+  },
+  "packaging/setup-pk/publish.sh|clone 信任输入为本地 git 配置（可被 url.insteadOf 改写": {
+    "closed_at": "2026-12-24 16:30",
+    "evidence": "card:review-20261224-071829-c41d28.json",
+    "file": "packaging/setup-pk/publish.sh",
+    "first_seen": "2026-12-24 07:27",
+    "note": "已在 publish.sh 内明确信任边界注释：origin 校验只是对本地 git 配置 URL 的锚定比对，url.<base>.insteadOf 仍可改写 remote/tag，信任根是本机用户+tag 签名链；文档侧口径同步（docs/publishing.md / troubleshooting×2）在 scope 外，已记 leftover。",
+    "rule": "clone 信任输入为本地 git 配置（可被 url.insteadOf 改写），文档承诺的信任强度与实现不符",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "card"
   },
   "packaging/setup-pk/publish.sh|dead-tool-requirement": {
     "closed_at": "2026-12-24 02:29",
@@ -10376,11 +10452,58 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "packaging/setup-pk/publish.sh|gh 解析白名单新增 /usr/local/bin 与 /opt/homebre": {
+    "file": "packaging/setup-pk/publish.sh",
+    "first_seen": "2026-12-24 17:06",
+    "rule": "gh 解析白名单新增 /usr/local/bin 与 /opt/homebrew/bin，弱化防劫持口径",
+    "sev": "low"
+  },
+  "packaging/setup-pk/publish.sh|gh 走 sysbin 白名单后标准安装路径永远命中不了，远端发布路径在 mac": {
+    "closed_at": "2026-12-24 17:07",
+    "evidence": "verify:_gh_bin 已支持 PK_GH_BIN，并额外查找 /usr/local/bin 与 /opt/homebrew/bin，不再只依赖 sysbin",
+    "file": "packaging/setup-pk/publish.sh",
+    "first_seen": "2026-12-24 16:30",
+    "rule": "gh 走 sysbin 白名单后标准安装路径永远命中不了，远端发布路径在 macOS 上必失败",
+    "sev": "high",
+    "status": "fixed",
+    "verified_by": "deepseek-v4.1-flash",
+    "verify_at": "2026-12-24 17:07",
+    "verify_count": 1,
+    "verify_head": "3c19337",
+    "verify_why": "_gh_bin 已支持 PK_GH_BIN，并额外查找 /usr/local/bin 与 /opt/homebrew/bin，不再只依赖 sysbin"
+  },
+  "packaging/setup-pk/publish.sh|origin URL 未脱敏直接回显 stderr，内嵌凭据可泄入终端/CI 日": {
+    "closed_at": "2026-12-24 16:30",
+    "evidence": "card:review-20261224-071829-c41d28.json",
+    "file": "packaging/setup-pk/publish.sh",
+    "first_seen": "2026-12-24 07:27",
+    "note": "新增 _redact_url（sed -E 把 scheme:// 后 userinfo 段换成 ***@），origin 错误回显改用 _redact_url；实测 https://user:ghp_secret@github.com/... → https://***@github.com/...，无 scheme 的 scp 形式不变。回归测试（脱敏断言）待 scripts/test-ins",
+    "rule": "origin URL 未脱敏直接回显 stderr，内嵌凭据可泄入终端/CI 日志",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "card"
+  },
+  "packaging/setup-pk/publish.sh|origin 白名单模式未锚定 host，官方路径作子串即通过": {
+    "closed_at": "2026-12-24 16:30",
+    "evidence": "card:review-20261224-071829-c41d28.json",
+    "file": "packaging/setup-pk/publish.sh",
+    "first_seen": "2026-12-24 07:37",
+    "note": "同类扫描：全仓 publish.sh/scripts/packaging 的 origin 校验仅此 1 处（grep 'get-url origin' 全仓命中 publish.sh:92 + release-taps.sh 仅存在性检查）；已修 sites: packaging/setup-pk/publish.sh:94。新增 _official_origin：剥 scheme/userin",
+    "rule": "origin 白名单模式未锚定 host，官方路径作子串即通过",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "card"
+  },
   "packaging/setup-pk/publish.sh|publish.sh 新增的 git 仓库判定只查 is-inside-work": {
+    "closed_at": "2026-12-24 07:37",
+    "evidence": "card:review-20261224-030131-881898.json",
     "file": "packaging/setup-pk/publish.sh",
     "first_seen": "2026-12-24 03:14",
+    "note": "已修：publish.sh 新增 `_need_git_repo`（is-inside-work-tree + `remote get-url origin` 须指向官方 github.com/nekoleamo/packnest 或 gitee.com/null_593_5354/packnest，否则 exit 3 拒用非官方 clone 的 tag 现算 pin），默认版本与现算 sha25",
     "rule": "publish.sh 新增的 git 仓库判定只查 is-inside-work-tree，不校验 clone 是否指向官方 packnest 仓库，pin 的 sha256 来源与文档承诺的信任边界不一致",
-    "sev": "low"
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "card"
   },
   "packaging/setup-pk/publish.sh|sha256 参数删内部空白后过白名单，可造出合法哈希": {
     "closed_at": "2026-12-21 00:06",
@@ -10456,6 +10579,17 @@
     "status": "fixed",
     "verified_by": "human"
   },
+  "packaging/setup-pk/publish.sh|发布段 gh 仍从 PATH 解析，与 git 的 sysbin 固定目录策略分": {
+    "closed_at": "2026-12-24 16:30",
+    "evidence": "card:review-20261224-071829-c41d28.json",
+    "file": "packaging/setup-pk/publish.sh",
+    "first_seen": "2026-12-24 07:27",
+    "note": "同类扫描：本卡 scope 内 publish.sh 的 gh 调用 4 处（repo view/create、variable set ×2、run list）全部改走 sysbin gh（GHBIN），不再 command -v / 裸 gh；缺失时 exit 4 固定文案（与 git 同口径），dry-run 仍不要求 gh/git（最小 PATH 实测通过）。同仓其它发布脚本（releas",
+    "rule": "发布段 gh 仍从 PATH 解析，与 git 的 sysbin 固定目录策略分叉，PATH 劫持面残留",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "card"
+  },
   "packaging/setup-pk/publish.sh|发版强制重打 v1 与 CI 白名单无联动，每次发版后 CI 恒红": {
     "closed_at": "2026-12-23 09:37",
     "evidence": "card:review-20261223-084454-43fa0c.json",
@@ -10511,6 +10645,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "packaging/setup-pk/publish.sh|官方 clone 信任判定用无锚点 case 通配匹配，URL 内嵌可信子串即可": {
+    "closed_at": "2026-12-24 16:30",
+    "evidence": "card:review-20261224-071829-c41d28.json",
+    "file": "packaging/setup-pk/publish.sh",
+    "first_seen": "2026-12-24 07:27",
+    "note": "同类扫描：origin 信任判定全仓 1 处（publish.sh:94 的 case 通配）已由 _official_origin 替换为结构化 host+path 精确匹配，link-local/子串旁路全部拒；附带 _redact_url 只在错误回显脱敏凭据。回归测试同 class:origin-allowlist-anchor 一并记 leftover。",
+    "rule": "官方 clone 信任判定用无锚点 case 通配匹配，URL 内嵌可信子串即可绕过",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "card"
+  },
   "packaging/setup-pk/publish.sh|文档推荐 pin 来源与自身威胁模型矛盾（下载面现算）": {
     "closed_at": "2026-12-24 02:03",
     "evidence": "human:4c8331d 修复（install-gui.ps1 引号双写；publish.sh 改本机 git tag 取 install.sh；README 同步；troubleshooting 空文件守卫改 Bypass -File）",
@@ -10523,10 +10668,15 @@
     "verified_by": "human"
   },
   "packaging/setup-pk/publish.sh|新增 exit 3 空 tag 列表分支零测试覆盖": {
+    "closed_at": "2026-12-24 07:37",
+    "evidence": "card:review-20261224-030131-881898.json",
     "file": "packaging/setup-pk/publish.sh",
     "first_seen": "2026-12-24 03:34",
+    "note": "同类已扫：publish.sh exit 3 分支原来 4 条里 2 条无覆盖（空 tag 列表 / 非官方 clone）；已补覆盖：PUB_VTE 副本（fake tag --list 返回空）不带 --version 断言 exit 3 +「本机仓库没有 vX.Y.Z tag（先 git fetch --tags，或用 --version 指定）」，并在 PUB_T/PUB_VTE 两条路径各",
     "rule": "新增 exit 3 空 tag 列表分支零测试覆盖",
-    "sev": "medium"
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "card"
   },
   "packaging/setup-pk/publish.sh|新增大小写归一分支无任何测试覆盖": {
     "closed_at": "2026-12-23 11:04",
@@ -15519,6 +15669,12 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/test-installers.sh|_redact_url 漏掉无 scheme // 前缀 URL，凭据原样回显": {
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-24 17:07",
+    "rule": "_redact_url 漏掉无 scheme // 前缀 URL，凭据原样回显",
+    "sev": "low"
+  },
   "scripts/test-installers.sh|bad_dir 夹具建了目标目录但没放 canary": {
     "closed_at": "2026-12-20 06:16",
     "evidence": "card:review-20261220-043913-1b2405.json",
@@ -15969,10 +16125,15 @@
     "verified_by": "card"
   },
   "scripts/test-installers.sh|publish.sh 新增 exit 3 四句文案未纳入文档字面同步清单": {
+    "closed_at": "2026-12-24 07:37",
+    "evidence": "card:review-20261224-030131-881898.json",
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-24 03:34",
+    "note": "已修：scripts/test-installers.sh 文档字面同步清单补 6 条（publish.sh 四句 exit 3 文案 + 新 clone origin 文案 + sha256 显式指定文案）；同时修 docs/troubleshooting.md:296 故障表 mktemp/rm/… 条目补 `（packaging/setup-pk/publish.sh）` 归属与 en 版一",
     "rule": "publish.sh 新增 exit 3 四句文案未纳入文档字面同步清单",
-    "sev": "low"
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "card"
   },
   "scripts/test-installers.sh|publish.sh 新增 git exit-4 与两条 exit 3 文案未进": {
     "closed_at": "2026-12-24 03:01",
@@ -16552,10 +16713,15 @@
     "weak_streak_at": "2026-12-23 17:57"
   },
   "scripts/test-installers.sh|新增 exit 3 空 tag 列表分支零测试覆盖": {
+    "closed_at": "2026-12-24 07:37",
+    "evidence": "card:review-20261224-030131-881898.json",
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-24 03:34",
+    "note": "同类已扫：publish.sh exit 3 分支原来 4 条里 2 条无覆盖（空 tag 列表 / 非官方 clone）；已补覆盖：PUB_VTE 副本（fake tag --list 返回空）不带 --version 断言 exit 3 +「本机仓库没有 vX.Y.Z tag（先 git fetch --tags，或用 --version 指定）」，并在 PUB_T/PUB_VTE 两条路径各",
     "rule": "新增 exit 3 空 tag 列表分支零测试覆盖",
-    "sev": "medium"
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "card"
   },
   "scripts/test-installers.sh|新增 release-taps 非法 latest 用例依赖真实 gh 存在": {
     "closed_at": "2026-12-21 00:06",
