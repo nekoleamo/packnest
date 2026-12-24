@@ -82,20 +82,60 @@ GITBIN=$(sysbin git || true)
 _need_git() {
   [ -n "$GITBIN" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：git）（扫描范围：$(sysbin_scan_dirs)，不查 PATH），拒绝继续" >&2; exit 4; }
 }
+# gh 同样走 sysbin 固定目录（不查 PATH，与 git 同口径：防同名命令劫持）；只在真正发远端时才需要
+GHBIN=$(sysbin gh || true)
+_need_gh() {
+  [ -n "$GHBIN" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：gh）（扫描范围：$(sysbin_scan_dirs)，不查 PATH），拒绝继续" >&2; exit 4; }
+}
+# _redact_url <URL>：回显前隐去内嵌凭据（scheme://userinfo@host 的 userinfo 段），防泄入终端/CI 日志
+_redact_url() {
+  printf '%s' "$1" | "$SEDBIN" -E 's#^([a-zA-Z][a-zA-Z0-9+.-]*://)[^/@]*@#\1***@#'
+}
+# _official_origin <URL>：结构化校验 origin（剥 scheme/userinfo/端口/scp 前缀后锚定 host+path 全串精确匹配），
+# 只认 github.com/nekoleamo/packnest 与 gitee.com/null_593_5354/packnest（可带 .git 后缀）；
+# 不接受官方路径只出现在中段/子串里的 URL（https://evil.com/github.com/nekoleamo/packnest.git 等一律拒）。
+_official_origin() {
+  _ou=$1
+  case "$_ou" in
+    *://*)
+      _orest=${_ou#*://}
+      _ohostpart=${_orest%%/*}
+      case "$_orest" in */*) _opath=${_orest#*/} ;; *) return 1 ;; esac
+      _ohostpart=${_ohostpart##*@}           # 去 userinfo
+      _ohostpart=${_ohostpart%%:*}           # 去端口
+      ;;
+    *:*)
+      _ohostpart=${_ou%%:*}                  # scp 形式 [user@]host:path
+      _ohostpart=${_ohostpart##*@}
+      _opath=${_ou#*:}
+      ;;
+    *) return 1 ;;
+  esac
+  _ohost=$(printf '%s' "$_ohostpart" | "$TRBIN" 'A-Z' 'a-z')
+  _opath=$(printf '%s' "$_opath" | "$TRBIN" 'A-Z' 'a-z')
+  case "$_opath" in /*) _opath=${_opath#/} ;; esac
+  case "$_opath" in */) _opath=${_opath%/} ;; esac
+  _opath=${_opath%.git}
+  case "$_ohost" in
+    github.com) [ "$_opath" = "nekoleamo/packnest" ] ;;
+    gitee.com) [ "$_opath" = "null_593_5354/packnest" ] ;;
+    *) return 1 ;;
+  esac
+}
 # 本机 git 仓库前提（默认版本/现算 sha256 两条路共用）：当前目录在 git 仓库内且 clone 指向官方 packnest 仓库；
-# pin 的版本/sha256 只信官方 clone 的 tag（fork/别的仓库 clone 一律拒，可显式传 --version/--sha256 绕过）
+# pin 的版本/sha256 只信官方 clone 的 tag（fork/别的仓库 clone 一律拒，可显式传 --version/--sha256 绕过）。
+# 信任边界：origin 校验是对本机 git 配置给出的 URL 做锚定比对（防误用/防子串绕过），本机 .git/config 的
+# url.<base>.insteadOf 等仍能改写 remote URL 与 tag 指向 —— 真正的信任根是本机用户与 tag 签名链，不是 origin 文案。
 _need_git_repo() { # $1=该调用处的显式指定建议文案
   if [ "$("$GITBIN" rev-parse --is-inside-work-tree 2>/dev/null)" != "true" ]; then
     echo "当前目录不是 git 仓库：publish.sh 需在 packnest 仓库的 clone 内运行（$1）" >&2
     exit 3
   fi
   _url=$("$GITBIN" remote get-url origin 2>/dev/null || true)
-  case "$_url" in
-    *github.com[:/]nekoleamo/packnest|*github.com[:/]nekoleamo/packnest.git|*gitee.com[:/]null_593_5354/packnest|*gitee.com[:/]null_593_5354/packnest.git) ;;
-    *)
-      echo "当前 clone 不是官方 packnest 仓库（origin=${_url:-<无>}；只认 github.com/nekoleamo/packnest 或 gitee.com/null_593_5354/packnest）：pin 的 sha256/版本只信官方 clone 的 tag，拒绝继续（$1）" >&2
-      exit 3 ;;
-  esac
+  _official_origin "$_url" || {
+      _url_disp=$(_redact_url "$_url"); [ -n "$_url" ] || _url_disp="<无>"
+      echo "当前 clone 不是官方 packnest 仓库（origin=${_url_disp}；只认 github.com/nekoleamo/packnest 或 gitee.com/null_593_5354/packnest）：pin 的 sha256/版本只信官方 clone 的 tag，拒绝继续（$1）" >&2
+      exit 3; }
 }
 # 默认版本：最近一个 v* tag（GUI 的 gui-v* 不算；仅此时需要 git）
 if [ -z "$VERSION" ]; then
@@ -149,19 +189,19 @@ if [ "$DRY" -eq 1 ]; then
   exit 0
 fi
 
-# 真正执行远端发布前才需要 gh（走 PATH，brew 装）与 git（走 sysbin 固定目录，缺了按 exit 4 文案拒绝）
-command -v gh >/dev/null 2>&1 || { echo "需要 gh（brew install gh）" >&2; exit 1; }
+# 真正执行远端发布前才需要 gh 与 git（都走 sysbin 固定目录，缺了按 exit 4 固定文案拒绝）
+_need_gh
 _need_git
 
 # 1) 取/建仓库
 _rv_err=$("$MKTEMPBIN")
-if gh repo view "${OWNER}/${REPO}" >/dev/null 2>"$_rv_err"; then
+if "$GHBIN" repo view "${OWNER}/${REPO}" >/dev/null 2>"$_rv_err"; then
   "$RMBIN" -f "$_rv_err"
   echo "仓库 ${OWNER}/${REPO} 已存在，复用"
 elif "$GREPBIN" -qiE 'not found|HTTP 404|could not resolve to a repository' "$_rv_err"; then
   "$RMBIN" -f "$_rv_err"
   echo "创建 ${OWNER}/${REPO}（public）"
-  gh repo create "${OWNER}/${REPO}" --public \
+  "$GHBIN" repo create "${OWNER}/${REPO}" --public \
     --description "Install packnest (pk) and the toolchain declared in pk.toml" >/dev/null
 else
   echo "查询仓库 ${OWNER}/${REPO} 失败（鉴权/网络）：$("$CATBIN" "$_rv_err" 2>/dev/null)" >&2
@@ -195,8 +235,8 @@ EOF
 echo "已推送代码"
 
 # 3) 仓库变量（self-test 用）
-gh variable set PK_VERSION --repo "${OWNER}/${REPO}" --body "$VERSION"
-gh variable set PK_INSTALLER_SHA256 --repo "${OWNER}/${REPO}" --body "$SHA256"
+"$GHBIN" variable set PK_VERSION --repo "${OWNER}/${REPO}" --body "$VERSION"
+"$GHBIN" variable set PK_INSTALLER_SHA256 --repo "${OWNER}/${REPO}" --body "$SHA256"
 echo "已设置变量 PK_VERSION / PK_INSTALLER_SHA256"
 
 # 4) 主版本标签（外部仓库按 @v1 引用，改 action 不用改所有调用方）
@@ -226,9 +266,9 @@ echo "      version: ${VERSION}"
 echo "      installer-sha256: ${SHA256}"
 echo ""
 echo "验收（DoD）：${OWNER}/${REPO} 的 self-test 工作流五个 job（version-gate-negative、cold、warm、sha256-gate-negative、install-dir-space）跑绿"
-if _rl_out=$(gh run list --repo "${OWNER}/${REPO}" --limit 3 2>&1); then
+if _rl_out=$("$GHBIN" run list --repo "${OWNER}/${REPO}" --limit 3 2>&1); then
   printf '%s\n' "$_rl_out" | "$SEDBIN" -n '1,3p'
 else
   _rl_err=$(printf '%s\n' "$_rl_out" | "$SEDBIN" -n '1,3p' | "$TRBIN" -d '\000-\010\013-\037\177')
-  echo "⚠ 无法查询 ${OWNER}/${REPO} 的 self-test 工作流状态（gh 鉴权/网络失败）：${_rl_err}；可手动执行 gh run list --repo ${OWNER}/${REPO} --limit 3 查看" >&2
+  echo "⚠ 无法查询 ${OWNER}/${REPO} 的 self-test 工作流状态（gh 鉴权/网络失败）：${_rl_err}；可手动执行 ${GHBIN} run list --repo ${OWNER}/${REPO} --limit 3 查看" >&2
 fi
