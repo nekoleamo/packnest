@@ -12,6 +12,9 @@
 #   4. 打 `v1` 标签（外部仓库才能 `uses: owner/setup-pk@v1`）
 #
 # 前置：gh 已登录（`gh auth login`，需要 repo + workflow 权限）。
+#       gh 必须能从固定口径解析（PK_GH_BIN 显式指定，或位于 /usr/local/bin、/opt/homebrew/bin、
+#       scripts/lib/sign.sh 的 sysbin 五目录白名单；不查 PATH —— /usr/bin/gh 在 macOS 受 SIP 保护不存在，
+#       brew 装在其它前缀时设 PK_GH_BIN 指过去或把 gh 链到 /usr/local/bin）。
 set -eu
 _sd=${0%/*}; [ "$_sd" = "$0" ] && _sd=.
 cd "$_sd/../.."
@@ -82,14 +85,39 @@ GITBIN=$(sysbin git || true)
 _need_git() {
   [ -n "$GITBIN" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：git）（扫描范围：$(sysbin_scan_dirs)，不查 PATH），拒绝继续" >&2; exit 4; }
 }
-# gh 同样走 sysbin 固定目录（不查 PATH，与 git 同口径：防同名命令劫持）；只在真正发远端时才需要
-GHBIN=$(sysbin gh || true)
-_need_gh() {
-  [ -n "$GHBIN" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：gh）（扫描范围：$(sysbin_scan_dirs)，不查 PATH），拒绝继续" >&2; exit 4; }
+# gh 解析口径：优先 PK_GH_BIN 显式指定（绝对路径可执行文件）；否则先查 sign.sh 共享固定白名单（sysbin gh），
+# 再查两个标准固定目录 /usr/local/bin、/opt/homebrew/bin（macOS 上 brew/pkg 的默认 gh 落点；/usr/bin/gh
+# 受 SIP 保护不存在，Linux 包管理器装的 gh 仍在 sysbin 五目录里命中）。不查任意 PATH（防同名命令劫持）。
+_gh_bin() {
+  if [ -n "${PK_GH_BIN:-}" ]; then
+    case "$PK_GH_BIN" in
+      /*) [ -f "$PK_GH_BIN" ] && [ -x "$PK_GH_BIN" ] && { printf '%s\n' "$PK_GH_BIN"; return 0; } ;;
+    esac
+    return 1
+  fi
+  _gb=$(sysbin gh || true)
+  [ -n "$_gb" ] && { printf '%s\n' "$_gb"; return 0; }
+  for _gd in /usr/local/bin /opt/homebrew/bin; do
+    [ -f "$_gd/gh" ] && [ -x "$_gd/gh" ] && { printf '%s\n' "$_gd/gh"; return 0; }
+  done
+  return 1
 }
-# _redact_url <URL>：回显前隐去内嵌凭据（scheme://userinfo@host 的 userinfo 段），防泄入终端/CI 日志
+GHBIN=$(_gh_bin || true)
+_need_gh() {
+  [ -n "$GHBIN" ] && return 0
+  if [ -n "${PK_GH_BIN:-}" ]; then
+    echo "PK_GH_BIN 指向的 gh 不存在/不可执行：${PK_GH_BIN}（须为绝对路径的可执行文件），拒绝继续" >&2
+  else
+    echo "固定系统位置缺少本脚本需要的工具（/usr/bin：gh）（扫描范围：$(sysbin_scan_dirs)；gh 另查固定目录 /usr/local/bin、/opt/homebrew/bin，或设 PK_GH_BIN 显式指定），不查 PATH，拒绝继续" >&2
+  fi
+  exit 4
+}
+# _redact_url <URL>：回显前隐去内嵌凭据（scheme:// 到最后一个 @ 的 userinfo 段，及 scp 形 user:pass@host:path 的密码段），防泄入终端/CI 日志
 _redact_url() {
-  printf '%s' "$1" | "$SEDBIN" -E 's#^([a-zA-Z][a-zA-Z0-9+.-]*://)[^/@]*@#\1***@#'
+  case "$1" in
+    *://*) printf '%s' "$1" | "$SEDBIN" -E 's#^([a-zA-Z][a-zA-Z0-9+.-]*://).*@#\1***@#' ;;
+    *) printf '%s' "$1" | "$SEDBIN" -E 's#^([^/@:]+):.*@#\1:***@#' ;;
+  esac
 }
 # _official_origin <URL>：结构化校验 origin（剥 scheme/userinfo/端口/scp 前缀后锚定 host+path 全串精确匹配），
 # 只认 github.com/nekoleamo/packnest 与 gitee.com/null_593_5354/packnest（可带 .git 后缀）；
@@ -189,7 +217,7 @@ if [ "$DRY" -eq 1 ]; then
   exit 0
 fi
 
-# 真正执行远端发布前才需要 gh 与 git（都走 sysbin 固定目录，缺了按 exit 4 固定文案拒绝）
+# 真正执行远端发布前才需要 gh 与 git（gh 走固定解析口径，git 走 sysbin 固定目录，缺了按 exit 4 固定文案拒绝）
 _need_gh
 _need_git
 

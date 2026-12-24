@@ -233,7 +233,7 @@ SH
   done
   # 解包器 / 文本工具假工具（恒失败）：只有脚本退回「按 PATH 找工具」时才会命中并让安装/校验失败；
   # 走 sysbin 固定目录时它们不被采信 —— 覆盖各脚本 sysbin 解析的工具全集（下方 parity 守卫防脚本新增工具漏列）。
-  for t in tar unzip awk sed tr cut head sort tail install ln mv mkdir rm cp find touch ls du xargs zip gzip git curl uname mktemp cat grep basename dirname comm python3 wc; do
+  for t in tar unzip awk sed tr cut head sort tail install ln mv mkdir rm cp find touch ls du xargs zip gzip git curl uname mktemp cat grep basename dirname comm python3 wc gh; do
     cat > "$1/$t" <<SH
 #!/bin/sh
 echo "fake $t from PATH (hijack)" >&2
@@ -246,7 +246,7 @@ SH
 
 # 假 PATH 工具（仅固定目录硬化过的工具）：供 PATH 劫持判别用例（各脚本必须走 sysbin 固定路径，不采信这些假命令）
 RLFAKE="$WORK/release-fakebin"; mkdir -p "$RLFAKE"
-for t in mktemp rm cat awk sed grep sort cut head tail tr wc basename dirname du cp find mkdir touch ls xargs zip tar gzip git uname curl install ln mv unzip comm python3 shasum sha256sum ssh-keygen; do
+for t in mktemp rm cat awk sed grep sort cut head tail tr wc basename dirname du cp find mkdir touch ls xargs zip tar gzip git uname curl install ln mv unzip comm python3 shasum sha256sum ssh-keygen gh; do
   cat > "$RLFAKE/$t" <<'SH'
 #!/bin/sh
 echo "fake $0 from PATH (hijack)" >&2
@@ -1421,6 +1421,7 @@ for entry in \
   "lib/secrets.sh|固定系统位置缺少凭据解析需要的工具（/usr/bin：" \
   "packaging/setup-pk/publish.sh|固定系统位置缺少本脚本需要的工具（/usr/bin：mktemp/rm/tr/cut/sed/grep/sort/tail/cp/mkdir/cat）" \
   "packaging/setup-pk/publish.sh|固定系统位置缺少本脚本需要的工具（/usr/bin：git）" \
+  "packaging/setup-pk/publish.sh|固定系统位置缺少本脚本需要的工具（/usr/bin：gh）" \
   "packaging/setup-pk/publish.sh|当前目录不是 git 仓库：publish.sh 需在 packnest 仓库的 clone 内运行" \
   "packaging/setup-pk/publish.sh|当前 clone 不是官方 packnest 仓库" \
   "packaging/setup-pk/publish.sh|本机仓库没有 vX.Y.Z tag（先 git fetch --tags，或用 --version 指定）" \
@@ -3536,14 +3537,15 @@ esac
 exit 0
 SH
   chmod +x "$WORK/pub-fake-git-fork"
-  "$PY" - "$PUB_T/packaging/setup-pk/publish.sh" "$WORK/pub-fake-git-notag" "$WORK/pub-fake-git-empty" "$WORK/pub-fake-git-norepo" "$WORK/pub-fake-git-ok" "$WORK/pub-fake-git-fork" <<'PY'
+  printf '#!/bin/sh\nexit 0\n' > "$WORK/pub-fake-gh-ok"; chmod +x "$WORK/pub-fake-gh-ok"
+  "$PY" - "$PUB_T/packaging/setup-pk/publish.sh" "$WORK/pub-fake-git-notag" "$WORK/pub-fake-git-empty" "$WORK/pub-fake-git-norepo" "$WORK/pub-fake-git-ok" "$WORK/pub-fake-git-fork" "$WORK/pub-fake-gh-ok" <<'PY'
 import sys
-p, notag, empty, norepo, okfake, fork = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5], sys.argv[6]
+p, notag, empty, norepo, okfake, fork, ghok = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5], sys.argv[6], sys.argv[7]
 txt = open(p, encoding="utf-8").read()
 old = '. scripts/lib/sign.sh'
 if old not in txt:
     sys.exit('publish.sh 找不到 sign.sh source 行')
-ov = ('sysbin() { if [ "$1" = git ]; then case "${PUB_FAKE_GIT:-notag}" in '
+ov = ('sysbin() { if [ "$1" = gh ]; then printf "%s\\n" "' + ghok + '"; return 0; fi; if [ "$1" = git ]; then case "${PUB_FAKE_GIT:-notag}" in '
       'notag) printf "%s\\n" "' + notag + '" ;; empty) printf "%s\\n" "' + empty + '" ;; norepo) printf "%s\\n" "' + norepo + '" ;; fork) printf "%s\\n" "' + fork + '" ;; ok) printf "%s\\n" "' + okfake + '" ;; esac; return 0; fi; '
       'for d in /usr/bin /bin /sbin /usr/sbin /c/Windows/System32/OpenSSH; do '
       '[ -x "$d/$1" ] && { printf "%s\\n" "$d/$1"; return 0; }; done; return 1; }')
@@ -3732,7 +3734,7 @@ PY
   PUB_GHB="$WORK/pub-ghbin"; mkdir -p "$PUB_GHB"
   printf '#!/bin/sh\ncase "$1 $2" in\n  "repo view") echo "HTTP 401: Bad credentials" >&2; exit 1 ;;\n  "repo create") echo "should not create" >&2; exit 99 ;;\nesac\nexit 0\n' > "$PUB_GHB/gh"; chmod +x "$PUB_GHB/gh"
   set +e
-  out=$(cd "$WORK" && PATH="$PUB_GHB:$PATH" sh "$ROOT/packaging/setup-pk/publish.sh" --version 1.7.0 --sha256 "$_p_sha" --owner okowner --repo setup-pk 2>&1); c=$?
+  out=$(cd "$WORK" && PK_GH_BIN="$PUB_GHB/gh" sh "$ROOT/packaging/setup-pk/publish.sh" --version 1.7.0 --sha256 "$_p_sha" --owner okowner --repo setup-pk 2>&1); c=$?
   set -e
   if [ "$c" = 3 ] && contains "$out" "查询仓库 okowner/setup-pk 失败（鉴权/网络）" && ! contains "$out" "创建 okowner/setup-pk"; then
     ok "publish.sh：gh repo view 失败 exit 3，不误当仓库不存在而建仓"
@@ -3769,6 +3771,109 @@ PY
     ok "publish.sh：非 nekoleamo/setup-pk 仓库命中「不涉及」提醒"
   else
     bad "publish.sh 其它仓库提醒分支不对（exit ${c}）：${out}"
+  fi
+
+  # publish.sh 固定 gh 解析口径：缺 gh exit 4，且不采信 PATH 里的同名 gh
+  PUB_NOGH="$WORK/pub-nogh"; rm -rf "$PUB_NOGH"; mkdir -p "$PUB_NOGH/packaging/setup-pk" "$PUB_NOGH/scripts/lib"
+  cp "$ROOT/scripts/lib/sign.sh" "$PUB_NOGH/scripts/lib/"
+  cp "$ROOT/packaging/setup-pk/publish.sh" "$PUB_NOGH/packaging/setup-pk/publish.sh"
+  cp "$ROOT/packaging/setup-pk/action.yml" "$ROOT/packaging/setup-pk/README.md" "$PUB_NOGH/packaging/setup-pk/"
+  cp -R "$ROOT/packaging/setup-pk/examples" "$PUB_NOGH/packaging/setup-pk/"
+  mkdir -p "$WORK/pub-nogh-bin"
+  printf '#!/bin/sh\nexit 0\n' > "$WORK/pub-nogh-bin/gh"; chmod +x "$WORK/pub-nogh-bin/gh"
+  "$PY" - "$PUB_NOGH/packaging/setup-pk/publish.sh" <<'PY'
+import sys
+p = sys.argv[1]
+txt = open(p, encoding="utf-8").read()
+old = '. scripts/lib/sign.sh'
+if old not in txt:
+    sys.exit('publish.sh 找不到 sign.sh source 行')
+ov = ('sysbin() { if [ "$1" = gh ]; then return 1; fi; '
+      'for d in /usr/bin /bin /sbin /usr/sbin /c/Windows/System32/OpenSSH; do '
+      '[ -x "$d/$1" ] && { printf "%s\\n" "$d/$1"; return 0; }; done; return 1; }')
+txt = txt.replace(old, old + '\n' + ov, 1)
+txt = txt.replace('for _gd in /usr/local/bin /opt/homebrew/bin; do',
+                  'for _gd in /nonexistent-pk-gh-a /nonexistent-pk-gh-b; do')
+open(p, 'w', encoding='utf-8').write(txt)
+PY
+  set +e
+  out=$(cd "$WORK" && PATH="$WORK/pub-nogh-bin:$PATH" sh "$PUB_NOGH/packaging/setup-pk/publish.sh" --version 1.7.0 --sha256 "$_p_sha" 2>&1); c=$?
+  set -e
+  if [ "$c" = 4 ] && contains "$out" "固定系统位置缺少本脚本需要的工具（/usr/bin：gh）" && contains "$out" "PK_GH_BIN" && contains "$out" "不查 PATH"; then
+    ok "publish.sh：固定口径找不到 gh 时 exit 4，文案给出 PK_GH_BIN/固定目录，且不采信 PATH 里的假 gh"
+  else
+    bad "publish.sh 缺 gh 处理不对（exit ${c}）：${out}"
+  fi
+  set +e
+  out=$(cd "$WORK" && PK_GH_BIN="$WORK/no-such-gh" sh "$PUB_NOGH/packaging/setup-pk/publish.sh" --version 1.7.0 --sha256 "$_p_sha" 2>&1); c=$?
+  set -e
+  if [ "$c" = 4 ] && contains "$out" "PK_GH_BIN 指向的 gh 不存在/不可执行"; then
+    ok "publish.sh：PK_GH_BIN 指向不存在/非可执行文件 exit 4 并报原因"
+  else
+    bad "publish.sh 非法 PK_GH_BIN 处理不对（exit ${c}）：${out}"
+  fi
+  # publish.sh _redact_url / _official_origin 矩阵（URL 脱敏边界 + origin 锚定匹配）
+  PUB_FN="$WORK/pub-fn.sh"
+  {
+    printf 'SEDBIN=%s\nTRBIN=%s\n' "$(command -v sed)" "$(command -v tr)"
+    awk '/^_redact_url\(\)/,/^}/' "$ROOT/packaging/setup-pk/publish.sh"
+    awk '/^_official_origin\(\)/,/^}/' "$ROOT/packaging/setup-pk/publish.sh"
+  } > "$PUB_FN"
+  _red_fail=0
+  while IFS='|' read -r _rin _rwant; do
+    [ -n "$_rin" ] || continue
+    _rgot=$(sh -c '. "$1"; _redact_url "$2"' _ "$PUB_FN" "$_rin" 2>/dev/null)
+    if [ "$_rgot" != "$_rwant" ]; then
+      bad "publish.sh _redact_url 不符：in=${_rin} got=${_rgot} want=${_rwant}"
+      _red_fail=$((_red_fail + 1))
+    fi
+  done <<'EOF'
+https://user:secret@github.com/x|https://***@github.com/x
+https://user:p@ss@github.com/x|https://***@github.com/x
+https://user:p/ss@github.com/x|https://***@github.com/x
+https://user:p@//ss@github.com/x|https://***@github.com/x
+user:pass@host:path|user:***@host:path
+user:p@ss@host:path|user:***@host:path
+git@github.com:nekoleamo/packnest.git|git@github.com:nekoleamo/packnest.git
+https://github.com/nekoleamo/packnest|https://github.com/nekoleamo/packnest
+EOF
+  if [ "$_red_fail" = 0 ]; then
+    ok "publish.sh _redact_url：口令含 @ / /、scp 形 user:pass@host:path 均整段脱敏，无凭据 URL 不变"
+  fi
+  _orig_fail=0
+  for _ou in \
+    'https://github.com/nekoleamo/packnest' \
+    'https://github.com/nekoleamo/packnest.git' \
+    'https://github.com/nekoleamo/packnest/' \
+    'https://GitHub.COM/Nekoleamo/PackNest' \
+    'https://github.com:443/nekoleamo/packnest' \
+    'https://user:pass@github.com/nekoleamo/packnest' \
+    'git@github.com:nekoleamo/packnest.git' \
+    'https://gitee.com/null_593_5354/packnest' \
+    'git@gitee.com:null_593_5354/packnest'; do
+    if ! sh -c '. "$1"; _official_origin "$2"' _ "$PUB_FN" "$_ou" >/dev/null 2>&1; then
+      bad "publish.sh _official_origin 应接受官方 origin：${_ou}"
+      _orig_fail=$((_orig_fail + 1))
+    fi
+  done
+  for _ou in \
+    'https://evil.com/github.com/nekoleamo/packnest.git' \
+    'https://github.com.evil.com/nekoleamo/packnest' \
+    'https://evilgithub.com/nekoleamo/packnest' \
+    'https://github.com/nekoleamo/packnest-fork' \
+    'https://github.com/someone/packnest' \
+    'https://github.com/nekoleamo/packnest/extra' \
+    'git@github.com:someone/packnest-fork.git' \
+    'git@evil.com:nekoleamo/packnest.git' \
+    '' \
+    'not-a-url'; do
+    if sh -c '. "$1"; _official_origin "$2"' _ "$PUB_FN" "$_ou" >/dev/null 2>&1; then
+      bad "publish.sh _official_origin 应拒绝非官方 origin：${_ou:-<空>}"
+      _orig_fail=$((_orig_fail + 1))
+    fi
+  done
+  if [ "$_orig_fail" = 0 ]; then
+    ok "publish.sh _official_origin：官方接受（大写/端口/userinfo/scp/.git/尾斜杠），非官方拒绝（子串 host/路径中段/fork/extra/空）"
   fi
 
   # release-taps.sh --owner
@@ -3815,7 +3920,7 @@ PY
   printf 'sha256 "%s"\n' "$_rth" > "$RTH/packaging/brew/packnest.rb"
   printf '{"version":"%s"}\n' "$VERSION" > "$RTH/packaging/scoop/packnest.json"
   set +e
-  out=$(cd "$RTH" && PATH="$RLFAKE:$WORK/ghonly:$PATH" sh scripts/release-taps.sh --owner okowner --dry-run 2>&1); c=$?
+  out=$(cd "$RTH" && PATH="$WORK/ghonly:$RLFAKE:$PATH" sh scripts/release-taps.sh --owner okowner --dry-run 2>&1); c=$?
   set -e
   if [ "$c" = 0 ] && printf '%s\n' "$out" | grep -qF "dry-run" && ! printf '%s\n' "$out" | grep -qF "from PATH (hijack)"; then
     ok "release-taps.sh PATH 劫持：假 cp/find/mkdir/rm 不被采信（dry-run 用固定目录工具）"

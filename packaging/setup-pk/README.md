@@ -102,6 +102,8 @@ restore-keys 前缀回退到"同 os/arch/version 的最近一份"。
 
 这个目录是给**独立仓库** `nekoleamo/setup-pk` 用的；packnest 仓库只留源文件。
 
+**gh 的固定解析口径**（publish.sh 不查任意 PATH，防同名命令劫持）：gh 必须能从 `PK_GH_BIN`（显式绝对路径可执行文件，如 `PK_GH_BIN="$(command -v gh)"`）、标准固定目录 `/usr/local/bin`、`/opt/homebrew/bin` 或 `scripts/lib/sign.sh` 的 sysbin 五目录之一解析到。macOS 的 `/usr/bin/gh` 受 SIP 保护不存在；Homebrew 装在 `/opt/homebrew/bin` 或 `/usr/local/bin` 时可直接命中，装在其它前缀就用 `PK_GH_BIN` 指过去或把 gh 链到 `/usr/local/bin`。下面的手动步骤在普通 shell 里直接跑 `gh` 不受此限，但 `publish.sh` 自身必须按上述口径能找到 gh（缺了 exit 4 并列出固定目录与 `PK_GH_BIN`）。
+
 **最省事：一条命令**（幂等，可重复跑；会自己算好 pin 值）：
 
 ```bash
