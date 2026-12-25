@@ -2794,6 +2794,12 @@ H4 的 #1（起窗口读到 CLI 版本）与 #4（单实例）**没在 1.0.1 产
 - 新增 `cmd/pk-mcp`：零第三方依赖的 stdio JSON-RPC 2.0 最小面（initialize / tools/list / tools/call），把 10 命令直映射成 10 个 tool，子进程调 `pk --json`（`PK_BIN` > PATH 定位，启动先 `pk --version --json` 握手）；NDJSON 事件逐条转 progress notification，末尾聚合 result，退出码 3/4/5 透传为 tool 错误。`tools/loc-budgets.txt` 登记 `cmd/pk-mcp` 上限 800（实测 800）；`make cross` 同时交叉编译 6 平台 pk-mcp；`make accept` 纳入 `./cmd/pk` 验收。
 - 新增 `scripts/mcp-smoke.sh`：printf 管道喂 initialize → tools/list → tools/call(pk_list)，jq 断言 shape / serverInfo 版本 / 10 tools / 结果。本机已 `pi mcp add pk -- bin/pk-mcp`，`pi mcp list` 显示 connected（10 tools）；`--json` 契约与 `docs/json-schema.md` 未改。（**2026-12-19 纠正**：上面的“serverInfo 版本”当时只是正则校版本形状；“10 tools”只看数量加首尾两个名字 —— 已按 2026-12-19 审查卡收紧为 `serverInfo.version` 精确等于 `scripts/latest`、10 个 tool 名称集合与 `inputSchema` 逐项断言，并优先解包发布归档 `dist/v<ver>/` 测真产物。）
 
+## v1.10.1 已发布（2026-12-26）
+
+- **审查清债轮（wf 闭环，v1.10.0 之后 111 提交）**：`publish.sh` `--help` 读自身改绝对路径 `_self`（cd 后用相对 `$0` 打不开）并给 `_self` 赋值整体加引号、`_redact_url` 补 `//`、`PK_GH_BIN` 要求绝对路径且基名为 `gh`；`test-installers.sh` 补证与 parity 守卫/反回归用例；`release-taps.sh` 重复 `mktemp` 清理；en 文档与中文对齐（agents 索引 / gui 超时偏好 / cli 链接 / README.en 结构）；`--help` 动态注释块；`more_test` 补 `CheckSelfUpdate` 错误路径；`.gitignore` 忽略 wf 运行态派生物，入库 `review-policy.json` 与 `todo-state.json` 记账。
+- **版本指针**：`scripts/latest` 1.10.0 → 1.10.1；`docs/gui.md` / `docs/en/gui.md` 的 CLI 示例、README/README.en 的 setup-pk 示例与 `packaging/setup-pk/action.yml` 默认值同步（GUI 保持 1.0.1）。
+- **发布链路**：`make check` 14 项全绿 → HEAD `4808990` 推 main + tag `v1.10.1`（origin + gitee）→ `make release`（6 归档 + provenance + sbom + checksums，共 8 产物）→ 离线私钥签 `checksums.txt.sig` → Gitee 附件 10 件（先清旧版本附件腾配额：只留 v1.10.0/v1.10.1，删 354 件旧附件 + 去重 5 件重复）→ `make github-release` 10 附件 → `verify-release` 验签 + 8 产物一致 → `make publish-manifests` 推 `homebrew-packnest` + `scoop-bucket` 并远端核对 OK。
+
 ## v1.10.0 已发布（2026-12-18）
 
 - **Agent 接入**：新增 `docs/agents.md` / `docs/en/agents.md`（10 命令口径、退出码 0-5、`--json` 字段表、NDJSON 按 `tool` 分组）与 `.agents/skills/pk/SKILL.md`，README/README.en 加「Agent 接入 / Agent integration」。
