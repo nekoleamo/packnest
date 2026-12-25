@@ -45,6 +45,20 @@
     "sev": "low",
     "status": "skipped"
   },
+  "(skipped)|code_light:3c193372027b..7c14c905e7a747c558548b7879cc7d6ca21cec3d": {
+    "at": "2026-12-25 03:08",
+    "chars": 671,
+    "file": "（跳过）",
+    "files": [
+      ".gitignore"
+    ],
+    "kind": "code_light",
+    "range": "3c193372027b..7c14c905e7a747c558548b7879cc7d6ca21cec3d",
+    "rule": "code_light：1 文件 / 671 字符",
+    "run": "20261225-030824-1998e2",
+    "sev": "low",
+    "status": "skipped"
+  },
   "(skipped)|code_light:3eb3b2cd9b8f..48d75c2654115ed4977bf7ed24cc9fdbd7e788e0": {
     "at": "2026-12-21 11:54",
     "chars": 9303,
