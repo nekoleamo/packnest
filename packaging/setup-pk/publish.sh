@@ -18,7 +18,7 @@
 set -eu
 _sd=${0%/*}; [ "$_sd" = "$0" ] && _sd=.
 # 先存绝对路径再 cd：--help 读自身时 $0 是相对路径，cd 之后就打不开了
-_self=$(cd "$_sd" && pwd)/${0##*/}
+_self="$(cd "$_sd" && pwd)/${0##*/}"
 cd "$_sd/../.."
 SRC="packaging/setup-pk"
 

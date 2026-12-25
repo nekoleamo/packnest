@@ -13189,6 +13189,12 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "packaging/setup-pk/publish.sh|unquoted-word-split": {
+    "file": "packaging/setup-pk/publish.sh",
+    "first_seen": "2026-12-26 00:32",
+    "rule": "unquoted-word-split",
+    "sev": "low"
+  },
   "packaging/setup-pk/publish.sh|五目录白名单手抄进多处文案与测试，未锚定 sign.sh sysbin": {
     "closed_at": "2026-12-23 18:36",
     "evidence": "card:review-20261223-173639-22b3d9.json",
