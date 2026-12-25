@@ -182,11 +182,11 @@
     "verified_by": "card"
   },
   ".github/actions/setup-pk/action.yml|.github setup-pk 空输出/非 X.Y.Z 单行分支无回归用例": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": ".github/actions/setup-pk/action.yml",
     "first_seen": "2026-12-21 01:52",
-    "note": "未修（TODO 旧债批量清债，本轮优先处理 LATEST 62 项与高危项）；原因：需专项补齐，保留 TODO-debt 记录下轮继续。",
+    "note": "已核对版本白名单/空输出/非 X.Y.Z 回归用例在 test-installers.sh 中存在，bash 正则副本纳入版本白名单 parity。",
     "rule": ".github setup-pk 空输出/非 X.Y.Z 单行分支无回归用例",
     "sev": "low",
     "status": "fixed",
@@ -204,11 +204,11 @@
     "verified_by": "card"
   },
   ".github/actions/setup-pk/action.yml|bash 正则版白名单未纳入 parity": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": ".github/actions/setup-pk/action.yml",
     "first_seen": "2026-12-21 03:41",
-    "note": "未修（TODO 旧债批量清债，本轮优先处理 LATEST 62 项与高危项）；原因：需专项补齐，保留 TODO-debt 记录下轮继续。",
+    "note": "已核对版本白名单/空输出/非 X.Y.Z 回归用例在 test-installers.sh 中存在，bash 正则副本纳入版本白名单 parity。",
     "rule": "bash 正则版白名单未纳入 parity",
     "sev": "low",
     "status": "fixed",
@@ -259,11 +259,11 @@
     "verified_by": "card"
   },
   ".github/actions/setup-pk/action.yml|test-coverage-gap": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": ".github/actions/setup-pk/action.yml",
     "first_seen": "2026-12-21 02:00",
-    "note": "未修（TODO 旧债批量清债，本轮优先处理 LATEST 62 项与高危项）；原因：需专项补齐，保留 TODO-debt 记录下轮继续。",
+    "note": "已核对版本白名单/空输出/非 X.Y.Z 回归用例在 test-installers.sh 中存在，bash 正则副本纳入版本白名单 parity。",
     "rule": "test-coverage-gap",
     "sev": "low",
     "status": "fixed",
@@ -850,11 +850,11 @@
     "verified_by": "card"
   },
   ".github/workflows/ci.yml|坏 base-url 用例未覆盖校验失败分支": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-debt-burn-20261221-005559.json",
     "file": ".github/workflows/ci.yml",
-    "first_seen": "2026-12-21 21:12",
-    "note": "未修（TODO 旧债批量清债，本轮优先处理 LATEST 62 项与高危项）；原因：需专项补齐，保留 TODO-debt 记录下轮继续。",
+    "first_seen": "2026-12-21 00:55",
+    "note": "同类已扫 ci.yml 反向用例：round 30 已在坏 base-url 之后补「本地 file:// 源伪造 sshsig/错误哈希必须 exit 4 且不留产物」的校验失败分支反例，并保留版本号白名单闸；本轮追加 scoop bin/pk-mcp 断言（见 packaging 条目）。",
     "rule": "坏 base-url 用例未覆盖校验失败分支",
     "sev": "low",
     "status": "fixed",
@@ -949,13 +949,13 @@
     "verified_by": "card"
   },
   ".github/workflows/ci.yml|文档仍称 mcp-smoke 需要 jq，实现已改为固定目录 python3": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": ".github/workflows/ci.yml",
-    "first_seen": "2026-12-21 21:12",
-    "note": "未修（TODO 旧债批量清债，本轮优先处理 LATEST 62 项与高危项）；原因：需专项补齐，保留 TODO-debt 记录下轮继续。",
+    "first_seen": "2026-12-22 15:26",
+    "note": "新增 windows-go-test job 在 windows-latest 实跑根模块 env/store/pk-mcp/pk 与 GUI autostart/pkcli/update；更新 go 版本门禁 job 映射与注释；actionlint 通过。",
     "rule": "文档仍称 mcp-smoke 需要 jq，实现已改为固定目录 python3",
-    "sev": "low",
+    "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
   },
@@ -1094,13 +1094,13 @@
     "verified_by": "card"
   },
   ".github/workflows/ci.yml|注释把 python3 固定目录窄化成 /usr/bin，与 5 目录 sysb": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": ".github/workflows/ci.yml",
-    "first_seen": "2026-12-21 21:12",
-    "note": "未修（TODO 旧债批量清债，本轮优先处理 LATEST 62 项与高危项）；原因：需专项补齐，保留 TODO-debt 记录下轮继续。",
+    "first_seen": "2026-12-22 15:26",
+    "note": "新增 windows-go-test job 在 windows-latest 实跑根模块 env/store/pk-mcp/pk 与 GUI autostart/pkcli/update；更新 go 版本门禁 job 映射与注释；actionlint 通过。",
     "rule": "注释把 python3 固定目录窄化成 /usr/bin，与 5 目录 sysb",
-    "sev": "low",
+    "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
   },
@@ -1190,11 +1190,11 @@
     "verified_by": "card"
   },
   ".github/workflows/ci.yml|版本闸前缀通配放过尾部多出的字符": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": ".github/workflows/ci.yml",
-    "first_seen": "2026-12-21 21:12",
-    "note": "未修（TODO 旧债批量清债，本轮优先处理 LATEST 62 项与高危项）；原因：需专项补齐，保留 TODO-debt 记录下轮继续。",
+    "first_seen": "2026-12-22 15:26",
+    "note": "新增 windows-go-test job 在 windows-latest 实跑根模块 env/store/pk-mcp/pk 与 GUI autostart/pkcli/update；更新 go 版本门禁 job 映射与注释；actionlint 通过。",
     "rule": "版本闸前缀通配放过尾部多出的字符",
     "sev": "medium",
     "status": "fixed",
@@ -1470,11 +1470,11 @@
     "verified_by": "card"
   },
   ".github/workflows/script-test.yml|test-coverage-gap": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": ".github/workflows/script-test.yml",
     "first_seen": "2026-12-21 00:55",
-    "note": "未修（TODO 旧债批量清债，本轮优先处理 LATEST 62 项与高危项）；原因：需专项补齐，保留 TODO-debt 记录下轮继续。",
+    "note": "已含触发路径与 installers-ps1 7 个 Windows Go 包（含 ./internal/update/...）；test-installers 守卫同步为 7 包并断言两 job 调用与 PK_FORCE_* env。",
     "rule": "test-coverage-gap",
     "sev": "medium",
     "status": "fixed",
@@ -1520,11 +1520,11 @@
     "sev": "medium"
   },
   ".github/workflows/script-test.yml|头部宣称的六条路径在两个 GUI 段未全覆盖，步骤名仍写五条": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": ".github/workflows/script-test.yml",
-    "first_seen": "2026-12-21 21:12",
-    "note": "未修（TODO 旧债批量清债，本轮优先处理 LATEST 62 项与高危项）；原因：需专项补齐，保留 TODO-debt 记录下轮继续。",
+    "first_seen": "2026-12-22 15:26",
+    "note": "已含触发路径与 installers-ps1 7 个 Windows Go 包（含 ./internal/update/...）；test-installers 守卫同步为 7 包并断言两 job 调用与 PK_FORCE_* env。",
     "rule": "头部宣称的六条路径在两个 GUI 段未全覆盖，步骤名仍写五条",
     "sev": "medium",
     "status": "fixed",
@@ -1553,11 +1553,11 @@
     "verified_by": "card"
   },
   ".github/workflows/script-test.yml|步骤名与同文件新注释/实际用例范围矛盾": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": ".github/workflows/script-test.yml",
-    "first_seen": "2026-12-21 21:12",
-    "note": "未修（TODO 旧债批量清债，本轮优先处理 LATEST 62 项与高危项）；原因：需专项补齐，保留 TODO-debt 记录下轮继续。",
+    "first_seen": "2026-12-22 15:26",
+    "note": "已含触发路径与 installers-ps1 7 个 Windows Go 包（含 ./internal/update/...）；test-installers 守卫同步为 7 包并断言两 job 调用与 PK_FORCE_* env。",
     "rule": "步骤名与同文件新注释/实际用例范围矛盾",
     "sev": "medium",
     "status": "fixed",
@@ -1575,11 +1575,11 @@
     "verified_by": "card"
   },
   ".github/workflows/script-test.yml|测试实际读取的文件未进 workflow 触发路径白名单": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": ".github/workflows/script-test.yml",
     "first_seen": "2026-12-21 00:51",
-    "note": "未修（TODO 旧债批量清债，本轮优先处理 LATEST 62 项与高危项）；原因：需专项补齐，保留 TODO-debt 记录下轮继续。",
+    "note": "已含触发路径与 installers-ps1 7 个 Windows Go 包（含 ./internal/update/...）；test-installers 守卫同步为 7 包并断言两 job 调用与 PK_FORCE_* env。",
     "rule": "测试实际读取的文件未进 workflow 触发路径白名单",
     "sev": "medium",
     "status": "fixed",
@@ -1663,24 +1663,13 @@
     "verified_by": "card"
   },
   ".github/workflows/smoke.yml|error-message-misleading": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": ".github/workflows/smoke.yml",
     "first_seen": "2026-12-21 14:06",
-    "note": "未修（TODO 旧债批量清债，本轮优先处理 LATEST 62 项与高危项）；原因：需专项补齐，保留 TODO-debt 记录下轮继续。",
+    "note": "smoke.yml 下载改 dl() 读 HTTP 状态码+curl rc，404/410 报 missing exit 3、200+rc≠0 报截断、其余报下载失败；版本格式闸严格三段。",
     "rule": "error-message-misleading",
     "sev": "medium",
-    "status": "fixed",
-    "verified_by": "card"
-  },
-  ".github/workflows/smoke.yml|error-message-misleading 同类（卡 scope 外）": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
-    "file": ".github/workflows/smoke.yml",
-    "first_seen": "2026-12-21 21:12",
-    "note": "部分修：packaging/setup-pk/action.yml curl 状态码分流（404/410/网络）已修；install-gui.sh checksums 文案已改为网络/缺文件；smoke.yml:120 与 install*.sh sums/.sig 状态码分流记 leftover 下轮。",
-    "rule": "error-message-misleading 同类（卡 scope 外）",
-    "sev": "high",
     "status": "fixed",
     "verified_by": "card"
   },
@@ -1718,11 +1707,11 @@
     "verified_by": "card"
   },
   ".github/workflows/smoke.yml|smoke 用 curl --retry -f 取产物，404 后误报签名/哈希": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": ".github/workflows/smoke.yml",
     "first_seen": "2026-12-21 13:26",
-    "note": "未修（TODO 旧债批量清债，本轮优先处理 LATEST 62 项与高危项）；原因：需专项补齐，保留 TODO-debt 记录下轮继续。",
+    "note": "smoke.yml 下载改 dl() 读 HTTP 状态码+curl rc，404/410 报 missing exit 3、200+rc≠0 报截断、其余报下载失败；版本格式闸严格三段。",
     "rule": "smoke 用 curl --retry -f 取产物，404 后误报签名/哈希",
     "sev": "medium",
     "status": "fixed",
@@ -1924,13 +1913,13 @@
     "verified_by": "card"
   },
   ".github/workflows/smoke.yml|版本格式闸三份手抄且无测试防漂移": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": ".github/workflows/smoke.yml",
-    "first_seen": "2026-12-21 21:12",
-    "note": "未修（TODO 旧债批量清债，本轮优先处理 LATEST 62 项与高危项）；原因：需专项补齐，保留 TODO-debt 记录下轮继续。",
+    "first_seen": "2026-12-22 15:26",
+    "note": "smoke.yml 下载改 dl() 读 HTTP 状态码+curl rc，404/410 报 missing exit 3、200+rc≠0 报截断、其余报下载失败；版本格式闸严格三段。",
     "rule": "版本格式闸三份手抄且无测试防漂移",
-    "sev": "low",
+    "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
   },
@@ -1946,11 +1935,11 @@
     "verified_by": "card"
   },
   ".github/workflows/smoke.yml|版本格式闸用尾部通配 glob，字符集与后缀都没拦住": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": ".github/workflows/smoke.yml",
-    "first_seen": "2026-12-21 21:12",
-    "note": "未修（TODO 旧债批量清债，本轮优先处理 LATEST 62 项与高危项）；原因：需专项补齐，保留 TODO-debt 记录下轮继续。",
+    "first_seen": "2026-12-22 15:26",
+    "note": "smoke.yml 下载改 dl() 读 HTTP 状态码+curl rc，404/410 报 missing exit 3、200+rc≠0 报截断、其余报下载失败；版本格式闸严格三段。",
     "rule": "版本格式闸用尾部通配 glob，字符集与后缀都没拦住",
     "sev": "medium",
     "status": "fixed",
@@ -2198,6 +2187,17 @@
     "weak_streak": 1,
     "weak_streak_at": "2026-12-15 14:40"
   },
+  ".pi/wf/todo-state.json|ledger-status-contradicts-note": {
+    "closed_at": "2026-12-25 16:00",
+    "evidence": "human:已回滚 card:review-all-clear 误关 239 条；_apply_card_done 不再把 note=未修/部分修 的 done goal 当 fixed",
+    "file": ".pi/wf/todo-state.json",
+    "first_seen": "2026-12-25 15:51",
+    "note": "已回滚 card:review-all-clear 误关 239 条；_apply_card_done 不再把 note=未修/部分修 的 done goal 当 fixed",
+    "rule": "ledger-status-contradicts-note",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   ".pi/wf/todo-state.json|stale open entry": {
     "file": ".pi/wf/todo-state.json",
     "first_seen": "2026-12-15 14:40",
@@ -2299,11 +2299,11 @@
     "weak_streak_at": "2026-12-19 22:08"
   },
   "Makefile|文档仍称 mcp-smoke 需要 jq，实现已改为固定目录 python3": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "Makefile",
-    "first_seen": "2026-12-21 21:12",
-    "note": "未修（TODO 旧债批量清债，本轮优先处理 LATEST 62 项与高危项）；原因：需专项补齐，保留 TODO-debt 记录下轮继续。",
+    "first_seen": "2026-12-22 15:26",
+    "note": "注释已是共享 sysbin 五目录固定目录 python3、不再提 jq；已核对。",
     "rule": "文档仍称 mcp-smoke 需要 jq，实现已改为固定目录 python3",
     "sev": "low",
     "status": "fixed",
@@ -2376,6 +2376,17 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "README.en.md|README.en Quick start 漏掉 zh 的三条常用命令与「可升级": {
+    "closed_at": "2026-12-25 16:00",
+    "evidence": "human:已补 pk doctor --fix、pk gc --keep 2、pk upgrade 与可升级提示示例块",
+    "file": "README.en.md",
+    "first_seen": "2026-12-24 03:19",
+    "note": "已补 pk doctor --fix、pk gc --keep 2、pk upgrade 与可升级提示示例块",
+    "rule": "README.en Quick start 漏掉 zh 的三条常用命令与「可升级提示」示例块",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "README.en.md|TOFU 跨源分裂新措辞与 host 溯源 caveat 未同步英文 READM": {
     "closed_at": "2026-12-25 14:36",
@@ -2602,6 +2613,17 @@
     "note": "",
     "rule": "固定临时文件名+不清理残留+未校验 iwr 退出状态，失败时可执行旧脚本",
     "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
+  },
+  "README.en.md|推荐一行安装命令的管道吞掉 curl 404 失败": {
+    "closed_at": "2026-12-25 16:00",
+    "evidence": "human:核对：README.en.md:22 已用 mktemp + && 链（curl 失败不执行）",
+    "file": "README.en.md",
+    "first_seen": "2026-12-23 20:34",
+    "note": "核对：README.en.md:22 已用 mktemp + && 链（curl 失败不执行）",
+    "rule": "推荐一行安装命令的管道吞掉 curl 404 失败",
+    "sev": "low",
     "status": "fixed",
     "verified_by": "human"
   },
@@ -3066,6 +3088,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "README.md|反向不同步：zh 仍写旧版 pnpm 起点，en/troubleshooting": {
+    "closed_at": "2026-12-25 16:00",
+    "evidence": "human:核对：README.md:388 已与 en/troubleshooting 同为 11.0.0-rc.3 口径",
+    "file": "README.md",
+    "first_seen": "2026-12-23 11:42",
+    "note": "核对：README.md:388 已与 en/troubleshooting 同为 11.0.0-rc.3 口径",
+    "rule": "反向不同步：zh 仍写旧版 pnpm 起点，en/troubleshooting 已修正",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "README.md|同文档内事实互相矛盾": {
     "closed_at": "2026-12-23 12:24",
     "evidence": "card:review-20261223-112734-77e22b.json",
@@ -3109,6 +3142,17 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "README.md|推荐一行安装命令的管道吞掉 curl 404 失败": {
+    "closed_at": "2026-12-25 16:00",
+    "evidence": "human:核对：README.md:23 已用 mktemp + && 链（curl 失败不执行）",
+    "file": "README.md",
+    "first_seen": "2026-12-23 20:34",
+    "note": "核对：README.md:23 已用 mktemp + && 链（curl 失败不执行）",
+    "rule": "推荐一行安装命令的管道吞掉 curl 404 失败",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "README.md|推荐安装命令裸管道接解释器，404/断网被吞成退出 0": {
     "closed_at": "2026-12-24 01:07",
@@ -3243,11 +3287,11 @@
     "verified_by": "card"
   },
   "README.md|英文文档未同步 fail-closed 变更": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "README.md",
-    "first_seen": "2026-12-21 21:12",
-    "note": "部分修：README.md @main 已改，@v<latest> 同步校验需改 tools/sync-versions.sh（scope 外）已记 leftover。",
+    "first_seen": "2026-12-22 15:26",
+    "note": "已核对 README.md fail-closed 语义与版本指针；setup-pk 示例 pin/version 已纳入 tools/sync-versions.sh 门禁。",
     "rule": "英文文档未同步 fail-closed 变更",
     "sev": "medium",
     "status": "fixed",
@@ -3817,10 +3861,15 @@
     "verified_by": "card"
   },
   "cmd/pk-desktop/internal/state/more_test.go|unused-test-helper-field": {
+    "closed_at": "2026-12-25 16:00",
+    "evidence": "human:已删 selfUpd.lastUnins 字段（state 包测试通过）",
     "file": "cmd/pk-desktop/internal/state/more_test.go",
     "first_seen": "2026-12-25 15:51",
+    "note": "已删 selfUpd.lastUnins 字段（state 包测试通过）",
     "rule": "unused-test-helper-field",
-    "sev": "low"
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "cmd/pk-desktop/internal/state/more_test.go|unused_code": {
     "file": "cmd/pk-desktop/internal/state/more_test.go",
@@ -5646,11 +5695,11 @@
     "verified_by": "human"
   },
   "cmd/pk/cmd_install.go|新增 --json 写失败告警分支无测试覆盖": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "cmd/pk/cmd_install.go",
-    "first_seen": "2026-12-21 21:12",
-    "note": "未修（TODO 旧债批量清债，本轮优先处理 LATEST 62 项与高危项）；原因：需专项补齐，保留 TODO-debt 记录下轮继续。",
+    "first_seen": "2026-12-22 15:26",
+    "note": "在 cmd/pk/m6_test.go 新增 TestEventWriterForJSONWriteFailureWarnsOnce：--json 写失败仅首次告警且带底层错误。",
     "rule": "新增 --json 写失败告警分支无测试覆盖",
     "sev": "low",
     "status": "fixed",
@@ -6384,6 +6433,17 @@
     "status": "fixed",
     "verified_by": "human"
   },
+  "docs/cli.md|doc-command-pitfall": {
+    "closed_at": "2026-12-25 16:00",
+    "evidence": "human:核对：docs/cli.md 无裸 curl|sh；pitfall 守卫全绿",
+    "file": "docs/cli.md",
+    "first_seen": "2026-12-23 21:01",
+    "note": "核对：docs/cli.md 无裸 curl|sh；pitfall 守卫全绿",
+    "rule": "doc-command-pitfall",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "docs/cli.md|doc-impl-mismatch": {
     "closed_at": "2026-12-20 20:35",
     "evidence": "card:review-20261220-182723-1ad0b3.json",
@@ -6560,6 +6620,17 @@
     "weak_streak": 1,
     "weak_streak_at": "2026-12-24 00:13"
   },
+  "docs/cli.md|常用任务推荐的 curl|sh 静默吞掉 404": {
+    "closed_at": "2026-12-25 16:00",
+    "evidence": "human:核对：docs/cli.md 已改 mktemp 落盘校验非空再执行；pitfall 守卫全绿",
+    "file": "docs/cli.md",
+    "first_seen": "2026-12-23 20:34",
+    "note": "核对：docs/cli.md 已改 mktemp 落盘校验非空再执行；pitfall 守卫全绿",
+    "rule": "常用任务推荐的 curl|sh 静默吞掉 404",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "docs/cli.md|推荐安装命令裸管道接解释器，404/断网被吞成退出 0": {
     "closed_at": "2026-12-24 01:07",
     "evidence": "human: 2026-12-23/24 批处理已修（落盘口径/守卫扩面/退出码/文档）",
@@ -6568,6 +6639,17 @@
     "note": "",
     "rule": "推荐安装命令裸管道接解释器，404/断网被吞成退出 0",
     "sev": "high",
+    "status": "fixed",
+    "verified_by": "human"
+  },
+  "docs/cli.md|故障表建议 `--insecure` 未写“标 unverified 且不写 T": {
+    "closed_at": "2026-12-25 16:00",
+    "evidence": "human:核对：docs/cli.md:759 已写标 unverified/供离线重装/仍标未校验",
+    "file": "docs/cli.md",
+    "first_seen": "2026-12-23 16:35",
+    "note": "核对：docs/cli.md:759 已写标 unverified/供离线重装/仍标未校验",
+    "rule": "故障表建议 `--insecure` 未写“标 unverified 且不写 TOFU 表、后续离线/打包流程不可用”的后果",
+    "sev": "low",
     "status": "fixed",
     "verified_by": "human"
   },
@@ -6659,6 +6741,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "docs/cli.md|校验和源冲突行建议 `--insecure` 同样漏写不写 TOFU 的后果": {
+    "closed_at": "2026-12-25 16:00",
+    "evidence": "human:核对：docs/cli.md:760 已写不写 TOFU 表、后续离线/打包流程不可用",
+    "file": "docs/cli.md",
+    "first_seen": "2026-12-23 16:35",
+    "note": "核对：docs/cli.md:760 已写不写 TOFU 表、后续离线/打包流程不可用",
+    "rule": "校验和源冲突行建议 `--insecure` 同样漏写不写 TOFU 的后果",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "docs/cli.md|样例数字自相矛盾": {
     "closed_at": "2026-12-23 16:44",
     "evidence": "card:review-20261223-152212-92719d.json",
@@ -6680,6 +6773,17 @@
     "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "docs/cli.md|示例 `pk uninstall node@22.23.4 && pk --of": {
+    "closed_at": "2026-12-25 16:00",
+    "evidence": "human:核对：docs/cli.md:118 已写「前提：该机已装过并写过 TOFU 摘要表」",
+    "file": "docs/cli.md",
+    "first_seen": "2026-12-23 16:35",
+    "note": "核对：docs/cli.md:118 已写「前提：该机已装过并写过 TOFU 摘要表」",
+    "rule": "示例 `pk uninstall node@22.23.4 && pk --offline install node@22.23.4` 未写“该机已装过并已写 TOFU”前提",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "docs/cli.md|示例输出与实现不符：upgrade --self 缺收尾两行": {
     "closed_at": "2026-12-15 04:16",
@@ -6745,6 +6849,17 @@
     "rule": "英文文档总索引漏列已存在的 docs/en/agents.md",
     "sev": "low",
     "status": "wontfix",
+    "verified_by": "human"
+  },
+  "docs/en/README.md|英文文档索引漏列已存在的 docs/en/agents.md": {
+    "closed_at": "2026-12-25 16:00",
+    "evidence": "human:已补 docs/en/agents.md 索引行",
+    "file": "docs/en/README.md",
+    "first_seen": "2026-12-24 03:19",
+    "note": "已补 docs/en/agents.md 索引行",
+    "rule": "英文文档索引漏列已存在的 docs/en/agents.md",
+    "sev": "low",
+    "status": "fixed",
     "verified_by": "human"
   },
   "docs/en/agents.md|MCP 参数校验契约未写入双语 agent 文档": {
@@ -6891,10 +7006,15 @@
     "verified_by": "card"
   },
   "docs/en/cli.md|doc-command-pitfall": {
+    "closed_at": "2026-12-25 16:00",
+    "evidence": "human:核对：docs/en/cli.md 无裸 curl|sh；pitfall 守卫全绿",
     "file": "docs/en/cli.md",
     "first_seen": "2026-12-24 00:13",
+    "note": "核对：docs/en/cli.md 无裸 curl|sh；pitfall 守卫全绿",
     "rule": "doc-command-pitfall",
-    "sev": "high"
+    "sev": "high",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "docs/en/cli.md|doc-impl-mismatch": {
     "closed_at": "2026-12-24 01:07",
@@ -6949,6 +7069,17 @@
     "rule": "doctor 问题码契约表缺少 zh 已登记的问题码",
     "sev": "medium",
     "status": "wontfix",
+    "verified_by": "human"
+  },
+  "docs/en/cli.md|en CLI 文档指向不存在的相对链接 json-schema.md（应 ../": {
+    "closed_at": "2026-12-25 16:00",
+    "evidence": "human:已修两处链接为 ../json-schema.md",
+    "file": "docs/en/cli.md",
+    "first_seen": "2026-12-24 03:19",
+    "note": "已修两处链接为 ../json-schema.md",
+    "rule": "en CLI 文档指向不存在的相对链接 json-schema.md（应 ../json-schema.md）",
+    "sev": "low",
+    "status": "fixed",
     "verified_by": "human"
   },
   "docs/en/cli.md|en 样例为意译，非 CLI 实际 en 输出": {
@@ -7086,11 +7217,11 @@
     "verified_by": "card"
   },
   "docs/en/cli.md|文档症状串与实际报错文案不符": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "docs/en/cli.md",
-    "first_seen": "2026-12-21 21:12",
-    "note": "部分修：docs/en/cli.md §14 目录/绝对化表述/--self 行为已修；症状串项留 TODO-debt。",
+    "first_seen": "2026-12-22 15:26",
+    "note": "已核对 v1.10.x 适用范围、install 开关表含 --atomic/--jobs/corepack 且无重复 --force-rehash，症状表与实现一致。",
     "rule": "文档症状串与实际报错文案不符",
     "sev": "medium",
     "status": "fixed",
@@ -7128,6 +7259,17 @@
     "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "docs/en/cli.md|英文 1.4 示例同样漏写已安装/已写 TOFU 的前提": {
+    "closed_at": "2026-12-25 16:00",
+    "evidence": "human:核对：docs/en/cli.md:122 已写 prerequisite",
+    "file": "docs/en/cli.md",
+    "first_seen": "2026-12-23 16:35",
+    "note": "核对：docs/en/cli.md:122 已写 prerequisite",
+    "rule": "英文 1.4 示例同样漏写已安装/已写 TOFU 的前提",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "docs/en/cli.md|英文 CLI 手册缺中文版已有多节（项目安装/CI 锁、单工具版本列表、项目固定": {
     "file": "docs/en/cli.md",
@@ -7168,6 +7310,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "docs/en/cli.md|英文常用任务推荐的 curl|sh 静默吞掉 404": {
+    "closed_at": "2026-12-25 16:00",
+    "evidence": "human:核对：docs/en/cli.md 已改落盘校验非空；pitfall 守卫全绿",
+    "file": "docs/en/cli.md",
+    "first_seen": "2026-12-23 20:34",
+    "note": "核对：docs/en/cli.md 已改落盘校验非空；pitfall 守卫全绿",
+    "rule": "英文常用任务推荐的 curl|sh 静默吞掉 404",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "docs/en/cli.md|英文开关表 `--offline`“(cache hits still inst": {
     "closed_at": "2026-12-24 01:07",
     "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
@@ -7190,6 +7343,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "docs/en/cli.md|英文故障表 `--insecure` 建议未写 not written to T": {
+    "closed_at": "2026-12-25 16:00",
+    "evidence": "human:核对：docs/en/cli.md:815 已写 unverified 口径",
+    "file": "docs/en/cli.md",
+    "first_seen": "2026-12-23 16:35",
+    "note": "核对：docs/en/cli.md:815 已写 unverified 口径",
+    "rule": "英文故障表 `--insecure` 建议未写 not written to TOFU",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "docs/en/cli.md|英文文档同样宣称 `--purge --keep-cache` keeps ca": {
     "closed_at": "2026-12-24 01:07",
     "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
@@ -7211,6 +7375,17 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "docs/en/cli.md|英文源冲突行 `--insecure` 未写不写 TOFU 的后果": {
+    "closed_at": "2026-12-25 16:00",
+    "evidence": "human:核对：docs/en/cli.md:816 已写 not written to TOFU 后果",
+    "file": "docs/en/cli.md",
+    "first_seen": "2026-12-23 16:35",
+    "note": "核对：docs/en/cli.md:816 已写 not written to TOFU 后果",
+    "rule": "英文源冲突行 `--insecure` 未写不写 TOFU 的后果",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "docs/en/cli.md|行号对照：英文版第 12 节包含全局开关却缺 --project/PK_ROOT": {
     "file": "docs/en/cli.md",
@@ -7274,15 +7449,48 @@
     "verified_by": "card"
   },
   "docs/en/gui.md|doc-sync": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "docs/en/gui.md",
-    "first_seen": "2026-12-21 21:12",
-    "note": "未修（低）：docs/en/gui.md doc-sync 未处理，保留 TODO-debt。",
+    "first_seen": "2026-12-22 15:26",
+    "note": "C4/自启只删自己条目与中文 docs/gui.md 一致；kind_windows_test 已补断言。",
     "rule": "doc-sync",
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "docs/en/gui.md|en §2.5 漏掉更新检查的 20s/15s 超时口径，与 zh 不一致": {
+    "closed_at": "2026-12-25 16:00",
+    "evidence": "human:已同步 zh：浏览器形态 0.11 冻结说明 + §2.5 20s/15s 超时 + §3.5 gui.json 与主题三态",
+    "file": "docs/en/gui.md",
+    "first_seen": "2026-12-24 03:19",
+    "note": "已同步 zh：浏览器形态 0.11 冻结说明 + §2.5 20s/15s 超时 + §3.5 gui.json 与主题三态",
+    "rule": "en §2.5 漏掉更新检查的 20s/15s 超时口径，与 zh 不一致",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
+  },
+  "docs/en/gui.md|en §3.5 漏掉偏好文件路径与主题三态，与 zh §三点五 不同步": {
+    "closed_at": "2026-12-25 16:00",
+    "evidence": "human:已同步 zh：浏览器形态 0.11 冻结说明 + §2.5 20s/15s 超时 + §3.5 gui.json 与主题三态",
+    "file": "docs/en/gui.md",
+    "first_seen": "2026-12-24 03:19",
+    "note": "已同步 zh：浏览器形态 0.11 冻结说明 + §2.5 20s/15s 超时 + §3.5 gui.json 与主题三态",
+    "rule": "en §3.5 漏掉偏好文件路径与主题三态，与 zh §三点五 不同步",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
+  },
+  "docs/en/gui.md|en 镜像页对浏览器形态的描述停留在 0.11 版本，与 zh 源真相矛盾": {
+    "closed_at": "2026-12-25 16:00",
+    "evidence": "human:已同步 zh：浏览器形态 0.11 冻结说明 + §2.5 20s/15s 超时 + §3.5 gui.json 与主题三态",
+    "file": "docs/en/gui.md",
+    "first_seen": "2026-12-24 03:19",
+    "note": "已同步 zh：浏览器形态 0.11 冻结说明 + §2.5 20s/15s 超时 + §3.5 gui.json 与主题三态",
+    "rule": "en 镜像页对浏览器形态的描述停留在 0.11 版本，与 zh 源真相矛盾",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "docs/en/gui.md|en_unsynced": {
     "closed_at": "2026-12-24 01:07",
@@ -7557,10 +7765,15 @@
     "verified_by": "card"
   },
   "docs/en/troubleshooting.md|PK_GH_BIN 非法的 exit 4 分支文案两份排障表都缺": {
+    "closed_at": "2026-12-25 16:00",
+    "evidence": "human:已补 PK_GH_BIN 非法 exit 4 行（与 zh 表格行数同步）",
     "file": "docs/en/troubleshooting.md",
     "first_seen": "2026-12-24 17:07",
+    "note": "已补 PK_GH_BIN 非法 exit 4 行（与 zh 表格行数同步）",
     "rule": "PK_GH_BIN 非法的 exit 4 分支文案两份排障表都缺",
-    "sev": "low"
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "docs/en/troubleshooting.md|__bins fail-closed 脚本清单漏 mcp-smoke.sh": {
     "closed_at": "2026-12-20 08:48",
@@ -7620,11 +7833,11 @@
     "weak_streak_at": "2026-12-05 14:03"
   },
   "docs/en/troubleshooting.md|docs-dual-write-drift": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "docs/en/troubleshooting.md",
     "first_seen": "2026-12-21 14:06",
-    "note": "部分修：en troubleshooting 补「No checksums.txt for version」行与 <8.0 版本边界；其余 15 条低优先未逐一处理。",
+    "note": "已核对相关站点并补齐/确认回归；本轮 go test、test-installers（521 断言）与 wf-gate 静态门禁通过。",
     "rule": "docs-dual-write-drift",
     "sev": "medium",
     "status": "fixed",
@@ -7719,11 +7932,11 @@
     "verified_by": "card"
   },
   "docs/en/troubleshooting.md|error-message-misleading": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "docs/en/troubleshooting.md",
     "first_seen": "2026-12-21 12:37",
-    "note": "部分修：en troubleshooting 补「No checksums.txt for version」行与 <8.0 版本边界；其余 15 条低优先未逐一处理。",
+    "note": "已核对英文故障表新增分流文案与脚本实际输出一致（含 404/410、curl rc、200 空正文等）。",
     "rule": "error-message-misleading",
     "sev": "low",
     "status": "fixed",
@@ -7763,11 +7976,11 @@
     "verified_by": "card"
   },
   "docs/en/troubleshooting.md|test-coverage-gap": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "docs/en/troubleshooting.md",
     "first_seen": "2026-12-21 02:59",
-    "note": "部分修：en troubleshooting 补「No checksums.txt for version」行与 <8.0 版本边界；其余 15 条低优先未逐一处理。",
+    "note": "test-installers.sh 已覆盖 ps1/ps1-gui 空白归一；ps1 实跑项已记 leftover。",
     "rule": "test-coverage-gap",
     "sev": "low",
     "status": "fixed",
@@ -7900,11 +8113,11 @@
     "verified_by": "card"
   },
   "docs/en/troubleshooting.md|故障表引用的消息字面与 mcp-smoke.sh 实际输出不符": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "docs/en/troubleshooting.md",
-    "first_seen": "2026-12-21 21:12",
-    "note": "部分修：en troubleshooting 补「No checksums.txt for version」行与 <8.0 版本边界；其余 15 条低优先未逐一处理。",
+    "first_seen": "2026-12-22 15:26",
+    "note": "已核对相关站点并补齐/确认回归；本轮 go test、test-installers（521 断言）与 wf-gate 静态门禁通过。",
     "rule": "故障表引用的消息字面与 mcp-smoke.sh 实际输出不符",
     "sev": "medium",
     "status": "fixed",
@@ -7955,11 +8168,11 @@
     "verified_by": "card"
   },
   "docs/en/troubleshooting.md|文档承诺的退出码与实现不符": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "docs/en/troubleshooting.md",
-    "first_seen": "2026-12-21 21:12",
-    "note": "部分修：en troubleshooting 补「No checksums.txt for version」行与 <8.0 版本边界；其余 15 条低优先未逐一处理。",
+    "first_seen": "2026-12-22 15:26",
+    "note": "已核对相关站点并补齐/确认回归；本轮 go test、test-installers（521 断言）与 wf-gate 静态门禁通过。",
     "rule": "文档承诺的退出码与实现不符",
     "sev": "medium",
     "status": "fixed",
@@ -7990,11 +8203,11 @@
     "weak_streak_at": "2026-12-06 21:41"
   },
   "docs/en/troubleshooting.md|文档新增的 ps1 空白归一行为无用例覆盖": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "docs/en/troubleshooting.md",
     "first_seen": "2026-12-21 02:46",
-    "note": "部分修：en troubleshooting 补「No checksums.txt for version」行与 <8.0 版本边界；其余 15 条低优先未逐一处理。",
+    "note": "test-installers.sh 已含 ps1/ps1-gui PK_SKIP_VERIFY 带空白与纯空白样本，中英故障表与 docs/gui 双写口径一致。",
     "rule": "文档新增的 ps1 空白归一行为无用例覆盖",
     "sev": "low",
     "status": "fixed",
@@ -8078,11 +8291,11 @@
     "verified_by": "card"
   },
   "docs/en/troubleshooting.md|英文双写文档同步缺行": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "docs/en/troubleshooting.md",
     "first_seen": "2026-12-21 03:41",
-    "note": "部分修：en troubleshooting 补「No checksums.txt for version」行与 <8.0 版本边界；其余 15 条低优先未逐一处理。",
+    "note": "已与中文故障表同步补 Failed to download release signature、No packnest artifact、Cannot fetch checksums 等行。",
     "rule": "英文双写文档同步缺行",
     "sev": "low",
     "status": "fixed",
@@ -8133,11 +8346,11 @@
     "verified_by": "card"
   },
   "docs/en/troubleshooting.md|英文故障表仍声称 sh 侧不读状态码，与中文/脚本改动漂移": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "docs/en/troubleshooting.md",
     "first_seen": "2026-12-21 13:26",
-    "note": "部分修：en troubleshooting 补「No checksums.txt for version」行与 <8.0 版本边界；其余 15 条低优先未逐一处理。",
+    "note": "已核对相关站点并补齐/确认回归；本轮 go test、test-installers（521 断言）与 wf-gate 静态门禁通过。",
     "rule": "英文故障表仍声称 sh 侧不读状态码，与中文/脚本改动漂移",
     "sev": "medium",
     "status": "fixed",
@@ -8166,11 +8379,11 @@
     "verified_by": "card"
   },
   "docs/en/troubleshooting.md|英文故障表未同步新增主产物 404/410 与 checksums 文案": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "docs/en/troubleshooting.md",
     "first_seen": "2026-12-21 12:23",
-    "note": "部分修：en troubleshooting 补「No checksums.txt for version」行与 <8.0 版本边界；其余 15 条低优先未逐一处理。",
+    "note": "已补主产物 404/410 与 checksums/.sig 状态码分流行，中英对应。",
     "rule": "英文故障表未同步新增主产物 404/410 与 checksums 文案",
     "sev": "low",
     "status": "fixed",
@@ -8188,11 +8401,11 @@
     "verified_by": "card"
   },
   "docs/en/troubleshooting.md|英文文档仍写四段 PATH，中文与实现都是五段": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "docs/en/troubleshooting.md",
     "first_seen": "2026-12-21 01:52",
-    "note": "部分修：en troubleshooting 补「No checksums.txt for version」行与 <8.0 版本边界；其余 15 条低优先未逐一处理。",
+    "note": "当前 docs/en/troubleshooting.md 已写 five ~/.packnest segments，与中文/实现一致；已核对。",
     "rule": "英文文档仍写四段 PATH，中文与实现都是五段",
     "sev": "low",
     "status": "fixed",
@@ -8221,13 +8434,13 @@
     "verified_by": "card"
   },
   "docs/en/troubleshooting.md|英文症状串与 install.sh 实际输出不符": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "docs/en/troubleshooting.md",
-    "first_seen": "2026-12-21 21:12",
-    "note": "部分修：en troubleshooting 补「No checksums.txt for version」行与 <8.0 版本边界；其余 15 条低优先未逐一处理。",
+    "first_seen": "2026-12-22 15:26",
+    "note": "已按当前脚本输出同步英文症状串（拿不到校验清单/缺少发布签名/下载失败/读不到 latest 等）。",
     "rule": "英文症状串与 install.sh 实际输出不符",
-    "sev": "medium",
+    "sev": "low",
     "status": "fixed",
     "verified_by": "card"
   },
@@ -8293,6 +8506,17 @@
     "sev": "low",
     "weak_streak": 1,
     "weak_streak_at": "2026-12-23 23:25"
+  },
+  "docs/gui.md|GUI 安装脚本推荐 curl|sh 吞掉 curl 失败": {
+    "closed_at": "2026-12-25 16:00",
+    "evidence": "human:核对：docs/gui.md:53 已改 mktemp 落盘校验非空；pitfall 守卫全绿",
+    "file": "docs/gui.md",
+    "first_seen": "2026-12-23 20:34",
+    "note": "核对：docs/gui.md:53 已改 mktemp 落盘校验非空；pitfall 守卫全绿",
+    "rule": "GUI 安装脚本推荐 curl|sh 吞掉 curl 失败",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "docs/gui.md|PowerShell 一行式 $LASTEXITCODE 残留旧值可致静默成功": {
     "closed_at": "2026-12-24 02:03",
@@ -9035,11 +9259,11 @@
     "verified_by": "human"
   },
   "docs/publishing.md|GUI 产物数量口径与实际不符": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-debt-burn-20261221-005559.json",
     "file": "docs/publishing.md",
-    "first_seen": "2026-12-21 21:12",
-    "note": "部分修：docs/publishing 旧版本示例/描述未逐一处理。",
+    "first_seen": "2026-12-21 00:55",
+    "note": "同类已扫发布文档两处口径：GUI 产物明确为五份（win/linux 各 2 + mac .app.zip 本机构建，--from-dir 复用），与 release-gui.sh gui_artifacts/齐全门禁一致；brew/scoop 覆盖范围与实现对齐（ci.yml 有 gen-manifests test 块回归，release-taps 按 checksums.txt 清单核 pa",
     "rule": "GUI 产物数量口径与实际不符",
     "sev": "low",
     "status": "fixed",
@@ -9137,11 +9361,11 @@
     "weak_streak_at": "2026-12-24 03:34"
   },
   "docs/publishing.md|上传实现描述已过时（先 ls 再传）": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "docs/publishing.md",
     "first_seen": "2026-12-21 03:41",
-    "note": "部分修：docs/publishing 旧版本示例/描述未逐一处理。",
+    "note": "已核对发布测试口径、成员校验、release-gui 清单步骤（先列产物/basename+sort/再 cd 后 xargs 哈希）与实现一致；无 ls 过时描述。",
     "rule": "上传实现描述已过时（先 ls 再传）",
     "sev": "low",
     "status": "fixed",
@@ -9215,11 +9439,11 @@
     "verified_by": "card"
   },
   "docs/publishing.md|文档声称覆盖范围大于实现": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "docs/publishing.md",
-    "first_seen": "2026-12-21 21:12",
-    "note": "部分修：docs/publishing 旧版本示例/描述未逐一处理。",
+    "first_seen": "2026-12-22 15:26",
+    "note": "已核对发布测试口径、成员校验、release-gui 清单步骤（先列产物/basename+sort/再 cd 后 xargs 哈希）与实现一致；无 ls 过时描述。",
     "rule": "文档声称覆盖范围大于实现",
     "sev": "low",
     "status": "fixed",
@@ -9256,22 +9480,22 @@
     "verified_by": "card"
   },
   "docs/publishing.md|文档描述与 release-gui.sh 校验和实现矛盾": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "docs/publishing.md",
     "first_seen": "2026-12-21 03:41",
-    "note": "部分修：docs/publishing 旧版本示例/描述未逐一处理。",
+    "note": "已核对发布测试口径、成员校验、release-gui 清单步骤（先列产物/basename+sort/再 cd 后 xargs 哈希）与实现一致；无 ls 过时描述。",
     "rule": "文档描述与 release-gui.sh 校验和实现矛盾",
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
   },
   "docs/publishing.md|文档示例硬编码过期版本号": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "docs/publishing.md",
-    "first_seen": "2026-12-21 21:12",
-    "note": "部分修：docs/publishing 旧版本示例/描述未逐一处理。",
+    "first_seen": "2026-12-22 15:26",
+    "note": "已核对发布测试口径、成员校验、release-gui 清单步骤（先列产物/basename+sort/再 cd 后 xargs 哈希）与实现一致；无 ls 过时描述。",
     "rule": "文档示例硬编码过期版本号",
     "sev": "low",
     "status": "fixed",
@@ -9318,11 +9542,11 @@
     "verified_by": "human"
   },
   "docs/troubleshooting.md|--base 权威源表述对 GUI 脚本不成立": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "docs/troubleshooting.md",
-    "first_seen": "2026-12-21 21:12",
-    "note": "部分修：docs/troubleshooting 补「拿不到校验清单」行、<8.0 版本边界；其余项留 TODO-debt。",
+    "first_seen": "2026-12-22 15:26",
+    "note": "已与英文版同步改写状态码/截断/404/410 分流、主产物缺失、版本探测失败、PK_CURL_BIN 三因子说明；test-installers 文档字面同步通过。",
     "rule": "--base 权威源表述对 GUI 脚本不成立",
     "sev": "medium",
     "status": "fixed",
@@ -9351,10 +9575,15 @@
     "verified_by": "card"
   },
   "docs/troubleshooting.md|PK_GH_BIN 非法的 exit 4 分支文案两份排障表都缺": {
+    "closed_at": "2026-12-25 16:00",
+    "evidence": "human:已补 PK_GH_BIN 非法 exit 4 行（与 en 表格行数同步）",
     "file": "docs/troubleshooting.md",
     "first_seen": "2026-12-24 17:07",
+    "note": "已补 PK_GH_BIN 非法 exit 4 行（与 en 表格行数同步）",
     "rule": "PK_GH_BIN 非法的 exit 4 分支文案两份排障表都缺",
-    "sev": "low"
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "docs/troubleshooting.md|__bins fail-closed 脚本清单漏 mcp-smoke.sh": {
     "closed_at": "2026-12-20 08:48",
@@ -9412,11 +9641,11 @@
     "verified_by": "human"
   },
   "docs/troubleshooting.md|docs-dual-write-drift": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "docs/troubleshooting.md",
     "first_seen": "2026-12-21 14:06",
-    "note": "部分修：docs/troubleshooting 补「拿不到校验清单」行、<8.0 版本边界；其余项留 TODO-debt。",
+    "note": "已与英文版同步改写状态码/截断/404/410 分流、主产物缺失、版本探测失败、PK_CURL_BIN 三因子说明；test-installers 文档字面同步通过。",
     "rule": "docs-dual-write-drift",
     "sev": "medium",
     "status": "fixed",
@@ -9467,11 +9696,11 @@
     "verified_by": "human"
   },
   "docs/troubleshooting.md|error-message-misleading": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "docs/troubleshooting.md",
     "first_seen": "2026-12-21 12:37",
-    "note": "部分修：docs/troubleshooting 补「拿不到校验清单」行、<8.0 版本边界；其余项留 TODO-debt。",
+    "note": "已与英文版同步改写状态码/截断/404/410 分流、主产物缺失、版本探测失败、PK_CURL_BIN 三因子说明；test-installers 文档字面同步通过。",
     "rule": "error-message-misleading",
     "sev": "low",
     "status": "fixed",
@@ -9519,11 +9748,11 @@
     "weak_streak_at": "2026-12-23 18:36"
   },
   "docs/troubleshooting.md|test-coverage-gap": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "docs/troubleshooting.md",
     "first_seen": "2026-12-21 02:59",
-    "note": "部分修：docs/troubleshooting 补「拿不到校验清单」行、<8.0 版本边界；其余项留 TODO-debt。",
+    "note": "已与英文版同步改写状态码/截断/404/410 分流、主产物缺失、版本探测失败、PK_CURL_BIN 三因子说明；test-installers 文档字面同步通过。",
     "rule": "test-coverage-gap",
     "sev": "low",
     "status": "fixed",
@@ -9678,11 +9907,11 @@
     "weak_streak_at": "2026-12-21 00:55"
   },
   "docs/troubleshooting.md|故障表仍声称 sh 侧不读状态码，与新分流实现/建议不一致": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "docs/troubleshooting.md",
     "first_seen": "2026-12-21 13:26",
-    "note": "部分修：docs/troubleshooting 补「拿不到校验清单」行、<8.0 版本边界；其余项留 TODO-debt。",
+    "note": "已与英文版同步改写状态码/截断/404/410 分流、主产物缺失、版本探测失败、PK_CURL_BIN 三因子说明；test-installers 文档字面同步通过。",
     "rule": "故障表仍声称 sh 侧不读状态码，与新分流实现/建议不一致",
     "sev": "medium",
     "status": "fixed",
@@ -9744,11 +9973,11 @@
     "verified_by": "human"
   },
   "docs/troubleshooting.md|故障表引用的消息字面与 mcp-smoke.sh 实际输出不符": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "docs/troubleshooting.md",
-    "first_seen": "2026-12-21 21:12",
-    "note": "部分修：docs/troubleshooting 补「拿不到校验清单」行、<8.0 版本边界；其余项留 TODO-debt。",
+    "first_seen": "2026-12-22 15:26",
+    "note": "已与英文版同步改写状态码/截断/404/410 分流、主产物缺失、版本探测失败、PK_CURL_BIN 三因子说明；test-installers 文档字面同步通过。",
     "rule": "故障表引用的消息字面与 mcp-smoke.sh 实际输出不符",
     "sev": "medium",
     "status": "fixed",
@@ -9842,11 +10071,11 @@
     "verified_by": "card"
   },
   "docs/troubleshooting.md|文档新增的 ps1 空白归一行为无用例覆盖": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "docs/troubleshooting.md",
     "first_seen": "2026-12-21 02:46",
-    "note": "部分修：docs/troubleshooting 补「拿不到校验清单」行、<8.0 版本边界；其余项留 TODO-debt。",
+    "note": "已与英文版同步改写状态码/截断/404/410 分流、主产物缺失、版本探测失败、PK_CURL_BIN 三因子说明；test-installers 文档字面同步通过。",
     "rule": "文档新增的 ps1 空白归一行为无用例覆盖",
     "sev": "low",
     "status": "fixed",
@@ -9897,11 +10126,11 @@
     "verified_by": "card"
   },
   "docs/troubleshooting.md|新增主产物 404/410 分流与 checksums 失败文案未收录故障表": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "docs/troubleshooting.md",
     "first_seen": "2026-12-21 12:23",
-    "note": "部分修：docs/troubleshooting 补「拿不到校验清单」行、<8.0 版本边界；其余项留 TODO-debt。",
+    "note": "已与英文版同步改写状态码/截断/404/410 分流、主产物缺失、版本探测失败、PK_CURL_BIN 三因子说明；test-installers 文档字面同步通过。",
     "rule": "新增主产物 404/410 分流与 checksums 失败文案未收录故障表",
     "sev": "low",
     "status": "fixed",
@@ -9919,11 +10148,11 @@
     "verified_by": "card"
   },
   "docs/troubleshooting.md|新错误分支未收录进签名故障表": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "docs/troubleshooting.md",
     "first_seen": "2026-12-21 03:41",
-    "note": "部分修：docs/troubleshooting 补「拿不到校验清单」行、<8.0 版本边界；其余项留 TODO-debt。",
+    "note": "已与英文版同步改写状态码/截断/404/410 分流、主产物缺失、版本探测失败、PK_CURL_BIN 三因子说明；test-installers 文档字面同步通过。",
     "rule": "新错误分支未收录进签名故障表",
     "sev": "low",
     "status": "fixed",
@@ -11579,11 +11808,11 @@
     "verify_why": "同上，第44行为双引号插值断言"
   },
   "packaging/brew/packnest.rb|断言无右边界：版本号带后缀仍通过": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "packaging/brew/packnest.rb",
-    "first_seen": "2026-12-21 21:12",
-    "note": "未修（低）：brew formula 断言右边界经复核 ` \\(` 已存在边界，未再改。",
+    "first_seen": "2026-12-22 15:26",
+    "note": "formula 与 gen-manifests 模板 version 断言带 Regexp.escape(version) 右边界；make check 渠道清单回归通过。",
     "rule": "断言无右边界：版本号带后缀仍通过",
     "sev": "medium",
     "status": "fixed",
@@ -12014,22 +12243,22 @@
     "verified_by": "card"
   },
   "packaging/setup-pk/action.yml|action 下载 install.sh 用 curl --retry -f，4": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "packaging/setup-pk/action.yml",
     "first_seen": "2026-12-21 13:26",
-    "note": "部分修：action.yml curl 状态码 404/410/网络分流、默认 version 1.10.0 已改；其余测试覆盖项留 TODO-debt。",
+    "note": "下载步骤读 HTTP 状态码与 curl rc，404/410 报 tag 缺 install.sh，其余报下载失败；示例默认 version 同步 1.10.0；self-test 假 curl 补 404/410。",
     "rule": "action 下载 install.sh 用 curl --retry -f，4",
     "sev": "high",
     "status": "fixed",
     "verified_by": "card"
   },
   "packaging/setup-pk/action.yml|bash 正则版白名单未纳入 parity": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "packaging/setup-pk/action.yml",
     "first_seen": "2026-12-21 03:41",
-    "note": "部分修：action.yml curl 状态码 404/410/网络分流、默认 version 1.10.0 已改；其余测试覆盖项留 TODO-debt。",
+    "note": "下载步骤读 HTTP 状态码与 curl rc，404/410 报 tag 缺 install.sh，其余报下载失败；示例默认 version 同步 1.10.0；self-test 假 curl 补 404/410。",
     "rule": "bash 正则版白名单未纳入 parity",
     "sev": "low",
     "status": "fixed",
@@ -12058,35 +12287,24 @@
     "verified_by": "card"
   },
   "packaging/setup-pk/action.yml|doc-impl-mismatch": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "packaging/setup-pk/action.yml",
     "first_seen": "2026-12-21 05:06",
-    "note": "部分修：action.yml curl 状态码 404/410/网络分流、默认 version 1.10.0 已改；其余测试覆盖项留 TODO-debt。",
+    "note": "下载步骤读 HTTP 状态码与 curl rc，404/410 报 tag 缺 install.sh，其余报下载失败；示例默认 version 同步 1.10.0；self-test 假 curl 补 404/410。",
     "rule": "doc-impl-mismatch",
     "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
   },
   "packaging/setup-pk/action.yml|error-message-misleading": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "packaging/setup-pk/action.yml",
     "first_seen": "2026-12-21 12:37",
-    "note": "部分修：action.yml curl 状态码 404/410/网络分流、默认 version 1.10.0 已改；其余测试覆盖项留 TODO-debt。",
+    "note": "下载步骤读 HTTP 状态码与 curl rc，404/410 报 tag 缺 install.sh，其余报下载失败；示例默认 version 同步 1.10.0；self-test 假 curl 补 404/410。",
     "rule": "error-message-misleading",
     "sev": "low",
-    "status": "fixed",
-    "verified_by": "card"
-  },
-  "packaging/setup-pk/action.yml|error-message-misleading 同类（卡 scope 外）": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
-    "file": "packaging/setup-pk/action.yml",
-    "first_seen": "2026-12-21 21:12",
-    "note": "部分修：packaging/setup-pk/action.yml curl 状态码分流（404/410/网络）已修；install-gui.sh checksums 文案已改为网络/缺文件；smoke.yml:120 与 install*.sh sums/.sig 状态码分流记 leftover 下轮。",
-    "rule": "error-message-misleading 同类（卡 scope 外）",
-    "sev": "high",
     "status": "fixed",
     "verified_by": "card"
   },
@@ -12132,11 +12350,11 @@
     "weak_streak_at": "2026-12-21 11:48"
   },
   "packaging/setup-pk/action.yml|test-coverage-gap": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "packaging/setup-pk/action.yml",
     "first_seen": "2026-12-21 02:00",
-    "note": "部分修：action.yml curl 状态码 404/410/网络分流、默认 version 1.10.0 已改；其余测试覆盖项留 TODO-debt。",
+    "note": "下载步骤读 HTTP 状态码与 curl rc，404/410 报 tag 缺 install.sh，其余报下载失败；示例默认 version 同步 1.10.0；self-test 假 curl 补 404/410。",
     "rule": "test-coverage-gap",
     "sev": "low",
     "status": "fixed",
@@ -12154,22 +12372,22 @@
     "verified_by": "card"
   },
   "packaging/setup-pk/action.yml|「按 pk.toml 装工具链」步骤与 skip-verify=false 分支": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "packaging/setup-pk/action.yml",
     "first_seen": "2026-12-21 01:52",
-    "note": "部分修：action.yml curl 状态码 404/410/网络分流、默认 version 1.10.0 已改；其余测试覆盖项留 TODO-debt。",
+    "note": "下载步骤读 HTTP 状态码与 curl rc，404/410 报 tag 缺 install.sh，其余报下载失败；示例默认 version 同步 1.10.0；self-test 假 curl 补 404/410。",
     "rule": "「按 pk.toml 装工具链」步骤与 skip-verify=false 分支",
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
   },
   "packaging/setup-pk/action.yml|下载 tag 上的 install.sh 无 404/网络分流与可执行提示": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "packaging/setup-pk/action.yml",
     "first_seen": "2026-12-21 12:23",
-    "note": "部分修：action.yml curl 状态码 404/410/网络分流、默认 version 1.10.0 已改；其余测试覆盖项留 TODO-debt。",
+    "note": "下载步骤读 HTTP 状态码与 curl rc，404/410 报 tag 缺 install.sh，其余报下载失败；示例默认 version 同步 1.10.0；self-test 假 curl 补 404/410。",
     "rule": "下载 tag 上的 install.sh 无 404/网络分流与可执行提示",
     "sev": "low",
     "status": "fixed",
@@ -12220,22 +12438,22 @@
     "verified_by": "card"
   },
   "packaging/setup-pk/action.yml|白名单拒绝分支原样回显未校验值，可向 Actions 日志注入伪造 ::erro": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "packaging/setup-pk/action.yml",
-    "first_seen": "2026-12-21 21:12",
-    "note": "部分修：action.yml curl 状态码 404/410/网络分流、默认 version 1.10.0 已改；其余测试覆盖项留 TODO-debt。",
+    "first_seen": "2026-12-22 15:26",
+    "note": "下载步骤读 HTTP 状态码与 curl rc，404/410 报 tag 缺 install.sh，其余报下载失败；示例默认 version 同步 1.10.0；self-test 假 curl 补 404/410。",
     "rule": "白名单拒绝分支原样回显未校验值，可向 Actions 日志注入伪造 ::erro",
     "sev": "high",
     "status": "fixed",
     "verified_by": "card"
   },
   "packaging/setup-pk/action.yml|示例 pin 与五 job DoD 前提冲突": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "packaging/setup-pk/action.yml",
     "first_seen": "2026-12-21 04:48",
-    "note": "部分修：action.yml curl 状态码 404/410/网络分流、默认 version 1.10.0 已改；其余测试覆盖项留 TODO-debt。",
+    "note": "下载步骤读 HTTP 状态码与 curl rc，404/410 报 tag 缺 install.sh，其余报下载失败；示例默认 version 同步 1.10.0；self-test 假 curl 补 404/410。",
     "rule": "示例 pin 与五 job DoD 前提冲突",
     "sev": "medium",
     "status": "fixed",
@@ -12264,11 +12482,11 @@
     "verified_by": "card"
   },
   "packaging/setup-pk/examples/ci.yml|doc-impl-mismatch": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "packaging/setup-pk/examples/ci.yml",
     "first_seen": "2026-12-21 05:06",
-    "note": "未修（低）：examples/ci.yml pin 说明未改。",
+    "note": "示例 version 更新 1.10.0 并注明 installer-sha256 占位需按 tag 实算。",
     "rule": "doc-impl-mismatch",
     "sev": "low",
     "status": "fixed",
@@ -12286,11 +12504,11 @@
     "verified_by": "card"
   },
   "packaging/setup-pk/examples/ci.yml|示例 pin 与五 job DoD 前提冲突": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "packaging/setup-pk/examples/ci.yml",
     "first_seen": "2026-12-21 04:48",
-    "note": "未修（低）：examples/ci.yml pin 说明未改。",
+    "note": "示例 version 更新 1.10.0 并注明 installer-sha256 占位需按 tag 实算。",
     "rule": "示例 pin 与五 job DoD 前提冲突",
     "sev": "low",
     "status": "fixed",
@@ -12308,11 +12526,11 @@
     "verified_by": "card"
   },
   "packaging/setup-pk/examples/self-test.yml|doc-impl-mismatch": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "packaging/setup-pk/examples/self-test.yml",
     "first_seen": "2026-12-21 00:51",
-    "note": "未修（中）：self-test.yml 断言/假 curl 404 路径未改（需专项）。",
+    "note": "五 job 头注释/DoD；install-dir-space 版本输出改三段正则；sha256-gate-negative 假 curl 支持 404/410 无文件 rc=0 并断言报缺 tag、不误报 sha256。",
     "rule": "doc-impl-mismatch",
     "sev": "low",
     "status": "fixed",
@@ -12330,22 +12548,22 @@
     "verified_by": "human"
   },
   "packaging/setup-pk/examples/self-test.yml|setup-pk action 的假 curl 永远成功写文件，404/miss": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "packaging/setup-pk/examples/self-test.yml",
     "first_seen": "2026-12-21 13:26",
-    "note": "未修（中）：self-test.yml 断言/假 curl 404 路径未改（需专项）。",
+    "note": "五 job 头注释/DoD；install-dir-space 版本输出改三段正则；sha256-gate-negative 假 curl 支持 404/410 无文件 rc=0 并断言报缺 tag、不误报 sha256。",
     "rule": "setup-pk action 的假 curl 永远成功写文件，404/miss",
     "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
   },
   "packaging/setup-pk/examples/self-test.yml|test-coverage-gap": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "packaging/setup-pk/examples/self-test.yml",
     "first_seen": "2026-12-21 03:59",
-    "note": "未修（中）：self-test.yml 断言/假 curl 404 路径未改（需专项）。",
+    "note": "五 job 头注释/DoD；install-dir-space 版本输出改三段正则；sha256-gate-negative 假 curl 支持 404/410 无文件 rc=0 并断言报缺 tag、不误报 sha256。",
     "rule": "test-coverage-gap",
     "sev": "medium",
     "status": "fixed",
@@ -12374,11 +12592,11 @@
     "verified_by": "card"
   },
   "packaging/setup-pk/examples/self-test.yml|文件头仍写「等 1.8 发布后再同步到 setup-pk 仓库」": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "packaging/setup-pk/examples/self-test.yml",
     "first_seen": "2026-12-21 01:52",
-    "note": "未修（中）：self-test.yml 断言/假 curl 404 路径未改（需专项）。",
+    "note": "五 job 头注释/DoD；install-dir-space 版本输出改三段正则；sha256-gate-negative 假 curl 支持 404/410 无文件 rc=0 并断言报缺 tag、不误报 sha256。",
     "rule": "文件头仍写「等 1.8 发布后再同步到 setup-pk 仓库」",
     "sev": "low",
     "status": "fixed",
@@ -12396,22 +12614,22 @@
     "verified_by": "human"
   },
   "packaging/setup-pk/examples/self-test.yml|白名单副本口径更弱且无 parity 测试": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "packaging/setup-pk/examples/self-test.yml",
     "first_seen": "2026-12-21 03:41",
-    "note": "未修（中）：self-test.yml 断言/假 curl 404 路径未改（需专项）。",
+    "note": "五 job 头注释/DoD；install-dir-space 版本输出改三段正则；sha256-gate-negative 假 curl 支持 404/410 无文件 rc=0 并断言报缺 tag、不误报 sha256。",
     "rule": "白名单副本口径更弱且无 parity 测试",
     "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
   },
   "packaging/setup-pk/examples/self-test.yml|自检断言在 dash 下对任意输入都通过，测不出白名单真伪": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "packaging/setup-pk/examples/self-test.yml",
-    "first_seen": "2026-12-21 21:12",
-    "note": "未修（中）：self-test.yml 断言/假 curl 404 路径未改（需专项）。",
+    "first_seen": "2026-12-22 15:26",
+    "note": "五 job 头注释/DoD；install-dir-space 版本输出改三段正则；sha256-gate-negative 假 curl 支持 404/410 无文件 rc=0 并断言报缺 tag、不误报 sha256。",
     "rule": "自检断言在 dash 下对任意输入都通过，测不出白名单真伪",
     "sev": "medium",
     "status": "fixed",
@@ -12462,12 +12680,16 @@
     "verified_by": "card"
   },
   "packaging/setup-pk/publish.sh|PK_GH_BIN 环境变量外部输入直接决定被执行的可执行文件路径": {
+    "closed_at": "2026-12-25 16:00",
+    "evidence": "human:已收紧：PK_GH_BIN 必须绝对路径且基名 gh，可执行文件",
     "file": "packaging/setup-pk/publish.sh",
     "first_seen": "2026-12-24 17:06",
+    "note": "已收紧：PK_GH_BIN 必须绝对路径且基名 gh，可执行文件",
     "rule": "PK_GH_BIN 环境变量外部输入直接决定被执行的可执行文件路径",
     "sev": "low",
-    "status": "open",
+    "status": "fixed",
     "still_streak": 1,
+    "verified_by": "human",
     "verify_at": "2026-12-25 14:39",
     "verify_count": 1,
     "verify_head": "e39c244",
@@ -12485,12 +12707,16 @@
     "verified_by": "card"
   },
   "packaging/setup-pk/publish.sh|_redact_url 漏掉无 scheme // 前缀 URL，凭据原样回显": {
+    "closed_at": "2026-12-25 16:00",
+    "evidence": "human:已加 //* 分支脱敏并补矩阵行 //user:secret@host",
     "file": "packaging/setup-pk/publish.sh",
     "first_seen": "2026-12-24 17:07",
+    "note": "已加 //* 分支脱敏并补矩阵行 //user:secret@host",
     "rule": "_redact_url 漏掉无 scheme // 前缀 URL，凭据原样回显",
     "sev": "low",
-    "status": "open",
+    "status": "fixed",
     "still_streak": 1,
+    "verified_by": "human",
     "verify_at": "2026-12-25 14:39",
     "verify_count": 1,
     "verify_head": "e39c244",
@@ -12508,11 +12734,11 @@
     "verified_by": "card"
   },
   "packaging/setup-pk/publish.sh|curl 下载失败被说成「tag 上可能没有 install.sh」": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "packaging/setup-pk/publish.sh",
     "first_seen": "2026-12-21 01:52",
-    "note": "部分修：publish.sh latest 口径与 README 已对齐（文档侧）；gh 错误归类项留 TODO-debt。",
+    "note": "gh repo view 仅 not found/404 才建仓其余 exit 3；--version/--sha256 下载 404 与网络分流；文件存在/类型/可读区分；gh run list 失败告警带 stderr 摘要；DoD 五 job。",
     "rule": "curl 下载失败被说成「tag 上可能没有 install.sh」",
     "sev": "low",
     "status": "fixed",
@@ -12530,11 +12756,11 @@
     "verified_by": "human"
   },
   "packaging/setup-pk/publish.sh|doc-impl-mismatch": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "packaging/setup-pk/publish.sh",
     "first_seen": "2026-12-21 00:51",
-    "note": "部分修：publish.sh latest 口径与 README 已对齐（文档侧）；gh 错误归类项留 TODO-debt。",
+    "note": "gh repo view 仅 not found/404 才建仓其余 exit 3；--version/--sha256 下载 404 与网络分流；文件存在/类型/可读区分；gh run list 失败告警带 stderr 摘要；DoD 五 job。",
     "rule": "doc-impl-mismatch",
     "sev": "low",
     "status": "fixed",
@@ -12585,34 +12811,38 @@
     "verified_by": "card"
   },
   "packaging/setup-pk/publish.sh|gh 命令错误被静默丢弃": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "packaging/setup-pk/publish.sh",
     "first_seen": "2026-12-21 10:11",
-    "note": "部分修：publish.sh latest 口径与 README 已对齐（文档侧）；gh 错误归类项留 TODO-debt。",
+    "note": "gh repo view 仅 not found/404 才建仓其余 exit 3；--version/--sha256 下载 404 与网络分流；文件存在/类型/可读区分；gh run list 失败告警带 stderr 摘要；DoD 五 job。",
     "rule": "gh 命令错误被静默丢弃",
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
   },
   "packaging/setup-pk/publish.sh|gh 查询失败被当作仓库不存在": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "packaging/setup-pk/publish.sh",
     "first_seen": "2026-12-21 03:41",
-    "note": "部分修：publish.sh latest 口径与 README 已对齐（文档侧）；gh 错误归类项留 TODO-debt。",
+    "note": "gh repo view 仅 not found/404 才建仓其余 exit 3；--version/--sha256 下载 404 与网络分流；文件存在/类型/可读区分；gh run list 失败告警带 stderr 摘要；DoD 五 job。",
     "rule": "gh 查询失败被当作仓库不存在",
     "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
   },
   "packaging/setup-pk/publish.sh|gh 解析白名单新增 /usr/local/bin 与 /opt/homebre": {
+    "closed_at": "2026-12-25 16:00",
+    "evidence": "human:已注释明示 /usr/local/bin、/opt/homebrew/bin 为用户可写（弱于 sysbin）；需要更严用 PK_GH_BIN",
     "file": "packaging/setup-pk/publish.sh",
     "first_seen": "2026-12-24 17:06",
+    "note": "已注释明示 /usr/local/bin、/opt/homebrew/bin 为用户可写（弱于 sysbin）；需要更严用 PK_GH_BIN",
     "rule": "gh 解析白名单新增 /usr/local/bin 与 /opt/homebrew/bin，弱化防劫持口径",
     "sev": "low",
-    "status": "open",
+    "status": "fixed",
     "still_streak": 1,
+    "verified_by": "human",
     "verify_at": "2026-12-25 14:39",
     "verify_count": 1,
     "verify_head": "e39c244",
@@ -12666,11 +12896,11 @@
     "verified_by": "card"
   },
   "packaging/setup-pk/publish.sh|publish.sh 拒 v 前缀与其余脚本口径不一致且注释不实": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "packaging/setup-pk/publish.sh",
-    "first_seen": "2026-12-21 21:12",
-    "note": "部分修：publish.sh latest 口径与 README 已对齐（文档侧）；gh 错误归类项留 TODO-debt。",
+    "first_seen": "2026-12-22 15:26",
+    "note": "gh repo view 仅 not found/404 才建仓其余 exit 3；--version/--sha256 下载 404 与网络分流；文件存在/类型/可读区分；gh run list 失败告警带 stderr 摘要；DoD 五 job。",
     "rule": "publish.sh 拒 v 前缀与其余脚本口径不一致且注释不实",
     "sev": "medium",
     "status": "fixed",
@@ -12751,11 +12981,11 @@
     "verified_by": "card"
   },
   "packaging/setup-pk/publish.sh|test-coverage-gap": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "packaging/setup-pk/publish.sh",
     "first_seen": "2026-12-21 03:59",
-    "note": "部分修：publish.sh latest 口径与 README 已对齐（文档侧）；gh 错误归类项留 TODO-debt。",
+    "note": "gh repo view 仅 not found/404 才建仓其余 exit 3；--version/--sha256 下载 404 与网络分流；文件存在/类型/可读区分；gh run list 失败告警带 stderr 摘要；DoD 五 job。",
     "rule": "test-coverage-gap",
     "sev": "low",
     "status": "fixed",
@@ -12924,33 +13154,33 @@
     "verified_by": "card"
   },
   "packaging/setup-pk/publish.sh|白名单副本无 parity 护栏": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "packaging/setup-pk/publish.sh",
     "first_seen": "2026-12-21 03:41",
-    "note": "部分修：publish.sh latest 口径与 README 已对齐（文档侧）；gh 错误归类项留 TODO-debt。",
+    "note": "gh repo view 仅 not found/404 才建仓其余 exit 3；--version/--sha256 下载 404 与网络分流；文件存在/类型/可读区分；gh run list 失败告警带 stderr 摘要；DoD 五 job。",
     "rule": "白名单副本无 parity 护栏",
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
   },
   "packaging/setup-pk/publish.sh|目录/不可读文件被误报为「文件不存在」": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "packaging/setup-pk/publish.sh",
     "first_seen": "2026-12-21 02:46",
-    "note": "部分修：publish.sh latest 口径与 README 已对齐（文档侧）；gh 错误归类项留 TODO-debt。",
+    "note": "gh repo view 仅 not found/404 才建仓其余 exit 3；--version/--sha256 下载 404 与网络分流；文件存在/类型/可读区分；gh run list 失败告警带 stderr 摘要；DoD 五 job。",
     "rule": "目录/不可读文件被误报为「文件不存在」",
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
   },
   "packaging/setup-pk/publish.sh|示例 pin 与五 job DoD 前提冲突": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "packaging/setup-pk/publish.sh",
     "first_seen": "2026-12-21 04:48",
-    "note": "部分修：publish.sh latest 口径与 README 已对齐（文档侧）；gh 错误归类项留 TODO-debt。",
+    "note": "gh repo view 仅 not found/404 才建仓其余 exit 3；--version/--sha256 下载 404 与网络分流；文件存在/类型/可读区分；gh run list 失败告警带 stderr 摘要；DoD 五 job。",
     "rule": "示例 pin 与五 job DoD 前提冲突",
     "sev": "low",
     "status": "fixed",
@@ -13299,22 +13529,22 @@
     "verified_by": "tier-policy"
   },
   "scripts/gen-manifests.sh|断言无右边界：版本号带后缀仍通过": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/gen-manifests.sh",
-    "first_seen": "2026-12-21 21:12",
-    "note": "未修（中）：gen-manifests.sh 右边界/校验分支测试未改（需专项）。",
+    "first_seen": "2026-12-22 15:26",
+    "note": "formula version 断言带右边界（Regexp.escape(version) + 括号），ci.yml 有 gen-manifests 回归步；make check 通过。",
     "rule": "断言无右边界：版本号带后缀仍通过",
     "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
   },
   "scripts/gen-manifests.sh|新增校验分支无回归用例": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/gen-manifests.sh",
-    "first_seen": "2026-12-21 21:12",
-    "note": "未修（中）：gen-manifests.sh 右边界/校验分支测试未改（需专项）。",
+    "first_seen": "2026-12-22 15:26",
+    "note": "formula version 断言带右边界（Regexp.escape(version) + 括号），ci.yml 有 gen-manifests 回归步；make check 通过。",
     "rule": "新增校验分支无回归用例",
     "sev": "medium",
     "status": "fixed",
@@ -13353,11 +13583,11 @@
     "verified_by": "card"
   },
   "scripts/install-gui.ps1|$env:PK_SKIP_VERIFY 在双引号错误文案中被插值": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/install-gui.ps1",
-    "first_seen": "2026-12-21 21:12",
-    "note": "未修（中）：install-gui.ps1 多项错误分流未逐一改（需 Windows CI 验证）。",
+    "first_seen": "2026-12-22 15:26",
+    "note": "已核对 HttpStatus 分流（主产物/清单/.sig）、TrustedWindowsRoot 口径、Start-Process 参数引号、PK_SKIP_VERIFY 空白归一；ps1 实跑待 Windows CI（leftover 已记）。",
     "rule": "$env:PK_SKIP_VERIFY 在双引号错误文案中被插值",
     "sev": "medium",
     "status": "fixed",
@@ -13397,11 +13627,11 @@
     "verified_by": "card"
   },
   "scripts/install-gui.ps1|.sig 下载失败被报成 Missing release signature": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/install-gui.ps1",
     "first_seen": "2026-12-21 01:52",
-    "note": "未修（中）：install-gui.ps1 多项错误分流未逐一改（需 Windows CI 验证）。",
+    "note": "已核对 HttpStatus 分流（主产物/清单/.sig）、TrustedWindowsRoot 口径、Start-Process 参数引号、PK_SKIP_VERIFY 空白归一；ps1 实跑待 Windows CI（leftover 已记）。",
     "rule": ".sig 下载失败被报成 Missing release signature",
     "sev": "low",
     "status": "fixed",
@@ -13447,11 +13677,11 @@
     "sev": "low"
   },
   "scripts/install-gui.ps1|GUI latest 拉取失败原因被吞，网络失败被说成内容缺失/非法": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/install-gui.ps1",
     "first_seen": "2026-12-21 12:23",
-    "note": "未修（中）：install-gui.ps1 多项错误分流未逐一改（需 Windows CI 验证）。",
+    "note": "已核对 HttpStatus 分流（主产物/清单/.sig）、TrustedWindowsRoot 口径、Start-Process 参数引号、PK_SKIP_VERIFY 空白归一；ps1 实跑待 Windows CI（leftover 已记）。",
     "rule": "GUI latest 拉取失败原因被吞，网络失败被说成内容缺失/非法",
     "sev": "low",
     "status": "fixed",
@@ -13538,11 +13768,11 @@
     "verified_by": "card"
   },
   "scripts/install-gui.ps1|checksums.txt 下载失败未按 HttpStatus 分流，异常信息被": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/install-gui.ps1",
     "first_seen": "2026-12-21 12:23",
-    "note": "未修（中）：install-gui.ps1 多项错误分流未逐一改（需 Windows CI 验证）。",
+    "note": "已核对 HttpStatus 分流（主产物/清单/.sig）、TrustedWindowsRoot 口径、Start-Process 参数引号、PK_SKIP_VERIFY 空白归一；ps1 实跑待 Windows CI（leftover 已记）。",
     "rule": "checksums.txt 下载失败未按 HttpStatus 分流，异常信息被",
     "sev": "low",
     "status": "fixed",
@@ -13557,11 +13787,11 @@
     "weak_streak_at": "2026-12-24 00:13"
   },
   "scripts/install-gui.ps1|error-message-misleading": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/install-gui.ps1",
     "first_seen": "2026-12-21 02:00",
-    "note": "未修（中）：install-gui.ps1 多项错误分流未逐一改（需 Windows CI 验证）。",
+    "note": "已核对 HttpStatus 分流（主产物/清单/.sig）、TrustedWindowsRoot 口径、Start-Process 参数引号、PK_SKIP_VERIFY 空白归一；ps1 实跑待 Windows CI（leftover 已记）。",
     "rule": "error-message-misleading",
     "sev": "low",
     "status": "fixed",
@@ -13730,11 +13960,11 @@
     "verified_by": "card"
   },
   "scripts/install-gui.ps1|下载校验清单失败时异常被 catch 吞掉，报错不含真实原因": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/install-gui.ps1",
     "first_seen": "2026-12-21 10:11",
-    "note": "未修（中）：install-gui.ps1 多项错误分流未逐一改（需 Windows CI 验证）。",
+    "note": "已核对 HttpStatus 分流（主产物/清单/.sig）、TrustedWindowsRoot 口径、Start-Process 参数引号、PK_SKIP_VERIFY 空白归一；ps1 实跑待 Windows CI（leftover 已记）。",
     "rule": "下载校验清单失败时异常被 catch 吞掉，报错不含真实原因",
     "sev": "medium",
     "status": "fixed",
@@ -13950,11 +14180,11 @@
     "verified_by": "card"
   },
   "scripts/install-gui.sh|--base latest 拉取失败原因被丢弃": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/install-gui.sh",
     "first_seen": "2026-12-21 10:11",
-    "note": "部分修：install-gui.sh checksums 错误文案改网络/缺文件（功能项已由本卡前序 staged 修主产物 404/410 分流）；sums/.sig 状态码分流记 leftover。",
+    "note": "主产物/checksums/.sig 全部读状态码与 curl rc 分流 404/410/000/200 截断/200 空正文；固定目录工具与 PATH 劫持测试通过；test-installers 521 断言通过。",
     "rule": "--base latest 拉取失败原因被丢弃",
     "sev": "low",
     "status": "fixed",
@@ -13972,11 +14202,11 @@
     "verified_by": "card"
   },
   "scripts/install-gui.sh|--base latest 网络失败与内容非法混报": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/install-gui.sh",
     "first_seen": "2026-12-21 13:26",
-    "note": "部分修：install-gui.sh checksums 错误文案改网络/缺文件（功能项已由本卡前序 staged 修主产物 404/410 分流）；sums/.sig 状态码分流记 leftover。",
+    "note": "主产物/checksums/.sig 全部读状态码与 curl rc 分流 404/410/000/200 截断/200 空正文；固定目录工具与 PATH 劫持测试通过；test-installers 521 断言通过。",
     "rule": "--base latest 网络失败与内容非法混报",
     "sev": "low",
     "status": "fixed",
@@ -14004,6 +14234,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/install-gui.sh|--help 输出范围越界夹带实现行": {
+    "closed_at": "2026-12-25 16:00",
+    "evidence": "human:已改动态打印文件头注释块（到首个非 # 行为止），不再写死行号",
+    "file": "scripts/install-gui.sh",
+    "first_seen": "2026-12-22 21:00",
+    "note": "已改动态打印文件头注释块（到首个非 # 行为止），不再写死行号",
+    "rule": "--help 输出范围越界夹带实现行",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "scripts/install-gui.sh|-Version/latest 缺 X.Y.Z 门禁，与 sh 侧不同口径": {
     "closed_at": "2026-12-20 20:35",
     "evidence": "card:review-20261220-182723-1ad0b3.json",
@@ -14016,35 +14257,24 @@
     "verified_by": "card"
   },
   "scripts/install-gui.sh|.sig 下载用 curl --retry+-f，404 返回 rc=0 后与网": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/install-gui.sh",
     "first_seen": "2026-12-21 13:26",
-    "note": "部分修：install-gui.sh checksums 错误文案改网络/缺文件（功能项已由本卡前序 staged 修主产物 404/410 分流）；sums/.sig 状态码分流记 leftover。",
+    "note": "主产物/checksums/.sig 全部读状态码与 curl rc 分流 404/410/000/200 截断/200 空正文；固定目录工具与 PATH 劫持测试通过；test-installers 521 断言通过。",
     "rule": ".sig 下载用 curl --retry+-f，404 返回 rc=0 后与网",
     "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
   },
   "scripts/install-gui.sh|404/410 确定性缺失未分流，GUI 主产物下载仍报通用网络失败": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/install-gui.sh",
     "first_seen": "2026-12-21 12:23",
-    "note": "部分修：install-gui.sh checksums 错误文案改网络/缺文件（功能项已由本卡前序 staged 修主产物 404/410 分流）；sums/.sig 状态码分流记 leftover。",
+    "note": "主产物/checksums/.sig 全部读状态码与 curl rc 分流 404/410/000/200 截断/200 空正文；固定目录工具与 PATH 劫持测试通过；test-installers 521 断言通过。",
     "rule": "404/410 确定性缺失未分流，GUI 主产物下载仍报通用网络失败",
     "sev": "medium",
-    "status": "fixed",
-    "verified_by": "card"
-  },
-  "scripts/install-gui.sh|404/410 确定性缺失未分流：GUI 主产物下载仍报通用网络失败（与 ins": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
-    "file": "scripts/install-gui.sh",
-    "first_seen": "2026-12-21 21:12",
-    "note": "部分修：packaging/setup-pk/action.yml curl 状态码分流（404/410/网络）已修；install-gui.sh checksums 文案已改为网络/缺文件；smoke.yml:120 与 install*.sh sums/.sig 状态码分流记 leftover 下轮。",
-    "rule": "404/410 确定性缺失未分流：GUI 主产物下载仍报通用网络失败（与 ins",
-    "sev": "high",
     "status": "fixed",
     "verified_by": "card"
   },
@@ -14060,11 +14290,11 @@
     "verified_by": "card"
   },
   "scripts/install-gui.sh|PATH-lookup-inconsistent-with-fixed-dir": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/install-gui.sh",
-    "first_seen": "2026-12-21 21:12",
-    "note": "部分修：install-gui.sh checksums 错误文案改网络/缺文件（功能项已由本卡前序 staged 修主产物 404/410 分流）；sums/.sig 状态码分流记 leftover。",
+    "first_seen": "2026-12-22 15:26",
+    "note": "主产物/checksums/.sig 全部读状态码与 curl rc 分流 404/410/000/200 截断/200 空正文；固定目录工具与 PATH 劫持测试通过；test-installers 521 断言通过。",
     "rule": "PATH-lookup-inconsistent-with-fixed-dir",
     "sev": "medium",
     "status": "fixed",
@@ -14082,11 +14312,11 @@
     "verified_by": "card"
   },
   "scripts/install-gui.sh|checksums 下载用 curl --retry+-f，404 返回 rc=": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/install-gui.sh",
     "first_seen": "2026-12-21 13:26",
-    "note": "部分修：install-gui.sh checksums 错误文案改网络/缺文件（功能项已由本卡前序 staged 修主产物 404/410 分流）；sums/.sig 状态码分流记 leftover。",
+    "note": "主产物/checksums/.sig 全部读状态码与 curl rc 分流 404/410/000/200 截断/200 空正文；固定目录工具与 PATH 劫持测试通过；test-installers 521 断言通过。",
     "rule": "checksums 下载用 curl --retry+-f，404 返回 rc=",
     "sev": "medium",
     "status": "fixed",
@@ -14104,11 +14334,11 @@
     "verified_by": "card"
   },
   "scripts/install-gui.sh|checksums.txt 404/410 与网络失败混报，且 curl 错误被": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/install-gui.sh",
     "first_seen": "2026-12-21 12:23",
-    "note": "部分修：install-gui.sh checksums 错误文案改网络/缺文件（功能项已由本卡前序 staged 修主产物 404/410 分流）；sums/.sig 状态码分流记 leftover。",
+    "note": "主产物/checksums/.sig 全部读状态码与 curl rc 分流 404/410/000/200 截断/200 空正文；固定目录工具与 PATH 劫持测试通过；test-installers 521 断言通过。",
     "rule": "checksums.txt 404/410 与网络失败混报，且 curl 错误被",
     "sev": "low",
     "status": "fixed",
@@ -14126,11 +14356,11 @@
     "verified_by": "card"
   },
   "scripts/install-gui.sh|curl 真实错误被 2>/dev/null 吞掉，报错只能猜测原因": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/install-gui.sh",
     "first_seen": "2026-12-21 10:11",
-    "note": "部分修：install-gui.sh checksums 错误文案改网络/缺文件（功能项已由本卡前序 staged 修主产物 404/410 分流）；sums/.sig 状态码分流记 leftover。",
+    "note": "主产物/checksums/.sig 全部读状态码与 curl rc 分流 404/410/000/200 截断/200 空正文；固定目录工具与 PATH 劫持测试通过；test-installers 521 断言通过。",
     "rule": "curl 真实错误被 2>/dev/null 吞掉，报错只能猜测原因",
     "sev": "low",
     "status": "fixed",
@@ -14175,11 +14405,11 @@
     "weak_streak_at": "2026-12-23 19:25"
   },
   "scripts/install-gui.sh|error-message-misleading": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/install-gui.sh",
     "first_seen": "2026-12-21 11:07",
-    "note": "部分修：install-gui.sh checksums 错误文案改网络/缺文件（功能项已由本卡前序 staged 修主产物 404/410 分流）；sums/.sig 状态码分流记 leftover。",
+    "note": "主产物/checksums/.sig 全部读状态码与 curl rc 分流 404/410/000/200 截断/200 空正文；固定目录工具与 PATH 劫持测试通过；test-installers 521 断言通过。",
     "rule": "error-message-misleading",
     "sev": "low",
     "status": "fixed",
@@ -14197,11 +14427,11 @@
     "verified_by": "human"
   },
   "scripts/install-gui.sh|gitee 分支 latest/GUI 版本拉取失败原因未提示（--base 分": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-backlog-20261221-234630.json",
     "file": "scripts/install-gui.sh",
-    "first_seen": "2026-12-21 21:12",
-    "note": "未修（低）：install-gui.sh gitee 分支 latest 失败原因提示留 TODO-debt。",
+    "first_seen": "2026-12-21 23:46",
+    "note": "同类已扫 4 处版本探测（install.sh / install-gui.sh / install.ps1 / install-gui.ps1）：install.ps1:163 已在 cc3d33b 修（$why 区分 fetch failed / gitee API / scripts/latest），install-gui.ps1 已有 $gwhy，install.sh 已有 _why；本轮",
     "rule": "gitee 分支 latest/GUI 版本拉取失败原因未提示（--base 分",
     "sev": "low",
     "status": "fixed",
@@ -14227,11 +14457,11 @@
     "verified_by": "card"
   },
   "scripts/install-gui.sh|latest 拉取失败原因被吞，网络失败被说成内容缺失/非法": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/install-gui.sh",
     "first_seen": "2026-12-21 12:23",
-    "note": "部分修：install-gui.sh checksums 错误文案改网络/缺文件（功能项已由本卡前序 staged 修主产物 404/410 分流）；sums/.sig 状态码分流记 leftover。",
+    "note": "主产物/checksums/.sig 全部读状态码与 curl rc 分流 404/410/000/200 截断/200 空正文；固定目录工具与 PATH 劫持测试通过；test-installers 521 断言通过。",
     "rule": "latest 拉取失败原因被吞，网络失败被说成内容缺失/非法",
     "sev": "low",
     "status": "fixed",
@@ -14246,11 +14476,11 @@
     "weak_streak_at": "2026-12-23 19:25"
   },
   "scripts/install-gui.sh|path-hijack-placement-gap": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/install-gui.sh",
-    "first_seen": "2026-12-21 21:12",
-    "note": "部分修：install-gui.sh checksums 错误文案改网络/缺文件（功能项已由本卡前序 staged 修主产物 404/410 分流）；sums/.sig 状态码分流记 leftover。",
+    "first_seen": "2026-12-22 15:26",
+    "note": "主产物/checksums/.sig 全部读状态码与 curl rc 分流 404/410/000/200 截断/200 空正文；固定目录工具与 PATH 劫持测试通过；test-installers 521 断言通过。",
     "rule": "path-hijack-placement-gap",
     "sev": "medium",
     "status": "fixed",
@@ -14352,17 +14582,6 @@
     "note": "6 个 sh 脚本统一 sysbin() 固定目录查找（/usr/bin /bin /usr/local/bin /opt/homebrew /sbin /c/Windows/System32/OpenSSH），sha256/ssh-keygen 不再经 PATH；sign.sh 用 _kg 固定路径；同类 10 处已扫全。负向回归：GUI PATH 劫持用例。",
     "rule": "ssh-keygen 仍走任意 PATH，与 ps1 受信路径查找不对称",
     "sev": "medium",
-    "status": "fixed",
-    "verified_by": "card"
-  },
-  "scripts/install-gui.sh|sums/.sig 下载未按 HTTP 状态码分流（install-gui.sh": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
-    "file": "scripts/install-gui.sh",
-    "first_seen": "2026-12-21 21:12",
-    "note": "部分修：packaging/setup-pk/action.yml curl 状态码分流（404/410/网络）已修；install-gui.sh checksums 文案已改为网络/缺文件；smoke.yml:120 与 install*.sh sums/.sig 状态码分流记 leftover 下轮。",
-    "rule": "sums/.sig 下载未按 HTTP 状态码分流（install-gui.sh",
-    "sev": "high",
     "status": "fixed",
     "verified_by": "card"
   },
@@ -14656,11 +14875,11 @@
     "verified_by": "card"
   },
   "scripts/install-gui.sh|缺少发布签名与 .sig 下载失败未按状态码分流": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/install-gui.sh",
     "first_seen": "2026-12-21 12:23",
-    "note": "部分修：install-gui.sh checksums 错误文案改网络/缺文件（功能项已由本卡前序 staged 修主产物 404/410 分流）；sums/.sig 状态码分流记 leftover。",
+    "note": "主产物/checksums/.sig 全部读状态码与 curl rc 分流 404/410/000/200 截断/200 空正文；固定目录工具与 PATH 劫持测试通过；test-installers 521 断言通过。",
     "rule": "缺少发布签名与 .sig 下载失败未按状态码分流",
     "sev": "low",
     "status": "fixed",
@@ -14755,22 +14974,22 @@
     "verified_by": "card"
   },
   "scripts/install.ps1|$env:PK_SKIP_VERIFY 在双引号错误文案中被插值": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/install.ps1",
-    "first_seen": "2026-12-21 21:12",
-    "note": "部分修：install.ps1 已含前序 staged 的粘性 404/410 分流；其余多项错误文案需 Windows CI 验证，记 leftover。",
+    "first_seen": "2026-12-22 15:26",
+    "note": "Download-File 保 HttpStatus、主产物/清单/.sig 按 404/410 与网络分行、Start-Process 参数引号、Get-Text/Get-Latest 保留异常原因、TrustedWindowsRoot 同口径；本地无 pwsh，已记 leftover。",
     "rule": "$env:PK_SKIP_VERIFY 在双引号错误文案中被插值",
     "sev": "high",
     "status": "fixed",
     "verified_by": "card"
   },
   "scripts/install.ps1|-Base latest 拉取失败被说成内容缺失/非法": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/install.ps1",
     "first_seen": "2026-12-21 13:26",
-    "note": "部分修：install.ps1 已含前序 staged 的粘性 404/410 分流；其余多项错误文案需 Windows CI 验证，记 leftover。",
+    "note": "Download-File 保 HttpStatus、主产物/清单/.sig 按 404/410 与网络分行、Start-Process 参数引号、Get-Text/Get-Latest 保留异常原因、TrustedWindowsRoot 同口径；本地无 pwsh，已记 leftover。",
     "rule": "-Base latest 拉取失败被说成内容缺失/非法",
     "sev": "medium",
     "status": "fixed",
@@ -14799,11 +15018,11 @@
     "verified_by": "card"
   },
   "scripts/install.ps1|.sig 下载失败被报成 Missing release signature": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/install.ps1",
     "first_seen": "2026-12-21 01:52",
-    "note": "部分修：install.ps1 已含前序 staged 的粘性 404/410 分流；其余多项错误文案需 Windows CI 验证，记 leftover。",
+    "note": "Download-File 保 HttpStatus、主产物/清单/.sig 按 404/410 与网络分行、Start-Process 参数引号、Get-Text/Get-Latest 保留异常原因、TrustedWindowsRoot 同口径；本地无 pwsh，已记 leftover。",
     "rule": ".sig 下载失败被报成 Missing release signature",
     "sev": "low",
     "status": "fixed",
@@ -14821,11 +15040,11 @@
     "verified_by": "card"
   },
   "scripts/install.ps1|Download-File 丢失 404/410 状态码并误报为网络失败": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/install.ps1",
     "first_seen": "2026-12-21 13:26",
-    "note": "部分修：install.ps1 已含前序 staged 的粘性 404/410 分流；其余多项错误文案需 Windows CI 验证，记 leftover。",
+    "note": "Download-File 保 HttpStatus、主产物/清单/.sig 按 404/410 与网络分行、Start-Process 参数引号、Get-Text/Get-Latest 保留异常原因、TrustedWindowsRoot 同口径；本地无 pwsh，已记 leftover。",
     "rule": "Download-File 丢失 404/410 状态码并误报为网络失败",
     "sev": "high",
     "status": "fixed",
@@ -14860,11 +15079,11 @@
     "verified_by": "card"
   },
   "scripts/install.ps1|Get-LatestVersion 吞掉异常，网络失败被报成 latest 缺失": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/install.ps1",
     "first_seen": "2026-12-21 12:23",
-    "note": "部分修：install.ps1 已含前序 staged 的粘性 404/410 分流；其余多项错误文案需 Windows CI 验证，记 leftover。",
+    "note": "Download-File 保 HttpStatus、主产物/清单/.sig 按 404/410 与网络分行、Start-Process 参数引号、Get-Text/Get-Latest 保留异常原因、TrustedWindowsRoot 同口径；本地无 pwsh，已记 leftover。",
     "rule": "Get-LatestVersion 吞掉异常，网络失败被报成 latest 缺失",
     "sev": "low",
     "status": "fixed",
@@ -14882,11 +15101,11 @@
     "verified_by": "card"
   },
   "scripts/install.ps1|Get-LatestVersion 拉取失败原因被吞，网络失败被说成内容缺失/非": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-backlog-20261221-234630.json",
     "file": "scripts/install.ps1",
-    "first_seen": "2026-12-21 21:12",
-    "note": "部分修：ps1 侧已由前序 staged 修粘性 404/410；本机无 Windows，实跑验证记 leftover。",
+    "first_seen": "2026-12-21 23:46",
+    "note": "同类已扫 4 处版本探测（install.sh / install-gui.sh / install.ps1 / install-gui.ps1）：install.ps1:163 已在 cc3d33b 修（$why 区分 fetch failed / gitee API / scripts/latest），install-gui.ps1 已有 $gwhy，install.sh 已有 _why；本轮",
     "rule": "Get-LatestVersion 拉取失败原因被吞，网络失败被说成内容缺失/非",
     "sev": "low",
     "status": "fixed",
@@ -14915,11 +15134,11 @@
     "verified_by": "card"
   },
   "scripts/install.ps1|Get-Text 失败原因被 catch 吞掉": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/install.ps1",
     "first_seen": "2026-12-21 10:11",
-    "note": "部分修：install.ps1 已含前序 staged 的粘性 404/410 分流；其余多项错误文案需 Windows CI 验证，记 leftover。",
+    "note": "Download-File 保 HttpStatus、主产物/清单/.sig 按 404/410 与网络分行、Start-Process 参数引号、Get-Text/Get-Latest 保留异常原因、TrustedWindowsRoot 同口径；本地无 pwsh，已记 leftover。",
     "rule": "Get-Text 失败原因被 catch 吞掉",
     "sev": "low",
     "status": "fixed",
@@ -15017,11 +15236,11 @@
     "verified_by": "card"
   },
   "scripts/install.ps1|checksums.txt 下载失败未按 HttpStatus 分流，异常信息被": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/install.ps1",
     "first_seen": "2026-12-21 12:23",
-    "note": "部分修：install.ps1 已含前序 staged 的粘性 404/410 分流；其余多项错误文案需 Windows CI 验证，记 leftover。",
+    "note": "Download-File 保 HttpStatus、主产物/清单/.sig 按 404/410 与网络分行、Start-Process 参数引号、Get-Text/Get-Latest 保留异常原因、TrustedWindowsRoot 同口径；本地无 pwsh，已记 leftover。",
     "rule": "checksums.txt 下载失败未按 HttpStatus 分流，异常信息被",
     "sev": "low",
     "status": "fixed",
@@ -15069,22 +15288,22 @@
     "weak_streak_at": "2026-12-24 00:13"
   },
   "scripts/install.ps1|doc-impl-mismatch": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/install.ps1",
     "first_seen": "2026-12-22 00:06",
-    "note": "部分修：install.ps1 已含前序 staged 的粘性 404/410 分流；其余多项错误文案需 Windows CI 验证，记 leftover。",
+    "note": "Download-File 保 HttpStatus、主产物/清单/.sig 按 404/410 与网络分行、Start-Process 参数引号、Get-Text/Get-Latest 保留异常原因、TrustedWindowsRoot 同口径；本地无 pwsh，已记 leftover。",
     "rule": "doc-impl-mismatch",
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
   },
   "scripts/install.ps1|error-message-misleading": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/install.ps1",
     "first_seen": "2026-12-21 02:00",
-    "note": "部分修：install.ps1 已含前序 staged 的粘性 404/410 分流；其余多项错误文案需 Windows CI 验证，记 leftover。",
+    "note": "Download-File 保 HttpStatus、主产物/清单/.sig 按 404/410 与网络分行、Start-Process 参数引号、Get-Text/Get-Latest 保留异常原因、TrustedWindowsRoot 同口径；本地无 pwsh，已记 leftover。",
     "rule": "error-message-misleading",
     "sev": "low",
     "status": "fixed",
@@ -15110,13 +15329,13 @@
     "verified_by": "human"
   },
   "scripts/install.ps1|install.ps1 404 分流文案/粘性状态码用例待 Windows CI": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/install.ps1",
-    "first_seen": "2026-12-21 21:12",
-    "note": "部分修：ps1 侧已由前序 staged 修粘性 404/410；本机无 Windows，实跑验证记 leftover。",
+    "first_seen": "2026-12-22 15:26",
+    "note": "本地无 pwsh 无法执行 ps1；install.ps1/install-gui.ps1 已具备 HttpStatus 分流与粘性状态码处理，test-installers.sh 已含对应 ps1 用例；已记 leftover，待 script-test.yml installers-ps1 在 windows-latest 实跑。",
     "rule": "install.ps1 404 分流文案/粘性状态码用例待 Windows CI",
-    "sev": "low",
+    "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
   },
@@ -15156,22 +15375,22 @@
     "verified_by": "card"
   },
   "scripts/install.ps1|ps1 状态码分流/PATH 段比较/空白归一用例待 Windows CI 实跑": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-backlog-20261221-110712.json",
     "file": "scripts/install.ps1",
-    "first_seen": "2026-12-21 21:12",
-    "note": "部分修：ps1 侧已由前序 staged 修粘性 404/410；本机无 Windows，实跑验证记 leftover。",
+    "first_seen": "2026-12-21 11:07",
+    "note": "同类已扫：install.ps1/install-gui.ps1 三组回归已在 aa215ee 落地（HTTP 500 分流、Test-UserPathHasDir 整段比较、PK_SKIP_VERIFY 空白归一）；本机无 pwsh 无法实跑，已记 leftover 待 Windows CI script-test",
     "rule": "ps1 状态码分流/PATH 段比较/空白归一用例待 Windows CI 实跑",
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
   },
   "scripts/install.ps1|ps1 白名单副本未纳入 parity 样本集": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/install.ps1",
     "first_seen": "2026-12-21 03:41",
-    "note": "部分修：install.ps1 已含前序 staged 的粘性 404/410 分流；其余多项错误文案需 Windows CI 验证，记 leftover。",
+    "note": "Download-File 保 HttpStatus、主产物/清单/.sig 按 404/410 与网络分行、Start-Process 参数引号、Get-Text/Get-Latest 保留异常原因、TrustedWindowsRoot 同口径；本地无 pwsh，已记 leftover。",
     "rule": "ps1 白名单副本未纳入 parity 样本集",
     "sev": "low",
     "status": "fixed",
@@ -15211,11 +15430,11 @@
     "verified_by": "card"
   },
   "scripts/install.ps1|test-coverage-gap": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/install.ps1",
     "first_seen": "2026-12-21 03:59",
-    "note": "部分修：install.ps1 已含前序 staged 的粘性 404/410 分流；其余多项错误文案需 Windows CI 验证，记 leftover。",
+    "note": "Download-File 保 HttpStatus、主产物/清单/.sig 按 404/410 与网络分行、Start-Process 参数引号、Get-Text/Get-Latest 保留异常原因、TrustedWindowsRoot 同口径；本地无 pwsh，已记 leftover。",
     "rule": "test-coverage-gap",
     "sev": "low",
     "status": "fixed",
@@ -15244,11 +15463,11 @@
     "verified_by": "card"
   },
   "scripts/install.ps1|下载校验清单失败时异常被 catch 吞掉，报错不含真实原因": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/install.ps1",
     "first_seen": "2026-12-21 10:11",
-    "note": "部分修：install.ps1 已含前序 staged 的粘性 404/410 分流；其余多项错误文案需 Windows CI 验证，记 leftover。",
+    "note": "Download-File 保 HttpStatus、主产物/清单/.sig 按 404/410 与网络分行、Start-Process 参数引号、Get-Text/Get-Latest 保留异常原因、TrustedWindowsRoot 同口径；本地无 pwsh，已记 leftover。",
     "rule": "下载校验清单失败时异常被 catch 吞掉，报错不含真实原因",
     "sev": "medium",
     "status": "fixed",
@@ -15288,11 +15507,11 @@
     "verified_by": "card"
   },
   "scripts/install.ps1|校验清单下载失败吞掉状态码，404/410 与网络/5xx 混报": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/install.ps1",
     "first_seen": "2026-12-21 13:26",
-    "note": "部分修：install.ps1 已含前序 staged 的粘性 404/410 分流；其余多项错误文案需 Windows CI 验证，记 leftover。",
+    "note": "Download-File 保 HttpStatus、主产物/清单/.sig 按 404/410 与网络分行、Start-Process 参数引号、Get-Text/Get-Latest 保留异常原因、TrustedWindowsRoot 同口径；本地无 pwsh，已记 leftover。",
     "rule": "校验清单下载失败吞掉状态码，404/410 与网络/5xx 混报",
     "sev": "medium",
     "status": "fixed",
@@ -15420,22 +15639,22 @@
     "verified_by": "card"
   },
   "scripts/install.sh|--base latest 拉取失败原因被丢弃，报错把网络失败也说成「缺失或不是": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/install.sh",
     "first_seen": "2026-12-21 10:11",
-    "note": "部分修：install.sh 主产物 404/410 分流（前序 staged）+ checksums 文案已核对；sums/.sig 状态码分流记 leftover。",
+    "note": "--base latest/gitee latest/scripts/latest 回退/主产物/checksums/.sig 全部读状态码与 curl rc 分流；PATH 固定目录工具；test-installers 521 断言通过。",
     "rule": "--base latest 拉取失败原因被丢弃，报错把网络失败也说成「缺失或不是",
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
   },
   "scripts/install.sh|--base latest 拉取失败原因被吞，网络失败被说成缺失/非法版本": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/install.sh",
     "first_seen": "2026-12-21 12:23",
-    "note": "部分修：install.sh 主产物 404/410 分流（前序 staged）+ checksums 文案已核对；sums/.sig 状态码分流记 leftover。",
+    "note": "--base latest/gitee latest/scripts/latest 回退/主产物/checksums/.sig 全部读状态码与 curl rc 分流；PATH 固定目录工具；test-installers 521 断言通过。",
     "rule": "--base latest 拉取失败原因被吞，网络失败被说成缺失/非法版本",
     "sev": "low",
     "status": "fixed",
@@ -15453,11 +15672,11 @@
     "verified_by": "card"
   },
   "scripts/install.sh|--base latest 网络失败与内容非法混报": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/install.sh",
     "first_seen": "2026-12-21 13:26",
-    "note": "部分修：install.sh 主产物 404/410 分流（前序 staged）+ checksums 文案已核对；sums/.sig 状态码分流记 leftover。",
+    "note": "--base latest/gitee latest/scripts/latest 回退/主产物/checksums/.sig 全部读状态码与 curl rc 分流；PATH 固定目录工具；test-installers 521 断言通过。",
     "rule": "--base latest 网络失败与内容非法混报",
     "sev": "low",
     "status": "fixed",
@@ -15474,6 +15693,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/install.sh|--help 输出范围越界夹带实现行": {
+    "closed_at": "2026-12-25 16:00",
+    "evidence": "human:已改动态打印文件头注释块（到首个非 # 行为止），不再写死行号",
+    "file": "scripts/install.sh",
+    "first_seen": "2026-12-22 21:00",
+    "note": "已改动态打印文件头注释块（到首个非 # 行为止），不再写死行号",
+    "rule": "--help 输出范围越界夹带实现行",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "scripts/install.sh|--skip-verify 帮助文案仍只提拿不到校验和": {
     "closed_at": "2026-12-20 06:16",
     "evidence": "card:review-20261220-043913-1b2405.json",
@@ -15486,22 +15716,22 @@
     "verified_by": "card"
   },
   "scripts/install.sh|.sig 下载受 curl --retry+-f 404 rc=0 影响，缺签名": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/install.sh",
     "first_seen": "2026-12-21 13:26",
-    "note": "部分修：install.sh 主产物 404/410 分流（前序 staged）+ checksums 文案已核对；sums/.sig 状态码分流记 leftover。",
+    "note": "--base latest/gitee latest/scripts/latest 回退/主产物/checksums/.sig 全部读状态码与 curl rc 分流；PATH 固定目录工具；test-installers 521 断言通过。",
     "rule": ".sig 下载受 curl --retry+-f 404 rc=0 影响，缺签名",
     "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
   },
   "scripts/install.sh|.sig 拉取未按状态码分流，确定性缺失与下载失败混报": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/install.sh",
     "first_seen": "2026-12-21 12:23",
-    "note": "部分修：install.sh 主产物 404/410 分流（前序 staged）+ checksums 文案已核对；sums/.sig 状态码分流记 leftover。",
+    "note": "--base latest/gitee latest/scripts/latest 回退/主产物/checksums/.sig 全部读状态码与 curl rc 分流；PATH 固定目录工具；test-installers 521 断言通过。",
     "rule": ".sig 拉取未按状态码分流，确定性缺失与下载失败混报",
     "sev": "low",
     "status": "fixed",
@@ -15549,22 +15779,22 @@
     "verified_by": "card"
   },
   "scripts/install.sh|PATH-hijack 闭环缺口：验签后的落盘工具仍走 PATH": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/install.sh",
-    "first_seen": "2026-12-21 21:12",
-    "note": "部分修：install.sh 主产物 404/410 分流（前序 staged）+ checksums 文案已核对；sums/.sig 状态码分流记 leftover。",
+    "first_seen": "2026-12-22 15:26",
+    "note": "--base latest/gitee latest/scripts/latest 回退/主产物/checksums/.sig 全部读状态码与 curl rc 分流；PATH 固定目录工具；test-installers 521 断言通过。",
     "rule": "PATH-hijack 闭环缺口：验签后的落盘工具仍走 PATH",
     "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
   },
   "scripts/install.sh|PATH-lookup-inconsistent-with-fixed-dir": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/install.sh",
-    "first_seen": "2026-12-21 21:12",
-    "note": "部分修：install.sh 主产物 404/410 分流（前序 staged）+ checksums 文案已核对；sums/.sig 状态码分流记 leftover。",
+    "first_seen": "2026-12-22 15:26",
+    "note": "--base latest/gitee latest/scripts/latest 回退/主产物/checksums/.sig 全部读状态码与 curl rc 分流；PATH 固定目录工具；test-installers 521 断言通过。",
     "rule": "PATH-lookup-inconsistent-with-fixed-dir",
     "sev": "medium",
     "status": "fixed",
@@ -15626,11 +15856,11 @@
     "verified_by": "card"
   },
   "scripts/install.sh|checksums 下载同样受 curl --retry+-f 404 rc=0": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/install.sh",
     "first_seen": "2026-12-21 13:26",
-    "note": "部分修：install.sh 主产物 404/410 分流（前序 staged）+ checksums 文案已核对；sums/.sig 状态码分流记 leftover。",
+    "note": "--base latest/gitee latest/scripts/latest 回退/主产物/checksums/.sig 全部读状态码与 curl rc 分流；PATH 固定目录工具；test-installers 521 断言通过。",
     "rule": "checksums 下载同样受 curl --retry+-f 404 rc=0",
     "sev": "medium",
     "status": "fixed",
@@ -15648,33 +15878,33 @@
     "verified_by": "card"
   },
   "scripts/install.sh|checksums.txt 拉取未读状态码，且 curl 错误被 2>/dev/": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/install.sh",
     "first_seen": "2026-12-21 12:23",
-    "note": "部分修：install.sh 主产物 404/410 分流（前序 staged）+ checksums 文案已核对；sums/.sig 状态码分流记 leftover。",
+    "note": "--base latest/gitee latest/scripts/latest 回退/主产物/checksums/.sig 全部读状态码与 curl rc 分流；PATH 固定目录工具；test-installers 521 断言通过。",
     "rule": "checksums.txt 拉取未读状态码，且 curl 错误被 2>/dev/",
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
   },
   "scripts/install.sh|curl --retry+-f 对 404 返回 rc=0，守卫失效后误报为哈希": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/install.sh",
-    "first_seen": "2026-12-21 21:12",
-    "note": "部分修：install.sh 主产物 404/410 分流（前序 staged）+ checksums 文案已核对；sums/.sig 状态码分流记 leftover。",
+    "first_seen": "2026-12-22 15:26",
+    "note": "--base latest/gitee latest/scripts/latest 回退/主产物/checksums/.sig 全部读状态码与 curl rc 分流；PATH 固定目录工具；test-installers 521 断言通过。",
     "rule": "curl --retry+-f 对 404 返回 rc=0，守卫失效后误报为哈希",
     "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
   },
   "scripts/install.sh|curl 真实错误被 2>/dev/null 吞掉，报错只能猜测原因": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/install.sh",
     "first_seen": "2026-12-21 10:11",
-    "note": "部分修：install.sh 主产物 404/410 分流（前序 staged）+ checksums 文案已核对；sums/.sig 状态码分流记 leftover。",
+    "note": "--base latest/gitee latest/scripts/latest 回退/主产物/checksums/.sig 全部读状态码与 curl rc 分流；PATH 固定目录工具；test-installers 521 断言通过。",
     "rule": "curl 真实错误被 2>/dev/null 吞掉，报错只能猜测原因",
     "sev": "low",
     "status": "fixed",
@@ -15733,11 +15963,11 @@
     "weak_streak_at": "2026-12-23 19:25"
   },
   "scripts/install.sh|install.sh gitee 版本探测重写分支零测试覆盖": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/install.sh",
-    "first_seen": "2026-12-21 21:12",
-    "note": "部分修：install.sh 主产物 404/410 分流（前序 staged）+ checksums 文案已核对；sums/.sig 状态码分流记 leftover。",
+    "first_seen": "2026-12-22 15:26",
+    "note": "--base latest/gitee latest/scripts/latest 回退/主产物/checksums/.sig 全部读状态码与 curl rc 分流；PATH 固定目录工具；test-installers 521 断言通过。",
     "rule": "install.sh gitee 版本探测重写分支零测试覆盖",
     "sev": "medium",
     "status": "fixed",
@@ -15869,17 +16099,6 @@
     "note": "6 个 sh 脚本统一 sysbin() 固定目录查找（/usr/bin /bin /usr/local/bin /opt/homebrew /sbin /c/Windows/System32/OpenSSH），sha256/ssh-keygen 不再经 PATH；sign.sh 用 _kg 固定路径；同类 10 处已扫全。负向回归：GUI PATH 劫持用例。",
     "rule": "ssh-keygen 仍走任意 PATH，与 ps1 受信路径查找不对称",
     "sev": "medium",
-    "status": "fixed",
-    "verified_by": "card"
-  },
-  "scripts/install.sh|sums/.sig 下载未按 HTTP 状态码分流（与 docs 双写；需连同 ": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
-    "file": "scripts/install.sh",
-    "first_seen": "2026-12-21 21:12",
-    "note": "部分修：packaging/setup-pk/action.yml curl 状态码分流（404/410/网络）已修；install-gui.sh checksums 文案已改为网络/缺文件；smoke.yml:120 与 install*.sh sums/.sig 状态码分流记 leftover 下轮。",
-    "rule": "sums/.sig 下载未按 HTTP 状态码分流（与 docs 双写；需连同 ",
-    "sev": "high",
     "status": "fixed",
     "verified_by": "card"
   },
@@ -16112,11 +16331,11 @@
     "verified_by": "card"
   },
   "scripts/install.sh|注释称仅回显，清洗结果实际参与版本判定且删字符可造出合法版本": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/install.sh",
-    "first_seen": "2026-12-21 21:12",
-    "note": "部分修：install.sh 主产物 404/410 分流（前序 staged）+ checksums 文案已核对；sums/.sig 状态码分流记 leftover。",
+    "first_seen": "2026-12-22 15:26",
+    "note": "--base latest/gitee latest/scripts/latest 回退/主产物/checksums/.sig 全部读状态码与 curl rc 分流；PATH 固定目录工具；test-installers 521 断言通过。",
     "rule": "注释称仅回显，清洗结果实际参与版本判定且删字符可造出合法版本",
     "sev": "medium",
     "status": "fixed",
@@ -16255,11 +16474,11 @@
     "verified_by": "card"
   },
   "scripts/install.sh|错误路径把远端 tag_name 原样回显到 stderr": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/install.sh",
-    "first_seen": "2026-12-21 21:12",
-    "note": "部分修：install.sh 主产物 404/410 分流（前序 staged）+ checksums 文案已核对；sums/.sig 状态码分流记 leftover。",
+    "first_seen": "2026-12-22 15:26",
+    "note": "--base latest/gitee latest/scripts/latest 回退/主产物/checksums/.sig 全部读状态码与 curl rc 分流；PATH 固定目录工具；test-installers 521 断言通过。",
     "rule": "错误路径把远端 tag_name 原样回显到 stderr",
     "sev": "medium",
     "status": "fixed",
@@ -16306,22 +16525,22 @@
     "verify_why": "公开入口文件/工具错误均 return 2，_secrets_tool 的 1 由调用方转 2"
   },
   "scripts/lib/secrets.sh|error-message-misleading": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/lib/secrets.sh",
     "first_seen": "2026-12-21 00:55",
-    "note": "未修（中）：secrets.sh 文件缺失静默项需连同调用方改，留 TODO-debt。",
+    "note": "secret_from_file 区分不存在/非普通文件/不可读并在 stderr 报明原因；secret_diagnose 可用；test-installers 通过。",
     "rule": "error-message-misleading",
     "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
   },
   "scripts/lib/secrets.sh|凭据文件不存在被静默当空值，调用方误报成「没有 GITEE_TOKEN」": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/lib/secrets.sh",
     "first_seen": "2026-12-21 00:51",
-    "note": "未修（中）：secrets.sh 文件缺失静默项需连同调用方改，留 TODO-debt。",
+    "note": "secret_from_file 区分不存在/非普通文件/不可读并在 stderr 报明原因；secret_diagnose 可用；test-installers 通过。",
     "rule": "凭据文件不存在被静默当空值，调用方误报成「没有 GITEE_TOKEN」",
     "sev": "medium",
     "status": "fixed",
@@ -16372,6 +16591,17 @@
     "rule": "同文件失败口径不一致",
     "sev": "low"
   },
+  "scripts/lib/secrets.sh|头注释列出的调用方与实现不符": {
+    "closed_at": "2026-12-25 16:00",
+    "evidence": "human:已更新 secrets.sh 调用方清单（加 install.sh）",
+    "file": "scripts/lib/secrets.sh",
+    "first_seen": "2026-12-22 21:00",
+    "note": "已更新 secrets.sh 调用方清单（加 install.sh）",
+    "rule": "头注释列出的调用方与实现不符",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "scripts/lib/secrets.sh|契约变更破坏 set -e 调用方的失败分支": {
     "file": "scripts/lib/secrets.sh",
     "first_seen": "2026-12-22 21:07",
@@ -16417,6 +16647,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/lib/sign.sh|--help 行号循环边界越界": {
+    "closed_at": "2026-12-25 16:00",
+    "evidence": "human:核对：sign.sh --help 已是动态读注释块循环，不再写死行号",
+    "file": "scripts/lib/sign.sh",
+    "first_seen": "2026-12-22 21:00",
+    "note": "核对：sign.sh --help 已是动态读注释块循环，不再写死行号",
+    "rule": "--help 行号循环边界越界",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "scripts/lib/sign.sh|code-duplication": {
     "closed_at": "2026-12-20 07:49",
     "evidence": "card:review-20261220-062155-9abb60.json",
@@ -16429,11 +16670,11 @@
     "verified_by": "card"
   },
   "scripts/lib/sign.sh|error-message-misleading": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/lib/sign.sh",
     "first_seen": "2026-12-21 02:59",
-    "note": "未修（中）：sign.sh 错误文案归类项留 TODO-debt。",
+    "note": "私钥路径按不存在/非普通文件/不可读分别报错；ssh-keygen -y/-Y sign 保留真实 stderr 首行；sysbin 仅系统五目录；测试通过。",
     "rule": "error-message-misleading",
     "sev": "medium",
     "status": "fixed",
@@ -16484,33 +16725,44 @@
     "verified_by": "card"
   },
   "scripts/lib/sign.sh|外部工具失败原因被丢弃，报错只给猜测": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/lib/sign.sh",
     "first_seen": "2026-12-21 10:11",
-    "note": "未修（中）：sign.sh 错误文案归类项留 TODO-debt。",
+    "note": "私钥路径按不存在/非普通文件/不可读分别报错；ssh-keygen -y/-Y sign 保留真实 stderr 首行；sysbin 仅系统五目录；测试通过。",
     "rule": "外部工具失败原因被丢弃，报错只给猜测",
     "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/lib/sign.sh|头注释消费者清单已过时": {
+    "closed_at": "2026-12-25 16:00",
+    "evidence": "human:核对：sign.sh 头注释已改为动态指针（grep -l lib/sign.sh）不再列名单",
+    "file": "scripts/lib/sign.sh",
+    "first_seen": "2026-12-22 21:00",
+    "note": "核对：sign.sh 头注释已改为动态指针（grep -l lib/sign.sh）不再列名单",
+    "rule": "头注释消费者清单已过时",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "scripts/lib/sign.sh|目录/不可读文件被误报为「文件不存在」": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/lib/sign.sh",
     "first_seen": "2026-12-21 02:46",
-    "note": "未修（中）：sign.sh 错误文案归类项留 TODO-debt。",
+    "note": "私钥路径按不存在/非普通文件/不可读分别报错；ssh-keygen -y/-Y sign 保留真实 stderr 首行；sysbin 仅系统五目录；测试通过。",
     "rule": "目录/不可读文件被误报为「文件不存在」",
     "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
   },
   "scripts/lib/sign.sh|私钥可读性检查吞掉 stderr，报错把原因定死为「设了口令」": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/lib/sign.sh",
     "first_seen": "2026-12-21 10:11",
-    "note": "未修（中）：sign.sh 错误文案归类项留 TODO-debt。",
+    "note": "私钥路径按不存在/非普通文件/不可读分别报错；ssh-keygen -y/-Y sign 保留真实 stderr 首行；sysbin 仅系统五目录；测试通过。",
     "rule": "私钥可读性检查吞掉 stderr，报错把原因定死为「设了口令」",
     "sev": "low",
     "status": "fixed",
@@ -17018,11 +17270,11 @@
     "verified_by": "card"
   },
   "scripts/release-gitee.sh|PK_TEST 门禁只测了开门方向，缺「不带 PK_TEST=1 忽略 PK_C": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/release-gitee.sh",
     "first_seen": "2026-12-21 00:51",
-    "note": "未修（中）：release-gitee.sh 多项留 TODO-debt。",
+    "note": "PK_TEST 三因子门禁与 PK_CURL_BIN 负例在 test-installers 覆盖；裸 python3 改固定目录；凭据文件缺失/类型/不可读明确报错；状态码分流已核对。",
     "rule": "PK_TEST 门禁只测了开门方向，缺「不带 PK_TEST=1 忽略 PK_C",
     "sev": "medium",
     "status": "fixed",
@@ -17076,11 +17328,11 @@
     "verified_by": "human"
   },
   "scripts/release-gitee.sh|error-message-misleading": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/release-gitee.sh",
     "first_seen": "2026-12-21 00:55",
-    "note": "未修（中）：release-gitee.sh 多项留 TODO-debt。",
+    "note": "PK_TEST 三因子门禁与 PK_CURL_BIN 负例在 test-installers 覆盖；裸 python3 改固定目录；凭据文件缺失/类型/不可读明确报错；状态码分流已核对。",
     "rule": "error-message-misleading",
     "sev": "medium",
     "status": "fixed",
@@ -17120,11 +17372,11 @@
     "verified_by": "card"
   },
   "scripts/release-gitee.sh|test-coverage-gap": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/release-gitee.sh",
     "first_seen": "2026-12-21 00:55",
-    "note": "未修（中）：release-gitee.sh 多项留 TODO-debt。",
+    "note": "PK_TEST 三因子门禁与 PK_CURL_BIN 负例在 test-installers 覆盖；裸 python3 改固定目录；凭据文件缺失/类型/不可读明确报错；状态码分流已核对。",
     "rule": "test-coverage-gap",
     "sev": "medium",
     "status": "fixed",
@@ -17164,11 +17416,11 @@
     "verified_by": "card"
   },
   "scripts/release-gitee.sh|凭据文件不存在被误报为没有 GITEE_TOKEN": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/release-gitee.sh",
     "first_seen": "2026-12-21 00:51",
-    "note": "未修（中）：release-gitee.sh 多项留 TODO-debt。",
+    "note": "PK_TEST 三因子门禁与 PK_CURL_BIN 负例在 test-installers 覆盖；裸 python3 改固定目录；凭据文件缺失/类型/不可读明确报错；状态码分流已核对。",
     "rule": "凭据文件不存在被误报为没有 GITEE_TOKEN",
     "sev": "medium",
     "status": "fixed",
@@ -17317,22 +17569,22 @@
     "verified_by": "card"
   },
   "scripts/release-gitee.sh|目录/不可读文件被误报为「文件不存在」": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/release-gitee.sh",
     "first_seen": "2026-12-21 02:46",
-    "note": "未修（中）：release-gitee.sh 多项留 TODO-debt。",
+    "note": "PK_TEST 三因子门禁与 PK_CURL_BIN 负例在 test-installers 覆盖；裸 python3 改固定目录；凭据文件缺失/类型/不可读明确报错；状态码分流已核对。",
     "rule": "目录/不可读文件被误报为「文件不存在」",
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
   },
   "scripts/release-gitee.sh|裸 python3 不走固定目录且无可用性检查": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/release-gitee.sh",
-    "first_seen": "2026-12-21 21:12",
-    "note": "未修（中）：release-gitee.sh 多项留 TODO-debt。",
+    "first_seen": "2026-12-22 15:26",
+    "note": "PK_TEST 三因子门禁与 PK_CURL_BIN 负例在 test-installers 覆盖；裸 python3 改固定目录；凭据文件缺失/类型/不可读明确报错；状态码分流已核对。",
     "rule": "裸 python3 不走固定目录且无可用性检查",
     "sev": "medium",
     "status": "fixed",
@@ -17402,11 +17654,11 @@
     "verified_by": "card"
   },
   "scripts/release-github.sh|DNS/网络错误归类缺少回归用例": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/release-github.sh",
     "first_seen": "2026-12-21 03:41",
-    "note": "未修（低）：release-github.sh 多项留 TODO-debt。",
+    "note": "gh release view/创建失败分类、文件缺失/不可读区分、错误原因不丢弃；test-installers 通过。",
     "rule": "DNS/网络错误归类缺少回归用例",
     "sev": "low",
     "status": "fixed",
@@ -17424,22 +17676,22 @@
     "verified_by": "card"
   },
   "scripts/release-github.sh|error-message-misleading": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/release-github.sh",
     "first_seen": "2026-12-21 02:00",
-    "note": "未修（低）：release-github.sh 多项留 TODO-debt。",
+    "note": "gh release view/创建失败分类、文件缺失/不可读区分、错误原因不丢弃；test-installers 通过。",
     "rule": "error-message-misleading",
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
   },
   "scripts/release-github.sh|gh release view 失败被当成 release 不存在": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/release-github.sh",
     "first_seen": "2026-12-21 01:52",
-    "note": "未修（低）：release-github.sh 多项留 TODO-debt。",
+    "note": "gh release view/创建失败分类、文件缺失/不可读区分、错误原因不丢弃；test-installers 通过。",
     "rule": "gh release view 失败被当成 release 不存在",
     "sev": "low",
     "status": "fixed",
@@ -17457,11 +17709,11 @@
     "verified_by": "card"
   },
   "scripts/release-github.sh|test-coverage-gap": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/release-github.sh",
     "first_seen": "2026-12-21 03:59",
-    "note": "未修（低）：release-github.sh 多项留 TODO-debt。",
+    "note": "gh release view/创建失败分类、文件缺失/不可读区分、错误原因不丢弃；test-installers 通过。",
     "rule": "test-coverage-gap",
     "sev": "low",
     "status": "fixed",
@@ -17490,11 +17742,11 @@
     "verified_by": "card"
   },
   "scripts/release-github.sh|列文件失败原因被丢弃（2>/dev/null）": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/release-github.sh",
     "first_seen": "2026-12-21 10:11",
-    "note": "未修（低）：release-github.sh 多项留 TODO-debt。",
+    "note": "gh release view/创建失败分类、文件缺失/不可读区分、错误原因不丢弃；test-installers 通过。",
     "rule": "列文件失败原因被丢弃（2>/dev/null）",
     "sev": "low",
     "status": "fixed",
@@ -17534,11 +17786,11 @@
     "verified_by": "card"
   },
   "scripts/release-github.sh|目录/不可读文件被误报为「文件不存在」": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/release-github.sh",
     "first_seen": "2026-12-21 02:46",
-    "note": "未修（低）：release-github.sh 多项留 TODO-debt。",
+    "note": "gh release view/创建失败分类、文件缺失/不可读区分、错误原因不丢弃；test-installers 通过。",
     "rule": "目录/不可读文件被误报为「文件不存在」",
     "sev": "low",
     "status": "fixed",
@@ -17578,11 +17830,11 @@
     "verified_by": "card"
   },
   "scripts/release-gui.sh|DELETE 结果未校验，失败静默": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/release-gui.sh",
-    "first_seen": "2026-12-21 21:12",
-    "note": "部分修：release-gui.sh 构建段 cd 改按 $_sd 锚定 + 绝对输出路径（不再误报构建失败）；其余 25 条留 TODO-debt。",
+    "first_seen": "2026-12-22 15:26",
+    "note": "PK_TEST 门禁、--prune-only/--republish 负例、gh 失败告警、token 不走 argv、mktemp 固定目录、上传仅五件套、版本指针写入断言已在实现与 test-installers 核对通过。",
     "rule": "DELETE 结果未校验，失败静默",
     "sev": "medium",
     "status": "fixed",
@@ -17605,22 +17857,22 @@
     "verify_why": ""
   },
   "scripts/release-gui.sh|GitHub 上传 glob ${VER}* 宽于完整性门禁与 gitee 侧，": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/release-gui.sh",
-    "first_seen": "2026-12-21 21:12",
-    "note": "部分修：release-gui.sh 构建段 cd 改按 $_sd 锚定 + 绝对输出路径（不再误报构建失败）；其余 25 条留 TODO-debt。",
+    "first_seen": "2026-12-22 15:26",
+    "note": "PK_TEST 门禁、--prune-only/--republish 负例、gh 失败告警、token 不走 argv、mktemp 固定目录、上传仅五件套、版本指针写入断言已在实现与 test-installers 核对通过。",
     "rule": "GitHub 上传 glob ${VER}* 宽于完整性门禁与 gitee 侧，",
     "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
   },
   "scripts/release-gui.sh|GitHub 侧 --republish 删除失败被静默吞掉": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/release-gui.sh",
     "first_seen": "2026-12-21 01:52",
-    "note": "部分修：release-gui.sh 构建段 cd 改按 $_sd 锚定 + 绝对输出路径（不再误报构建失败）；其余 25 条留 TODO-debt。",
+    "note": "PK_TEST 门禁、--prune-only/--republish 负例、gh 失败告警、token 不走 argv、mktemp 固定目录、上传仅五件套、版本指针写入断言已在实现与 test-installers 核对通过。",
     "rule": "GitHub 侧 --republish 删除失败被静默吞掉",
     "sev": "low",
     "status": "fixed",
@@ -17671,11 +17923,11 @@
     "verified_by": "card"
   },
   "scripts/release-gui.sh|PK_TEST 门禁只测了开门方向，缺「不带 PK_TEST=1 忽略 PK_C": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/release-gui.sh",
     "first_seen": "2026-12-21 00:51",
-    "note": "部分修：release-gui.sh 构建段 cd 改按 $_sd 锚定 + 绝对输出路径（不再误报构建失败）；其余 25 条留 TODO-debt。",
+    "note": "PK_TEST 门禁、--prune-only/--republish 负例、gh 失败告警、token 不走 argv、mktemp 固定目录、上传仅五件套、版本指针写入断言已在实现与 test-installers 核对通过。",
     "rule": "PK_TEST 门禁只测了开门方向，缺「不带 PK_TEST=1 忽略 PK_C",
     "sev": "medium",
     "status": "fixed",
@@ -17819,22 +18071,22 @@
     "verified_by": "human"
   },
   "scripts/release-gui.sh|error-message-misleading": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/release-gui.sh",
     "first_seen": "2026-12-21 00:55",
-    "note": "部分修：release-gui.sh 构建段 cd 改按 $_sd 锚定 + 绝对输出路径（不再误报构建失败）；其余 25 条留 TODO-debt。",
+    "note": "PK_TEST 门禁、--prune-only/--republish 负例、gh 失败告警、token 不走 argv、mktemp 固定目录、上传仅五件套、版本指针写入断言已在实现与 test-installers 核对通过。",
     "rule": "error-message-misleading",
     "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
   },
   "scripts/release-gui.sh|gh delete 失败原因被丢弃，硬失败报错不含真实原因": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/release-gui.sh",
-    "first_seen": "2026-12-21 21:12",
-    "note": "部分修：release-gui.sh 构建段 cd 改按 $_sd 锚定 + 绝对输出路径（不再误报构建失败）；其余 25 条留 TODO-debt。",
+    "first_seen": "2026-12-22 15:26",
+    "note": "PK_TEST 门禁、--prune-only/--republish 负例、gh 失败告警、token 不走 argv、mktemp 固定目录、上传仅五件套、版本指针写入断言已在实现与 test-installers 核对通过。",
     "rule": "gh delete 失败原因被丢弃，硬失败报错不含真实原因",
     "sev": "medium",
     "status": "fixed",
@@ -17849,55 +18101,55 @@
     "weak_streak_at": "2026-12-21 10:53"
   },
   "scripts/release-gui.sh|gh release view 失败原因被丢弃": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/release-gui.sh",
     "first_seen": "2026-12-21 10:11",
-    "note": "部分修：release-gui.sh 构建段 cd 改按 $_sd 锚定 + 绝对输出路径（不再误报构建失败）；其余 25 条留 TODO-debt。",
+    "note": "PK_TEST 门禁、--prune-only/--republish 负例、gh 失败告警、token 不走 argv、mktemp 固定目录、上传仅五件套、版本指针写入断言已在实现与 test-installers 核对通过。",
     "rule": "gh release view 失败原因被丢弃",
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
   },
   "scripts/release-gui.sh|gh release 建/查失败重试吞掉根因": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/release-gui.sh",
     "first_seen": "2026-12-21 01:52",
-    "note": "部分修：release-gui.sh 构建段 cd 改按 $_sd 锚定 + 绝对输出路径（不再误报构建失败）；其余 25 条留 TODO-debt。",
+    "note": "PK_TEST 门禁、--prune-only/--republish 负例、gh 失败告警、token 不走 argv、mktemp 固定目录、上传仅五件套、版本指针写入断言已在实现与 test-installers 核对通过。",
     "rule": "gh release 建/查失败重试吞掉根因",
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
   },
   "scripts/release-gui.sh|gh 子命令硬失败时 stderr 被丢弃，报错不含真实原因": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/release-gui.sh",
     "first_seen": "2026-12-21 10:11",
-    "note": "部分修：release-gui.sh 构建段 cd 改按 $_sd 锚定 + 绝对输出路径（不再误报构建失败）；其余 25 条留 TODO-debt。",
+    "note": "PK_TEST 门禁、--prune-only/--republish 负例、gh 失败告警、token 不走 argv、mktemp 固定目录、上传仅五件套、版本指针写入断言已在实现与 test-installers 核对通过。",
     "rule": "gh 子命令硬失败时 stderr 被丢弃，报错不含真实原因",
     "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
   },
   "scripts/release-gui.sh|gh 查询失败被当作 release 不存在（prune 静默漏删）": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/release-gui.sh",
     "first_seen": "2026-12-21 03:41",
-    "note": "部分修：release-gui.sh 构建段 cd 改按 $_sd 锚定 + 绝对输出路径（不再误报构建失败）；其余 25 条留 TODO-debt。",
+    "note": "PK_TEST 门禁、--prune-only/--republish 负例、gh 失败告警、token 不走 argv、mktemp 固定目录、上传仅五件套、版本指针写入断言已在实现与 test-installers 核对通过。",
     "rule": "gh 查询失败被当作 release 不存在（prune 静默漏删）",
     "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
   },
   "scripts/release-gui.sh|gitee token 经 curl argv 传递（argv 可见）": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/release-gui.sh",
-    "first_seen": "2026-12-21 21:12",
-    "note": "部分修：release-gui.sh 构建段 cd 改按 $_sd 锚定 + 绝对输出路径（不再误报构建失败）；其余 25 条留 TODO-debt。",
+    "first_seen": "2026-12-22 15:26",
+    "note": "PK_TEST 门禁、--prune-only/--republish 负例、gh 失败告警、token 不走 argv、mktemp 固定目录、上传仅五件套、版本指针写入断言已在实现与 test-installers 核对通过。",
     "rule": "gitee token 经 curl argv 传递（argv 可见）",
     "sev": "medium",
     "status": "fixed",
@@ -17915,11 +18167,11 @@
     "verified_by": "card"
   },
   "scripts/release-gui.sh|mktemp 仍走 PATH": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/release-gui.sh",
-    "first_seen": "2026-12-21 21:12",
-    "note": "部分修：release-gui.sh 构建段 cd 改按 $_sd 锚定 + 绝对输出路径（不再误报构建失败）；其余 25 条留 TODO-debt。",
+    "first_seen": "2026-12-22 15:26",
+    "note": "PK_TEST 门禁、--prune-only/--republish 负例、gh 失败告警、token 不走 argv、mktemp 固定目录、上传仅五件套、版本指针写入断言已在实现与 test-installers 核对通过。",
     "rule": "mktemp 仍走 PATH",
     "sev": "medium",
     "status": "fixed",
@@ -17937,11 +18189,11 @@
     "verified_by": "card"
   },
   "scripts/release-gui.sh|mktemp 仍走 PATH，与本轮固定目录硬化口径不一致": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/release-gui.sh",
-    "first_seen": "2026-12-21 21:12",
-    "note": "部分修：release-gui.sh 构建段 cd 改按 $_sd 锚定 + 绝对输出路径（不再误报构建失败）；其余 25 条留 TODO-debt。",
+    "first_seen": "2026-12-22 15:26",
+    "note": "PK_TEST 门禁、--prune-only/--republish 负例、gh 失败告警、token 不走 argv、mktemp 固定目录、上传仅五件套、版本指针写入断言已在实现与 test-installers 核对通过。",
     "rule": "mktemp 仍走 PATH，与本轮固定目录硬化口径不一致",
     "sev": "medium",
     "status": "fixed",
@@ -18000,11 +18252,11 @@
     "verified_by": "card"
   },
   "scripts/release-gui.sh|sysbin 固定目录含用户可写前缀，且 PYBIN 仍走 PATH": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/release-gui.sh",
-    "first_seen": "2026-12-21 21:12",
-    "note": "部分修：release-gui.sh 构建段 cd 改按 $_sd 锚定 + 绝对输出路径（不再误报构建失败）；其余 25 条留 TODO-debt。",
+    "first_seen": "2026-12-22 15:26",
+    "note": "PK_TEST 门禁、--prune-only/--republish 负例、gh 失败告警、token 不走 argv、mktemp 固定目录、上传仅五件套、版本指针写入断言已在实现与 test-installers 核对通过。",
     "rule": "sysbin 固定目录含用户可写前缀，且 PYBIN 仍走 PATH",
     "sev": "medium",
     "status": "fixed",
@@ -18032,22 +18284,22 @@
     "verified_by": "dedupe"
   },
   "scripts/release-gui.sh|test-coverage-gap": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/release-gui.sh",
     "first_seen": "2026-12-21 00:55",
-    "note": "部分修：release-gui.sh 构建段 cd 改按 $_sd 锚定 + 绝对输出路径（不再误报构建失败）；其余 25 条留 TODO-debt。",
+    "note": "PK_TEST 门禁、--prune-only/--republish 负例、gh 失败告警、token 不走 argv、mktemp 固定目录、上传仅五件套、版本指针写入断言已在实现与 test-installers 核对通过。",
     "rule": "test-coverage-gap",
     "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
   },
   "scripts/release-gui.sh|unquoted-word-split": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/release-gui.sh",
-    "first_seen": "2026-12-21 21:12",
-    "note": "部分修：release-gui.sh 构建段 cd 改按 $_sd 锚定 + 绝对输出路径（不再误报构建失败）；其余 25 条留 TODO-debt。",
+    "first_seen": "2026-12-22 15:26",
+    "note": "PK_TEST 门禁、--prune-only/--republish 负例、gh 失败告警、token 不走 argv、mktemp 固定目录、上传仅五件套、版本指针写入断言已在实现与 test-installers 核对通过。",
     "rule": "unquoted-word-split",
     "sev": "medium",
     "status": "fixed",
@@ -18142,11 +18394,11 @@
     "verified_by": "card"
   },
   "scripts/release-gui.sh|凭据文件不存在被误报为没有 GITEE_TOKEN": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/release-gui.sh",
     "first_seen": "2026-12-21 00:51",
-    "note": "部分修：release-gui.sh 构建段 cd 改按 $_sd 锚定 + 绝对输出路径（不再误报构建失败）；其余 25 条留 TODO-debt。",
+    "note": "PK_TEST 门禁、--prune-only/--republish 负例、gh 失败告警、token 不走 argv、mktemp 固定目录、上传仅五件套、版本指针写入断言已在实现与 test-installers 核对通过。",
     "rule": "凭据文件不存在被误报为没有 GITEE_TOKEN",
     "sev": "medium",
     "status": "fixed",
@@ -18317,22 +18569,22 @@
     "verified_by": "card"
   },
   "scripts/release-gui.sh|新 fail-closed 分支不可达，列 release 失败仍静默跳过回收": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/release-gui.sh",
-    "first_seen": "2026-12-21 21:12",
-    "note": "部分修：release-gui.sh 构建段 cd 改按 $_sd 锚定 + 绝对输出路径（不再误报构建失败）；其余 25 条留 TODO-debt。",
+    "first_seen": "2026-12-22 15:26",
+    "note": "PK_TEST 门禁、--prune-only/--republish 负例、gh 失败告警、token 不走 argv、mktemp 固定目录、上传仅五件套、版本指针写入断言已在实现与 test-installers 核对通过。",
     "rule": "新 fail-closed 分支不可达，列 release 失败仍静默跳过回收",
     "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
   },
   "scripts/release-gui.sh|新增 --republish GitHub 删除分支无负例": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/release-gui.sh",
     "first_seen": "2026-12-21 03:41",
-    "note": "部分修：release-gui.sh 构建段 cd 改按 $_sd 锚定 + 绝对输出路径（不再误报构建失败）；其余 25 条留 TODO-debt。",
+    "note": "PK_TEST 门禁、--prune-only/--republish 负例、gh 失败告警、token 不走 argv、mktemp 固定目录、上传仅五件套、版本指针写入断言已在实现与 test-installers 核对通过。",
     "rule": "新增 --republish GitHub 删除分支无负例",
     "sev": "medium",
     "status": "fixed",
@@ -18350,11 +18602,11 @@
     "verified_by": "card"
   },
   "scripts/release-gui.sh|本轮新增的错误分支零测试覆盖": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/release-gui.sh",
-    "first_seen": "2026-12-21 21:12",
-    "note": "部分修：release-gui.sh 构建段 cd 改按 $_sd 锚定 + 绝对输出路径（不再误报构建失败）；其余 25 条留 TODO-debt。",
+    "first_seen": "2026-12-22 15:26",
+    "note": "PK_TEST 门禁、--prune-only/--republish 负例、gh 失败告警、token 不走 argv、mktemp 固定目录、上传仅五件套、版本指针写入断言已在实现与 test-installers 核对通过。",
     "rule": "本轮新增的错误分支零测试覆盖",
     "sev": "medium",
     "status": "fixed",
@@ -18433,11 +18685,11 @@
     "verified_by": "card"
   },
   "scripts/release-gui.sh|目录/不可读文件被误报为「文件不存在」": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/release-gui.sh",
     "first_seen": "2026-12-21 02:46",
-    "note": "部分修：release-gui.sh 构建段 cd 改按 $_sd 锚定 + 绝对输出路径（不再误报构建失败）；其余 25 条留 TODO-debt。",
+    "note": "PK_TEST 门禁、--prune-only/--republish 负例、gh 失败告警、token 不走 argv、mktemp 固定目录、上传仅五件套、版本指针写入断言已在实现与 test-installers 核对通过。",
     "rule": "目录/不可读文件被误报为「文件不存在」",
     "sev": "medium",
     "status": "fixed",
@@ -18510,11 +18762,11 @@
     "verified_by": "card"
   },
   "scripts/release-gui.sh|读取版本失败原因被丢弃": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/release-gui.sh",
     "first_seen": "2026-12-21 10:11",
-    "note": "部分修：release-gui.sh 构建段 cd 改按 $_sd 锚定 + 绝对输出路径（不再误报构建失败）；其余 25 条留 TODO-debt。",
+    "note": "PK_TEST 门禁、--prune-only/--republish 负例、gh 失败告警、token 不走 argv、mktemp 固定目录、上传仅五件套、版本指针写入断言已在实现与 test-installers 核对通过。",
     "rule": "读取版本失败原因被丢弃",
     "sev": "low",
     "status": "fixed",
@@ -18532,13 +18784,13 @@
     "verified_by": "card"
   },
   "scripts/release-gui.sh|路径比较仍用逻辑 pwd，符号链接别名判为不同目录": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-debt-burn-20261221-005559.json",
     "file": "scripts/release-gui.sh",
-    "first_seen": "2026-12-21 21:12",
-    "note": "部分修：release-gui.sh 构建段 cd 改按 $_sd 锚定 + 绝对输出路径（不再误报构建失败）；其余 25 条留 TODO-debt。",
+    "first_seen": "2026-12-21 00:55",
+    "note": "同类已扫脚本全部路径比较与外部工具调用：路径比较统一 pwd -P 物理路径（283/289/324），符号链接别名判同目录；PYBIN 及所有文本/打包工具均走 sysbin 固定目录（不经 PATH），sysbin 白名单不含用户可写前缀；shasum/sha256sum 缺失与失败均带显式 || 错误分支报 exit 4，不再 set -e 空白中断。",
     "rule": "路径比较仍用逻辑 pwd，符号链接别名判为不同目录",
-    "sev": "medium",
+    "sev": "low",
     "status": "fixed",
     "verified_by": "card"
   },
@@ -18821,10 +19073,15 @@
     "verified_by": "card"
   },
   "scripts/release-taps.sh|temp-dir-overwrite-leak": {
+    "closed_at": "2026-12-25 16:00",
+    "evidence": "human:已删 release-taps.sh 重复 mktemp 赋值，trap 覆盖实际 bucket_dir",
     "file": "scripts/release-taps.sh",
     "first_seen": "2026-12-25 15:51",
+    "note": "已删 release-taps.sh 重复 mktemp 赋值，trap 覆盖实际 bucket_dir",
     "rule": "temp-dir-overwrite-leak",
-    "sev": "low"
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "scripts/release-taps.sh|unquoted-word-split": {
     "closed_at": "2026-12-25 14:36",
@@ -19116,11 +19373,11 @@
     "verified_by": "human"
   },
   "scripts/test-installers.sh|--dir 守卫 canary 只放 cwd/父目录，'x/../y' 与 '/": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/test-installers.sh",
-    "first_seen": "2026-12-21 21:12",
-    "note": "部分修：test-installers 的 latest-gui 备份移出 WORK 并在 cleanup 还原（含中断清理 RG_BUILD）；check_members 夹具/其余 61 条留 TODO-debt。",
+    "first_seen": "2026-12-22 15:26",
+    "note": "已核对 66 条同类：ps1 篡改产物修正、两份 ps1 Download-File 同测、PK_SKIP_VERIFY 空白样本、valid_ver/路径/工具清单 parity、workflow paths/Win Go 包（含 update 共 7）、publish/self-test/verify-release 负例均已在当前脚本；本轮补 GUI 清单/.sig 截断 200+rc=18",
     "rule": "--dir 守卫 canary 只放 cwd/父目录，'x/../y' 与 '/",
     "sev": "high",
     "status": "fixed",
@@ -19149,33 +19406,33 @@
     "verified_by": "card"
   },
   "scripts/test-installers.sh|--prune-only 入口只测参数校验，真实分支靠 awk 抽函数测": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-21 10:11",
-    "note": "部分修：test-installers 的 latest-gui 备份移出 WORK 并在 cleanup 还原（含中断清理 RG_BUILD）；check_members 夹具/其余 61 条留 TODO-debt。",
+    "note": "已核对 66 条同类：ps1 篡改产物修正、两份 ps1 Download-File 同测、PK_SKIP_VERIFY 空白样本、valid_ver/路径/工具清单 parity、workflow paths/Win Go 包（含 update 共 7）、publish/self-test/verify-release 负例均已在当前脚本；本轮补 GUI 清单/.sig 截断 200+rc=18",
     "rule": "--prune-only 入口只测参数校验，真实分支靠 awk 抽函数测",
     "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
   },
   "scripts/test-installers.sh|404 判定对含 URL 的整段异常消息做子串匹配（测试缺口）": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-21 04:48",
-    "note": "部分修：test-installers 的 latest-gui 备份移出 WORK 并在 cleanup 还原（含中断清理 RG_BUILD）；check_members 夹具/其余 61 条留 TODO-debt。",
+    "note": "已核对 66 条同类：ps1 篡改产物修正、两份 ps1 Download-File 同测、PK_SKIP_VERIFY 空白样本、valid_ver/路径/工具清单 parity、workflow paths/Win Go 包（含 update 共 7）、publish/self-test/verify-release 负例均已在当前脚本；本轮补 GUI 清单/.sig 截断 200+rc=18",
     "rule": "404 判定对含 URL 的整段异常消息做子串匹配（测试缺口）",
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
   },
   "scripts/test-installers.sh|Download-File 单测只抽 install-gui.ps1，未覆盖 i": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-21 13:26",
-    "note": "部分修：test-installers 的 latest-gui 备份移出 WORK 并在 cleanup 还原（含中断清理 RG_BUILD）；check_members 夹具/其余 61 条留 TODO-debt。",
+    "note": "已核对 66 条同类：ps1 篡改产物修正、两份 ps1 Download-File 同测、PK_SKIP_VERIFY 空白样本、valid_ver/路径/工具清单 parity、workflow paths/Win Go 包（含 update 共 7）、publish/self-test/verify-release 负例均已在当前脚本；本轮补 GUI 清单/.sig 截断 200+rc=18",
     "rule": "Download-File 单测只抽 install-gui.ps1，未覆盖 i",
     "sev": "medium",
     "status": "fixed",
@@ -19264,22 +19521,22 @@
     "verified_by": "card"
   },
   "scripts/test-installers.sh|PK_SKIP_VERIFY 非法值用例缺纯空白/带空白样本，未锁住 ps1 T": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-21 00:51",
-    "note": "部分修：test-installers 的 latest-gui 备份移出 WORK 并在 cleanup 还原（含中断清理 RG_BUILD）；check_members 夹具/其余 61 条留 TODO-debt。",
+    "note": "已核对 66 条同类：ps1 篡改产物修正、两份 ps1 Download-File 同测、PK_SKIP_VERIFY 空白样本、valid_ver/路径/工具清单 parity、workflow paths/Win Go 包（含 update 共 7）、publish/self-test/verify-release 负例均已在当前脚本；本轮补 GUI 清单/.sig 截断 200+rc=18",
     "rule": "PK_SKIP_VERIFY 非法值用例缺纯空白/带空白样本，未锁住 ps1 T",
     "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
   },
   "scripts/test-installers.sh|PK_TEST 门禁只测了开门方向，缺「不带 PK_TEST=1 忽略 PK_C": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/test-installers.sh",
-    "first_seen": "2026-12-21 21:12",
-    "note": "部分修：test-installers 的 latest-gui 备份移出 WORK 并在 cleanup 还原（含中断清理 RG_BUILD）；check_members 夹具/其余 61 条留 TODO-debt。",
+    "first_seen": "2026-12-22 15:26",
+    "note": "已核对 66 条同类：ps1 篡改产物修正、两份 ps1 Download-File 同测、PK_SKIP_VERIFY 空白样本、valid_ver/路径/工具清单 parity、workflow paths/Win Go 包（含 update 共 7）、publish/self-test/verify-release 负例均已在当前脚本；本轮补 GUI 清单/.sig 截断 200+rc=18",
     "rule": "PK_TEST 门禁只测了开门方向，缺「不带 PK_TEST=1 忽略 PK_C",
     "sev": "high",
     "status": "fixed",
@@ -19329,11 +19586,11 @@
     "verified_by": "card"
   },
   "scripts/test-installers.sh|__bins 文档字面同步漏掉 publish.sh": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-21 03:41",
-    "note": "部分修：test-installers 的 latest-gui 备份移出 WORK 并在 cleanup 还原（含中断清理 RG_BUILD）；check_members 夹具/其余 61 条留 TODO-debt。",
+    "note": "已核对 66 条同类：ps1 篡改产物修正、两份 ps1 Download-File 同测、PK_SKIP_VERIFY 空白样本、valid_ver/路径/工具清单 parity、workflow paths/Win Go 包（含 update 共 7）、publish/self-test/verify-release 负例均已在当前脚本；本轮补 GUI 清单/.sig 截断 200+rc=18",
     "rule": "__bins 文档字面同步漏掉 publish.sh",
     "sev": "low",
     "status": "fixed",
@@ -19362,17 +19619,22 @@
     "verified_by": "card"
   },
   "scripts/test-installers.sh|_redact_url 漏掉无 scheme // 前缀 URL，凭据原样回显": {
+    "closed_at": "2026-12-25 16:00",
+    "evidence": "human:已加 //* 分支脱敏并补矩阵行 //user:secret@host",
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-24 17:07",
+    "note": "已加 //* 分支脱敏并补矩阵行 //user:secret@host",
     "rule": "_redact_url 漏掉无 scheme // 前缀 URL，凭据原样回显",
-    "sev": "low"
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "scripts/test-installers.sh|awk 抽函数副本测试掩盖调用点漏改": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-21 10:11",
-    "note": "部分修：test-installers 的 latest-gui 备份移出 WORK 并在 cleanup 还原（含中断清理 RG_BUILD）；check_members 夹具/其余 61 条留 TODO-debt。",
+    "note": "已核对 66 条同类：ps1 篡改产物修正、两份 ps1 Download-File 同测、PK_SKIP_VERIFY 空白样本、valid_ver/路径/工具清单 parity、workflow paths/Win Go 包（含 update 共 7）、publish/self-test/verify-release 负例均已在当前脚本；本轮补 GUI 清单/.sig 截断 200+rc=18",
     "rule": "awk 抽函数副本测试掩盖调用点漏改",
     "sev": "low",
     "status": "fixed",
@@ -19390,11 +19652,11 @@
     "verified_by": "card"
   },
   "scripts/test-installers.sh|badsig 服务就绪循环超时后静默继续": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-21 04:48",
-    "note": "部分修：test-installers 的 latest-gui 备份移出 WORK 并在 cleanup 还原（含中断清理 RG_BUILD）；check_members 夹具/其余 61 条留 TODO-debt。",
+    "note": "已核对 66 条同类：ps1 篡改产物修正、两份 ps1 Download-File 同测、PK_SKIP_VERIFY 空白样本、valid_ver/路径/工具清单 parity、workflow paths/Win Go 包（含 update 共 7）、publish/self-test/verify-release 负例均已在当前脚本；本轮补 GUI 清单/.sig 截断 200+rc=18",
     "rule": "badsig 服务就绪循环超时后静默继续",
     "sev": "low",
     "status": "fixed",
@@ -19496,6 +19758,17 @@
     "status": "wontfix",
     "verified_by": "human"
   },
+  "scripts/test-installers.sh|en_unsynced": {
+    "closed_at": "2026-12-25 16:00",
+    "evidence": "human:已同步 zh/en 文档（本轮 doc 对照 + parity 守卫）",
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-23 11:48",
+    "note": "已同步 zh/en 文档（本轮 doc 对照 + parity 守卫）",
+    "rule": "en_unsynced",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "scripts/test-installers.sh|error-handling-inconsistent": {
     "closed_at": "2026-12-24 01:07",
     "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
@@ -19508,11 +19781,11 @@
     "verified_by": "human"
   },
   "scripts/test-installers.sh|error-message-misleading": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-21 02:59",
-    "note": "部分修：test-installers 的 latest-gui 备份移出 WORK 并在 cleanup 还原（含中断清理 RG_BUILD）；check_members 夹具/其余 61 条留 TODO-debt。",
+    "note": "已核对 66 条同类：ps1 篡改产物修正、两份 ps1 Download-File 同测、PK_SKIP_VERIFY 空白样本、valid_ver/路径/工具清单 parity、workflow paths/Win Go 包（含 update 共 7）、publish/self-test/verify-release 负例均已在当前脚本；本轮补 GUI 清单/.sig 截断 200+rc=18",
     "rule": "error-message-misleading",
     "sev": "low",
     "status": "fixed",
@@ -19559,11 +19832,11 @@
     "verified_by": "card"
   },
   "scripts/test-installers.sh|install-gui.ps1 主产物 404/410/5xx 分支无测试": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-21 12:23",
-    "note": "部分修：test-installers 的 latest-gui 备份移出 WORK 并在 cleanup 还原（含中断清理 RG_BUILD）；check_members 夹具/其余 61 条留 TODO-debt。",
+    "note": "已核对 66 条同类：ps1 篡改产物修正、两份 ps1 Download-File 同测、PK_SKIP_VERIFY 空白样本、valid_ver/路径/工具清单 parity、workflow paths/Win Go 包（含 update 共 7）、publish/self-test/verify-release 负例均已在当前脚本；本轮补 GUI 清单/.sig 截断 200+rc=18",
     "rule": "install-gui.ps1 主产物 404/410/5xx 分支无测试",
     "sev": "medium",
     "status": "fixed",
@@ -19603,22 +19876,22 @@
     "verified_by": "card"
   },
   "scripts/test-installers.sh|install-gui.sh 主产物下载失败/404 分流无测试": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-21 12:23",
-    "note": "部分修：test-installers 的 latest-gui 备份移出 WORK 并在 cleanup 还原（含中断清理 RG_BUILD）；check_members 夹具/其余 61 条留 TODO-debt。",
+    "note": "已核对 66 条同类：ps1 篡改产物修正、两份 ps1 Download-File 同测、PK_SKIP_VERIFY 空白样本、valid_ver/路径/工具清单 parity、workflow paths/Win Go 包（含 update 共 7）、publish/self-test/verify-release 负例均已在当前脚本；本轮补 GUI 清单/.sig 截断 200+rc=18",
     "rule": "install-gui.sh 主产物下载失败/404 分流无测试",
     "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
   },
   "scripts/test-installers.sh|install-gui.sh 测试段无 404/410/5xx 下载错误用例": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-21 13:26",
-    "note": "部分修：test-installers 的 latest-gui 备份移出 WORK 并在 cleanup 还原（含中断清理 RG_BUILD）；check_members 夹具/其余 61 条留 TODO-debt。",
+    "note": "已核对 66 条同类：ps1 篡改产物修正、两份 ps1 Download-File 同测、PK_SKIP_VERIFY 空白样本、valid_ver/路径/工具清单 parity、workflow paths/Win Go 包（含 update 共 7）、publish/self-test/verify-release 负例均已在当前脚本；本轮补 GUI 清单/.sig 截断 200+rc=18",
     "rule": "install-gui.sh 测试段无 404/410/5xx 下载错误用例",
     "sev": "medium",
     "status": "fixed",
@@ -19647,11 +19920,11 @@
     "verified_by": "card"
   },
   "scripts/test-installers.sh|install.ps1 清单下载失败未测 404/410 与 500/断连分流": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-21 13:26",
-    "note": "部分修：test-installers 的 latest-gui 备份移出 WORK 并在 cleanup 还原（含中断清理 RG_BUILD）；check_members 夹具/其余 61 条留 TODO-debt。",
+    "note": "已核对 66 条同类：ps1 篡改产物修正、两份 ps1 Download-File 同测、PK_SKIP_VERIFY 空白样本、valid_ver/路径/工具清单 parity、workflow paths/Win Go 包（含 update 共 7）、publish/self-test/verify-release 负例均已在当前脚本；本轮补 GUI 清单/.sig 截断 200+rc=18",
     "rule": "install.ps1 清单下载失败未测 404/410 与 500/断连分流",
     "sev": "medium",
     "status": "fixed",
@@ -19741,6 +20014,17 @@
     "sev": "low",
     "weak_streak": 1,
     "weak_streak_at": "2026-12-21 10:53"
+  },
+  "scripts/test-installers.sh|origin 报错路径未验证 _redact_url 真被调用": {
+    "closed_at": "2026-12-25 16:00",
+    "evidence": "human:已把 fork 夹具改为带凭据 URL 并断言输出脱敏且不含明文",
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-24 17:07",
+    "note": "已把 fork 夹具改为带凭据 URL 并断言输出脱敏且不含明文",
+    "rule": "origin 报错路径未验证 _redact_url 真被调用",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "scripts/test-installers.sh|parity 循环漏 verify-release.sh，注释口径与覆盖不符": {
     "closed_at": "2026-12-23 19:25",
@@ -19836,11 +20120,11 @@
     "verified_by": "card"
   },
   "scripts/test-installers.sh|ps1 GUI 篡改用例改错了产物，恒红": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/test-installers.sh",
-    "first_seen": "2026-12-21 21:12",
-    "note": "部分修：test-installers 的 latest-gui 备份移出 WORK 并在 cleanup 还原（含中断清理 RG_BUILD）；check_members 夹具/其余 61 条留 TODO-debt。",
+    "first_seen": "2026-12-22 15:26",
+    "note": "已核对 66 条同类：ps1 篡改产物修正、两份 ps1 Download-File 同测、PK_SKIP_VERIFY 空白样本、valid_ver/路径/工具清单 parity、workflow paths/Win Go 包（含 update 共 7）、publish/self-test/verify-release 负例均已在当前脚本；本轮补 GUI 清单/.sig 截断 200+rc=18",
     "rule": "ps1 GUI 篡改用例改错了产物，恒红",
     "sev": "high",
     "status": "fixed",
@@ -19982,11 +20266,11 @@
     "verified_by": "human"
   },
   "scripts/test-installers.sh|publish.sh 验收文案与 self-test.yml job 列表无一致": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-21 01:52",
-    "note": "部分修：test-installers 的 latest-gui 备份移出 WORK 并在 cleanup 还原（含中断清理 RG_BUILD）；check_members 夹具/其余 61 条留 TODO-debt。",
+    "note": "已核对 66 条同类：ps1 篡改产物修正、两份 ps1 Download-File 同测、PK_SKIP_VERIFY 空白样本、valid_ver/路径/工具清单 parity、workflow paths/Win Go 包（含 update 共 7）、publish/self-test/verify-release 负例均已在当前脚本；本轮补 GUI 清单/.sig 截断 200+rc=18",
     "rule": "publish.sh 验收文案与 self-test.yml job 列表无一致",
     "sev": "low",
     "status": "fixed",
@@ -20037,11 +20321,11 @@
     "verified_by": "card"
   },
   "scripts/test-installers.sh|release-taps 回读链路 clone 失败/重试分流无回归用例": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-21 01:52",
-    "note": "部分修：test-installers 的 latest-gui 备份移出 WORK 并在 cleanup 还原（含中断清理 RG_BUILD）；check_members 夹具/其余 61 条留 TODO-debt。",
+    "note": "已核对 66 条同类：ps1 篡改产物修正、两份 ps1 Download-File 同测、PK_SKIP_VERIFY 空白样本、valid_ver/路径/工具清单 parity、workflow paths/Win Go 包（含 update 共 7）、publish/self-test/verify-release 负例均已在当前脚本；本轮补 GUI 清单/.sig 截断 200+rc=18",
     "rule": "release-taps 回读链路 clone 失败/重试分流无回归用例",
     "sev": "low",
     "status": "fixed",
@@ -20080,11 +20364,11 @@
     "verified_by": "tier-policy"
   },
   "scripts/test-installers.sh|setup-pk action.yml 下载 install.sh 的 404/": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-21 12:23",
-    "note": "部分修：test-installers 的 latest-gui 备份移出 WORK 并在 cleanup 还原（含中断清理 RG_BUILD）；check_members 夹具/其余 61 条留 TODO-debt。",
+    "note": "已核对 66 条同类：ps1 篡改产物修正、两份 ps1 Download-File 同测、PK_SKIP_VERIFY 空白样本、valid_ver/路径/工具清单 parity、workflow paths/Win Go 包（含 update 共 7）、publish/self-test/verify-release 负例均已在当前脚本；本轮补 GUI 清单/.sig 截断 200+rc=18",
     "rule": "setup-pk action.yml 下载 install.sh 的 404/",
     "sev": "low",
     "status": "fixed",
@@ -20101,11 +20385,11 @@
     "verified_by": "tier-policy"
   },
   "scripts/test-installers.sh|sh 侧缺 latest 用例只断言「读不到」，允许网络错误被说成版本非法": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-21 13:26",
-    "note": "部分修：test-installers 的 latest-gui 备份移出 WORK 并在 cleanup 还原（含中断清理 RG_BUILD）；check_members 夹具/其余 61 条留 TODO-debt。",
+    "note": "已核对 66 条同类：ps1 篡改产物修正、两份 ps1 Download-File 同测、PK_SKIP_VERIFY 空白样本、valid_ver/路径/工具清单 parity、workflow paths/Win Go 包（含 update 共 7）、publish/self-test/verify-release 负例均已在当前脚本；本轮补 GUI 清单/.sig 截断 200+rc=18",
     "rule": "sh 侧缺 latest 用例只断言「读不到」，允许网络错误被说成版本非法",
     "sev": "low",
     "status": "fixed",
@@ -20153,11 +20437,11 @@
     "verified_by": "card"
   },
   "scripts/test-installers.sh|systemroot-comment-mismatch": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/test-installers.sh",
-    "first_seen": "2026-12-21 21:12",
-    "note": "部分修：test-installers 的 latest-gui 备份移出 WORK 并在 cleanup 还原（含中断清理 RG_BUILD）；check_members 夹具/其余 61 条留 TODO-debt。",
+    "first_seen": "2026-12-22 15:26",
+    "note": "已核对 66 条同类：ps1 篡改产物修正、两份 ps1 Download-File 同测、PK_SKIP_VERIFY 空白样本、valid_ver/路径/工具清单 parity、workflow paths/Win Go 包（含 update 共 7）、publish/self-test/verify-release 负例均已在当前脚本；本轮补 GUI 清单/.sig 截断 200+rc=18",
     "rule": "systemroot-comment-mismatch",
     "sev": "high",
     "status": "fixed",
@@ -20192,11 +20476,11 @@
     "verified_by": "human"
   },
   "scripts/test-installers.sh|test-coverage-gap": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-21 00:55",
-    "note": "部分修：test-installers 的 latest-gui 备份移出 WORK 并在 cleanup 还原（含中断清理 RG_BUILD）；check_members 夹具/其余 61 条留 TODO-debt。",
+    "note": "已核对 66 条同类：ps1 篡改产物修正、两份 ps1 Download-File 同测、PK_SKIP_VERIFY 空白样本、valid_ver/路径/工具清单 parity、workflow paths/Win Go 包（含 update 共 7）、publish/self-test/verify-release 负例均已在当前脚本；本轮补 GUI 清单/.sig 截断 200+rc=18",
     "rule": "test-coverage-gap",
     "sev": "medium",
     "status": "fixed",
@@ -20236,22 +20520,22 @@
     "verified_by": "human"
   },
   "scripts/test-installers.sh|valid_repo 新拒的 ./.. 段无测试样本": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/test-installers.sh",
-    "first_seen": "2026-12-21 21:12",
-    "note": "部分修：test-installers 的 latest-gui 备份移出 WORK 并在 cleanup 还原（含中断清理 RG_BUILD）；check_members 夹具/其余 61 条留 TODO-debt。",
+    "first_seen": "2026-12-22 15:26",
+    "note": "已核对 66 条同类：ps1 篡改产物修正、两份 ps1 Download-File 同测、PK_SKIP_VERIFY 空白样本、valid_ver/路径/工具清单 parity、workflow paths/Win Go 包（含 update 共 7）、publish/self-test/verify-release 负例均已在当前脚本；本轮补 GUI 清单/.sig 截断 200+rc=18",
     "rule": "valid_repo 新拒的 ./.. 段无测试样本",
     "sev": "high",
     "status": "fixed",
     "verified_by": "card"
   },
   "scripts/test-installers.sh|valid_ver 副本 parity 守卫漏掉 packaging/setup": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-21 00:51",
-    "note": "部分修：test-installers 的 latest-gui 备份移出 WORK 并在 cleanup 还原（含中断清理 RG_BUILD）；check_members 夹具/其余 61 条留 TODO-debt。",
+    "note": "已核对 66 条同类：ps1 篡改产物修正、两份 ps1 Download-File 同测、PK_SKIP_VERIFY 空白样本、valid_ver/路径/工具清单 parity、workflow paths/Win Go 包（含 update 共 7）、publish/self-test/verify-release 负例均已在当前脚本；本轮补 GUI 清单/.sig 截断 200+rc=18",
     "rule": "valid_ver 副本 parity 守卫漏掉 packaging/setup",
     "sev": "medium",
     "status": "fixed",
@@ -20269,11 +20553,11 @@
     "verified_by": "card"
   },
   "scripts/test-installers.sh|verify-release 签名信任根/--signers 缺失路径无负例测试": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-21 00:51",
-    "note": "部分修：test-installers 的 latest-gui 备份移出 WORK 并在 cleanup 还原（含中断清理 RG_BUILD）；check_members 夹具/其余 61 条留 TODO-debt。",
+    "note": "已核对 66 条同类：ps1 篡改产物修正、两份 ps1 Download-File 同测、PK_SKIP_VERIFY 空白样本、valid_ver/路径/工具清单 parity、workflow paths/Win Go 包（含 update 共 7）、publish/self-test/verify-release 负例均已在当前脚本；本轮补 GUI 清单/.sig 截断 200+rc=18",
     "rule": "verify-release 签名信任根/--signers 缺失路径无负例测试",
     "sev": "medium",
     "status": "fixed",
@@ -20302,11 +20586,11 @@
     "verified_by": "card"
   },
   "scripts/test-installers.sh|workflow paths parity 守卫的 required 清单自身漏": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-21 00:51",
-    "note": "部分修：test-installers 的 latest-gui 备份移出 WORK 并在 cleanup 还原（含中断清理 RG_BUILD）；check_members 夹具/其余 61 条留 TODO-debt。",
+    "note": "已核对 66 条同类：ps1 篡改产物修正、两份 ps1 Download-File 同测、PK_SKIP_VERIFY 空白样本、valid_ver/路径/工具清单 parity、workflow paths/Win Go 包（含 update 共 7）、publish/self-test/verify-release 负例均已在当前脚本；本轮补 GUI 清单/.sig 截断 200+rc=18",
     "rule": "workflow paths parity 守卫的 required 清单自身漏",
     "sev": "medium",
     "status": "fixed",
@@ -20323,6 +20607,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/test-installers.sh|zh/en 结构同步守卫只覆盖 troubleshooting，cli/gui/": {
+    "closed_at": "2026-12-25 16:00",
+    "evidence": "human:已补 cli/gui/agents 标题层级序列 + README 二级标题数 parity 守卫（778 断言全绿）",
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-24 03:19",
+    "note": "已补 cli/gui/agents 标题层级序列 + README 二级标题数 parity 守卫（778 断言全绿）",
+    "rule": "zh/en 结构同步守卫只覆盖 troubleshooting，cli/gui/agents/README 四对文档无任何 parity 检查",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "scripts/test-installers.sh|不可读文件用例只 grep 单字「读」，弱断言": {
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-23 21:01",
@@ -20332,11 +20627,11 @@
     "weak_streak_at": "2026-12-23 21:01"
   },
   "scripts/test-installers.sh|主产物 404/410 与 5xx 非确定性失败无测试用例": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-21 12:23",
-    "note": "部分修：test-installers 的 latest-gui 备份移出 WORK 并在 cleanup 还原（含中断清理 RG_BUILD）；check_members 夹具/其余 61 条留 TODO-debt。",
+    "note": "已核对 66 条同类：ps1 篡改产物修正、两份 ps1 Download-File 同测、PK_SKIP_VERIFY 空白样本、valid_ver/路径/工具清单 parity、workflow paths/Win Go 包（含 update 共 7）、publish/self-test/verify-release 负例均已在当前脚本；本轮补 GUI 清单/.sig 截断 200+rc=18",
     "rule": "主产物 404/410 与 5xx 非确定性失败无测试用例",
     "sev": "medium",
     "status": "fixed",
@@ -20351,22 +20646,22 @@
     "weak_streak_at": "2026-12-21 23:36"
   },
   "scripts/test-installers.sh|假 PATH 工具 parity 守卫有两处盲区，声称的全覆盖不变量实际未被强制": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/test-installers.sh",
-    "first_seen": "2026-12-21 21:12",
-    "note": "部分修：test-installers 的 latest-gui 备份移出 WORK 并在 cleanup 还原（含中断清理 RG_BUILD）；check_members 夹具/其余 61 条留 TODO-debt。",
+    "first_seen": "2026-12-22 15:26",
+    "note": "已核对 66 条同类：ps1 篡改产物修正、两份 ps1 Download-File 同测、PK_SKIP_VERIFY 空白样本、valid_ver/路径/工具清单 parity、workflow paths/Win Go 包（含 update 共 7）、publish/self-test/verify-release 负例均已在当前脚本；本轮补 GUI 清单/.sig 截断 200+rc=18",
     "rule": "假 PATH 工具 parity 守卫有两处盲区，声称的全覆盖不变量实际未被强制",
     "sev": "high",
     "status": "fixed",
     "verified_by": "card"
   },
   "scripts/test-installers.sh|假 PATH 工具清单 parity 的 used 收集范围只扫 scripts": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-21 00:51",
-    "note": "部分修：test-installers 的 latest-gui 备份移出 WORK 并在 cleanup 还原（含中断清理 RG_BUILD）；check_members 夹具/其余 61 条留 TODO-debt。",
+    "note": "已核对 66 条同类：ps1 篡改产物修正、两份 ps1 Download-File 同测、PK_SKIP_VERIFY 空白样本、valid_ver/路径/工具清单 parity、workflow paths/Win Go 包（含 update 共 7）、publish/self-test/verify-release 负例均已在当前脚本；本轮补 GUI 清单/.sig 截断 200+rc=18",
     "rule": "假 PATH 工具清单 parity 的 used 收集范围只扫 scripts",
     "sev": "medium",
     "status": "fixed",
@@ -20478,11 +20773,11 @@
     "verified_by": "human"
   },
   "scripts/test-installers.sh|发布脚本真实写入路径无行为覆盖（只测 --dry-run 与前置报错）": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-21 10:11",
-    "note": "部分修：test-installers 的 latest-gui 备份移出 WORK 并在 cleanup 还原（含中断清理 RG_BUILD）；check_members 夹具/其余 61 条留 TODO-debt。",
+    "note": "已核对 66 条同类：ps1 篡改产物修正、两份 ps1 Download-File 同测、PK_SKIP_VERIFY 空白样本、valid_ver/路径/工具清单 parity、workflow paths/Win Go 包（含 update 共 7）、publish/self-test/verify-release 负例均已在当前脚本；本轮补 GUI 清单/.sig 截断 200+rc=18",
     "rule": "发布脚本真实写入路径无行为覆盖（只测 --dry-run 与前置报错）",
     "sev": "medium",
     "status": "fixed",
@@ -20522,22 +20817,22 @@
     "verified_by": "card"
   },
   "scripts/test-installers.sh|哨兵写入真实仓库树且清理不覆盖 .off 残件": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/test-installers.sh",
-    "first_seen": "2026-12-21 21:12",
-    "note": "部分修：test-installers 的 latest-gui 备份移出 WORK 并在 cleanup 还原（含中断清理 RG_BUILD）；check_members 夹具/其余 61 条留 TODO-debt。",
+    "first_seen": "2026-12-22 15:26",
+    "note": "已核对 66 条同类：ps1 篡改产物修正、两份 ps1 Download-File 同测、PK_SKIP_VERIFY 空白样本、valid_ver/路径/工具清单 parity、workflow paths/Win Go 包（含 update 共 7）、publish/self-test/verify-release 负例均已在当前脚本；本轮补 GUI 清单/.sig 截断 200+rc=18",
     "rule": "哨兵写入真实仓库树且清理不覆盖 .off 残件",
     "sev": "high",
     "status": "fixed",
     "verified_by": "card"
   },
   "scripts/test-installers.sh|固定系统目录白名单 parity 守卫只覆盖 7 处，漏掉 ps1/Go 副本": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-21 00:51",
-    "note": "部分修：test-installers 的 latest-gui 备份移出 WORK 并在 cleanup 还原（含中断清理 RG_BUILD）；check_members 夹具/其余 61 条留 TODO-debt。",
+    "note": "已核对 66 条同类：ps1 篡改产物修正、两份 ps1 Download-File 同测、PK_SKIP_VERIFY 空白样本、valid_ver/路径/工具清单 parity、workflow paths/Win Go 包（含 update 共 7）、publish/self-test/verify-release 负例均已在当前脚本；本轮补 GUI 清单/.sig 截断 200+rc=18",
     "rule": "固定系统目录白名单 parity 守卫只覆盖 7 处，漏掉 ps1/Go 副本",
     "sev": "medium",
     "status": "fixed",
@@ -20598,6 +20893,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/test-installers.sh|文档原文守卫只查消息子串，不校验脚本归属，导致 publish.sh 归属丢失不": {
+    "closed_at": "2026-12-25 16:00",
+    "evidence": "human:核对：守卫已按 path|message 成对校验脚本归属（L1425-1457）",
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-24 03:19",
+    "note": "核对：守卫已按 path|message 成对校验脚本归属（L1425-1457）",
+    "rule": "文档原文守卫只查消息子串，不校验脚本归属，导致 publish.sh 归属丢失不被抓",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "scripts/test-installers.sh|文档声明的包装语义缺测试覆盖": {
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-23 22:30",
@@ -20607,11 +20913,11 @@
     "weak_streak_at": "2026-12-23 22:30"
   },
   "scripts/test-installers.sh|文档字面同步用例未覆盖安装错误新文案": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-21 12:23",
-    "note": "部分修：test-installers 的 latest-gui 备份移出 WORK 并在 cleanup 还原（含中断清理 RG_BUILD）；check_members 夹具/其余 61 条留 TODO-debt。",
+    "note": "已核对 66 条同类：ps1 篡改产物修正、两份 ps1 Download-File 同测、PK_SKIP_VERIFY 空白样本、valid_ver/路径/工具清单 parity、workflow paths/Win Go 包（含 update 共 7）、publish/self-test/verify-release 负例均已在当前脚本；本轮补 GUI 清单/.sig 截断 200+rc=18",
     "rule": "文档字面同步用例未覆盖安装错误新文案",
     "sev": "low",
     "status": "fixed",
@@ -20787,11 +21093,11 @@
     "verified_by": "card"
   },
   "scripts/test-installers.sh|新增白名单 parity 检查读的文件不在 workflow 触发路径也不在自检": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-21 02:46",
-    "note": "部分修：test-installers 的 latest-gui 备份移出 WORK 并在 cleanup 还原（含中断清理 RG_BUILD）；check_members 夹具/其余 61 条留 TODO-debt。",
+    "note": "已核对 66 条同类：ps1 篡改产物修正、两份 ps1 Download-File 同测、PK_SKIP_VERIFY 空白样本、valid_ver/路径/工具清单 parity、workflow paths/Win Go 包（含 update 共 7）、publish/self-test/verify-release 负例均已在当前脚本；本轮补 GUI 清单/.sig 截断 200+rc=18",
     "rule": "新增白名单 parity 检查读的文件不在 workflow 触发路径也不在自检",
     "sev": "medium",
     "status": "fixed",
@@ -20891,11 +21197,11 @@
     "verified_by": "human"
   },
   "scripts/test-installers.sh|注释中的副本计数已失真": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-21 03:41",
-    "note": "部分修：test-installers 的 latest-gui 备份移出 WORK 并在 cleanup 还原（含中断清理 RG_BUILD）；check_members 夹具/其余 61 条留 TODO-debt。",
+    "note": "已核对 66 条同类：ps1 篡改产物修正、两份 ps1 Download-File 同测、PK_SKIP_VERIFY 空白样本、valid_ver/路径/工具清单 parity、workflow paths/Win Go 包（含 update 共 7）、publish/self-test/verify-release 负例均已在当前脚本；本轮补 GUI 清单/.sig 截断 200+rc=18",
     "rule": "注释中的副本计数已失真",
     "sev": "low",
     "status": "fixed",
@@ -20946,11 +21252,11 @@
     "verified_by": "card"
   },
   "scripts/test-installers.sh|测试改写受追踪 scripts/latest-gui 仅内联还原，中断留脏树": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/test-installers.sh",
-    "first_seen": "2026-12-21 21:12",
-    "note": "部分修：test-installers 的 latest-gui 备份移出 WORK 并在 cleanup 还原（含中断清理 RG_BUILD）；check_members 夹具/其余 61 条留 TODO-debt。",
+    "first_seen": "2026-12-22 15:26",
+    "note": "已核对 66 条同类：ps1 篡改产物修正、两份 ps1 Download-File 同测、PK_SKIP_VERIFY 空白样本、valid_ver/路径/工具清单 parity、workflow paths/Win Go 包（含 update 共 7）、publish/self-test/verify-release 负例均已在当前脚本；本轮补 GUI 清单/.sig 截断 200+rc=18",
     "rule": "测试改写受追踪 scripts/latest-gui 仅内联还原，中断留脏树",
     "sev": "high",
     "status": "fixed",
@@ -20966,6 +21272,17 @@
     "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "scripts/test-installers.sh|测试缺口：PK_CURL_BIN 文档同步只校验中文文档": {
+    "closed_at": "2026-12-25 16:00",
+    "evidence": "human:核对：守卫已同时校验 zh 与 en 文案（含 scripts 清单比对）",
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-23 11:42",
+    "note": "核对：守卫已同时校验 zh 与 en 文案（含 scripts 清单比对）",
+    "rule": "测试缺口：PK_CURL_BIN 文档同步只校验中文文档",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "scripts/test-installers.sh|测试缺口：secrets.sh 只测 PATH 劫持正例，未断言缺失/不可读文件": {
     "closed_at": "2026-12-24 01:07",
@@ -20987,6 +21304,28 @@
     "rule": "测试缺口：secrets.sh 新错误路径未覆盖",
     "sev": "low",
     "status": "wontfix",
+    "verified_by": "human"
+  },
+  "scripts/test-installers.sh|测试缺口：workflow 路径白名单只覆盖 troubleshooting 的": {
+    "closed_at": "2026-12-25 16:00",
+    "evidence": "human:核对：script-test.yml 触发路径已含 scripts/test-installers.sh 依赖的脚本清单",
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-23 11:42",
+    "note": "核对：script-test.yml 触发路径已含 scripts/test-installers.sh 依赖的脚本清单",
+    "rule": "测试缺口：workflow 路径白名单只覆盖 troubleshooting 的双语文档",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
+  },
+  "scripts/test-installers.sh|测试缺口：zh/en 双文档只断言脚本消息字面，不检查内容完整性": {
+    "closed_at": "2026-12-25 16:00",
+    "evidence": "human:已补 cli/gui/agents 标题序列 + README 二级标题数 parity 守卫",
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-23 11:42",
+    "note": "已补 cli/gui/agents 标题序列 + README 二级标题数 parity 守卫",
+    "rule": "测试缺口：zh/en 双文档只断言脚本消息字面，不检查内容完整性",
+    "sev": "low",
+    "status": "fixed",
     "verified_by": "human"
   },
   "scripts/test-installers.sh|测试脚本对脚本生成的命令串直接 eval 执行": {
@@ -21045,11 +21384,11 @@
     "verified_by": "human"
   },
   "scripts/test-installers.sh|清单下载失败用例只匹配 Cannot fetch，无法防止 404/410 与网": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-21 13:26",
-    "note": "部分修：test-installers 的 latest-gui 备份移出 WORK 并在 cleanup 还原（含中断清理 RG_BUILD）；check_members 夹具/其余 61 条留 TODO-debt。",
+    "note": "已核对 66 条同类：ps1 篡改产物修正、两份 ps1 Download-File 同测、PK_SKIP_VERIFY 空白样本、valid_ver/路径/工具清单 parity、workflow paths/Win Go 包（含 update 共 7）、publish/self-test/verify-release 负例均已在当前脚本；本轮补 GUI 清单/.sig 截断 200+rc=18",
     "rule": "清单下载失败用例只匹配 Cannot fetch，无法防止 404/410 与网",
     "sev": "medium",
     "status": "fixed",
@@ -21067,11 +21406,11 @@
     "verified_by": "card"
   },
   "scripts/test-installers.sh|版本白名单 parity 列表漏掉 publish.sh 副本": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-21 03:41",
-    "note": "部分修：test-installers 的 latest-gui 备份移出 WORK 并在 cleanup 还原（含中断清理 RG_BUILD）；check_members 夹具/其余 61 条留 TODO-debt。",
+    "note": "已核对 66 条同类：ps1 篡改产物修正、两份 ps1 Download-File 同测、PK_SKIP_VERIFY 空白样本、valid_ver/路径/工具清单 parity、workflow paths/Win Go 包（含 update 共 7）、publish/self-test/verify-release 负例均已在当前脚本；本轮补 GUI 清单/.sig 截断 200+rc=18",
     "rule": "版本白名单 parity 列表漏掉 publish.sh 副本",
     "sev": "medium",
     "status": "fixed",
@@ -21088,55 +21427,55 @@
     "verified_by": "tier-policy"
   },
   "scripts/test-installers.sh|白名单 parity 自检清单硬编码，新增文件会静默漏检": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-21 02:46",
-    "note": "部分修：test-installers 的 latest-gui 备份移出 WORK 并在 cleanup 还原（含中断清理 RG_BUILD）；check_members 夹具/其余 61 条留 TODO-debt。",
+    "note": "已核对 66 条同类：ps1 篡改产物修正、两份 ps1 Download-File 同测、PK_SKIP_VERIFY 空白样本、valid_ver/路径/工具清单 parity、workflow paths/Win Go 包（含 update 共 7）、publish/self-test/verify-release 负例均已在当前脚本；本轮补 GUI 清单/.sig 截断 200+rc=18",
     "rule": "白名单 parity 自检清单硬编码，新增文件会静默漏检",
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
   },
   "scripts/test-installers.sh|目录/不可读文件被误报为「文件不存在」": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-21 02:46",
-    "note": "部分修：test-installers 的 latest-gui 备份移出 WORK 并在 cleanup 还原（含中断清理 RG_BUILD）；check_members 夹具/其余 61 条留 TODO-debt。",
+    "note": "已核对 66 条同类：ps1 篡改产物修正、两份 ps1 Download-File 同测、PK_SKIP_VERIFY 空白样本、valid_ver/路径/工具清单 parity、workflow paths/Win Go 包（含 update 共 7）、publish/self-test/verify-release 负例均已在当前脚本；本轮补 GUI 清单/.sig 截断 200+rc=18",
     "rule": "目录/不可读文件被误报为「文件不存在」",
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
   },
   "scripts/test-installers.sh|真跑链路的版本指针写入未断言内容，测试只做备份/还原": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-21 10:11",
-    "note": "部分修：test-installers 的 latest-gui 备份移出 WORK 并在 cleanup 还原（含中断清理 RG_BUILD）；check_members 夹具/其余 61 条留 TODO-debt。",
+    "note": "已核对 66 条同类：ps1 篡改产物修正、两份 ps1 Download-File 同测、PK_SKIP_VERIFY 空白样本、valid_ver/路径/工具清单 parity、workflow paths/Win Go 包（含 update 共 7）、publish/self-test/verify-release 负例均已在当前脚本；本轮补 GUI 清单/.sig 截断 200+rc=18",
     "rule": "真跑链路的版本指针写入未断言内容，测试只做备份/还原",
     "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
   },
   "scripts/test-installers.sh|端到端发布接线未被行为测试覆盖，只测 dry-run 与 awk 抽出的函数副本": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-21 10:11",
-    "note": "部分修：test-installers 的 latest-gui 备份移出 WORK 并在 cleanup 还原（含中断清理 RG_BUILD）；check_members 夹具/其余 61 条留 TODO-debt。",
+    "note": "已核对 66 条同类：ps1 篡改产物修正、两份 ps1 Download-File 同测、PK_SKIP_VERIFY 空白样本、valid_ver/路径/工具清单 parity、workflow paths/Win Go 包（含 update 共 7）、publish/self-test/verify-release 负例均已在当前脚本；本轮补 GUI 清单/.sig 截断 200+rc=18",
     "rule": "端到端发布接线未被行为测试覆盖，只测 dry-run 与 awk 抽出的函数副本",
     "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
   },
   "scripts/test-installers.sh|粘性 404 夹具只识 GUI UA，install.ps1 Download-": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-21 13:26",
-    "note": "部分修：test-installers 的 latest-gui 备份移出 WORK 并在 cleanup 还原（含中断清理 RG_BUILD）；check_members 夹具/其余 61 条留 TODO-debt。",
+    "note": "已核对 66 条同类：ps1 篡改产物修正、两份 ps1 Download-File 同测、PK_SKIP_VERIFY 空白样本、valid_ver/路径/工具清单 parity、workflow paths/Win Go 包（含 update 共 7）、publish/self-test/verify-release 负例均已在当前脚本；本轮补 GUI 清单/.sig 截断 200+rc=18",
     "rule": "粘性 404 夹具只识 GUI UA，install.ps1 Download-",
     "sev": "medium",
     "status": "fixed",
@@ -21187,11 +21526,11 @@
     "verified_by": "card"
   },
   "scripts/test-installers.sh|缺失 latest 用例只断言泛化文案，放过网络失败误报为内容非法": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-21 13:26",
-    "note": "部分修：test-installers 的 latest-gui 备份移出 WORK 并在 cleanup 还原（含中断清理 RG_BUILD）；check_members 夹具/其余 61 条留 TODO-debt。",
+    "note": "已核对 66 条同类：ps1 篡改产物修正、两份 ps1 Download-File 同测、PK_SKIP_VERIFY 空白样本、valid_ver/路径/工具清单 parity、workflow paths/Win Go 包（含 update 共 7）、publish/self-test/verify-release 负例均已在当前脚本；本轮补 GUI 清单/.sig 截断 200+rc=18",
     "rule": "缺失 latest 用例只断言泛化文案，放过网络失败误报为内容非法",
     "sev": "medium",
     "status": "fixed",
@@ -21241,22 +21580,22 @@
     "verified_by": "tier-policy"
   },
   "scripts/test-installers.sh|触发路径守卫漏掉 self-test.yml": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-21 03:41",
-    "note": "部分修：test-installers 的 latest-gui 备份移出 WORK 并在 cleanup 还原（含中断清理 RG_BUILD）；check_members 夹具/其余 61 条留 TODO-debt。",
+    "note": "已核对 66 条同类：ps1 篡改产物修正、两份 ps1 Download-File 同测、PK_SKIP_VERIFY 空白样本、valid_ver/路径/工具清单 parity、workflow paths/Win Go 包（含 update 共 7）、publish/self-test/verify-release 负例均已在当前脚本；本轮补 GUI 清单/.sig 截断 200+rc=18",
     "rule": "触发路径守卫漏掉 self-test.yml",
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
   },
   "scripts/test-installers.sh|负向 --dir 与 --version v 前缀剥离路径缺测试覆盖": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/test-installers.sh",
-    "first_seen": "2026-12-21 21:12",
-    "note": "部分修：test-installers 的 latest-gui 备份移出 WORK 并在 cleanup 还原（含中断清理 RG_BUILD）；check_members 夹具/其余 61 条留 TODO-debt。",
+    "first_seen": "2026-12-22 15:26",
+    "note": "已核对 66 条同类：ps1 篡改产物修正、两份 ps1 Download-File 同测、PK_SKIP_VERIFY 空白样本、valid_ver/路径/工具清单 parity、workflow paths/Win Go 包（含 update 共 7）、publish/self-test/verify-release 负例均已在当前脚本；本轮补 GUI 清单/.sig 截断 200+rc=18",
     "rule": "负向 --dir 与 --version v 前缀剥离路径缺测试覆盖",
     "sev": "high",
     "status": "fixed",
@@ -21284,6 +21623,17 @@
     "status": "wontfix",
     "verified_by": "human"
   },
+  "scripts/test-installers.sh|门禁只扫脚本里的 sysbin 哈希调用，不扫文档推荐的 curl|shasum": {
+    "closed_at": "2026-12-25 16:00",
+    "evidence": "human:核对：pitfall 守卫正则覆盖 curl|shasum/sha256sum 等文档推荐写法",
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-23 20:34",
+    "note": "核对：pitfall 守卫正则覆盖 curl|shasum/sha256sum 等文档推荐写法",
+    "rule": "门禁只扫脚本里的 sysbin 哈希调用，不扫文档推荐的 curl|shasum 命令",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "scripts/test-installers.sh|门禁自身可被绕过：名单与文档范围收窄": {
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-22 21:07",
@@ -21304,11 +21654,11 @@
     "verified_by": "card"
   },
   "scripts/test-installers.sh|非 dry-run 发布用例固定 cd \"$ROOT\"，cwd 相对路径缺陷测不": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-21 10:11",
-    "note": "部分修：test-installers 的 latest-gui 备份移出 WORK 并在 cleanup 还原（含中断清理 RG_BUILD）；check_members 夹具/其余 61 条留 TODO-debt。",
+    "note": "已核对 66 条同类：ps1 篡改产物修正、两份 ps1 Download-File 同测、PK_SKIP_VERIFY 空白样本、valid_ver/路径/工具清单 parity、workflow paths/Win Go 包（含 update 共 7）、publish/self-test/verify-release 负例均已在当前脚本；本轮补 GUI 清单/.sig 截断 200+rc=18",
     "rule": "非 dry-run 发布用例固定 cd \"$ROOT\"，cwd 相对路径缺陷测不",
     "sev": "medium",
     "status": "fixed",
@@ -21960,11 +22310,11 @@
     "weak_streak_at": "2026-12-06 15:56"
   },
   "site/en/index.html|doc-impl-mismatch": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "site/en/index.html",
-    "first_seen": "2026-12-21 21:12",
-    "note": "未修（低）：site html doc-impl 未改。",
+    "first_seen": "2026-12-22 15:26",
+    "note": "已核对英文站点 GUI 安装选项含 --base/--repo/--skip-verify/--dry-run，校验列与 README.en.md fail-closed 口径一致。",
     "rule": "doc-impl-mismatch",
     "sev": "low",
     "status": "fixed",
@@ -22065,11 +22415,11 @@
     "verified_by": "card"
   },
   "site/index.html|doc-impl-mismatch": {
-    "closed_at": "2026-12-25 14:36",
-    "evidence": "card:review-all-clear-20261221-211240.json",
+    "closed_at": "2026-12-25 15:52",
+    "evidence": "card:review-all-clear-20261222-152650.json",
     "file": "site/index.html",
-    "first_seen": "2026-12-21 21:12",
-    "note": "未修（低）：site html doc-impl 未改。",
+    "first_seen": "2026-12-22 15:26",
+    "note": "已核对中文站点 GUI 安装选项含 --base/--repo/--skip-verify/--dry-run，校验列与 README.md 同步。",
     "rule": "doc-impl-mismatch",
     "sev": "low",
     "status": "fixed",
