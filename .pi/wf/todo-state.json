@@ -13105,10 +13105,15 @@
     "verified_by": "card"
   },
   "packaging/setup-pk/publish.sh|script-path-relative-after-cd": {
+    "closed_at": "2026-12-26 00:08",
+    "evidence": "human:已修：_self 绝对路径 + 相对 --help 用例",
     "file": "packaging/setup-pk/publish.sh",
     "first_seen": "2026-12-26 00:05",
+    "note": "已修：_self 绝对路径 + 相对 --help 用例",
     "rule": "script-path-relative-after-cd",
-    "sev": "low"
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "packaging/setup-pk/publish.sh|sha256 参数删内部空白后过白名单，可造出合法哈希": {
     "closed_at": "2026-12-21 00:06",
