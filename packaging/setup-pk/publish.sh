@@ -43,7 +43,18 @@ while [ $# -gt 0 ]; do
     --version) VERSION="$2"; shift 2 ;;
     --sha256) SHA256="$2"; shift 2 ;;
     --dry-run) DRY=1; shift ;;
-    -h|--help) "$SEDBIN" -n '2,16p' "$0"; exit 0 ;;
+    -h|--help)
+      # 只打印文件头注释块（到第一行非 '#' 为止），不写死行号：注释增删后不会漂移
+      _ln=0
+      while IFS= read -r _line || [ -n "$_line" ]; do
+        _ln=$((_ln + 1))
+        [ "$_ln" -eq 1 ] && continue
+        case "$_line" in
+          '#'*) printf '%s\n' "$_line" ;;
+          *) break ;;
+        esac
+      done < "$0"
+      exit 0 ;;
     *) echo "未知参数: $1" >&2; exit 2 ;;
   esac
 done
@@ -92,7 +103,7 @@ _gh_bin() {
   if [ -n "${PK_GH_BIN:-}" ]; then
     # 显式覆盖也收一道：必须是绝对路径且文件名就是 gh（不指向任意其它程序）
     case "$PK_GH_BIN" in
-      /*/gh) [ -f "$PK_GH_BIN" ] && [ -x "$PK_GH_BIN" ] && { printf '%s\n' "$PK_GH_BIN"; return 0; } ;;
+      /*/gh|/gh) [ -f "$PK_GH_BIN" ] && [ -x "$PK_GH_BIN" ] && { printf '%s\n' "$PK_GH_BIN"; return 0; } ;;
     esac
     return 1
   fi
@@ -110,7 +121,7 @@ _need_gh() {
   [ -n "$GHBIN" ] && return 0
   if [ -n "${PK_GH_BIN:-}" ]; then
     case "$PK_GH_BIN" in
-      /*/gh)
+      /*/gh|/gh)
         echo "PK_GH_BIN 指向的 gh 不存在/不可执行：${PK_GH_BIN}（须为以 gh 结尾的绝对路径可执行文件），拒绝继续" >&2 ;;
       *)
         echo "PK_GH_BIN 未通过校验（须为以 gh 结尾的绝对路径）：${PK_GH_BIN}，拒绝继续" >&2 ;;

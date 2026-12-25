@@ -3791,6 +3791,60 @@ PY
   else
     bad "publish.sh sha256_of 调用点失败处理不对（exit ${c}，tmp=${_tmppath}）：${out}"
   fi
+  # sha256_of 各分支：sha256sum 回退 / 失败 / 空输出 / 解析失败
+  SHAF_T="$WORK/shafile"; printf 'hello\n' > "$SHAF_T"
+  SHAF_HELLO="2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae"
+  cat > "$WORK/pub-fake-sha256sum" <<'SH'
+#!/bin/sh
+case "${FAKE_SS:-ok}" in
+  ok) printf '%s  %s\n' "2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae" "$1"; exit 0 ;;
+  fail) echo "boom" >&2; exit 1 ;;
+  empty) exit 0 ;;
+esac
+SH
+  chmod +x "$WORK/pub-fake-sha256sum"
+  printf '#!/bin/sh\nexit 1\n' > "$WORK/pub-fake-cut-fail"; chmod +x "$WORK/pub-fake-cut-fail"
+  mk_shaf() {
+    {
+      printf 'CUTBIN=%s\n' "${1:-$(command -v cut)}"
+      printf 'sysbin() { if [ "$1" = shasum ]; then return 1; fi; if [ "$1" = sha256sum ]; then printf "%%s\\n" "%s"; return 0; fi; return 1; }\n' "$WORK/pub-fake-sha256sum"
+      awk '/^sha256_of\(\)/,/^}/' "$ROOT/packaging/setup-pk/publish.sh"
+    } > "$WORK/pub-shaf.sh"
+  }
+  mk_shaf
+  set +e
+  out=$(FAKE_SS=ok sh -c '. "$1"; sha256_of "$2"' _ "$WORK/pub-shaf.sh" "$SHAF_T" 2>&1); c=$?
+  set -e
+  if [ "$c" = 0 ] && [ "$out" = "$SHAF_HELLO" ]; then
+    ok "publish.sh：sha256_of 无 shasum 时回落 sha256sum 并输出哈希"
+  else
+    bad "publish.sh sha256_of sha256sum 分支不对（exit ${c}）：${out}"
+  fi
+  set +e
+  out=$(FAKE_SS=fail sh -c '. "$1"; sha256_of "$2"' _ "$WORK/pub-shaf.sh" "$SHAF_T" 2>&1); c=$?
+  set -e
+  if [ "$c" = 1 ] && contains "$out" "系统 sha256sum 执行失败"; then
+    ok "publish.sh：sha256_of sha256sum 失败 exit 1 并报错"
+  else
+    bad "publish.sh sha256_of sha256sum 失败分支不对（exit ${c}）：${out}"
+  fi
+  set +e
+  out=$(FAKE_SS=empty sh -c '. "$1"; sha256_of "$2"' _ "$WORK/pub-shaf.sh" "$SHAF_T" 2>&1); c=$?
+  set -e
+  if [ "$c" = 1 ] && contains "$out" "系统 sha256 工具输出为空"; then
+    ok "publish.sh：sha256_of 工具空输出 exit 1 并报输出为空"
+  else
+    bad "publish.sh sha256_of 空输出分支不对（exit ${c}）：${out}"
+  fi
+  mk_shaf "$WORK/pub-fake-cut-fail"
+  set +e
+  out=$(FAKE_SS=ok sh -c '. "$1"; sha256_of "$2"' _ "$WORK/pub-shaf.sh" "$SHAF_T" 2>&1); c=$?
+  set -e
+  if [ "$c" = 1 ] && contains "$out" "解析 sha256 输出失败"; then
+    ok "publish.sh：sha256_of 解析失败（cut 退出非 0）exit 1 并报解析失败"
+  else
+    bad "publish.sh sha256_of 解析失败分支不对（exit ${c}）：${out}"
+  fi
   PUB_GHB="$WORK/pub-ghbin"; mkdir -p "$PUB_GHB"
   printf '#!/bin/sh\ncase "$1 $2" in\n  "repo view") echo "HTTP 401: Bad credentials" >&2; exit 1 ;;\n  "repo create") echo "should not create" >&2; exit 99 ;;\nesac\nexit 0\n' > "$PUB_GHB/gh"; chmod +x "$PUB_GHB/gh"
   set +e
@@ -3872,6 +3926,17 @@ PY
   else
     bad "publish.sh 非法 PK_GH_BIN 处理不对（exit ${c}）：${out}"
   fi
+  # 形如 /*/gh 且文件存在但不可执行：同走「不存在/不可执行」分支（覆盖 [ -x ] 腿）
+  mkdir -p "$WORK/pub-nonexec-gh"
+  : > "$WORK/pub-nonexec-gh/gh"; chmod -x "$WORK/pub-nonexec-gh/gh"
+  set +e
+  out=$(cd "$WORK" && PK_GH_BIN="$WORK/pub-nonexec-gh/gh" sh "$PUB_NOGH/packaging/setup-pk/publish.sh" --version 1.7.0 --sha256 "$_p_sha" 2>&1); c=$?
+  set -e
+  if [ "$c" = 4 ] && contains "$out" "PK_GH_BIN 指向的 gh 不存在/不可执行"; then
+    ok "publish.sh：PK_GH_BIN 存在但不可执行 → exit 4 并报 不存在/不可执行"
+  else
+    bad "publish.sh 不可执行 PK_GH_BIN 未被正确拒绝（exit ${c}）：${out}"
+  fi
   cp "$WORK/pub-fake-gh-ok" "$WORK/pub-not-gh"
   grep -qF "gh version" "$WORK/pub-not-gh" 2>/dev/null || printf '#!/bin/sh\necho "gh version 0.0.0"\nexit 0\n' > "$WORK/pub-not-gh"
   chmod +x "$WORK/pub-not-gh"
@@ -3890,6 +3955,48 @@ PY
     ok "publish.sh：PK_GH_BIN 相对路径被拒 exit 4（须绝对路径）"
   else
     bad "publish.sh 相对路径 PK_GH_BIN 未被拒（exit ${c}）：${out}"
+  fi
+  # publish.sh --help parity：只输出头注释（不夹带实现行），且覆盖关键选项
+  out=$(sh "$ROOT/packaging/setup-pk/publish.sh" --help 2>&1)
+  if printf '%s\n' "$out" | grep -qF -- "--version" && printf '%s\n' "$out" | grep -qF -- "--sha256" \
+     && printf '%s\n' "$out" | grep -qF -- "PK_GH_BIN" \
+     && ! printf '%s\n' "$out" | grep -qF "set -eu" && ! printf '%s\n' "$out" | grep -qF "_sd="; then
+    ok "publish.sh --help：只输出用法注释（不夹带实现行）"
+  else
+    bad "publish.sh --help 输出夹带实现行或缺选项说明：${out}"
+  fi
+
+  # _gh_bin 回落目录正例：sysbin 找不到 gh 时，固定回落目录（此处替成临时目录）里的 gh 必须被采信
+  PUB_GHFB="$WORK/pub-ghfb"; rm -rf "$PUB_GHFB"; mkdir -p "$PUB_GHFB/packaging/setup-pk" "$PUB_GHFB/scripts/lib"
+  cp "$ROOT/scripts/lib/sign.sh" "$PUB_GHFB/scripts/lib/"
+  cp "$ROOT/packaging/setup-pk/publish.sh" "$PUB_GHFB/packaging/setup-pk/publish.sh"
+  cp "$ROOT/packaging/setup-pk/action.yml" "$ROOT/packaging/setup-pk/README.md" "$PUB_GHFB/packaging/setup-pk/"
+  cp -R "$ROOT/packaging/setup-pk/examples" "$PUB_GHFB/packaging/setup-pk/"
+  mkdir -p "$WORK/pub-ghfb-bin"
+  printf '#!/bin/sh\ncase "$1 $2" in\n  "repo view") echo "HTTP 401: Bad credentials" >&2; exit 1 ;;\nesac\nexit 0\n' > "$WORK/pub-ghfb-bin/gh"
+  chmod +x "$WORK/pub-ghfb-bin/gh"
+  "$PY" - "$PUB_GHFB/packaging/setup-pk/publish.sh" "$WORK/pub-ghfb-bin" <<'PY'
+import sys
+p, d = sys.argv[1], sys.argv[2]
+txt = open(p, encoding="utf-8").read()
+old = '. scripts/lib/sign.sh'
+if old not in txt:
+    sys.exit('publish.sh 找不到 sign.sh source 行')
+ov = ('sysbin() { if [ "$1" = gh ]; then return 1; fi; '
+      'for d in /usr/bin /bin /sbin /usr/sbin /c/Windows/System32/OpenSSH; do '
+      '[ -x "$d/$1" ] && { printf "%s\\n" "$d/$1"; return 0; }; done; return 1; }')
+txt = txt.replace(old, old + '\n' + ov, 1)
+txt = txt.replace('for _gd in /usr/local/bin /opt/homebrew/bin; do',
+                  'for _gd in ' + d + '; do')
+open(p, 'w', encoding='utf-8').write(txt)
+PY
+  set +e
+  out=$(cd "$WORK" && sh "$PUB_GHFB/packaging/setup-pk/publish.sh" --version 1.7.0 --sha256 "$_p_sha" --owner okowner --repo setup-pk 2>&1); c=$?
+  set -e
+  if [ "$c" = 3 ] && contains "$out" "查询仓库 okowner/setup-pk 失败（鉴权/网络）"; then
+    ok "publish.sh：_gh_bin 回落目录（/usr/local/bin、/opt/homebrew/bin 替身）找到可执行 gh 并调用"
+  else
+    bad "publish.sh _gh_bin 回落目录正例不对（exit ${c}）：${out}"
   fi
   # publish.sh _redact_url / _official_origin 矩阵（URL 脱敏边界 + origin 锚定匹配）
   PUB_FN="$WORK/pub-fn.sh"
@@ -4508,6 +4615,20 @@ if [ "$c" = 2 ] && printf '%s\n' "$out" | grep -qF "私钥路径不是普通文�
 else
   bad "sign.sh 私钥是目录处理不对：exit=${c} out=${out}"
 fi
+SF_KEYRO="$WORK/sign-fail-keyro"; printf 'not-a-key' > "$SF_KEYRO"; chmod 000 "$SF_KEYRO"
+if [ "$(id -u)" != "0" ]; then
+  set +e
+  out=$(PK_SIGNING_KEY="$SF_KEYRO" sh "$ROOT/scripts/lib/sign.sh" --dir "$SF_DIR" 2>&1); c=$?
+  set -e
+  if [ "$c" = 2 ] && printf '%s\n' "$out" | grep -qF "私钥存在但当前用户读不了"; then
+    ok "sign.sh 私钥存在但不可读：exit 2 报读不了"
+  else
+    bad "sign.sh 私钥不可读处理不对：exit=${c} out=${out}"
+  fi
+else
+  skip "sign.sh 私钥不可读用例：当前用户为 root（chmod 000 仍可读），未执行"
+fi
+chmod 644 "$SF_KEYRO"
 case "$OS" in
   darwin|linux)
     SF_KEY="$WORK/sign-fail-key"; mkdir -p "$SF_KEY"
@@ -4538,6 +4659,58 @@ case "$OS" in
     fi
     ;;
 esac
+
+# sign.sh 「未生成 .sig」「自验失败」分支：假 ssh-keygen 放 SYBIN_DIRS 首位
+SF_FB="$WORK/sign-fakebin"; mkdir -p "$SF_FB"
+cat > "$SF_FB/ssh-keygen" <<'SH'
+#!/bin/sh
+case "$1" in
+  -y) printf 'ssh-ed25519 AAAA fake\n'; exit 0 ;;
+  -Y)
+    case "$2" in
+      sign)
+        [ "${FAKE_SIGN_MODE:-ok}" = nosig ] && exit 0
+        for a in "$@"; do _last="$a"; done
+        : > "$_last.sig"; exit 0 ;;
+      verify)
+        [ "${FAKE_SIGN_MODE:-ok}" = badverify ] && exit 1
+        exit 0 ;;
+    esac ;;
+esac
+exit 1
+SH
+chmod +x "$SF_FB/ssh-keygen"
+mkdir -p "$WORK/signfake"
+"$PY" - "$ROOT/scripts/lib/sign.sh" "$WORK/signfake/sign.sh" "$SF_FB" <<'PY'
+import sys
+src, dst, fb = sys.argv[1], sys.argv[2], sys.argv[3]
+lines = open(src, encoding="utf-8").read().splitlines(True)
+out = []
+for l in lines:
+    if l.startswith('SYBIN_DIRS='):
+        out.append('SYBIN_DIRS="' + fb + ' /usr/bin /bin /sbin /usr/sbin /c/Windows/System32/OpenSSH"\n')
+    else:
+        out.append(l)
+open(dst, "w", encoding="utf-8").write("".join(out))
+PY
+SF_FDIR="$WORK/sign-fake-dir"; mkdir -p "$SF_FDIR"; printf 'x  x\n' > "$SF_FDIR/checksums.txt"
+printf 'fake-key\n' > "$WORK/sign-fake-key"
+set +e
+out=$(FAKE_SIGN_MODE=nosig PK_SIGNING_KEY="$WORK/sign-fake-key" sh "$WORK/signfake/sign.sh" --dir "$SF_FDIR" 2>&1); c=$?
+set -e
+if [ "$c" = 1 ] && printf '%s\n' "$out" | grep -qF "成功退出但没有生成"; then
+  ok "sign.sh ssh-keygen 成功但未生成 .sig：exit 1 并报错"
+else
+  bad "sign.sh 未生成 .sig 分支不对：exit=${c} out=${out}"
+fi
+set +e
+out=$(FAKE_SIGN_MODE=badverify PK_SIGNING_KEY="$WORK/sign-fake-key" sh "$WORK/signfake/sign.sh" --dir "$SF_FDIR" 2>&1); c=$?
+set -e
+if [ "$c" = 1 ] && printf '%s\n' "$out" | grep -qF "自验失败"; then
+  ok "sign.sh 自验失败：exit 1 并报自验失败"
+else
+  bad "sign.sh 自验失败分支不对：exit=${c} out=${out}"
+fi
 
 # ── release-gui.sh 路径规范化（符号链接别名 / 归一分支，纯离线）──
 say ""

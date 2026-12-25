@@ -424,8 +424,8 @@ func TestAcceptance_M4_StartupSweep(t *testing.T) {
 		t.Fatalf("应清掉 3 项残留（.tmp/.old/.part），得到 %v", res.Removed)
 	}
 	// 三份夹具内容共 10 字节（"1234" + "1234" + "xx"），必须精确统计释放量而不是只看非 0
-	if res.Bytes < 10 {
-		t.Fatalf("应统计释放字节（至少 10），得到 %d", res.Bytes)
+	if res.Bytes != 10 {
+		t.Fatalf("应精确统计释放 10 字节，得到 %d", res.Bytes)
 	}
 	if _, err := os.Stat(fresh); err != nil {
 		t.Fatal("新鲜残留不该删（可能是另一个进程正在用）")

@@ -18,6 +18,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/packnest/packnest/cmd/pk-desktop/internal/pkcli"
 	"github.com/packnest/packnest/cmd/pk-desktop/internal/update"
@@ -239,8 +240,8 @@ func TestHTTPClientHasNoGlobalTimeout(t *testing.T) {
 	if httpClient.Timeout != 0 {
 		t.Fatalf("httpClient 不能设全局 Timeout（会截断大产物下载），实际 %v", httpClient.Timeout)
 	}
-	if fetchBytesTimeout <= 0 {
-		t.Fatalf("fetchBytesTimeout 必须为正，实际 %v", fetchBytesTimeout)
+	if fetchBytesTimeout != 15*time.Second {
+		t.Fatalf("fetchBytesTimeout 必须是 15s（注释口径：小文件 ctx 限 15s），实际 %v", fetchBytesTimeout)
 	}
 }
 
@@ -451,12 +452,21 @@ func TestUpdateApplyGUIExeError(t *testing.T) {
 
 func TestUpdateCheckTimesOutQuickly(t *testing.T) {
 	// 20 秒上限：源挂住时界面要显示"超时"，不是永远转圈。
+	deadlineOK := false
 	withTransport(t, rtFunc(func(r *http.Request) (*http.Response, error) {
+		if dl, ok := r.Context().Deadline(); ok {
+			if d := time.Until(dl); d > 0 && d <= 21*time.Second {
+				deadlineOK = true
+			}
+		}
 		return nil, context.DeadlineExceeded
 	}))
 	svc := svcFor(&selfUpd{fake: &fake{}, check: sourcesForCLI()})
 	if _, err := svc.UpdateCheck(context.Background()); err == nil {
 		t.Fatal("源不可达时应报错")
+	}
+	if !deadlineOK {
+		t.Fatal("UpdateCheck 未给请求设 20s 上限（ctx 无 deadline 或上限不是 20s）")
 	}
 }
 

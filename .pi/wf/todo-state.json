@@ -3404,6 +3404,12 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "acceptance/m4_test.go|释放字节断言只卡下界，与其注释声称的「精确统计」不符": {
+    "file": "acceptance/m4_test.go",
+    "first_seen": "2026-12-25 22:20",
+    "rule": "释放字节断言只卡下界，与其注释声称的「精确统计」不符",
+    "sev": "low"
+  },
   "acceptance/m4_test.go|非空残留只 t.Log 不失败，与注释目标矛盾": {
     "closed_at": "2026-12-25 14:36",
     "evidence": "card:review-all-clear-20261222-152650.json",
@@ -8145,6 +8151,12 @@
     "weak_streak": 1,
     "weak_streak_at": "2026-12-21 00:55"
   },
+  "docs/en/troubleshooting.md|故障表 former/latter 映射与消息列顺序相反": {
+    "file": "docs/en/troubleshooting.md",
+    "first_seen": "2026-12-25 22:20",
+    "rule": "故障表 former/latter 映射与消息列顺序相反",
+    "sev": "medium"
+  },
   "docs/en/troubleshooting.md|故障表仍描述 fail-open 时代行为，与 fail-closed 实现相反": {
     "closed_at": "2026-12-20 03:08",
     "evidence": "card:review-20261220-003927-8d4976.json",
@@ -9982,6 +9994,12 @@
     "sev": "low",
     "weak_streak": 1,
     "weak_streak_at": "2026-12-21 00:55"
+  },
+  "docs/troubleshooting.md|故障表 former/latter 映射与消息列顺序相反": {
+    "file": "docs/troubleshooting.md",
+    "first_seen": "2026-12-25 22:20",
+    "rule": "故障表 former/latter 映射与消息列顺序相反",
+    "sev": "medium"
   },
   "docs/troubleshooting.md|故障表仍声称 sh 侧不读状态码，与新分流实现/建议不一致": {
     "closed_at": "2026-12-25 15:52",
@@ -19767,6 +19785,12 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "scripts/test-installers.sh|_gh_bin 的 [ -x ] 腿无测试用例": {
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-25 22:20",
+    "rule": "_gh_bin 的 [ -x ] 腿无测试用例",
+    "sev": "low"
   },
   "scripts/test-installers.sh|_redact_url 漏掉无 scheme // 前缀 URL，凭据原样回显": {
     "closed_at": "2026-12-25 16:00",
