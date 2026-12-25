@@ -17,6 +17,8 @@
 #       brew 装在其它前缀时设 PK_GH_BIN 指过去或把 gh 链到 /usr/local/bin）。
 set -eu
 _sd=${0%/*}; [ "$_sd" = "$0" ] && _sd=.
+# 先存绝对路径再 cd：--help 读自身时 $0 是相对路径，cd 之后就打不开了
+_self=$(cd "$_sd" && pwd)/${0##*/}
 cd "$_sd/../.."
 SRC="packaging/setup-pk"
 
@@ -53,7 +55,7 @@ while [ $# -gt 0 ]; do
           '#'*) printf '%s\n' "$_line" ;;
           *) break ;;
         esac
-      done < "$0"
+      done < "$_self"
       exit 0 ;;
     *) echo "未知参数: $1" >&2; exit 2 ;;
   esac

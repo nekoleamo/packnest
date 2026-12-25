@@ -3965,6 +3965,15 @@ PY
   else
     bad "publish.sh --help 输出夹带实现行或缺选项说明：${out}"
   fi
+  # cd 进脚本目录用相对路径调 --help（cd 之后 $0 相对打不开 → 必须用绝对路径 _self）
+  set +e
+  out=$(cd "$ROOT/packaging/setup-pk" && sh publish.sh --help 2>&1); c=$?
+  set -e
+  if [ "$c" = 0 ] && contains "$out" "--version"; then
+    ok "publish.sh：在脚本目录内用相对路径 --help 仍可读自身（_self 绝对路径）"
+  else
+    bad "publish.sh 相对路径 --help 失败（exit ${c}）：${out}"
+  fi
 
   # _gh_bin 回落目录正例：sysbin 找不到 gh 时，固定回落目录（此处替成临时目录）里的 gh 必须被采信
   PUB_GHFB="$WORK/pub-ghfb"; rm -rf "$PUB_GHFB"; mkdir -p "$PUB_GHFB/packaging/setup-pk" "$PUB_GHFB/scripts/lib"
