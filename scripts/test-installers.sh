@@ -1720,7 +1720,7 @@ fi
 
 # 2026-12-25：zh/en 结构同步守卫扩到 cli/gui/agents（标题层级序列）与 README（二级标题数）
 say ""
-say "== zh/en 文档结构同步（cli/gui/agents/README）"
+say "== zh/en 文档结构同步（cli/gui/agents/README 标题层级序列）"
 if "$PY" - "$ROOT" <<'PY'
 import os, re, sys
 root = sys.argv[1]
@@ -1739,17 +1739,21 @@ def parse(path):
     tables = sum(1 for l in lines if l.startswith("|"))
     return heads, tables
 def first_diff(a, b):
+    """返回首个差异的描述串；前缀情形只报「多 N 项」，绝不把长度当层级打印。"""
     for i, (x, y) in enumerate(zip(a, b)):
         if x != y:
-            return i, x, y
-    return (min(len(a), len(b)), len(a), len(b))
+            return f"首个差异在第{i+1}项 h{x}!=h{y}"
+    if len(a) > len(b):
+        return f"zh 比 en 多 {len(a)-len(b)} 项（从第{len(b)+1}项起）"
+    if len(b) > len(a):
+        return f"en 比 zh 多 {len(b)-len(a)} 项（从第{len(a)+1}项起）"
+    return "" 
 fail = []
 for rel in ("docs/cli.md", "docs/gui.md", "docs/agents.md"):
     zh = parse(os.path.join(root, rel))
     en = parse(os.path.join(root, "docs/en", rel.split("/", 1)[1]))
     if zh[0] != en[0]:
-        i, x, y = first_diff(zh[0], en[0])
-        fail.append(f"{rel}: 标题层级序列不一致 zh={zh[0]} en={en[0]} 首个差异在第{i+1}项 {x}!={y}")
+        fail.append(f"{rel}: 标题层级序列不一致（{first_diff(zh[0], en[0])}） zh={zh[0]} en={en[0]}")
 zh = parse(os.path.join(root, "docs/gui.md"))
 en = parse(os.path.join(root, "docs/en/gui.md"))
 if zh[1] != en[1]:
@@ -1761,16 +1765,15 @@ if zh[1] != en[1]:
 zh = parse(os.path.join(root, "README.md"))
 en = parse(os.path.join(root, "README.en.md"))
 if zh[0] != en[0]:
-    i, x, y = first_diff(zh[0], en[0])
-    fail.append(f"README.md: 标题层级序列不一致 zh={zh[0]} en={en[0]} 首个差异在第{i+1}项 {x}!={y}")
+    fail.append(f"README.md: 标题层级序列不一致（{first_diff(zh[0], en[0])}） zh={zh[0]} en={en[0]}")
 if fail:
     sys.exit("；".join(fail))
 print("OK")
 PY
 then
-  ok "zh/en 文档结构同步（cli/gui/agents 标题序列 + README 二级标题数）"
+  ok "zh/en 文档结构同步（cli/gui/agents/README 标题层级序列 + gui/agents 表格行数）"
 else
-  bad "zh/en 文档结构不同步（cli/gui/agents/README）"
+  bad "zh/en 文档结构不同步（cli/gui/agents/README 标题层级序列 / 表格行数）"
 fi
 
 # PK_CURL_BIN 测试钩子：故障表列的脚本清单必须与真正实现 hook 的脚本一致（漏列 install*.sh 会漂移）
@@ -3862,7 +3865,7 @@ PY
     bad "publish.sh 缺 gh 处理不对（exit ${c}）：${out}"
   fi
   set +e
-  out=$(cd "$WORK" && PK_GH_BIN="$WORK/no-such-gh" sh "$PUB_NOGH/packaging/setup-pk/publish.sh" --version 1.7.0 --sha256 "$_p_sha" 2>&1); c=$?
+  out=$(cd "$WORK" && PK_GH_BIN="$WORK/no-such-bin/gh" sh "$PUB_NOGH/packaging/setup-pk/publish.sh" --version 1.7.0 --sha256 "$_p_sha" 2>&1); c=$?
   set -e
   if [ "$c" = 4 ] && contains "$out" "PK_GH_BIN 指向的 gh 不存在/不可执行"; then
     ok "publish.sh：PK_GH_BIN 指向不存在/非可执行文件 exit 4 并报原因"
@@ -3875,7 +3878,7 @@ PY
   set +e
   out=$(cd "$WORK" && PK_GH_BIN="$WORK/pub-not-gh" sh "$PUB_NOGH/packaging/setup-pk/publish.sh" --version 1.7.0 --sha256 "$_p_sha" 2>&1); c=$?
   set -e
-  if [ "$c" = 4 ] && contains "$out" "PK_GH_BIN 指向的 gh 不存在/不可执行"; then
+  if [ "$c" = 4 ] && contains "$out" "PK_GH_BIN 未通过校验（须为以 gh 结尾的绝对路径）"; then
     ok "publish.sh：PK_GH_BIN 存在且可执行但基名不是 gh → exit 4（反回归）"
   else
     bad "publish.sh 非 gh 基名的 PK_GH_BIN 未被拒（exit ${c}）：${out}"
@@ -3883,7 +3886,7 @@ PY
   set +e
   out=$(cd "$WORK" && PK_GH_BIN="gh" sh "$PUB_NOGH/packaging/setup-pk/publish.sh" --version 1.7.0 --sha256 "$_p_sha" 2>&1); c=$?
   set -e
-  if [ "$c" = 4 ] && contains "$out" "PK_GH_BIN 指向的 gh 不存在/不可执行"; then
+  if [ "$c" = 4 ] && contains "$out" "PK_GH_BIN 未通过校验（须为以 gh 结尾的绝对路径）"; then
     ok "publish.sh：PK_GH_BIN 相对路径被拒 exit 4（须绝对路径）"
   else
     bad "publish.sh 相对路径 PK_GH_BIN 未被拒（exit ${c}）：${out}"

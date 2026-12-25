@@ -109,7 +109,12 @@ GHBIN=$(_gh_bin || true)
 _need_gh() {
   [ -n "$GHBIN" ] && return 0
   if [ -n "${PK_GH_BIN:-}" ]; then
-    echo "PK_GH_BIN 指向的 gh 不存在/不可执行：${PK_GH_BIN}（须为以 gh 结尾的绝对路径可执行文件），拒绝继续" >&2
+    case "$PK_GH_BIN" in
+      /*/gh)
+        echo "PK_GH_BIN 指向的 gh 不存在/不可执行：${PK_GH_BIN}（须为以 gh 结尾的绝对路径可执行文件），拒绝继续" >&2 ;;
+      *)
+        echo "PK_GH_BIN 未通过校验（须为以 gh 结尾的绝对路径）：${PK_GH_BIN}，拒绝继续" >&2 ;;
+    esac
   else
     echo "固定系统位置缺少本脚本需要的工具（/usr/bin：gh）（扫描范围：$(sysbin_scan_dirs)；gh 另查固定目录 /usr/local/bin、/opt/homebrew/bin，或设 PK_GH_BIN 显式指定），不查 PATH，拒绝继续" >&2
   fi
