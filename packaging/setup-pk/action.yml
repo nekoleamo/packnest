@@ -19,9 +19,9 @@ branding:
 # 4. 不偷偷 `pk install --frozen`：有 `pk.lock` 才按锁装，没有就按清单装。
 inputs:
   version:
-    description: packnest 自己的版本（CLI 版本，例如 1.10.0，不要带 v）
+    description: packnest 自己的版本（CLI 版本，例如 1.10.1，不要带 v）
     required: false
-    default: 1.10.0
+    default: 1.10.1
   installer-sha256:
     description: 该版本 scripts/install.sh 的 sha256（必填；算法见 README「怎么算这个值」）
     required: true

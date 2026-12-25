@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: nekoleamo/setup-pk@v1
         with:
-          version: 1.10.0
+          version: 1.10.1
           # 占位值：按当前 version 的 tag 实算 scripts/install.sh 的 sha256（算法见 ../README.md）
           installer-sha256: 9f2c000000000000000000000000000000000000000000000000000000000000
       - run: node -v && pnpm -v

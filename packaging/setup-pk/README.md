@@ -5,7 +5,7 @@
 ```yaml
 - uses: nekoleamo/setup-pk@v1
   with:
-    version: 1.10.0
+    version: 1.10.1
     installer-sha256: 9f2c…（见下）
 - run: node -v && pnpm -v      # 版本都来自你的 pk.toml
 ```
@@ -14,7 +14,7 @@
 
 | 输入 | 默认 | 说明 |
 |---|---|---|
-| `version` | `1.10.0` | packnest（`pk` CLI）的版本，不带 `v` |
+| `version` | `1.10.1` | packnest（`pk` CLI）的版本，不带 `v` |
 | `installer-sha256` | **必填** | 该版本 `scripts/install.sh` 的 sha256 |
 | `install-dir` | `$RUNNER_TOOL_CACHE/pk/<ver>/bin` | pk 装到哪 |
 | `cache` | `true` | 是否缓存 `PK_CACHE` |
@@ -31,8 +31,8 @@
 安装脚本会随每个 tag 发布，值必须**跟着版本换**：
 
 ```bash
-# 换成你要 pin 的版本；不写死时注释掉下面这行 V=1.10.0、取消注释它下一行的派生（同块只留一种 V 来源，否则会被派生行覆盖）
-V=1.10.0
+# 换成你要 pin 的版本；不写死时注释掉下面这行 V=1.10.1、取消注释它下一行的派生（同块只留一种 V 来源，否则会被派生行覆盖）
+V=1.10.1
 # V=$(git tag --list 'v[0-9]*' | sed 's/^v//' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -t. -k1,1n -k2,2n -k3,3n | tail -1); [ -n "$V" ] || { echo "没找到 vX.Y.Z tag" >&2; exit 1; }
 rel="https://gitee.com/null_593_5354/packnest/releases/download/v${V}"
 raw="https://gitee.com/null_593_5354/packnest/raw/v${V}"
@@ -134,8 +134,8 @@ git add -A && git commit -qm "setup-packnest action" && git branch -M main
 git remote add origin git@github.com:nekoleamo/setup-pk.git && git push -q -u origin main
 
 # 3) 仓库变量（Settings → Variables，或 gh api）：self-test 会用它们
-#    PK_VERSION 必须 ≥ 1.8（warm 断言依赖 PK_CACHE/alias 上游摘要别名），示例取当前 1.10.0
-V=1.10.0
+#    PK_VERSION 必须 ≥ 1.8（warm 断言依赖 PK_CACHE/alias 上游摘要别名），示例取当前 1.10.1
+V=1.10.1
 gh variable set PK_VERSION --repo nekoleamo/setup-pk --body "${V}"
 #    PK_INSTALLER_SHA256：最省事是直接跑 publish.sh（在本机 git 仓库按 v<版本> tag 取 scripts/install.sh 现算并设变量，不从下载面拉）；
 #    手动设就按上面「怎么算这个 installer-sha256」那节跑验签链（checksums.txt.sig 验签 →

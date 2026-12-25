@@ -294,7 +294,7 @@ CI 里 `pk install --frozen` 严格按锁安装，清单与锁不一致即非 0 
 - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 - uses: nekoleamo/packnest/.github/actions/setup-pk@18456fbbb495095e79ac1e4fe31985f5691ded27   # 装 pk（版本默认读 scripts/latest，可传 version）；钉 commit（v1.10.0 及更早 tag 无此 action，下个 release 后可改钉 tag）
   with:
-    version: 1.10.0
+    version: 1.10.1
 - run: pk install --frozen    # 按 pk.lock 装（会缓存归档目录）
 ```
 
