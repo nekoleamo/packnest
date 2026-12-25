@@ -1,9 +1,14 @@
 {
   "(diff 整体)|diff 截断：14 个改动文件中仅 .pi/wf/todo-state.jso": {
+    "closed_at": "2026-12-25 16:36",
+    "evidence": "human:已在 wf-sec.py 与 review 同口径过滤 reviewIgnore（.pi/wf/**），不再让运行态产物顶爆 sec diff",
     "file": "(diff 整体)",
     "first_seen": "2026-12-25 16:11",
+    "note": "已在 wf-sec.py 与 review 同口径过滤 reviewIgnore（.pi/wf/**），不再让运行态产物顶爆 sec diff",
     "rule": "diff 截断：14 个改动文件中仅 .pi/wf/todo-state.json 出现在 diff 正文，publish.sh/install.sh/install-gui.sh/secrets.sh/release-taps.sh/test-installers.sh 等安全敏感脚本的实际改动未审到（末尾 hunk 也未闭合）",
-    "sev": "high"
+    "sev": "high",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "(skipped)|code_light:07e80600c037..f90091a652e375711c0465fb2da269fc3631a2cb": {
     "at": "2026-12-15 14:10",
@@ -2240,11 +2245,27 @@
     "status": "fixed",
     "verified_by": "human"
   },
+  ".pi/wf/todo-state.json|审计账本批量改写：多条目在 evidence 未新增修复物证的": {
+    "closed_at": "2026-12-25 16:36",
+    "evidence": "human:087fc81：本轮 42 条关闭均附 human:证据说明；历史条目不再批量改写",
+    "file": ".pi/wf/todo-state.json",
+    "first_seen": "2026-12-25 16:36",
+    "note": "087fc81：本轮 42 条关闭均附 human:证据说明；历史条目不再批量改写",
+    "rule": "审计账本批量改写：多条目在 evidence 未新增修复物证的",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   ".pi/wf/todo-state.json|审计账本批量改写：多条目在 evidence 未新增修复物证的情况下由 open": {
+    "closed_at": "2026-12-25 16:36",
+    "evidence": "human:087fc81：本轮 42 条关闭均附 human:证据；历史条目不再批量改写",
     "file": ".pi/wf/todo-state.json",
     "first_seen": "2026-12-25 16:11",
+    "note": "087fc81：本轮 42 条关闭均附 human:证据；历史条目不再批量改写",
     "rule": "审计账本批量改写：多条目在 evidence 未新增修复物证的情况下由 open/未修 批量翻转为 fixed，且部分条目 note 只描述其他工作（如 test-coverage-gap 的 note 写的是 windows job 新增），status 与 note 语义脱节",
-    "sev": "low"
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
   },
   ".pi/wf/todo-state.json|新增 debt 条目键指向已被构建替换删除的旧产物文件": {
     "closed_at": "2026-12-24 02:03",
@@ -3862,10 +3883,26 @@
     "verified_by": "card"
   },
   "cmd/pk-desktop/internal/state/more_test.go|dead test-fixture field / uncovered erro": {
+    "closed_at": "2026-12-25 16:36",
+    "evidence": "human:087fc81：清 lastUnins；补 TestUpdateCheckPropagatesCLIError 覆盖 checkErr",
     "file": "cmd/pk-desktop/internal/state/more_test.go",
     "first_seen": "2026-12-25 16:30",
+    "note": "087fc81：清 lastUnins；补 TestUpdateCheckPropagatesCLIError 覆盖 checkErr",
     "rule": "dead test-fixture field / uncovered error branch",
-    "sev": "low"
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
+  },
+  "cmd/pk-desktop/internal/state/more_test.go|dead test-fixture field / uncovered error branch": {
+    "closed_at": "2026-12-25 16:36",
+    "evidence": "human:087fc81：清 lastUnins；补 TestUpdateCheckPropagatesCLIError 覆盖 checkErr 路径",
+    "file": "cmd/pk-desktop/internal/state/more_test.go",
+    "first_seen": "2026-12-25 16:36",
+    "note": "087fc81：清 lastUnins；补 TestUpdateCheckPropagatesCLIError 覆盖 checkErr 路径",
+    "rule": "dead test-fixture field / uncovered error branch",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "cmd/pk-desktop/internal/state/more_test.go|test-assertion-weak": {
     "closed_at": "2026-12-25 14:36",
@@ -12697,6 +12734,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "packaging/setup-pk/publish.sh|PK_GH_BIN 新收窄未强制绝对路径，与注释/报错文案不符": {
+    "closed_at": "2026-12-25 16:36",
+    "evidence": "human:087fc81：case 改 /*/gh 强制绝对路径；补相对路径被拒用例",
+    "file": "packaging/setup-pk/publish.sh",
+    "first_seen": "2026-12-25 16:36",
+    "note": "087fc81：case 改 /*/gh 强制绝对路径；补相对路径被拒用例",
+    "rule": "PK_GH_BIN 新收窄未强制绝对路径，与注释/报错文案不符",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "packaging/setup-pk/publish.sh|PK_GH_BIN 环境变量外部输入直接决定被执行的可执行文件路径": {
     "closed_at": "2026-12-25 16:00",
     "evidence": "human:已收紧：PK_GH_BIN 必须绝对路径且基名 gh，可执行文件",
@@ -16644,10 +16692,15 @@
     "verified_by": "card"
   },
   "scripts/lib/secrets.sh|注释谎称凭据解析被 install.sh 共用": {
+    "closed_at": "2026-12-25 16:36",
+    "evidence": "human:087fc81：回准头注释（仅 release-gitee/release-gui 共用）",
     "file": "scripts/lib/secrets.sh",
     "first_seen": "2026-12-25 16:30",
+    "note": "087fc81：回准头注释（仅 release-gitee/release-gui 共用）",
     "rule": "注释谎称凭据解析被 install.sh 共用",
-    "sev": "low"
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "scripts/lib/secrets.sh|脚本无 python3 可用性检查且错误被 2>/dev/null 吞": {
     "closed_at": "2026-12-20 08:48",
@@ -19545,10 +19598,15 @@
     "verified_by": "card"
   },
   "scripts/test-installers.sh|PK_GH_BIN 新增「文件名必须 gh」约束无「存在但名字非 gh」负例": {
+    "closed_at": "2026-12-25 16:36",
+    "evidence": "human:087fc81：补 存在但基名非 gh 与 相对路径 gh 两条 exit 4 反回归用例",
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-25 16:30",
+    "note": "087fc81：补 存在但基名非 gh 与 相对路径 gh 两条 exit 4 反回归用例",
     "rule": "PK_GH_BIN 新增「文件名必须 gh」约束无「存在但名字非 gh」负例",
-    "sev": "medium"
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "scripts/test-installers.sh|PK_SKIP_VERIFY 非法值用例缺纯空白/带空白样本，未锁住 ps1 T": {
     "closed_at": "2026-12-25 15:52",
@@ -19571,6 +19629,24 @@
     "sev": "high",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "scripts/test-installers.sh|README 守卫只比 h2 个数，对已漂移的 zh/en README 仍打 ": {
+    "closed_at": "2026-12-25 16:36",
+    "evidence": "human:087fc81：README.en 结构对齐 zh；结构守卫改全序列+表格行数(gui/agents)",
+    "note": "087fc81：README.en 结构对齐 zh；守卫改全序列比对",
+    "status": "fixed",
+    "verified_by": "human"
+  },
+  "scripts/test-installers.sh|README 守卫只比 h2 个数，对已漂移的 zh/en README 仍打 OK": {
+    "closed_at": "2026-12-25 16:36",
+    "evidence": "human:087fc81：README.en 结构对齐 zh（23 标题序列一致）；守卫改全序列比对+表格行数(gui/agents)",
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-25 16:36",
+    "note": "087fc81：README.en 结构对齐 zh（23 标题序列一致）；守卫改全序列比对+表格行数(gui/agents)",
+    "rule": "README 守卫只比 h2 个数，对已漂移的 zh/en README 仍打 OK",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "scripts/test-installers.sh|RLFAKE 假工具清单缺 cp，发布链 PATH 劫持测试漏网": {
     "closed_at": "2026-12-21 00:06",
@@ -21156,10 +21232,15 @@
     "verified_by": "card"
   },
   "scripts/test-installers.sh|新守卫 parse() 计算 tables 但从未断言": {
+    "closed_at": "2026-12-25 16:36",
+    "evidence": "human:087fc81：guard 对 gui/agents 断言表格行数",
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-25 16:30",
+    "note": "087fc81：guard 对 gui/agents 断言表格行数",
     "rule": "新守卫 parse() 计算 tables 但从未断言",
-    "sev": "low"
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "scripts/test-installers.sh|新拆分支缺测试": {
     "file": "scripts/test-installers.sh",
@@ -21529,10 +21610,15 @@
     "verified_by": "card"
   },
   "scripts/test-installers.sh|结构守卫失败信息只报两侧个数，不报首个差异点": {
+    "closed_at": "2026-12-25 16:36",
+    "evidence": "human:087fc81：失败信息打印完整序列+首个差异下标",
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-25 16:30",
+    "note": "087fc81：失败信息打印完整序列+首个差异下标",
     "rule": "结构守卫失败信息只报两侧个数，不报首个差异点",
-    "sev": "low"
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "scripts/test-installers.sh|缺 install-gui 非空/绝对路径 pk 判定回归测试（别名/函数/空文": {
     "closed_at": "2026-12-25 14:36",
