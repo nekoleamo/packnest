@@ -171,7 +171,87 @@ fi
 [ -n "$rel_id" ] || { echo "建 release 失败（token 权限？tag 是否已推送到 gitee？）" >&2; exit 3; }
 echo "release id: $rel_id"
 
-# 2) 逐个上传附件：非 2xx 记录失败并最终 exit 3，绝不打印完成
+# 2) 上传前自愈 + 清配额（Gitee 免费仓附件总配额 1 GB，一次发布 ~100 MiB ⇒ 十几个版本就满）：
+#    - 本 Release 上已有同名附件（Gitee attach_files 同名不替换，重跑会叠重复件）先删再传
+#    - 跨 Release 只留最近 PK_GITEE_KEEP_RELEASES 个版本的附件（默认 2；0 = 不清理）；
+#      只删附件不删 Release 页（旧版本说明页还在，附件去 GitHub 下）
+#    必须在上传之前：配额满了当前版本直接 HTTP 400 传不上去。
+KEEP="${PK_GITEE_KEEP_RELEASES:-2}"
+NAMES=""
+for f in "$VER_DIR"/packnest_* "$VER_DIR"/provenance.json "$VER_DIR"/sbom.cdx.json \
+         "$VER_DIR"/checksums.txt "$VER_DIR"/checksums.txt.sig; do
+  [ -f "$f" ] || continue
+  NAMES="${NAMES}$("$BASENAMEBIN" "$f")
+"
+done
+PK_GC_API="$api" PK_GC_REL="$rel_id" PK_GC_TAG="$TAG" PK_GC_KEEP="$KEEP" \
+PK_GC_NAMES="$NAMES" PK_GC_CURL="$CURLBIN" PK_GC_TOKEN="$TOKEN" "$PYBIN" - <<'PY' || exit 3
+import json, os, subprocess, sys
+
+curl = os.environ["PK_GC_CURL"]
+token = os.environ["PK_GC_TOKEN"]
+api = os.environ["PK_GC_API"]
+rel = os.environ["PK_GC_REL"]
+tag = os.environ["PK_GC_TAG"]
+try:
+    keep = int(os.environ.get("PK_GC_KEEP") or "2")
+except ValueError:
+    keep = 2
+names = {n for n in os.environ.get("PK_GC_NAMES", "").split("\n") if n}
+
+
+def call(url, method="GET"):
+    p = subprocess.run([curl, "--config", "-", "-sS", "--max-time", "60", "-X", method, url],
+                       input='header = "Authorization: token %s"\n' % token,
+                       capture_output=True, text=True)
+    return p.stdout
+
+
+def vkey(t):
+    if not t or not t.startswith("v"):
+        return None
+    parts = t[1:].split(".")
+    if len(parts) != 3 or not all(p.isdigit() for p in parts):
+        return None
+    return tuple(int(p) for p in parts)
+
+
+def attachments(rid):
+    try:
+        a = json.loads(call("%s/releases/%s/attach_files" % (api, rid)) or "[]")
+    except Exception:
+        return []
+    return a if isinstance(a, list) else []
+
+
+# a) 本 Release 同名附件先删（保证重跑不叠重复件）
+for a in attachments(rel):
+    if a.get("name") in names and a.get("id") is not None:
+        call("%s/releases/%s/attach_files/%s" % (api, rel, a["id"]), "DELETE")
+        print("  清理本 Release 同名旧附件：%s" % a.get("name"))
+
+# b) 跨 Release 清理旧版本附件（只保留最近 keep 个版本 + 当前 tag）
+if keep > 0:
+    try:
+        rels = json.loads(call("%s/releases?per_page=100" % api) or "[]")
+    except Exception:
+        rels = []
+    valid = [r for r in (rels if isinstance(rels, list) else []) if vkey(r.get("tag_name"))]
+    valid.sort(key=lambda r: vkey(r["tag_name"]), reverse=True)
+    keep_tags = {r["tag_name"] for r in valid[:keep]} | {tag}
+    for r in valid:
+        if r.get("tag_name") in keep_tags:
+            continue
+        n = 0
+        for a in attachments(r.get("id")):
+            if a.get("id") is not None:
+                call("%s/releases/%s/attach_files/%s" % (api, r["id"], a["id"]), "DELETE")
+                n += 1
+        if n:
+            print("  清理旧版本附件：%s（%d 件，Release 页保留）" % (r.get("tag_name"), n))
+PY
+
+# 3) 逐个上传附件：非 2xx 记录失败并最终 exit 3，绝不打印完成
 upload_fail=0
 for f in "$VER_DIR"/packnest_* "$VER_DIR"/provenance.json "$VER_DIR"/sbom.cdx.json \
          "$VER_DIR"/checksums.txt "$VER_DIR"/checksums.txt.sig; do
@@ -181,7 +261,14 @@ for f in "$VER_DIR"/packnest_* "$VER_DIR"/provenance.json "$VER_DIR"/sbom.cdx.js
   printf '  %-46s %s\n' "$("$BASENAMEBIN" "$f")" "$code"
   case "$code" in
     2[0-9][0-9]) ;;
-    *) print_api_err "  上传失败：$("$BASENAMEBIN" "$f")" "$code"; upload_fail=1 ;;
+    *)
+      # 响应体不打印（防泄漏），但本地读一眼判断是不是配额满（Gitee 回 400 + {"message":"…超出仓库附件配额：1 GB"}）
+      if "$PYBIN" -c 'import sys;d=open(sys.argv[1],"rb").read();sys.exit(0 if "配额" in d.decode("utf-8","ignore") else 1)' "$resp" 2>/dev/null; then
+        echo "  上传失败：$("$BASENAMEBIN" "$f")（HTTP ${code}）—— Gitee 仓库附件配额已满（清理旧版本附件后重跑；PK_GITEE_KEEP_RELEASES 控制保留版本数）" >&2
+      else
+        print_api_err "  上传失败：$("$BASENAMEBIN" "$f")" "$code"
+      fi
+      upload_fail=1 ;;
   esac
 done
 [ "$upload_fail" = 0 ] || { echo "有附件上传失败：发布未完成（拒绝打印完成）" >&2; exit 3; }

@@ -3412,6 +3412,104 @@ expect_not_in "install.sh --base file:// 缺 latest：不误报成 404" "$WORK/s
     bad "release-gitee 查看键名命令执行不对：exit=${dc} out=${diag_out} cmd=${diag}"
   fi
 
+  # release-gitee 上传前自愈 + 配额清理（假 curl：Gitee 附件 API）
+  RGC="$WORK/rg-curl"; mkdir -p "$RGC"
+  cat > "$RGC/curl" <<'PYFC'
+#!/usr/bin/env python3
+import json, os, sys
+args = sys.argv[1:]
+method, out, url = "GET", None, ""
+i = 0
+while i < len(args):
+    a = args[i]
+    if a == "-X": method = args[i+1]; i += 2; continue
+    if a == "-o": out = args[i+1]; i += 2; continue
+    if a == "-w": i += 2; continue
+    if a == "--config": i += 2; continue
+    if a == "-F": i += 2; continue
+    if a.startswith("http"): url = a
+    i += 1
+sp = os.environ["FAKE_STATE"]
+st = json.load(open(sp))
+st.setdefault("log", []).append([method, url])
+code, body = 200, ""
+if method == "POST" and url.endswith("/releases"):
+    code, body = 400, '{"message":"exists"}'
+elif method == "GET" and "/releases/tags/" in url:
+    body = '{"id": 999}'
+elif method == "GET" and url.endswith("/attach_files"):
+    rid = url.split("/releases/")[1].split("/")[0]
+    body = json.dumps(st["attachments"].get(rid, []))
+elif method == "DELETE" and "/attach_files/" in url:
+    parts = url.split("/releases/")[1].split("/")
+    st["attachments"][parts[0]] = [a for a in st["attachments"].get(parts[0], []) if str(a.get("id")) != parts[2]]
+    code = 204
+elif method == "POST" and url.endswith("/attach_files"):
+    if os.environ.get("FAKE_QUOTA") == "1":
+        code, body = 400, '{"message":"验证失败：文件大小已超出仓库附件配额：1 GB"}'
+    else:
+        code, body = 201, '{"id": 1000}'
+else:
+    body = json.dumps(st["releases"])
+json.dump(st, open(sp, "w"))
+if out:
+    open(out, "w").write(body)
+else:
+    sys.stdout.write(body)
+# -w '%{http_code}'：调用方用它取 HTTP 状态码，回显在 stdout
+if any("%{http_code}" in a for a in args):
+    sys.stdout.write(str(code))
+PYFC
+  chmod +x "$RGC/curl"
+  RGFD="$WORK/rg-quota-dist"; mkdir -p "$RGFD/v$VERSION"
+  printf '%s\n' "$VERSION" > "$RGFD/latest"
+  for f in "packnest_${VERSION}_darwin_amd64.tar.gz" provenance.json sbom.cdx.json checksums.txt checksums.txt.sig; do
+    : > "$RGFD/v$VERSION/$f"
+  done
+  RGS2="$WORK/rg-quota-state.json"
+  cat > "$RGS2" <<JSON
+{"attachments":{"999":[{"id":11,"name":"checksums.txt"},{"id":12,"name":"keepme.bin"}],
+ "101":[{"id":21,"name":"a.tar.gz"}],"102":[{"id":22,"name":"b.tar.gz"}],"103":[{"id":23,"name":"c.tar.gz"}]},
+ "releases":[{"id":999,"tag_name":"v${VERSION}"},{"id":101,"tag_name":"v1.2.2"},{"id":102,"tag_name":"v1.2.1"},{"id":103,"tag_name":"v1.2.0"}]}
+JSON
+  fresh_hook
+  set +e
+  out=$(cd "$ROOT" && PK_TEST=1 PK_CURL_BIN="$RGC/curl" FAKE_STATE="$RGS2" GITEE_TOKEN=dummy DIST="$RGFD" \
+    sh scripts/release-gitee.sh 2>&1); c=$?
+  set -e
+  if [ "$c" = 0 ] && printf '%s\n' "$out" | grep -qF "清理本 Release 同名旧附件：checksums.txt" \
+     && printf '%s\n' "$out" | grep -qF "清理旧版本附件：v1.2.1" && printf '%s\n' "$out" | grep -qF "清理旧版本附件：v1.2.0" \
+     && ! printf '%s\n' "$out" | grep -qF "清理旧版本附件：v1.2.2"; then
+    ok "release-gitee 上传前自愈同名附件 + 只留最近 2 个版本（旧版本 Release 页保留）"
+  else
+    bad "release-gitee 自愈/配额清理不对：exit=${c} out=${out}"
+  fi
+  if python3 - "$RGS2" <<'PYCHK'
+import json, sys
+st = json.load(open(sys.argv[1]))
+a = st["attachments"]
+assert [x["name"] for x in a["101"]] == ["a.tar.gz"], a["101"]
+assert a["102"] == [] and a["103"] == [], (a["102"], a["103"])
+assert [x["name"] for x in a["999"]] == ["keepme.bin"], a["999"]
+PYCHK
+  then ok "release-gitee 配额清理：保留版本附件不动、非同名附件不动"; else bad "release-gitee 配额清理后状态不对"; fi
+  # 配额满：HTTP 400 且响应体不回显，只给固定提示 + exit 3
+  cat > "$RGS2" <<JSON
+{"attachments":{},"releases":[{"id":999,"tag_name":"v${VERSION}"}]}
+JSON
+  fresh_hook
+  set +e
+  out=$(cd "$ROOT" && PK_TEST=1 PK_CURL_BIN="$RGC/curl" FAKE_STATE="$RGS2" FAKE_QUOTA=1 GITEE_TOKEN=dummy DIST="$RGFD" \
+    sh scripts/release-gitee.sh 2>&1); c=$?
+  set -e
+  if [ "$c" = 3 ] && printf '%s\n' "$out" | grep -qF "Gitee 仓库附件配额已满" \
+     && ! printf '%s\n' "$out" | grep -qF "验证失败"; then
+    ok "release-gitee 配额满：exit 3 + 固定提示（不回显响应体）"
+  else
+    bad "release-gitee 配额满提示不对：exit=${c} out=${out}"
+  fi
+
+
   # release-github.sh
   for tagbad in 'v1.2.4' '1.2.3' 'bad' 'v1..2' 'v.1.2' 'v1.2.' 'v1. 2.3'; do
     set +e

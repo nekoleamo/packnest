@@ -128,17 +128,17 @@ make verify-release                                     # 缺 .sig 或无法验�
 
 - GUI 的 Scoop 清单（`packaging/scoop/packnest-desktop.json`）由 `gen-manifests.sh` 在**有** `dist/gui/checksums.txt` 时一起生成，
   与 CLI 清单同批推 bucket；预检是"子集"判据（清单只管 windows 产物，hash 必须都能在 GUI checksums 里找到）。
-- `sh scripts/release-gitee.sh` 建/复用 tag 对应的 release，逐个上传 `dist/v<ver>/packnest_*`、`provenance.json`、`sbom.cdx.json`、`checksums.txt` 与 `checksums.txt.sig`；任何非 2xx（含 gitee 同名附件报错）都计入上传失败并 exit 3，没有"已存在则跳过"；
-- 同名附件**不会**被替换：重发同一版本必须先删掉旧附件（或换版本号），否则线上还是旧字节、脚本也以 exit 3 结束；
+- `sh scripts/release-gitee.sh` 建/复用 tag 对应的 release，逐个上传 `dist/v<ver>/packnest_*`、`provenance.json`、`sbom.cdx.json`、`checksums.txt` 与 `checksums.txt.sig`；任何非 2xx 都计入上传失败并 exit 3，没有"已存在则跳过"；
+- **上传前自愈 + 清配额（2026-12-26 v1.10.1 补）**：脚本先删本 Release 上**同名**附件（gitee `attach_files` 同名不替换，重跑会叠重复件），再跨 Release 清旧版本附件——只留最近 `PK_GITEE_KEEP_RELEASES` 个版本（默认 2；0 = 不清理），**只删附件不删 Release 页**；配额满时（HTTP 400）打印固定提示「Gitee 仓库附件配额已满」并 exit 3（响应体不回显）；
+- 同名附件**不会**被替换：重发同一版本时脚本会先删同名再传（同一批产物字节一致）；若换了本机产物，重建前先删旧附件或换版本号；
 - `install.sh` / `install.ps1` 默认从 `https://gitee.com/<owner>/<repo>/releases/download/v<ver>/<文件>` 取，
   版本号从 gitee release API → 仓库里的 `scripts/latest`（`make release` 自动更新，记得提交）。
 - **1 GB 是"整个仓库"的附件配额，CLI 与 GUI 共用**（2026-11-18 v1.9.2 实测：6 个 CLI 归档全返
   `400 验证失败：文件大小已超出仓库附件配额：1 GB`，而 GUI 只占其中一小部分）。满了按这个顺序腾：
-  ① `sh scripts/release-gui.sh --prune-only --prune 3`（删最旧 `gui-v*`，gitee + GitHub 一起，腾 ~50MB）；
-  ② 还不够就只能清更老的 `v1.x` release —— 附件挂在 tag 上，删掉的那些版本从此装不到，
-  所以**别把这件事留到发版当天**；③ 腾完重跑 `sh scripts/release-gitee.sh`：同名附件**不会被替换**（见上一条），
-  线上已存在的那几个会报非 2xx 并让脚本 exit 3（不打印"完成"）；本机仍是同一批产物时字节一致、不会变成坏字节，
-  但上传结果应以 `sh scripts/verify-release.sh` 复核线上字节；若换了本机产物就得先删旧附件。
+  ① 通常不用手工腾：`release-gitee.sh` 上传前已自动清旧版本附件（保留最近 2 个版本，`PK_GITEE_KEEP_RELEASES` 可调；见上一条）；
+  ② 还想腾 GUI 就 `sh scripts/release-gui.sh --prune-only --prune 3`（删最旧 `gui-v*`，gitee + GitHub 一起，腾 ~50MB）；
+  ③ 仍满只能手工清更老的 `v1.x` release 附件 —— 附件挂在 tag 上，删掉的那些版本从此装不到；
+  腾完重跑 `sh scripts/release-gitee.sh`，结果以 `sh scripts/verify-release.sh` 复核线上字节；
   反过来，腾完**别**再跑 `make release`：重建会换掉 sha256，而旧附件仍挂在 release 上，线上就对不上了。
 
 ## 四点五、归档内容（v1.10.0 起）
