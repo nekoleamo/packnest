@@ -636,7 +636,7 @@ upgraded; the next command already uses the new binary.
   the package manager ledger) — you only get the command to run; `--force` overrides the check
 - **No downgrade of verification**: the sshsig on `checksums.txt` (built-in key) plus the artifact
   sha256 must both pass, otherwise nothing is touched
-- `--json` shape: [docs/json-schema.md](json-schema.md)
+- `--json` shape: [docs/json-schema.md](../json-schema.md)
 
 ## 11. version / help
 
@@ -709,7 +709,7 @@ on the code:
 ```
 
 `code` is the stable issue code (omitted when not registered), `args` are the code-table arguments, `msg`
-is just human text, `exit` matches the process exit code. See [docs/json-schema.md](json-schema.md)
+is just human text, `exit` matches the process exit code. See [docs/json-schema.md](../json-schema.md)
 「失败输出」 for the full contract.
 
 ---

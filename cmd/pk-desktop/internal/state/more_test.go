@@ -26,11 +26,10 @@ import (
 // selfUpd 在 fake 之上补两个与自更新相关的方法（其余行为照旧）。
 type selfUpd struct {
 	*fake
-	check     pkcli.SelfUpdate
-	checkErr  error
-	self      pkcli.SelfUpdate
-	selfErr   error
-	lastUnins string
+	check    pkcli.SelfUpdate
+	checkErr error
+	self     pkcli.SelfUpdate
+	selfErr  error
 }
 
 func (f *selfUpd) CheckSelfUpdate(context.Context) (pkcli.SelfUpdate, error) {

@@ -90,13 +90,16 @@ _need_git() {
 # 受 SIP 保护不存在，Linux 包管理器装的 gh 仍在 sysbin 五目录里命中）。不查任意 PATH（防同名命令劫持）。
 _gh_bin() {
   if [ -n "${PK_GH_BIN:-}" ]; then
+    # 显式覆盖也收一道：必须是绝对路径且文件名就是 gh（不指向任意其它程序）
     case "$PK_GH_BIN" in
-      /*) [ -f "$PK_GH_BIN" ] && [ -x "$PK_GH_BIN" ] && { printf '%s\n' "$PK_GH_BIN"; return 0; } ;;
+      */gh) [ -f "$PK_GH_BIN" ] && [ -x "$PK_GH_BIN" ] && { printf '%s\n' "$PK_GH_BIN"; return 0; } ;;
     esac
     return 1
   fi
   _gb=$(sysbin gh || true)
   [ -n "$_gb" ] && { printf '%s\n' "$_gb"; return 0; }
+  # 信任级别：这两个目录对普通用户可写（弱于 sysbin 五目录），是本机 brew/pkg 的默认落点；
+  # 需要更严的部署用 PK_GH_BIN 显式指到受控路径。
   for _gd in /usr/local/bin /opt/homebrew/bin; do
     [ -f "$_gd/gh" ] && [ -x "$_gd/gh" ] && { printf '%s\n' "$_gd/gh"; return 0; }
   done
@@ -106,7 +109,7 @@ GHBIN=$(_gh_bin || true)
 _need_gh() {
   [ -n "$GHBIN" ] && return 0
   if [ -n "${PK_GH_BIN:-}" ]; then
-    echo "PK_GH_BIN 指向的 gh 不存在/不可执行：${PK_GH_BIN}（须为绝对路径的可执行文件），拒绝继续" >&2
+    echo "PK_GH_BIN 指向的 gh 不存在/不可执行：${PK_GH_BIN}（须为以 gh 结尾的绝对路径可执行文件），拒绝继续" >&2
   else
     echo "固定系统位置缺少本脚本需要的工具（/usr/bin：gh）（扫描范围：$(sysbin_scan_dirs)；gh 另查固定目录 /usr/local/bin、/opt/homebrew/bin，或设 PK_GH_BIN 显式指定），不查 PATH，拒绝继续" >&2
   fi
@@ -116,6 +119,7 @@ _need_gh() {
 _redact_url() {
   case "$1" in
     *://*) printf '%s' "$1" | "$SEDBIN" -E 's#^([a-zA-Z][a-zA-Z0-9+.-]*://).*@#\1***@#' ;;
+    //*) printf '%s' "$1" | "$SEDBIN" -E 's#^(//).*@#\1***@#' ;;
     *) printf '%s' "$1" | "$SEDBIN" -E 's#^([^/@:]+):.*@#\1:***@#' ;;
   esac
 }

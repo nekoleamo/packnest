@@ -138,7 +138,18 @@ while [ $# -gt 0 ]; do
     --dir) DIR="$2"; shift 2 ;;
     --skip-verify) SKIP_VERIFY=1; shift ;;
     --dry-run) DRY_RUN=1; shift ;;
-    -h|--help) "$SEDBIN" -n '2,19p' "$0"; exit 0 ;;
+    -h|--help)
+      # 只打印文件头注释块（到第一行非 '#' 为止），不写死行号：注释增删不会夹带实现行
+      _ln=0
+      while IFS= read -r _line || [ -n "$_line" ]; do
+        _ln=$((_ln + 1))
+        [ "$_ln" -eq 1 ] && continue
+        case "$_line" in
+          '#'*) printf '%s\n' "$_line" ;;
+          *) break ;;
+        esac
+      done < "$0"
+      exit 0 ;;
     *) echo "未知参数: $1" >&2; exit 2 ;;
   esac
 done

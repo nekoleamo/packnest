@@ -1718,6 +1718,48 @@ else
   bad "zh/en 故障表结构不同步（章节/编号/表格行缺失）"
 fi
 
+# 2026-12-25：zh/en 结构同步守卫扩到 cli/gui/agents（标题层级序列）与 README（二级标题数）
+say ""
+say "== zh/en 文档结构同步（cli/gui/agents/README）"
+if "$PY" - "$ROOT" <<'PY'
+import os, re, sys
+root = sys.argv[1]
+def parse(path):
+    lines = open(path, encoding="utf-8").read().splitlines()
+    heads, fence = [], False
+    for line in lines:
+        if line.strip().startswith("```"):
+            fence = not fence
+            continue
+        if fence:
+            continue
+        m = re.match(r"^(#{1,6})\s+", line)
+        if m:
+            heads.append(len(m.group(1)))
+    tables = sum(1 for l in lines if l.startswith("|"))
+    return heads, tables
+fail = []
+for rel in ("docs/cli.md", "docs/gui.md", "docs/agents.md"):
+    zh = parse(os.path.join(root, rel))
+    en = parse(os.path.join(root, "docs/en", rel.split("/", 1)[1]))
+    if zh[0] != en[0]:
+        fail.append(f"{rel}: 标题层级序列不一致 zh={len(zh[0])} en={len(en[0])}")
+zh = parse(os.path.join(root, "README.md"))
+en = parse(os.path.join(root, "README.en.md"))
+h2z = sum(1 for h in zh[0] if h == 2)
+h2e = sum(1 for h in en[0] if h == 2)
+if h2z != h2e:
+    fail.append(f"README.md: 二级标题数不一致 zh={h2z} en={h2e}")
+if fail:
+    sys.exit("；".join(fail))
+print("OK")
+PY
+then
+  ok "zh/en 文档结构同步（cli/gui/agents 标题序列 + README 二级标题数）"
+else
+  bad "zh/en 文档结构不同步（cli/gui/agents/README）"
+fi
+
 # PK_CURL_BIN 测试钩子：故障表列的脚本清单必须与真正实现 hook 的脚本一致（漏列 install*.sh 会漂移）
 say ""
 say "== PK_CURL_BIN 支持清单与故障表同步"
@@ -3528,7 +3570,7 @@ SH
 #!/bin/sh
 case "$1 $2" in
   "rev-parse --is-inside-work-tree") printf 'true\n'; exit 0 ;;
-  "remote get-url") printf 'git@github.com:someone/packnest-fork.git\n'; exit 0 ;;
+  "remote get-url") printf 'https://user:secret@github.com/someone/packnest-fork.git\n'; exit 0 ;;
 esac
 case "$1" in
   rev-parse) printf 'deadbeef\n'; exit 0 ;;
@@ -3587,8 +3629,10 @@ SH
   set +e
   out=$(PUB_FAKE_GIT=fork sh "$PUB_T/packaging/setup-pk/publish.sh" --version 1.7.0 --owner ok --dry-run 2>&1); c=$?
   set -e
-  if [ "$c" = 3 ] && contains "$out" "当前 clone 不是官方 packnest 仓库"; then
-    ok "publish.sh：现算 sha256 时 clone origin 非官方仓库 exit 3"
+  if [ "$c" = 3 ] && contains "$out" "当前 clone 不是官方 packnest 仓库" \
+     && contains "$out" "https://***@github.com/someone/packnest-fork.git" \
+     && ! contains "$out" "user:secret"; then
+    ok "publish.sh：现算 sha256 时 clone origin 非官方仓库 exit 3，且凭据已脱敏"
   else
     bad "publish.sh 非官方 clone（算 sha256 路径）文案不对（exit ${c}）：${out}"
   fi
@@ -3832,6 +3876,8 @@ https://user:secret@github.com/x|https://***@github.com/x
 https://user:p@ss@github.com/x|https://***@github.com/x
 https://user:p/ss@github.com/x|https://***@github.com/x
 https://user:p@//ss@github.com/x|https://***@github.com/x
+//user:secret@host/x|//***@host/x
+//user:p@ss@host/x|//***@host/x
 user:pass@host:path|user:***@host:path
 user:p@ss@host:path|user:***@host:path
 git@github.com:nekoleamo/packnest.git|git@github.com:nekoleamo/packnest.git

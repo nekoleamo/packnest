@@ -72,9 +72,20 @@ pk use node@22.23.4         # switch the global default
 pk use node@22.22.2 --project   # pin to the current project (pk.toml + pk.lock, global untouched)
 pk env --shell zsh          # print PATH/registry snippet; --write puts it in the rc block
 pk doctor                   # health check (PATH / ledger / mirrors / global packages / other managers)
+pk doctor --fix             # also fix the two auto-fixable classes: PATH managed block, pk/packnest entry (rest is report-only)
 pk gc --dry-run             # dry-run the reclamation of unreferenced versions and cache
+pk gc --keep 2              # keep the newest 2 versions per tool, reclaim the rest only when unreferenced
+pk upgrade                  # upgrade installed tools to the latest in the index (old versions kept, npm follows node)
 pk upgrade --self --check   # check whether pk itself has a newer release (source picked by network)
 pk upgrade --self           # upgrade pk itself: download → verify (sshsig + sha256) → atomic replace
+```
+
+When an installed version of `pk list` is behind the index, it appends an upgrade hint (reads the 24h index cache only,
+offline):
+
+```bash
+upgradable (index cache; details in `pk list --available`):
+  node   22.23.4 → 26.13.0   pk install node@latest
 ```
 
 Ten fixed commands: `install` · `uninstall` (`<tool>[@<version>]` / `--all`) · `use` ·

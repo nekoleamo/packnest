@@ -109,7 +109,9 @@ The **Updates** card looks at both versions (they are decoupled):
   compares sha256, swaps the bundle/binary (whole `packnest.app` on macOS) and asks you to reopen;
 - **channel-aware**: a scoop-installed GUI only gets `scoop update packnest-desktop`;
 - without `ssh-keygen` (Windows needs the OpenSSH client feature) it **refuses** to self-update and points at the
-  install script — no "sha256 only" downgrade.
+  install script — no "sha256 only" downgrade;
+- **timeouts**: the whole check is capped at 20 s and each HTTP request at 15 s (since 0.12.2). A timeout says so
+  explicitly ("this request did not finish in 20 s") instead of spinning forever.
 
 ## 3. Browser form (no desktop runtime needed)
 
@@ -118,14 +120,19 @@ pk-desktop --serve                                            # 127.0.0.1:7799
 pk-desktop --serve --addr 0.0.0.0:7799 --token <random>        # non-loopback address requires a token
 ```
 
-`http://127.0.0.1:7799/` serves the same UI (a plain static page plus `/api/*`). When served remotely, `/api/*` calls
-need `?token=` or `Authorization: Bearer <token>`.
+`http://127.0.0.1:7799/` serves the **legacy 0.11-era Vue page, frozen since 0.12** (no longer updated): it shares
+the same `/api/*` and the same assembly layer as the native UI, but **the native UI is the source of truth for
+layout and features**. It is kept only for machines where the window cannot start and for remote debugging.
+When served remotely, `/api/*` calls need `?token=` or `Authorization: Bearer <token>`.
 
 ## 3.5 UI language and launch at login
 
 - **Language**: the header has a `中文 / EN` switch; the default follows `navigator.language` and the choice is stored
-  locally. The UI strings are the GUI's own; **CLI output (doctor findings, install logs) stays Chinese** — on purpose:
-  `--json` is the machine interface, human prose is maintained once to avoid drift.
+  locally in the preferences file `gui.json` (macOS `~/Library/Application Support/packnest/gui.json`, Linux
+  `~/.config/packnest/gui.json`, Windows `%AppData%\packnest\gui.json`) — reopening keeps the last choice. The theme
+  tri-state (follow system / light / dark) is stored there too. The UI strings are the GUI's own; **CLI output
+  (doctor findings, install logs) stays Chinese** — on purpose: `--json` is the machine interface, human prose is
+  maintained once to avoid drift.
 - **Launch at login**: a switch in Settings, **off by default**. Enabling writes a **user-level** entry only
   (macOS LaunchAgent, Windows `HKCU\...\Run`, Linux `~/.config/autostart`); disabling removes just that entry.
 

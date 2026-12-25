@@ -3816,6 +3816,12 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "cmd/pk-desktop/internal/state/more_test.go|unused-test-helper-field": {
+    "file": "cmd/pk-desktop/internal/state/more_test.go",
+    "first_seen": "2026-12-25 15:51",
+    "rule": "unused-test-helper-field",
+    "sev": "low"
+  },
   "cmd/pk-desktop/internal/state/more_test.go|unused_code": {
     "file": "cmd/pk-desktop/internal/state/more_test.go",
     "first_seen": "2026-12-22 17:02",
@@ -18813,6 +18819,12 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "scripts/release-taps.sh|temp-dir-overwrite-leak": {
+    "file": "scripts/release-taps.sh",
+    "first_seen": "2026-12-25 15:51",
+    "rule": "temp-dir-overwrite-leak",
+    "sev": "low"
   },
   "scripts/release-taps.sh|unquoted-word-split": {
     "closed_at": "2026-12-25 14:36",

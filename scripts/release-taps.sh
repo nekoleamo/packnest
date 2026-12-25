@@ -343,7 +343,7 @@ brew install ${OWNER}/packnest/packnest   # 命令名是 pk
 MD
 
 # 2) Scoop bucket：仓库名任意（这里 scoop-bucket），manifest 放 bucket/
-bucket_dir=$("$MKTEMPBIN" -d); "$MKDIRBIN" -p "$bucket_dir/bucket"
+"$MKDIRBIN" -p "$bucket_dir/bucket"
 "$CPBIN" packaging/scoop/packnest.json "$bucket_dir/bucket/packnest.json"
 if [ -f packaging/scoop/packnest-desktop.json ]; then
   "$CPBIN" packaging/scoop/packnest-desktop.json "$bucket_dir/bucket/packnest-desktop.json"
