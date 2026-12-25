@@ -3932,6 +3932,17 @@
     "rule": "unused_code",
     "sev": "low"
   },
+  "cmd/pk-desktop/internal/state/more_test.go|原样上抛契约用子串断言而非 errors.Is": {
+    "closed_at": "2026-12-25 20:54",
+    "evidence": "human:a4c92ca：改 errors.Is(err, checkErr) 断言错误链，删无用 withTransport",
+    "file": "cmd/pk-desktop/internal/state/more_test.go",
+    "first_seen": "2026-12-25 20:49",
+    "note": "a4c92ca：改 errors.Is(err, checkErr) 断言错误链，删无用 withTransport",
+    "rule": "原样上抛契约用子串断言而非 errors.Is",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "cmd/pk-desktop/internal/state/more_test.go|测试夹具 tar/gzip 收尾错误被吞": {
     "closed_at": "2026-12-25 14:36",
     "evidence": "card:review-all-clear-20261222-152650.json",
@@ -8323,6 +8334,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "docs/en/troubleshooting.md|相对路径被拒时文案仍称不存在/不可执行": {
+    "closed_at": "2026-12-25 20:54",
+    "evidence": "human:a4c92ca：publish.sh 非 /*/gh 形态单报「未通过校验（须为以 gh 结尾的绝对路径）」；测试与中英故障表同步",
+    "file": "docs/en/troubleshooting.md",
+    "first_seen": "2026-12-25 20:49",
+    "note": "a4c92ca：PK_GH_BIN 非绝对路径单独报错，测试与故障表同步",
+    "rule": "相对路径被拒时文案仍称不存在/不可执行",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "docs/en/troubleshooting.md|签名故障表/OpenSSH 版本口径未同步英文版": {
     "closed_at": "2026-12-25 14:36",
     "evidence": "card:review-backlog-20261221-110712.json",
@@ -10234,6 +10256,17 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "docs/troubleshooting.md|相对路径被拒时文案仍称不存在/不可执行": {
+    "closed_at": "2026-12-25 20:54",
+    "evidence": "human:a4c92ca：publish.sh 非 /*/gh 形态单报「未通过校验（须为以 gh 结尾的绝对路径）」；测试与中英故障表同步",
+    "file": "docs/troubleshooting.md",
+    "first_seen": "2026-12-25 20:49",
+    "note": "a4c92ca：PK_GH_BIN 非绝对路径单独报错，测试与故障表同步",
+    "rule": "相对路径被拒时文案仍称不存在/不可执行",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "docs/troubleshooting.md|空文件守卫自相矛盾：空文件时静默退出 0 且缺策略放行": {
     "closed_at": "2026-12-24 02:03",
@@ -13240,6 +13273,17 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "packaging/setup-pk/publish.sh|相对路径被拒时文案仍称不存在/不可执行": {
+    "closed_at": "2026-12-25 20:54",
+    "evidence": "human:a4c92ca：publish.sh 非 /*/gh 形态单报「未通过校验（须为以 gh 结尾的绝对路径）」；测试与中英故障表同步",
+    "file": "packaging/setup-pk/publish.sh",
+    "first_seen": "2026-12-25 20:49",
+    "note": "a4c92ca：PK_GH_BIN 非绝对路径单独报错，测试与故障表同步",
+    "rule": "相对路径被拒时文案仍称不存在/不可执行",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "packaging/setup-pk/publish.sh|示例 pin 与五 job DoD 前提冲突": {
     "closed_at": "2026-12-25 15:52",
@@ -20121,6 +20165,17 @@
     "weak_streak": 1,
     "weak_streak_at": "2026-12-21 10:53"
   },
+  "scripts/test-installers.sh|ok 文案描述的检查弱于实现": {
+    "closed_at": "2026-12-25 20:54",
+    "evidence": "human:a4c92ca：ok/bad 与 say 文案改为「标题层级序列 + gui/agents 表格行数」",
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-25 20:49",
+    "note": "a4c92ca：ok/bad 与 say 文案改为「标题层级序列 + gui/agents 表格行数」",
+    "rule": "ok 文案描述的检查弱于实现",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "scripts/test-installers.sh|origin 报错路径未验证 _redact_url 真被调用": {
     "closed_at": "2026-12-25 16:00",
     "evidence": "human:已把 fork 夹具改为带凭据 URL 并断言输出脱敏且不含明文",
@@ -20823,6 +20878,17 @@
     "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "scripts/test-installers.sh|前缀情形下 diff 文案把长度当标题层级": {
+    "closed_at": "2026-12-25 20:54",
+    "evidence": "human:a4c92ca：first_diff 前缀情形改报多 N 项，不再把长度当标题层级",
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-25 20:49",
+    "note": "a4c92ca：first_diff 前缀情形改报多 N 项，不再把长度当标题层级",
+    "rule": "前缀情形下 diff 文案把长度当标题层级",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "scripts/test-installers.sh|劫持回归网缺 tar/unzip 假工具，抽取器退回 PATH 解析不会被任何用": {
     "closed_at": "2026-12-21 00:06",
@@ -21564,6 +21630,17 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "scripts/test-installers.sh|相对路径被拒时文案仍称不存在/不可执行": {
+    "closed_at": "2026-12-25 20:54",
+    "evidence": "human:a4c92ca：publish.sh 非 /*/gh 形态单报「未通过校验（须为以 gh 结尾的绝对路径）」；测试与中英故障表同步",
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-25 20:49",
+    "note": "a4c92ca：PK_GH_BIN 非绝对路径单独报错，测试与故障表同步",
+    "rule": "相对路径被拒时文案仍称不存在/不可执行",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "scripts/test-installers.sh|真跑链路的版本指针写入未断言内容，测试只做备份/还原": {
     "closed_at": "2026-12-25 15:52",
