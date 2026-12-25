@@ -55,6 +55,28 @@ version) or you must pass `--version`. Otherwise the installer fails loudly inst
 falling back to gitee's newest version (which points at a directory that does not exist on your host
 → download 404).
 
+### Desktop app (optional; install the CLI first)
+
+**Install the CLI first**, then pick one row for your platform:
+
+| Platform | Way | Command / file | Verification |
+|---|---|---|---|
+| **macOS** (arm64) | one-liner (recommended) | `f=$(mktemp) && curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.sh -o "$f" && [ -s "$f" ] && sh "$f"; _rc=$?; rm -f "$f"; [ "$_rc" = 0 ]`<br>options: `--base URL` (authoritative) / `--repo owner/name` / `--version` / `--dir` (default `~/Applications`) / `--skip-verify` / `--dry-run` (full list: script `--help`) | `checksums.txt.sig` (sshsig) first, then sha256; **fail-closed** (missing `.sig` / `ssh-keygen` refuses install), `--skip-verify` or `PK_SKIP_VERIFY=1` opts out (for the PowerShell one-liner set `$env:PK_SKIP_VERIFY=1`, or change `-File $f` to `-File $f -SkipVerify`; it also applies to `sh` piping) |
+| | manual | `packnest-desktop_<version>_darwin_arm64.app.zip` → unzip → `open packnest.app` | check the manifest yourself |
+| **Windows** (amd64 / **arm64**) | PowerShell one-liner (recommended) | `$f="$env:TEMP\pk-gui-"+[IO.Path]::GetRandomFileName()+".ps1"; iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.ps1 -UseB -OutFile $f; $ok=($? -and (Test-Path $f) -and (Get-Item $f).Length -gt 0); if ($ok) { $ok=$false; powershell -NoProfile -ExecutionPolicy Bypass -File $f; $ok=($? -and ($LASTEXITCODE -eq 0)) }; Remove-Item $f -ErrorAction SilentlyContinue; if (-not $ok) { throw 'packnest install failed' }` | same as macOS (sshsig + sha256; fail-closed) |
+| | Scoop | `scoop bucket add nekoleamo https://github.com/nekoleamo/scoop-bucket`<br>`scoop install packnest-desktop` (`depends: packnest`, installs the CLI first) | sha256 from the manifest |
+| | manual | `packnest-desktop_<version>_windows_{amd64,arm64}.zip` → unzip → `pk-desktop.exe` | check the manifest yourself |
+| **Linux** (amd64 / **arm64**) | manual (no script) | `packnest-desktop_<version>_linux_<arch>.tar.gz` → unpack → `./pk-desktop`<br>needs GTK3 only; the **tray** also wants `libayatana-appindicator3` | check the manifest yourself |
+
+Artifacts live under a **separate tag** `gui-v<version>` (decoupled from the CLI version):
+[gitee](https://gitee.com/null_593_5354/packnest/releases) · [GitHub Releases](https://github.com/nekoleamo/packnest/releases),
+together with `checksums.txt` + `checksums.txt.sig` (same release key as the CLI).
+
+- macOS builds are **ad-hoc signed** (not notarised): allow once in System Settings → Privacy & Security;
+- there is no Intel Mac build (run `make gui-app` yourself) and **no Homebrew cask** (ad-hoc signing cannot pass Gatekeeper);
+- no desktop runtime needed for `pk-desktop --serve` → `http://127.0.0.1:7799/`.
+
+
 > The npm channel was retired on 2026-11-11: staged publishing needs 2FA, and archives built in the
 > cloud differ byte-for-byte from local builds (two sets of sha256). Installs made earlier with
 > `npm i -g packnest` keep working, and `pk uninstall --all` still recognises that channel.
@@ -98,31 +120,27 @@ Global flags: `--json` (the only contract for GUIs and scripts) · `--offline` �
 `{"schema":1,"error":{"code","args","tool","spec","msg","exit"}}` (since 1.8, additive only; the
 human stderr line and the exit code are unchanged, `code` is omitted when no stable code exists).
 
+## English output
+
+Chinese is the default. `--lang=en` (or `export PK_LANG=en`) switches CLI output and `--help`
+to English; the `--json` structure never changes (`code`/`ev`/exit codes are the contract,
+`msg` strings may stay Chinese). `LANG` is deliberately ignored so CI logs never flip language silently.
+
+Releases are signed since 1.6: `checksums.txt.sig` (sshsig, namespace `pk-release`) is verified by
+`install.sh` / `install.ps1` / `install-gui.sh` / `install-gui.ps1` before the sha256 comparison.
+They are **fail-closed by default**: missing `.sig`, missing `ssh-keygen`, or no built-in public key
+refuses installation (`install.sh` exits 4, `.ps1` throws), and only explicit `--skip-verify`
+(`-SkipVerify`) or `PK_SKIP_VERIFY=1` (`$env:PK_SKIP_VERIFY=1` in the PowerShell one-liner, or change `-File $f` to
+`-File $f -SkipVerify`) skips both signature and sha256 verification (no integrity check at all).
+`brew`/`scoop` only check sha256.
+
 ## Desktop app (optional)
+
 
 `pk-desktop` is a **visual supplement** to the CLI (native UI, pure Go with no cgo and no webview; a separate module): the CLI must be installed first,
 and every action in the UI is a subprocess call to `pk <command> --json`. It has no ledger of its own: the CLI upgrades itself via
 `pk upgrade --self`, while the desktop app replaces **its own** artifacts after verifying the signature and comparing sha256. The in-app **Updates** card shows both versions,
 picks the download source from current network conditions (gitee / GitHub) and asks for a restart after upgrading.
-
-**Install the CLI first**, then pick one row for your platform:
-
-| Platform | Way | Command / file | Verification |
-|---|---|---|---|
-| **macOS** (arm64) | one-liner (recommended) | `f=$(mktemp) && curl -fsSL https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.sh -o "$f" && [ -s "$f" ] && sh "$f"; _rc=$?; rm -f "$f"; [ "$_rc" = 0 ]`<br>options: `--base URL` (authoritative) / `--repo owner/name` / `--version` / `--dir` (default `~/Applications`) / `--skip-verify` / `--dry-run` (full list: script `--help`) | `checksums.txt.sig` (sshsig) first, then sha256; **fail-closed** (missing `.sig` / `ssh-keygen` refuses install), `--skip-verify` or `PK_SKIP_VERIFY=1` opts out (for the PowerShell one-liner set `$env:PK_SKIP_VERIFY=1`, or change `-File $f` to `-File $f -SkipVerify`; it also applies to `sh` piping) |
-| | manual | `packnest-desktop_<version>_darwin_arm64.app.zip` → unzip → `open packnest.app` | check the manifest yourself |
-| **Windows** (amd64 / **arm64**) | PowerShell one-liner (recommended) | `$f="$env:TEMP\pk-gui-"+[IO.Path]::GetRandomFileName()+".ps1"; iwr https://gitee.com/null_593_5354/packnest/raw/main/scripts/install-gui.ps1 -UseB -OutFile $f; $ok=($? -and (Test-Path $f) -and (Get-Item $f).Length -gt 0); if ($ok) { $ok=$false; powershell -NoProfile -ExecutionPolicy Bypass -File $f; $ok=($? -and ($LASTEXITCODE -eq 0)) }; Remove-Item $f -ErrorAction SilentlyContinue; if (-not $ok) { throw 'packnest install failed' }` | same as macOS (sshsig + sha256; fail-closed) |
-| | Scoop | `scoop bucket add nekoleamo https://github.com/nekoleamo/scoop-bucket`<br>`scoop install packnest-desktop` (`depends: packnest`, installs the CLI first) | sha256 from the manifest |
-| | manual | `packnest-desktop_<version>_windows_{amd64,arm64}.zip` → unzip → `pk-desktop.exe` | check the manifest yourself |
-| **Linux** (amd64 / **arm64**) | manual (no script) | `packnest-desktop_<version>_linux_<arch>.tar.gz` → unpack → `./pk-desktop`<br>needs GTK3 only; the **tray** also wants `libayatana-appindicator3` | check the manifest yourself |
-
-Artifacts live under a **separate tag** `gui-v<version>` (decoupled from the CLI version):
-[gitee](https://gitee.com/null_593_5354/packnest/releases) · [GitHub Releases](https://github.com/nekoleamo/packnest/releases),
-together with `checksums.txt` + `checksums.txt.sig` (same release key as the CLI).
-
-- macOS builds are **ad-hoc signed** (not notarised): allow once in System Settings → Privacy & Security;
-- there is no Intel Mac build (run `make gui-app` yourself) and **no Homebrew cask** (ad-hoc signing cannot pass Gatekeeper);
-- no desktop runtime needed for `pk-desktop --serve` → `http://127.0.0.1:7799/`.
 
 - installed-tools table with an `upgrade` hint (one click = `pk install <tool>@latest`), `weak` / unverified / npm badges, set default, uninstall, copy path
 - multi-spec install queue with per-row progress (the NDJSON `progress` event)
@@ -297,20 +315,6 @@ the lock and exits non-zero on any drift (aliases are rejected — pin them firs
     version: 1.10.0
 - run: pk install --frozen    # installs from pk.lock (caches the archive dir)
 ```
-
-## English output
-
-Chinese is the default. `--lang=en` (or `export PK_LANG=en`) switches CLI output and `--help`
-to English; the `--json` structure never changes (`code`/`ev`/exit codes are the contract,
-`msg` strings may stay Chinese). `LANG` is deliberately ignored so CI logs never flip language silently.
-
-Releases are signed since 1.6: `checksums.txt.sig` (sshsig, namespace `pk-release`) is verified by
-`install.sh` / `install.ps1` / `install-gui.sh` / `install-gui.ps1` before the sha256 comparison.
-They are **fail-closed by default**: missing `.sig`, missing `ssh-keygen`, or no built-in public key
-refuses installation (`install.sh` exits 4, `.ps1` throws), and only explicit `--skip-verify`
-(`-SkipVerify`) or `PK_SKIP_VERIFY=1` (`$env:PK_SKIP_VERIFY=1` in the PowerShell one-liner, or change `-File $f` to
-`-File $f -SkipVerify`) skips both signature and sha256 verification (no integrity check at all).
-`brew`/`scoop` only check sha256.
 
 ## Development
 

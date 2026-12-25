@@ -1738,18 +1738,31 @@ def parse(path):
             heads.append(len(m.group(1)))
     tables = sum(1 for l in lines if l.startswith("|"))
     return heads, tables
+def first_diff(a, b):
+    for i, (x, y) in enumerate(zip(a, b)):
+        if x != y:
+            return i, x, y
+    return (min(len(a), len(b)), len(a), len(b))
 fail = []
 for rel in ("docs/cli.md", "docs/gui.md", "docs/agents.md"):
     zh = parse(os.path.join(root, rel))
     en = parse(os.path.join(root, "docs/en", rel.split("/", 1)[1]))
     if zh[0] != en[0]:
-        fail.append(f"{rel}: 标题层级序列不一致 zh={len(zh[0])} en={len(en[0])}")
+        i, x, y = first_diff(zh[0], en[0])
+        fail.append(f"{rel}: 标题层级序列不一致 zh={zh[0]} en={en[0]} 首个差异在第{i+1}项 {x}!={y}")
+zh = parse(os.path.join(root, "docs/gui.md"))
+en = parse(os.path.join(root, "docs/en/gui.md"))
+if zh[1] != en[1]:
+    fail.append(f"docs/gui.md: 表格行数不一致 zh={zh[1]} en={en[1]}")
+zh = parse(os.path.join(root, "docs/agents.md"))
+en = parse(os.path.join(root, "docs/en/agents.md"))
+if zh[1] != en[1]:
+    fail.append(f"docs/agents.md: 表格行数不一致 zh={zh[1]} en={en[1]}")
 zh = parse(os.path.join(root, "README.md"))
 en = parse(os.path.join(root, "README.en.md"))
-h2z = sum(1 for h in zh[0] if h == 2)
-h2e = sum(1 for h in en[0] if h == 2)
-if h2z != h2e:
-    fail.append(f"README.md: 二级标题数不一致 zh={h2z} en={h2e}")
+if zh[0] != en[0]:
+    i, x, y = first_diff(zh[0], en[0])
+    fail.append(f"README.md: 标题层级序列不一致 zh={zh[0]} en={en[0]} 首个差异在第{i+1}项 {x}!={y}")
 if fail:
     sys.exit("；".join(fail))
 print("OK")
@@ -3855,6 +3868,25 @@ PY
     ok "publish.sh：PK_GH_BIN 指向不存在/非可执行文件 exit 4 并报原因"
   else
     bad "publish.sh 非法 PK_GH_BIN 处理不对（exit ${c}）：${out}"
+  fi
+  cp "$WORK/pub-fake-gh-ok" "$WORK/pub-not-gh"
+  grep -qF "gh version" "$WORK/pub-not-gh" 2>/dev/null || printf '#!/bin/sh\necho "gh version 0.0.0"\nexit 0\n' > "$WORK/pub-not-gh"
+  chmod +x "$WORK/pub-not-gh"
+  set +e
+  out=$(cd "$WORK" && PK_GH_BIN="$WORK/pub-not-gh" sh "$PUB_NOGH/packaging/setup-pk/publish.sh" --version 1.7.0 --sha256 "$_p_sha" 2>&1); c=$?
+  set -e
+  if [ "$c" = 4 ] && contains "$out" "PK_GH_BIN 指向的 gh 不存在/不可执行"; then
+    ok "publish.sh：PK_GH_BIN 存在且可执行但基名不是 gh → exit 4（反回归）"
+  else
+    bad "publish.sh 非 gh 基名的 PK_GH_BIN 未被拒（exit ${c}）：${out}"
+  fi
+  set +e
+  out=$(cd "$WORK" && PK_GH_BIN="gh" sh "$PUB_NOGH/packaging/setup-pk/publish.sh" --version 1.7.0 --sha256 "$_p_sha" 2>&1); c=$?
+  set -e
+  if [ "$c" = 4 ] && contains "$out" "PK_GH_BIN 指向的 gh 不存在/不可执行"; then
+    ok "publish.sh：PK_GH_BIN 相对路径被拒 exit 4（须绝对路径）"
+  else
+    bad "publish.sh 相对路径 PK_GH_BIN 未被拒（exit ${c}）：${out}"
   fi
   # publish.sh _redact_url / _official_origin 矩阵（URL 脱敏边界 + origin 锚定匹配）
   PUB_FN="$WORK/pub-fn.sh"

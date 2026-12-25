@@ -468,3 +468,16 @@ func TestUpdateResultShape(t *testing.T) {
 		t.Fatal("update.Result 的结构被改动了")
 	}
 }
+
+// TestUpdateCheckPropagatesCLIError 检查更新时 CLI 的 CheckSelfUpdate 失败要原样上抛。
+func TestUpdateCheckPropagatesCLIError(t *testing.T) {
+	withTransport(t, rtFunc(func(r *http.Request) (*http.Response, error) {
+		return resp(http.StatusOK, []byte("")), nil
+	}))
+	su := &selfUpd{fake: &fake{}, checkErr: errors.New("pk 查更新失败")}
+	svc := svcFor(su)
+	_, err := svc.UpdateCheck(context.Background())
+	if err == nil || !strings.Contains(err.Error(), "pk 查更新失败") {
+		t.Fatalf("CheckSelfUpdate 错误应原样上抛，得 %v", err)
+	}
+}

@@ -92,7 +92,7 @@ _gh_bin() {
   if [ -n "${PK_GH_BIN:-}" ]; then
     # 显式覆盖也收一道：必须是绝对路径且文件名就是 gh（不指向任意其它程序）
     case "$PK_GH_BIN" in
-      */gh) [ -f "$PK_GH_BIN" ] && [ -x "$PK_GH_BIN" ] && { printf '%s\n' "$PK_GH_BIN"; return 0; } ;;
+      /*/gh) [ -f "$PK_GH_BIN" ] && [ -x "$PK_GH_BIN" ] && { printf '%s\n' "$PK_GH_BIN"; return 0; } ;;
     esac
     return 1
   fi

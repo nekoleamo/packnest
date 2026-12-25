@@ -1,4 +1,10 @@
 {
+  "(diff 整体)|diff 截断：14 个改动文件中仅 .pi/wf/todo-state.jso": {
+    "file": "(diff 整体)",
+    "first_seen": "2026-12-25 16:11",
+    "rule": "diff 截断：14 个改动文件中仅 .pi/wf/todo-state.json 出现在 diff 正文，publish.sh/install.sh/install-gui.sh/secrets.sh/release-taps.sh/test-installers.sh 等安全敏感脚本的实际改动未审到（末尾 hunk 也未闭合）",
+    "sev": "high"
+  },
   "(skipped)|code_light:07e80600c037..f90091a652e375711c0465fb2da269fc3631a2cb": {
     "at": "2026-12-15 14:10",
     "chars": 95783,
@@ -2234,6 +2240,12 @@
     "status": "fixed",
     "verified_by": "human"
   },
+  ".pi/wf/todo-state.json|审计账本批量改写：多条目在 evidence 未新增修复物证的情况下由 open": {
+    "file": ".pi/wf/todo-state.json",
+    "first_seen": "2026-12-25 16:11",
+    "rule": "审计账本批量改写：多条目在 evidence 未新增修复物证的情况下由 open/未修 批量翻转为 fixed，且部分条目 note 只描述其他工作（如 test-coverage-gap 的 note 写的是 windows job 新增），status 与 note 语义脱节",
+    "sev": "low"
+  },
   ".pi/wf/todo-state.json|新增 debt 条目键指向已被构建替换删除的旧产物文件": {
     "closed_at": "2026-12-24 02:03",
     "evidence": "human:c85162d 修复（App.vue <main> 无条件渲染并重建 dist；PS 一行式 $ok 初始化+$? 校验；缺工具文案加扫描范围；README/docs 口径同步；缺工具扫描范围后缀）",
@@ -3848,6 +3860,12 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "cmd/pk-desktop/internal/state/more_test.go|dead test-fixture field / uncovered erro": {
+    "file": "cmd/pk-desktop/internal/state/more_test.go",
+    "first_seen": "2026-12-25 16:30",
+    "rule": "dead test-fixture field / uncovered error branch",
+    "sev": "low"
   },
   "cmd/pk-desktop/internal/state/more_test.go|test-assertion-weak": {
     "closed_at": "2026-12-25 14:36",
@@ -16625,6 +16643,12 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/lib/secrets.sh|注释谎称凭据解析被 install.sh 共用": {
+    "file": "scripts/lib/secrets.sh",
+    "first_seen": "2026-12-25 16:30",
+    "rule": "注释谎称凭据解析被 install.sh 共用",
+    "sev": "low"
+  },
   "scripts/lib/secrets.sh|脚本无 python3 可用性检查且错误被 2>/dev/null 吞": {
     "closed_at": "2026-12-20 08:48",
     "evidence": "card:review-20261220-071831-c08cdb.json",
@@ -19520,6 +19544,12 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/test-installers.sh|PK_GH_BIN 新增「文件名必须 gh」约束无「存在但名字非 gh」负例": {
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-25 16:30",
+    "rule": "PK_GH_BIN 新增「文件名必须 gh」约束无「存在但名字非 gh」负例",
+    "sev": "medium"
+  },
   "scripts/test-installers.sh|PK_SKIP_VERIFY 非法值用例缺纯空白/带空白样本，未锁住 ps1 T": {
     "closed_at": "2026-12-25 15:52",
     "evidence": "card:review-all-clear-20261222-152650.json",
@@ -21125,6 +21155,12 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/test-installers.sh|新守卫 parse() 计算 tables 但从未断言": {
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-25 16:30",
+    "rule": "新守卫 parse() 计算 tables 但从未断言",
+    "sev": "low"
+  },
   "scripts/test-installers.sh|新拆分支缺测试": {
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-21 22:35",
@@ -21491,6 +21527,12 @@
     "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "scripts/test-installers.sh|结构守卫失败信息只报两侧个数，不报首个差异点": {
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-25 16:30",
+    "rule": "结构守卫失败信息只报两侧个数，不报首个差异点",
+    "sev": "low"
   },
   "scripts/test-installers.sh|缺 install-gui 非空/绝对路径 pk 判定回归测试（别名/函数/空文": {
     "closed_at": "2026-12-25 14:36",
