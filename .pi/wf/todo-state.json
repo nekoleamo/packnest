@@ -13190,10 +13190,15 @@
     "verified_by": "card"
   },
   "packaging/setup-pk/publish.sh|unquoted-word-split": {
+    "closed_at": "2026-12-26 00:37",
+    "evidence": "human:已修 2514f43：_self 赋值整体加引号",
     "file": "packaging/setup-pk/publish.sh",
     "first_seen": "2026-12-26 00:32",
+    "note": "已修 2514f43：_self 赋值整体加引号",
     "rule": "unquoted-word-split",
-    "sev": "low"
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "packaging/setup-pk/publish.sh|五目录白名单手抄进多处文案与测试，未锚定 sign.sh sysbin": {
     "closed_at": "2026-12-23 18:36",
