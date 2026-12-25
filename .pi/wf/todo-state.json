@@ -3405,10 +3405,15 @@
     "verified_by": "card"
   },
   "acceptance/m4_test.go|释放字节断言只卡下界，与其注释声称的「精确统计」不符": {
+    "closed_at": "2026-12-25 22:24",
+    "evidence": "human:已修本轮二轮回流：docs former/latter 对调、publish.sh /gh 分支、--help 不写死行号、_gh_bin 回落正例与 [ -x ] 用例、sha256_of 各分支用例、sign.sh 不可读/未生成.sig/自验失败用例、more_test 15s/20s 断言、m4_test 精确字节断言",
     "file": "acceptance/m4_test.go",
     "first_seen": "2026-12-25 22:20",
+    "note": "已修本轮二轮回流：docs former/latter 对调、publish.sh /gh 分支、--help 不写死行号、_gh_bin 回落正例与 [ -x ] 用例、sha256_of 各分支用例、sign.sh 不可读/未生成.sig/自验失败用例、more_test 15s/20s 断言、m4_test 精确字节断言",
     "rule": "释放字节断言只卡下界，与其注释声称的「精确统计」不符",
-    "sev": "low"
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "acceptance/m4_test.go|非空残留只 t.Log 不失败，与注释目标矛盾": {
     "closed_at": "2026-12-25 14:36",
@@ -3888,6 +3893,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "cmd/pk-desktop/internal/state/more_test.go|TestUpdateCheckTimesOutQuickly 未断言超时，注释口": {
+    "closed_at": "2026-12-25 22:24",
+    "evidence": "human:已修本轮二轮回流：docs former/latter 对调、publish.sh /gh 分支、--help 不写死行号、_gh_bin 回落正例与 [ -x ] 用例、sha256_of 各分支用例、sign.sh 不可读/未生成.sig/自验失败用例、more_test 15s/20s 断言、m4_test 精确字节断言",
+    "file": "cmd/pk-desktop/internal/state/more_test.go",
+    "first_seen": "2026-12-25 22:18",
+    "note": "已修本轮二轮回流：docs former/latter 对调、publish.sh /gh 分支、--help 不写死行号、_gh_bin 回落正例与 [ -x ] 用例、sha256_of 各分支用例、sign.sh 不可读/未生成.sig/自验失败用例、more_test 15s/20s 断言、m4_test 精确字节断言",
+    "rule": "TestUpdateCheckTimesOutQuickly 未断言超时，注释口径与实现不一致",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "cmd/pk-desktop/internal/state/more_test.go|dead test-fixture field / uncovered erro": {
     "closed_at": "2026-12-25 16:36",
     "evidence": "human:087fc81：清 lastUnins；补 TestUpdateCheckPropagatesCLIError 覆盖 checkErr",
@@ -3907,6 +3923,17 @@
     "note": "087fc81：清 lastUnins；补 TestUpdateCheckPropagatesCLIError 覆盖 checkErr 路径",
     "rule": "dead test-fixture field / uncovered error branch",
     "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
+  },
+  "cmd/pk-desktop/internal/state/more_test.go|fetchBytesTimeout 只断言 >0，不锁 15s 口径": {
+    "closed_at": "2026-12-25 22:24",
+    "evidence": "human:已修本轮二轮回流：docs former/latter 对调、publish.sh /gh 分支、--help 不写死行号、_gh_bin 回落正例与 [ -x ] 用例、sha256_of 各分支用例、sign.sh 不可读/未生成.sig/自验失败用例、more_test 15s/20s 断言、m4_test 精确字节断言",
+    "file": "cmd/pk-desktop/internal/state/more_test.go",
+    "first_seen": "2026-12-25 22:18",
+    "note": "已修本轮二轮回流：docs former/latter 对调、publish.sh /gh 分支、--help 不写死行号、_gh_bin 回落正例与 [ -x ] 用例、sha256_of 各分支用例、sign.sh 不可读/未生成.sig/自验失败用例、more_test 15s/20s 断言、m4_test 精确字节断言",
+    "rule": "fetchBytesTimeout 只断言 >0，不锁 15s 口径",
+    "sev": "medium",
     "status": "fixed",
     "verified_by": "human"
   },
@@ -8152,10 +8179,15 @@
     "weak_streak_at": "2026-12-21 00:55"
   },
   "docs/en/troubleshooting.md|故障表 former/latter 映射与消息列顺序相反": {
+    "closed_at": "2026-12-25 22:24",
+    "evidence": "human:已修本轮二轮回流：docs former/latter 对调、publish.sh /gh 分支、--help 不写死行号、_gh_bin 回落正例与 [ -x ] 用例、sha256_of 各分支用例、sign.sh 不可读/未生成.sig/自验失败用例、more_test 15s/20s 断言、m4_test 精确字节断言",
     "file": "docs/en/troubleshooting.md",
     "first_seen": "2026-12-25 22:20",
+    "note": "已修本轮二轮回流：docs former/latter 对调、publish.sh /gh 分支、--help 不写死行号、_gh_bin 回落正例与 [ -x ] 用例、sha256_of 各分支用例、sign.sh 不可读/未生成.sig/自验失败用例、more_test 15s/20s 断言、m4_test 精确字节断言",
     "rule": "故障表 former/latter 映射与消息列顺序相反",
-    "sev": "medium"
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "docs/en/troubleshooting.md|故障表仍描述 fail-open 时代行为，与 fail-closed 实现相反": {
     "closed_at": "2026-12-20 03:08",
@@ -9996,10 +10028,15 @@
     "weak_streak_at": "2026-12-21 00:55"
   },
   "docs/troubleshooting.md|故障表 former/latter 映射与消息列顺序相反": {
+    "closed_at": "2026-12-25 22:24",
+    "evidence": "human:已修本轮二轮回流：docs former/latter 对调、publish.sh /gh 分支、--help 不写死行号、_gh_bin 回落正例与 [ -x ] 用例、sha256_of 各分支用例、sign.sh 不可读/未生成.sig/自验失败用例、more_test 15s/20s 断言、m4_test 精确字节断言",
     "file": "docs/troubleshooting.md",
     "first_seen": "2026-12-25 22:20",
+    "note": "已修本轮二轮回流：docs former/latter 对调、publish.sh /gh 分支、--help 不写死行号、_gh_bin 回落正例与 [ -x ] 用例、sha256_of 各分支用例、sign.sh 不可读/未生成.sig/自验失败用例、more_test 15s/20s 断言、m4_test 精确字节断言",
     "rule": "故障表 former/latter 映射与消息列顺序相反",
-    "sev": "medium"
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "docs/troubleshooting.md|故障表仍声称 sh 侧不读状态码，与新分流实现/建议不一致": {
     "closed_at": "2026-12-25 15:52",
@@ -12752,6 +12789,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "packaging/setup-pk/publish.sh|--help 硬编码行号与文件头注释长度漂移": {
+    "closed_at": "2026-12-25 22:24",
+    "evidence": "human:已修本轮二轮回流：docs former/latter 对调、publish.sh /gh 分支、--help 不写死行号、_gh_bin 回落正例与 [ -x ] 用例、sha256_of 各分支用例、sign.sh 不可读/未生成.sig/自验失败用例、more_test 15s/20s 断言、m4_test 精确字节断言",
+    "file": "packaging/setup-pk/publish.sh",
+    "first_seen": "2026-12-25 22:18",
+    "note": "已修本轮二轮回流：docs former/latter 对调、publish.sh /gh 分支、--help 不写死行号、_gh_bin 回落正例与 [ -x ] 用例、sha256_of 各分支用例、sign.sh 不可读/未生成.sig/自验失败用例、more_test 15s/20s 断言、m4_test 精确字节断言",
+    "rule": "--help 硬编码行号与文件头注释长度漂移",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "packaging/setup-pk/publish.sh|--sha256 显式值未校验 64 位 hex，直接写入 gh variabl": {
     "closed_at": "2026-12-20 19:07",
     "evidence": "card:review-20261220-172839-346968.json",
@@ -12773,6 +12821,17 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "packaging/setup-pk/publish.sh|/*/gh 不匹配 /gh，错误文案与实际校验口径不符": {
+    "closed_at": "2026-12-25 22:24",
+    "evidence": "human:已修本轮二轮回流：docs former/latter 对调、publish.sh /gh 分支、--help 不写死行号、_gh_bin 回落正例与 [ -x ] 用例、sha256_of 各分支用例、sign.sh 不可读/未生成.sig/自验失败用例、more_test 15s/20s 断言、m4_test 精确字节断言",
+    "file": "packaging/setup-pk/publish.sh",
+    "first_seen": "2026-12-25 22:20",
+    "note": "已修本轮二轮回流：docs former/latter 对调、publish.sh /gh 分支、--help 不写死行号、_gh_bin 回落正例与 [ -x ] 用例、sha256_of 各分支用例、sign.sh 不可读/未生成.sig/自验失败用例、more_test 15s/20s 断言、m4_test 精确字节断言",
+    "rule": "/*/gh 不匹配 /gh，错误文案与实际校验口径不符",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "packaging/setup-pk/publish.sh|PATH 裸 git 检查残留，绕过 sysbin 固定目录策略且与文档 exi": {
     "closed_at": "2026-12-24 07:37",
@@ -12838,6 +12897,17 @@
     "verify_count": 1,
     "verify_head": "e39c244",
     "verify_why": "第117-120行 case 只认 *://* 与 scp 形，//user:pass@host 凭据不被替换"
+  },
+  "packaging/setup-pk/publish.sh|case 模式 /*/gh 拒绝根下绝对路径，与文档「以 gh 结尾的绝对路径」": {
+    "closed_at": "2026-12-25 22:24",
+    "evidence": "human:已修本轮二轮回流：docs former/latter 对调、publish.sh /gh 分支、--help 不写死行号、_gh_bin 回落正例与 [ -x ] 用例、sha256_of 各分支用例、sign.sh 不可读/未生成.sig/自验失败用例、more_test 15s/20s 断言、m4_test 精确字节断言",
+    "file": "packaging/setup-pk/publish.sh",
+    "first_seen": "2026-12-25 22:18",
+    "note": "已修本轮二轮回流：docs former/latter 对调、publish.sh /gh 分支、--help 不写死行号、_gh_bin 回落正例与 [ -x ] 用例、sha256_of 各分支用例、sign.sh 不可读/未生成.sig/自验失败用例、more_test 15s/20s 断言、m4_test 精确字节断言",
+    "rule": "case 模式 /*/gh 拒绝根下绝对路径，与文档「以 gh 结尾的绝对路径」不一致",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "packaging/setup-pk/publish.sh|clone 信任输入为本地 git 配置（可被 url.insteadOf 改写": {
     "closed_at": "2026-12-24 16:30",
@@ -19786,11 +19856,27 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/test-installers.sh|_gh_bin 的 /usr/local/bin、/opt/homebrew/b": {
+    "closed_at": "2026-12-25 22:24",
+    "evidence": "human:已修本轮二轮回流：docs former/latter 对调、publish.sh /gh 分支、--help 不写死行号、_gh_bin 回落正例与 [ -x ] 用例、sha256_of 各分支用例、sign.sh 不可读/未生成.sig/自验失败用例、more_test 15s/20s 断言、m4_test 精确字节断言",
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-25 22:18",
+    "note": "已修本轮二轮回流：docs former/latter 对调、publish.sh /gh 分支、--help 不写死行号、_gh_bin 回落正例与 [ -x ] 用例、sha256_of 各分支用例、sign.sh 不可读/未生成.sig/自验失败用例、more_test 15s/20s 断言、m4_test 精确字节断言",
+    "rule": "_gh_bin 的 /usr/local/bin、/opt/homebrew/bin 回落目录无正例覆盖",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "scripts/test-installers.sh|_gh_bin 的 [ -x ] 腿无测试用例": {
+    "closed_at": "2026-12-25 22:24",
+    "evidence": "human:已修本轮二轮回流：docs former/latter 对调、publish.sh /gh 分支、--help 不写死行号、_gh_bin 回落正例与 [ -x ] 用例、sha256_of 各分支用例、sign.sh 不可读/未生成.sig/自验失败用例、more_test 15s/20s 断言、m4_test 精确字节断言",
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-25 22:20",
+    "note": "已修本轮二轮回流：docs former/latter 对调、publish.sh /gh 分支、--help 不写死行号、_gh_bin 回落正例与 [ -x ] 用例、sha256_of 各分支用例、sign.sh 不可读/未生成.sig/自验失败用例、more_test 15s/20s 断言、m4_test 精确字节断言",
     "rule": "_gh_bin 的 [ -x ] 腿无测试用例",
-    "sev": "low"
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "scripts/test-installers.sh|_redact_url 漏掉无 scheme // 前缀 URL，凭据原样回显": {
     "closed_at": "2026-12-25 16:00",
@@ -20450,6 +20536,17 @@
     "status": "fixed",
     "verified_by": "human"
   },
+  "scripts/test-installers.sh|publish.sh 缺 --help parity 测试（其余脚本都有）": {
+    "closed_at": "2026-12-25 22:24",
+    "evidence": "human:已修本轮二轮回流：docs former/latter 对调、publish.sh /gh 分支、--help 不写死行号、_gh_bin 回落正例与 [ -x ] 用例、sha256_of 各分支用例、sign.sh 不可读/未生成.sig/自验失败用例、more_test 15s/20s 断言、m4_test 精确字节断言",
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-25 22:18",
+    "note": "已修本轮二轮回流：docs former/latter 对调、publish.sh /gh 分支、--help 不写死行号、_gh_bin 回落正例与 [ -x ] 用例、sha256_of 各分支用例、sign.sh 不可读/未生成.sig/自验失败用例、more_test 15s/20s 断言、m4_test 精确字节断言",
+    "rule": "publish.sh 缺 --help parity 测试（其余脚本都有）",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "scripts/test-installers.sh|publish.sh 验收文案与 self-test.yml job 列表无一致": {
     "closed_at": "2026-12-25 15:52",
     "evidence": "card:review-all-clear-20261222-152650.json",
@@ -20580,6 +20677,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/test-installers.sh|sha256_of 只测 shasum 失败，sha256sum 分支与解析失败": {
+    "closed_at": "2026-12-25 22:24",
+    "evidence": "human:已修本轮二轮回流：docs former/latter 对调、publish.sh /gh 分支、--help 不写死行号、_gh_bin 回落正例与 [ -x ] 用例、sha256_of 各分支用例、sign.sh 不可读/未生成.sig/自验失败用例、more_test 15s/20s 断言、m4_test 精确字节断言",
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-25 22:18",
+    "note": "已修本轮二轮回流：docs former/latter 对调、publish.sh /gh 分支、--help 不写死行号、_gh_bin 回落正例与 [ -x ] 用例、sha256_of 各分支用例、sign.sh 不可读/未生成.sig/自验失败用例、more_test 15s/20s 断言、m4_test 精确字节断言",
+    "rule": "sha256_of 只测 shasum 失败，sha256sum 分支与解析失败/空输出无测试",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "scripts/test-installers.sh|sha256_of 失败判别测试未覆盖 packaging/setup-pk/p": {
     "closed_at": "2026-12-21 00:06",
     "evidence": "card:review-20261220-220903-1f3b96.json",
@@ -20602,6 +20710,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/test-installers.sh|sign.sh 「未生成 .sig」与「自验失败」分支无测试": {
+    "closed_at": "2026-12-25 22:24",
+    "evidence": "human:已修本轮二轮回流：docs former/latter 对调、publish.sh /gh 分支、--help 不写死行号、_gh_bin 回落正例与 [ -x ] 用例、sha256_of 各分支用例、sign.sh 不可读/未生成.sig/自验失败用例、more_test 15s/20s 断言、m4_test 精确字节断言",
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-25 22:18",
+    "note": "已修本轮二轮回流：docs former/latter 对调、publish.sh /gh 分支、--help 不写死行号、_gh_bin 回落正例与 [ -x ] 用例、sha256_of 各分支用例、sign.sh 不可读/未生成.sig/自验失败用例、more_test 15s/20s 断言、m4_test 精确字节断言",
+    "rule": "sign.sh 「未生成 .sig」与「自验失败」分支无测试",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "scripts/test-installers.sh|sign.sh 新增四段 ssh-keygen 失败文案无任何断言覆盖": {
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-22 17:02",
@@ -20609,6 +20728,17 @@
     "sev": "low",
     "weak_streak": 1,
     "weak_streak_at": "2026-12-22 17:02"
+  },
+  "scripts/test-installers.sh|sign.sh 私钥不可读分支无测试": {
+    "closed_at": "2026-12-25 22:24",
+    "evidence": "human:已修本轮二轮回流：docs former/latter 对调、publish.sh /gh 分支、--help 不写死行号、_gh_bin 回落正例与 [ -x ] 用例、sha256_of 各分支用例、sign.sh 不可读/未生成.sig/自验失败用例、more_test 15s/20s 断言、m4_test 精确字节断言",
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-25 22:18",
+    "note": "已修本轮二轮回流：docs former/latter 对调、publish.sh /gh 分支、--help 不写死行号、_gh_bin 回落正例与 [ -x ] 用例、sha256_of 各分支用例、sign.sh 不可读/未生成.sig/自验失败用例、more_test 15s/20s 断言、m4_test 精确字节断言",
+    "rule": "sign.sh 私钥不可读分支无测试",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "scripts/test-installers.sh|skip-verify-attribution": {
     "closed_at": "2026-12-20 20:35",
