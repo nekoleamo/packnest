@@ -94,6 +94,10 @@ fi
 case "$TAG" in v[0-9]*) ;; *) echo "--tag 必须是 vX.Y.Z：${TAG}" >&2; exit 2 ;; esac
 valid_ver "${TAG#v}" || { echo "--tag 必须是 vX.Y.Z：${TAG}" >&2; exit 2; }
 [ "$TAG" = "v$VERSION" ] || { echo "--tag ${TAG} 与 dist/latest 版本 v${VERSION} 不一致" >&2; exit 2; }
+# 只认非负整数（允许 0 = 不清理）：非法值不能静默回落默认 2 去删旧版本附件；
+# 校验必须在 --dry-run 早退与任何网络请求之前，非法配置不留下远端副作用
+KEEP="${PK_GITEE_KEEP_RELEASES:-2}"
+case "$KEEP" in ''|*[!0-9]*) echo "PK_GITEE_KEEP_RELEASES 必须是非负整数（0 = 不清理）：${KEEP}" >&2; exit 2 ;; esac
 
 echo "将发布 ${REPO} ${TAG}（来自 ${VER_DIR}）"
 for f in "$VER_DIR"/packnest_* "$VER_DIR"/provenance.json "$VER_DIR"/sbom.cdx.json \
@@ -114,10 +118,11 @@ else
   TOKEN="$GITEE_TOKEN"
 fi
 [ -n "$TOKEN" ] || { _diag="sh -c $(shq '. "$1/lib/secrets.sh"; secret_diagnose "$2"') _ $(shq "$_sd_abs") $(shq "$TOKEN_FILE")"; echo "凭据文件 ${TOKEN_FILE} 里没有 GITEE_TOKEN（或设 GITEE_TOKEN=xxx）；查看键名：${_diag}" >&2; exit 3; }
-# 凭据不落 argv：经 curl --config stdin 传 Authorization 头（令牌不得含破坏配置行的引号/反斜杠/换行）
+# 凭据不落 argv：经 curl --config stdin / 内嵌 python 的 fd 3 传 Authorization 头
+# （令牌不得含破坏配置行或 heredoc 展开的引号/反斜杠/换行/美元符/反引号）
 case "$TOKEN" in
   *'"'*|*\\*|*'
-'*) echo "GITEE_TOKEN 含非法字符（引号/反斜杠/换行），拒绝继续" >&2; exit 3 ;;
+'*|*'$'*|*'`'*) echo "GITEE_TOKEN 含非法字符（引号/反斜杠/换行/美元符/反引号），拒绝继续" >&2; exit 3 ;;
 esac
 gitee_curl() {
   "$CURLBIN" --config - "$@" <<EOF
@@ -178,9 +183,6 @@ echo "release id: $rel_id"
 #    - 跨 Release 只留最近 PK_GITEE_KEEP_RELEASES 个版本的附件（默认 2；0 = 不清理）；
 #      只删附件不删 Release 页（旧版本说明页还在，附件去 GitHub 下）
 #    必须在上传之前：配额满了当前版本直接 HTTP 400 传不上去。
-KEEP="${PK_GITEE_KEEP_RELEASES:-2}"
-# 只认非负整数（允许 0 = 不清理）：非法值不能静默回落默认 2 去删旧版本附件
-case "$KEEP" in ''|*[!0-9]*) echo "PK_GITEE_KEEP_RELEASES 必须是非负整数（0 = 不清理）：${KEEP}" >&2; exit 2 ;; esac
 NAMES=""
 for f in "$VER_DIR"/packnest_* "$VER_DIR"/provenance.json "$VER_DIR"/sbom.cdx.json \
          "$VER_DIR"/checksums.txt "$VER_DIR"/checksums.txt.sig; do
@@ -188,12 +190,13 @@ for f in "$VER_DIR"/packnest_* "$VER_DIR"/provenance.json "$VER_DIR"/sbom.cdx.js
   NAMES="${NAMES}$("$BASENAMEBIN" "$f")
 "
 done
+# token 不经环境变量/argv 传入内嵌 Python：走 fd 3（python 脚本本体走 stdin 的 heredoc）
+_gc_rc=0
 PK_GC_API="$api" PK_GC_REL="$rel_id" PK_GC_TAG="$TAG" PK_GC_KEEP="$KEEP" \
-PK_GC_NAMES="$NAMES" PK_GC_CURL="$CURLBIN" PK_GC_TOKEN="$TOKEN" "$PYBIN" - <<'PY' || exit 3
-import json, os, subprocess, sys
+PK_GC_NAMES="$NAMES" PK_GC_CURL="$CURLBIN" "$PYBIN" - <<'PY' 3<<EOF || _gc_rc=$?
+import json, os, subprocess, sys, time
 
 curl = os.environ["PK_GC_CURL"]
-token = os.environ["PK_GC_TOKEN"]
 api = os.environ["PK_GC_API"]
 rel = os.environ["PK_GC_REL"]
 tag = os.environ["PK_GC_TAG"]
@@ -204,6 +207,15 @@ names = {n for n in os.environ.get("PK_GC_NAMES", "").split("\n") if n}
 def die(msg):
     print(msg, file=sys.stderr)
     sys.exit(3)
+
+
+# token 走 fd 3（shell 侧已拒引号/反斜杠/换行/美元符/反引号）
+try:
+    token = os.fdopen(3, encoding="utf-8", errors="replace").read().strip()
+except OSError:
+    token = ""
+if not token:
+    die("未从 fd 3 读到 GITEE_TOKEN，拒绝继续")
 
 
 def as_id(v):
@@ -226,20 +238,30 @@ if rel is None:
 
 
 def call(url, method="GET"):
-    # 同时取 HTTP 状态码与响应体：-w 在输出末尾追加 3 位状态码，最后 3 位即码
-    p = subprocess.run([curl, "--config", "-", "-sS", "--max-time", "60",
-                        "-w", "%{http_code}", "-X", method, url],
-                       input='header = "Authorization: token %s"\n' % token,
-                       capture_output=True, text=True)
-    out = p.stdout or ""
-    code, body = out[-3:], out[:-3]
-    if p.returncode != 0 or not code.isdigit():
-        return 0, ""
-    return int(code), body
+    # 同时取 HTTP 状态码与响应体：-w 在输出末尾追加 3 位状态码，最后 3 位即码；
+    # 429/5xx/curl 失败最多 3 次尝试（退避 1s、2s），正常路径不 sleep；
+    # 全败时返回 code=-1（网络失败）或末次非 2xx 码，由调用方 die
+    code, body, delay = -1, "", 1
+    for attempt in range(3):
+        p = subprocess.run([curl, "--config", "-", "-sS", "--max-time", "60",
+                            "-w", "%{http_code}", "-X", method, url],
+                           input='header = "Authorization: token %s"\n' % token,
+                           capture_output=True, encoding="utf-8", errors="replace")
+        out = p.stdout or ""
+        raw_code, body = out[-3:], out[:-3]
+        code = int(raw_code) if p.returncode == 0 and raw_code.isdigit() else -1
+        if code >= 0 and code != 429 and not 500 <= code < 600:
+            return code, body
+        if attempt < 2:
+            time.sleep(delay)
+            delay *= 2
+    return code, body
 
 
 def call_json(url, what):
     code, body = call(url)
+    if code < 0:
+        die("%s：网络失败（curl 未能取到状态码）" % what)
     if not 200 <= code < 300:
         die("%s（HTTP %s），响应体已省略" % (what, code))
     try:
@@ -258,6 +280,10 @@ def attachments(rid):
 
 def delete_attach(rid, aid):
     code, _ = call("%s/releases/%s/attach_files/%s" % (api, rid, aid), "DELETE")
+    if code == 404:
+        return  # 幂等：附件已被删（并发/手工删过）视为成功
+    if code < 0:
+        die("删除附件失败：网络失败（curl 未能取到状态码）")
     if not 200 <= code < 300:
         die("删除附件失败（HTTP %s），响应体已省略" % code)
 
@@ -269,6 +295,19 @@ def vkey(t):
     if len(parts) != 3 or not all(p.isdigit() for p in parts):
         return None
     return tuple(int(p) for p in parts)
+
+
+def list_releases():
+    # per_page 上限 100：逐页取到某页不足 100 条为止（上限 50 页，防 API 忽略 page 参数死循环）
+    out = []
+    for page in range(1, 51):
+        d, code = call_json("%s/releases?per_page=100&page=%d" % (api, page), "列 release 失败")
+        if not isinstance(d, list):
+            die("列 release 响应格式异常（HTTP %s）" % code)
+        out.extend(d)
+        if len(d) < 100:
+            return out
+    die("列 release 分页超过 50 页（每页 100 条），拒绝继续")
 
 
 # a) 本 Release 同名附件先删（保证重跑不叠重复件）
@@ -283,9 +322,7 @@ for a in attachments(rel):
 
 # b) 跨 Release 清理旧版本附件（只保留最近 keep 个版本 + 当前 tag）
 if keep > 0:
-    rels, code = call_json("%s/releases?per_page=100" % api, "列 release 失败")
-    if not isinstance(rels, list):
-        die("列 release 响应格式异常（HTTP %s）" % code)
+    rels = list_releases()
     valid = []
     for r in rels:
         if not isinstance(r, dict) or not vkey(r.get("tag_name")):
@@ -313,6 +350,13 @@ if keep > 0:
         for aid in aids:
             delete_attach(rid, aid)
 PY
+$TOKEN
+EOF
+if [ "$_gc_rc" != 0 ]; then
+  if [ "$_gc_rc" = 3 ]; then exit 3; fi
+  echo "清理阶段异常中止（退出码 ${_gc_rc}）" >&2
+  exit 1
+fi
 
 # 3) 逐个上传附件：非 2xx 记录失败并最终 exit 3，绝不打印完成
 upload_fail=0

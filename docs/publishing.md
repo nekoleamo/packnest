@@ -129,7 +129,7 @@ make verify-release                                     # 缺 .sig 或无法验�
 - GUI 的 Scoop 清单（`packaging/scoop/packnest-desktop.json`）由 `gen-manifests.sh` 在**有** `dist/gui/checksums.txt` 时一起生成，
   与 CLI 清单同批推 bucket；预检是"子集"判据（清单只管 windows 产物，hash 必须都能在 GUI checksums 里找到）。
 - `sh scripts/release-gitee.sh` 建/复用 tag 对应的 release，逐个上传 `dist/v<ver>/packnest_*`、`provenance.json`、`sbom.cdx.json`、`checksums.txt` 与 `checksums.txt.sig`；任何非 2xx 都计入上传失败并 exit 3，没有"已存在则跳过"；
-- **上传前自愈 + 清配额（2026-12-26 v1.10.1 补）**：脚本先删本 Release 上**同名**附件（gitee `attach_files` 接口同名不替换，直传会叠重复件，故先删再传），再跨 Release 清旧版本附件——只留最近 `PK_GITEE_KEEP_RELEASES` 个版本（默认 2；0 = 不清理；非法值 exit 2 不静默回落）；**只删附件不删 Release 页**（被清掉附件的旧版本 gitee 装不到，需从 GitHub 下或调大/关闭清理）；配额满时（HTTP 400）打印固定提示「Gitee 仓库附件配额已满」并 exit 3（响应体不回显）；
+- **上传前自愈 + 清配额（2026-12-26 v1.10.1 补）**：脚本先删本 Release 上**同名**附件（gitee `attach_files` 接口同名不替换，直传会叠重复件，故先删再传），再跨 Release 清旧版本附件——只留最近 `PK_GITEE_KEEP_RELEASES` 个版本（默认 2；0 = 不清理旧版本附件，本 Release 同名附件仍先删；非法值 exit 2 不静默回落）；**只删附件不删 Release 页**（被清理的旧版本 Release 上的附件会被全部删除，包括手工上传的附件；被清掉附件的旧版本 gitee 装不到，需从 GitHub 下或调大/关闭清理）；清理阶段列/删附件请求非 2xx 即 exit 3、不再上传（DELETE 404 视为已删，429/5xx/网络失败最多尝试 3 次）；配额满时（HTTP 400）打印固定提示「Gitee 仓库附件配额已满」并 exit 3（响应体不回显）；
 - 同名附件由脚本**先删后传**：换产物重跑脚本会替换线上字节，无需手工删；仅在不重跑脚本（如手工在网页上传）时才需先删同名附件或换版本号；结果以 `sh scripts/verify-release.sh` 复核线上字节；
 - `install.sh` / `install.ps1` 默认从 `https://gitee.com/<owner>/<repo>/releases/download/v<ver>/<文件>` 取，
   版本号从 gitee release API → 仓库里的 `scripts/latest`（`make release` 自动更新，记得提交）。
@@ -189,7 +189,7 @@ GUI 是**独立产物**（0.12 起纯 Go、`CGO_ENABLED=0`、无 webview；五�
 |---|---|
 | tag | `gui-v<guiVer>`（**不是** CLI 的 `v<cliVer>`）：GUI 有独立版本号（`cmd/pk-desktop/main.go` 的 `guiVersion`），产物文件名里的 `<ver>` 就是这个数，与 tag 一致 |
 | 文件 | `packnest-desktop_<ver>_<os>_<arch>.{app.zip,zip,tar.gz}` |
-| 为什么单独 tag | gitee 的 release API 不返回附件 id，同名附件**删不掉也换不了**；GUI 会频繁重发，单独一个 release 才能整体删掉重建（`DELETE /releases/{id}`） |
+| 为什么单独 tag | `GET /releases/tags/{tag}` 的 assets 不返回附件 id（附件级删除见 `scripts/release-gitee.sh` 的 `attach_files` 接口），同名附件**删不掉也换不了**；GUI 会频繁重发，单独一个 release 才能整体删掉重建（`DELETE /releases/{id}`） |
 | 配额 | gitee **单仓库附件总量 1GB**（单文件 100MB），GUI 每版 ≈25–40MB → 用 `--prune N` 只保留最近 N 个 `gui-v*`（默认 3，回收前会打印清单，`--dry-run` 只打印不删） |
 | 用户怎么装 | `sh scripts/install-gui.sh`（macOS，验签+校验后解压到 `~/Applications`）· Windows PowerShell 一行（落盘校验非空再执行，完整命令见 README 安装表）· 手动下载 zip。**GUI 必须先装 CLI** |
 
@@ -249,7 +249,7 @@ Windows 靠 `CGO_ENABLED=0` 在 x64 runner 上交叉出 arm64。
 ### 重发同一个 GUI 版本：必须 `--republish`（2026-11-17，gui-v0.12.2 实测）
 
 `release-gui.sh` 每次都会**重新构建**产物并重写 `checksums.txt`/`.sig`，但 gitee 的附件**删不掉也换不掉**
-（API 不返回附件 id），同名附件会被"已存在，跳过"。于是重跑一次就会得到
+（`GET /releases/tags/{tag}` 的 assets 不返回附件 id；附件级删除见 `scripts/release-gitee.sh` 的 `attach_files` 接口），同名附件会被"已存在，跳过"。于是重跑一次就会得到
 **"产物是上一批、清单是新的"** → `verify-release --gui` 必然报 hash 不符。
 
 - 重发同一版本：`sh scripts/release-gui.sh --republish`（先删整条 release 再整套重传，

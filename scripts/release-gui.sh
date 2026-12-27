@@ -186,7 +186,8 @@ for tag, rid in sorted(rows, key=lambda r: key(r[0])):
 }
 
 # ── 回收旧 GUI release（配额）──────────────────────────────────────────
-# gitee 单仓库附件总量 1GB，且**附件删不掉**（API 不返回附件 id），只有删整条 release 才回收。
+# gitee 单仓库附件总量 1GB；GUI 走「删整条 release」回收（`GET /releases/tags/{tag}` 的 assets 不返回附件 id；
+# 附件级删除见 release-gitee.sh 的 attach_files 接口）。
 # GUI 每版 25-40MB 且重发频繁 → 默认只保留最近 3 个 gui-v*（最新的那个永远保留）。
 # 两个远端一起收：只删 gitee 会让"文档里说的 tag"在某些远端 404。
 prune_gui() {

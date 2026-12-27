@@ -3331,6 +3331,24 @@ expect_not_in "install.sh --base file:// 缺 latest：不误报成 404" "$WORK/s
       bad "release-gitee.sh 非法 --repo（${repobad}）应 exit 2：exit=${c} out=${out}"
     fi
   done
+  for keepbad in 'abc' '-1' '1.5' ' 2' '2x'; do
+    set +e
+    out=$(cd "$ROOT" && DIST="$RGD" PK_GITEE_KEEP_RELEASES="$keepbad" sh scripts/release-gitee.sh --dry-run 2>&1); c=$?
+    set -e
+    if [ "$c" = 2 ] && printf '%s\n' "$out" | grep -qF "PK_GITEE_KEEP_RELEASES"; then
+      ok "release-gitee.sh 非法 PK_GITEE_KEEP_RELEASES（${keepbad}）在 dry-run 下也 exit 2"
+    else
+      bad "release-gitee.sh 非法 PK_GITEE_KEEP_RELEASES（${keepbad}）应 exit 2：exit=${c} out=${out}"
+    fi
+  done
+  set +e
+  out=$(cd "$ROOT" && DIST="$RGD" PK_GITEE_KEEP_RELEASES=0 sh scripts/release-gitee.sh --dry-run 2>&1); c=$?
+  set -e
+  if [ "$c" = 0 ] && printf '%s\n' "$out" | grep -qF "dry-run：没有上传"; then
+    ok "release-gitee.sh PK_GITEE_KEEP_RELEASES=0 在 dry-run 下仍 exit 0"
+  else
+    bad "release-gitee.sh PK_GITEE_KEEP_RELEASES=0 dry-run 应 exit 0：exit=${c} out=${out}"
+  fi
   for badlatest in '1.2.3;x' '1. 2.3'; do
     printf '%s\n' "$badlatest" > "$RGD/latest"
     set +e
@@ -3441,9 +3459,14 @@ elif method == "GET" and url.endswith("/attach_files"):
     rid = url.split("/releases/")[1].split("/")[0]
     body = json.dumps(st["attachments"].get(rid, []))
 elif method == "DELETE" and "/attach_files/" in url:
-    parts = url.split("/releases/")[1].split("/")
-    st["attachments"][parts[0]] = [a for a in st["attachments"].get(parts[0], []) if str(a.get("id")) != parts[2]]
-    code = 204
+    if os.environ.get("FAKE_DELETE_FAIL") == "1":
+        code, body = 500, '{"message":"boom"}'
+    elif os.environ.get("FAKE_DELETE_404") == "1":
+        code, body = 404, '{"message":"not found"}'
+    else:
+        parts = url.split("/releases/")[1].split("/")
+        st["attachments"][parts[0]] = [a for a in st["attachments"].get(parts[0], []) if str(a.get("id")) != parts[2]]
+        code = 204
 elif method == "POST" and url.endswith("/attach_files"):
     if os.environ.get("FAKE_QUOTA") == "1":
         code, body = 400, '{"message":"验证失败：文件大小已超出仓库附件配额：1 GB"}'
@@ -3507,6 +3530,67 @@ JSON
     ok "release-gitee 配额满：exit 3 + 固定提示（不回显响应体）"
   else
     bad "release-gitee 配额满提示不对：exit=${c} out=${out}"
+  fi
+  # KEEP=0：不清理旧版本附件（本 Release 同名附件仍先删）
+  cat > "$RGS2" <<JSON
+{"attachments":{"999":[{"id":11,"name":"checksums.txt"}],
+ "102":[{"id":22,"name":"b.tar.gz"}],"103":[{"id":23,"name":"c.tar.gz"}]},
+ "releases":[{"id":999,"tag_name":"v${VERSION}"},{"id":102,"tag_name":"v1.2.1"},{"id":103,"tag_name":"v1.2.0"}]}
+JSON
+  fresh_hook
+  set +e
+  out=$(cd "$ROOT" && PK_TEST=1 PK_CURL_BIN="$RGC/curl" FAKE_STATE="$RGS2" PK_GITEE_KEEP_RELEASES=0 GITEE_TOKEN=dummy DIST="$RGFD" \
+    sh scripts/release-gitee.sh 2>&1); c=$?
+  set -e
+  if [ "$c" = 0 ] && ! printf '%s\n' "$out" | grep -qF "清理旧版本附件" \
+     && printf '%s\n' "$out" | grep -qF "清理本 Release 同名旧附件：checksums.txt"; then
+    ok "release-gitee KEEP=0：只删本 Release 同名附件，不清理旧版本"
+  else
+    bad "release-gitee KEEP=0 行为不对：exit=${c} out=${out}"
+  fi
+  if python3 - "$RGS2" <<'PYCHK'
+import json, sys
+st = json.load(open(sys.argv[1]))
+a = st["attachments"]
+assert a["999"] == [], a["999"]
+assert [x["name"] for x in a["102"]] == ["b.tar.gz"], a["102"]
+assert [x["name"] for x in a["103"]] == ["c.tar.gz"], a["103"]
+PYCHK
+  then ok "release-gitee KEEP=0：旧版本附件保持不动"; else bad "release-gitee KEEP=0 后旧版本附件被动了"; fi
+  # DELETE 非 2xx：exit 3、不报完成、失败后不再上传（有界重试 3 次）
+  cat > "$RGS2" <<JSON
+{"attachments":{"999":[{"id":11,"name":"checksums.txt"}]},"releases":[{"id":999,"tag_name":"v${VERSION}"}]}
+JSON
+  fresh_hook
+  set +e
+  out=$(cd "$ROOT" && PK_TEST=1 PK_CURL_BIN="$RGC/curl" FAKE_STATE="$RGS2" FAKE_DELETE_FAIL=1 GITEE_TOKEN=dummy DIST="$RGFD" \
+    sh scripts/release-gitee.sh 2>&1); c=$?
+  set -e
+  if [ "$c" = 3 ] && printf '%s\n' "$out" | grep -qF "删除附件失败（HTTP 500）" \
+     && ! printf '%s\n' "$out" | grep -qF "完成：" \
+     && ! printf '%s\n' "$out" | grep -qF "清理本 Release 同名旧附件"; then
+    ok "release-gitee 删除附件非 2xx：exit 3、不打印清理/完成"
+  else
+    bad "release-gitee 删除附件失败应 exit 3 且不打印清理/完成：exit=${c} out=${out}"
+  fi
+  if python3 - "$RGS2" <<'PYCHK'
+import json, sys
+st = json.load(open(sys.argv[1]))
+log = st.get("log", [])
+assert not any(m == "POST" and u.endswith("/attach_files") for m, u in log), log
+assert sum(1 for m, u in log if m == "DELETE") == 3, log
+PYCHK
+  then ok "release-gitee 删除附件失败：重试 3 次后中止、未上传任何附件"; else bad "release-gitee 删除附件失败后的请求序列不对"; fi
+  # DELETE 404（附件已被删）：幂等视为成功，继续上传并完成
+  fresh_hook
+  set +e
+  out=$(cd "$ROOT" && PK_TEST=1 PK_CURL_BIN="$RGC/curl" FAKE_STATE="$RGS2" FAKE_DELETE_404=1 GITEE_TOKEN=dummy DIST="$RGFD" \
+    sh scripts/release-gitee.sh 2>&1); c=$?
+  set -e
+  if [ "$c" = 0 ] && printf '%s\n' "$out" | grep -qF "完成：https://gitee.com/"; then
+    ok "release-gitee 删除附件 404：视为已删并继续完成"
+  else
+    bad "release-gitee 删除附件 404 应视为成功：exit=${c} out=${out}"
   fi
 
 
