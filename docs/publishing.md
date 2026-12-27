@@ -129,8 +129,8 @@ make verify-release                                     # 缺 .sig 或无法验�
 - GUI 的 Scoop 清单（`packaging/scoop/packnest-desktop.json`）由 `gen-manifests.sh` 在**有** `dist/gui/checksums.txt` 时一起生成，
   与 CLI 清单同批推 bucket；预检是"子集"判据（清单只管 windows 产物，hash 必须都能在 GUI checksums 里找到）。
 - `sh scripts/release-gitee.sh` 建/复用 tag 对应的 release，逐个上传 `dist/v<ver>/packnest_*`、`provenance.json`、`sbom.cdx.json`、`checksums.txt` 与 `checksums.txt.sig`；任何非 2xx 都计入上传失败并 exit 3，没有"已存在则跳过"；
-- **上传前自愈 + 清配额（2026-12-26 v1.10.1 补）**：脚本先删本 Release 上**同名**附件（gitee `attach_files` 同名不替换，重跑会叠重复件），再跨 Release 清旧版本附件——只留最近 `PK_GITEE_KEEP_RELEASES` 个版本（默认 2；0 = 不清理），**只删附件不删 Release 页**；配额满时（HTTP 400）打印固定提示「Gitee 仓库附件配额已满」并 exit 3（响应体不回显）；
-- 同名附件**不会**被替换：重发同一版本时脚本会先删同名再传（同一批产物字节一致）；若换了本机产物，重建前先删旧附件或换版本号；
+- **上传前自愈 + 清配额（2026-12-26 v1.10.1 补）**：脚本先删本 Release 上**同名**附件（gitee `attach_files` 接口同名不替换，直传会叠重复件，故先删再传），再跨 Release 清旧版本附件——只留最近 `PK_GITEE_KEEP_RELEASES` 个版本（默认 2；0 = 不清理；非法值 exit 2 不静默回落）；**只删附件不删 Release 页**（被清掉附件的旧版本 gitee 装不到，需从 GitHub 下或调大/关闭清理）；配额满时（HTTP 400）打印固定提示「Gitee 仓库附件配额已满」并 exit 3（响应体不回显）；
+- 同名附件由脚本**先删后传**：换产物重跑脚本会替换线上字节，无需手工删；仅在不重跑脚本（如手工在网页上传）时才需先删同名附件或换版本号；结果以 `sh scripts/verify-release.sh` 复核线上字节；
 - `install.sh` / `install.ps1` 默认从 `https://gitee.com/<owner>/<repo>/releases/download/v<ver>/<文件>` 取，
   版本号从 gitee release API → 仓库里的 `scripts/latest`（`make release` 自动更新，记得提交）。
 - **1 GB 是"整个仓库"的附件配额，CLI 与 GUI 共用**（2026-11-18 v1.9.2 实测：6 个 CLI 归档全返

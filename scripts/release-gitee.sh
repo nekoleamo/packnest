@@ -169,6 +169,8 @@ print((d or {}).get("id") or "")' "$resp") || { print_api_err "查询 release �
   esac
 fi
 [ -n "$rel_id" ] || { echo "建 release 失败（token 权限？tag 是否已推送到 gitee？）" >&2; exit 3; }
+# API 返回的 id 必须是纯数字，否则拒绝拼进后续 URL（防路径/查询串注入）
+case "$rel_id" in *[!0-9]*) echo "建/查 release 返回的 id 非法（应为数字），拒绝继续" >&2; exit 3 ;; esac
 echo "release id: $rel_id"
 
 # 2) 上传前自愈 + 清配额（Gitee 免费仓附件总配额 1 GB，一次发布 ~100 MiB ⇒ 十几个版本就满）：
@@ -177,6 +179,8 @@ echo "release id: $rel_id"
 #      只删附件不删 Release 页（旧版本说明页还在，附件去 GitHub 下）
 #    必须在上传之前：配额满了当前版本直接 HTTP 400 传不上去。
 KEEP="${PK_GITEE_KEEP_RELEASES:-2}"
+# 只认非负整数（允许 0 = 不清理）：非法值不能静默回落默认 2 去删旧版本附件
+case "$KEEP" in ''|*[!0-9]*) echo "PK_GITEE_KEEP_RELEASES 必须是非负整数（0 = 不清理）：${KEEP}" >&2; exit 2 ;; esac
 NAMES=""
 for f in "$VER_DIR"/packnest_* "$VER_DIR"/provenance.json "$VER_DIR"/sbom.cdx.json \
          "$VER_DIR"/checksums.txt "$VER_DIR"/checksums.txt.sig; do
@@ -193,18 +197,69 @@ token = os.environ["PK_GC_TOKEN"]
 api = os.environ["PK_GC_API"]
 rel = os.environ["PK_GC_REL"]
 tag = os.environ["PK_GC_TAG"]
-try:
-    keep = int(os.environ.get("PK_GC_KEEP") or "2")
-except ValueError:
-    keep = 2
+raw_keep = os.environ.get("PK_GC_KEEP", "")
 names = {n for n in os.environ.get("PK_GC_NAMES", "").split("\n") if n}
 
 
+def die(msg):
+    print(msg, file=sys.stderr)
+    sys.exit(3)
+
+
+def as_id(v):
+    # API 返回的 id 必须是纯数字，否则拒绝拼进 URL（防路径/查询串注入）
+    if isinstance(v, bool):
+        return None
+    s = str(v) if isinstance(v, int) else (v if isinstance(v, str) else None)
+    if not s or not s.isdigit():
+        return None
+    return s
+
+
+# 配置不合法不回落默认值（回落会直接删旧版本附件）；shell 侧已校验，这里兜底
+if not raw_keep.isdigit():
+    die("PK_GITEE_KEEP_RELEASES 非法：%r（需非负整数，0 = 不清理）" % raw_keep)
+keep = int(raw_keep)
+rel = as_id(rel)
+if rel is None:
+    die("release id 非法（拒绝拼入 URL）")
+
+
 def call(url, method="GET"):
-    p = subprocess.run([curl, "--config", "-", "-sS", "--max-time", "60", "-X", method, url],
+    # 同时取 HTTP 状态码与响应体：-w 在输出末尾追加 3 位状态码，最后 3 位即码
+    p = subprocess.run([curl, "--config", "-", "-sS", "--max-time", "60",
+                        "-w", "%{http_code}", "-X", method, url],
                        input='header = "Authorization: token %s"\n' % token,
                        capture_output=True, text=True)
-    return p.stdout
+    out = p.stdout or ""
+    code, body = out[-3:], out[:-3]
+    if p.returncode != 0 or not code.isdigit():
+        return 0, ""
+    return int(code), body
+
+
+def call_json(url, what):
+    code, body = call(url)
+    if not 200 <= code < 300:
+        die("%s（HTTP %s），响应体已省略" % (what, code))
+    try:
+        d = json.loads(body)
+    except Exception:
+        die("%s，响应解析失败（HTTP %s）" % (what, code))
+    return d, code
+
+
+def attachments(rid):
+    a, code = call_json("%s/releases/%s/attach_files" % (api, rid), "列附件失败")
+    if not isinstance(a, list):
+        die("列附件响应格式异常（HTTP %s）" % code)
+    return a
+
+
+def delete_attach(rid, aid):
+    code, _ = call("%s/releases/%s/attach_files/%s" % (api, rid, aid), "DELETE")
+    if not 200 <= code < 300:
+        die("删除附件失败（HTTP %s），响应体已省略" % code)
 
 
 def vkey(t):
@@ -216,39 +271,47 @@ def vkey(t):
     return tuple(int(p) for p in parts)
 
 
-def attachments(rid):
-    try:
-        a = json.loads(call("%s/releases/%s/attach_files" % (api, rid)) or "[]")
-    except Exception:
-        return []
-    return a if isinstance(a, list) else []
-
-
 # a) 本 Release 同名附件先删（保证重跑不叠重复件）
 for a in attachments(rel):
-    if a.get("name") in names and a.get("id") is not None:
-        call("%s/releases/%s/attach_files/%s" % (api, rel, a["id"]), "DELETE")
-        print("  清理本 Release 同名旧附件：%s" % a.get("name"))
+    if not isinstance(a, dict) or a.get("name") not in names:
+        continue
+    aid = as_id(a.get("id"))
+    if aid is None:
+        die("附件 id 非法（拒绝拼入 URL）")
+    delete_attach(rel, aid)
+    print("  清理本 Release 同名旧附件：%s" % a.get("name"))
 
 # b) 跨 Release 清理旧版本附件（只保留最近 keep 个版本 + 当前 tag）
 if keep > 0:
-    try:
-        rels = json.loads(call("%s/releases?per_page=100" % api) or "[]")
-    except Exception:
-        rels = []
-    valid = [r for r in (rels if isinstance(rels, list) else []) if vkey(r.get("tag_name"))]
-    valid.sort(key=lambda r: vkey(r["tag_name"]), reverse=True)
-    keep_tags = {r["tag_name"] for r in valid[:keep]} | {tag}
-    for r in valid:
-        if r.get("tag_name") in keep_tags:
+    rels, code = call_json("%s/releases?per_page=100" % api, "列 release 失败")
+    if not isinstance(rels, list):
+        die("列 release 响应格式异常（HTTP %s）" % code)
+    valid = []
+    for r in rels:
+        if not isinstance(r, dict) or not vkey(r.get("tag_name")):
             continue
-        n = 0
-        for a in attachments(r.get("id")):
-            if a.get("id") is not None:
-                call("%s/releases/%s/attach_files/%s" % (api, r["id"], a["id"]), "DELETE")
-                n += 1
-        if n:
-            print("  清理旧版本附件：%s（%d 件，Release 页保留）" % (r.get("tag_name"), n))
+        rid = as_id(r.get("id"))
+        if rid is None:
+            die("release id 非法（拒绝拼入 URL）")
+        valid.append((rid, r["tag_name"]))
+    valid.sort(key=lambda x: vkey(x[1]), reverse=True)
+    keep_tags = {t for _, t in valid[:keep]} | {tag}
+    for rid, t in valid:
+        if t in keep_tags:
+            continue
+        atts = attachments(rid)
+        aids = []
+        for a in atts:
+            if not isinstance(a, dict):
+                die("附件响应格式异常")
+            aid = as_id(a.get("id"))
+            if aid is None:
+                die("附件 id 非法（拒绝拼入 URL）")
+            aids.append(aid)
+        if aids:
+            print("  将清理旧版本附件：%s（%d 件，Release 页保留）" % (t, len(aids)))
+        for aid in aids:
+            delete_attach(rid, aid)
 PY
 
 # 3) 逐个上传附件：非 2xx 记录失败并最终 exit 3，绝不打印完成
