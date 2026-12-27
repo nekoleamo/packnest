@@ -17530,6 +17530,18 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/release-gitee.sh|PK_SECRETS_FILE 显式空串时错误信息为空路径且不提变量名，三个改动": {
+    "file": "scripts/release-gitee.sh",
+    "first_seen": "2026-12-27 22:20",
+    "rule": "PK_SECRETS_FILE 显式空串时错误信息为空路径且不提变量名，三个改动变量里唯独它既无守卫也无用例",
+    "sev": "low"
+  },
+  "scripts/release-gitee.sh|PK_SECRETS_FILE 置空时 TOKEN_FILE 变为空串，后续凭据": {
+    "file": "scripts/release-gitee.sh",
+    "first_seen": "2026-12-27 22:19",
+    "rule": "PK_SECRETS_FILE 置空时 TOKEN_FILE 变为空串，后续凭据加载行为未显式校验",
+    "sev": "low"
+  },
   "scripts/release-gitee.sh|PK_TEST 门控下 PK_CURL_BIN 仍可替换发布脚本 curl，被替": {
     "closed_at": "2026-12-21 02:00",
     "evidence": "card:review-20261220-231915-26a673.json",
@@ -18229,6 +18241,12 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "scripts/release-gui.sh|PK_SECRETS_FILE 显式空串时错误信息为空路径且不提变量名，三个改动": {
+    "file": "scripts/release-gui.sh",
+    "first_seen": "2026-12-27 22:20",
+    "rule": "PK_SECRETS_FILE 显式空串时错误信息为空路径且不提变量名，三个改动变量里唯独它既无守卫也无用例",
+    "sev": "low"
   },
   "scripts/release-gui.sh|PK_TEST 门禁只测了开门方向，缺「不带 PK_TEST=1 忽略 PK_C": {
     "closed_at": "2026-12-25 15:52",
@@ -21207,6 +21225,12 @@
     "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "scripts/test-installers.sh|只断言空串被拒，未断言非空 PK_GITEE_REPO/--repo 能进入发布": {
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-27 22:20",
+    "rule": "只断言空串被拒，未断言非空 PK_GITEE_REPO/--repo 能进入发布 URL",
+    "sev": "low"
   },
   "scripts/test-installers.sh|只测了 gui_release_list 纯离线排序，无 HTTP 失败路径测试": {
     "closed_at": "2026-12-20 08:48",
