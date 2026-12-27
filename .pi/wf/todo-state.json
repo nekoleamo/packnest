@@ -17833,7 +17833,9 @@
     "file": "scripts/release-gitee.sh",
     "first_seen": "2026-12-27 20:31",
     "rule": "清理日志回显远端可控字段（tag_name/附件名），存在终端转义序列注入面",
-    "sev": "low"
+    "sev": "low",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-27 20:37"
   },
   "scripts/release-gitee.sh|清理阶段忽略 HTTP 状态码：DELETE/GET 失败也打印「清理…」并继续": {
     "closed_at": "2026-12-27 20:17",
