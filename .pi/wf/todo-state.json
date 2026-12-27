@@ -9633,6 +9633,14 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "docs/publishing.md|文档称只留最近 N 个版本，实现额外保留当前 tag（可能 N+1）": {
+    "file": "docs/publishing.md",
+    "first_seen": "2026-12-27 20:26",
+    "rule": "文档称只留最近 N 个版本，实现额外保留当前 tag（可能 N+1）",
+    "sev": "low",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-27 20:26"
+  },
   "docs/publishing.md|文档自相矛盾 / 与脚本实际行为不符": {
     "closed_at": "2026-12-15 04:33",
     "evidence": "human:③ 已删「跳过/覆盖都安全」，改为「同名不替换、线上已存在=正确字节」",
@@ -17821,6 +17829,12 @@
     "status": "dup",
     "verified_by": "dedupe"
   },
+  "scripts/release-gitee.sh|清理日志回显远端可控字段（tag_name/附件名），存在终端转义序列注入面": {
+    "file": "scripts/release-gitee.sh",
+    "first_seen": "2026-12-27 20:31",
+    "rule": "清理日志回显远端可控字段（tag_name/附件名），存在终端转义序列注入面",
+    "sev": "low"
+  },
   "scripts/release-gitee.sh|清理阶段忽略 HTTP 状态码：DELETE/GET 失败也打印「清理…」并继续": {
     "closed_at": "2026-12-27 20:17",
     "evidence": "human:review-20261227 + 手工审查轮修复（commit 5cd58ca / 379a0df）：已改代码并补 test-installers.sh 用例，805 条断言全绿",
@@ -17864,6 +17878,12 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "scripts/release-gitee.sh|空 PK_GITEE_KEEP_RELEASES 被 :- 静默回落为 2，仍会": {
+    "file": "scripts/release-gitee.sh",
+    "first_seen": "2026-12-27 20:26",
+    "rule": "空 PK_GITEE_KEEP_RELEASES 被 :- 静默回落为 2，仍会删除旧版本附件",
+    "sev": "medium"
   },
   "scripts/release-gitee.sh|裸 python3 不走固定目录且无可用性检查": {
     "closed_at": "2026-12-25 15:52",
