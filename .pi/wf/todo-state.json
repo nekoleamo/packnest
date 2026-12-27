@@ -9559,6 +9559,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "docs/publishing.md|文档仍称 gitee 同名附件不会被替换，与 release-gitee.sh ": {
+    "closed_at": "2026-12-27 20:17",
+    "evidence": "card:review-20261227-163934-9e01fc.json",
+    "file": "docs/publishing.md",
+    "first_seen": "2026-12-27 19:03",
+    "note": "同类已扫 3 处（docs/publishing.md:16/132/133；docs/en 无 publishing.md；progress.md 为历史记账不改）；16 是 attach_files 接口事实陈述保留，已修 132/133（脚本先删同名再传、换产物重跑即替换线上字节；仅不重跑脚本时才需手工删；保留 verify-release.sh 复核提醒）并补上 KEEP 非法值 exit",
+    "rule": "文档仍称 gitee 同名附件不会被替换，与 release-gitee.sh ",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "card"
+  },
   "docs/publishing.md|文档声称覆盖范围大于实现": {
     "closed_at": "2026-12-25 15:52",
     "evidence": "card:review-all-clear-20261222-152650.json",
@@ -17467,6 +17478,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/release-gitee.sh|API 返回的 release/attachment id 未校验即拼入 DEL": {
+    "closed_at": "2026-12-27 20:17",
+    "evidence": "card:review-20261227-163934-9e01fc.json",
+    "file": "scripts/release-gitee.sh",
+    "first_seen": "2026-12-27 19:01",
+    "note": "同类已扫 4 处（shell rel_id、Python rel、release id、attachment id）；全部校验为纯数字，非法 exit 3 拒绝拼 URL。回归测试随 test-installers.sh 越界回退，已记 leftover 下轮并入。",
+    "rule": "API 返回的 release/attachment id 未校验即拼入 DELETE/GET URL",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "card"
+  },
   "scripts/release-gitee.sh|PATH-lookup-inconsistent-with-fixed-dir": {
     "closed_at": "2026-12-20 20:35",
     "evidence": "card:review-20261220-182723-1ad0b3.json",
@@ -17486,6 +17508,17 @@
     "note": "与 goal 0 同根因一并修复：4 脚本统一运行时哨兵内容锚 + 路径调用门禁，curl|sh 禁用；新增专项负例。",
     "rule": "PK_CURL_BIN 双因子门禁在 curl|sh 场景退化为 cwd 哨兵",
     "sev": "low",
+    "status": "fixed",
+    "verified_by": "card"
+  },
+  "scripts/release-gitee.sh|PK_GITEE_KEEP_RELEASES 非法值静默回落为 2，直接删旧版本": {
+    "closed_at": "2026-12-27 20:17",
+    "evidence": "card:review-20261227-163934-9e01fc.json",
+    "file": "scripts/release-gitee.sh",
+    "first_seen": "2026-12-27 19:03",
+    "note": "同类已扫 1 处（仅 release-gitee.sh）；已修：shell 侧 case 校验 PK_GITEE_KEEP_RELEASES 为非负整数（0 合法），非法 exit 2；Python 侧去掉 except 回落，解析失败 exit 3。回归测试（4 个非法值 + KEEP=0）随 test-installers.sh 越界回退，已记 leftover 下轮并入。",
+    "rule": "PK_GITEE_KEEP_RELEASES 非法值静默回落为 2，直接删旧版本附件",
+    "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
   },
@@ -17745,6 +17778,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/release-gitee.sh|按 tag 版本自动删除旧 Release 全部附件，破坏旧版本可安装性与回滚面": {
+    "closed_at": "2026-12-27 20:17",
+    "evidence": "card:review-20261227-163934-9e01fc.json",
+    "file": "scripts/release-gitee.sh",
+    "first_seen": "2026-12-27 19:01",
+    "note": "有意设计（1 GB 仓库附件配额硬约束，文档已声明；仅匹配纯 vX.Y.Z tag，不删 Release 页）；未改默认保留 2 版本的行为（改 opt-in 会回退上一轮配额自愈）。已收紧：删除前先打印「将清理旧版本附件：tag（N 件，Release 页保留）」清单、KEEP 严格校验（0=关闭）、docs/publishing.md 补「被清掉附件的旧版本 gitee 装不到，需从 GitH",
+    "rule": "按 tag 版本自动删除旧 Release 全部附件，破坏旧版本可安装性与回滚面",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "card"
+  },
   "scripts/release-gitee.sh|新三因子门禁缺错误内容锚/无斜杠负例": {
     "closed_at": "2026-12-21 10:53",
     "evidence": "card:review-20261221-042410-17dc95.json",
@@ -17776,6 +17820,17 @@
     "sev": "low",
     "status": "dup",
     "verified_by": "dedupe"
+  },
+  "scripts/release-gitee.sh|清理阶段忽略 HTTP 状态码：DELETE/GET 失败也打印「清理…」并继续": {
+    "closed_at": "2026-12-27 20:17",
+    "evidence": "human:review-20261227 + 手工审查轮修复（commit 5cd58ca / 379a0df）：已改代码并补 test-installers.sh 用例，805 条断言全绿",
+    "file": "scripts/release-gitee.sh",
+    "first_seen": "2026-12-27 19:03",
+    "note": "review-20261227 + 手工审查轮修复（commit 5cd58ca / 379a0df）：已改代码并补 test-installers.sh 用例，805 条断言全绿",
+    "rule": "清理阶段忽略 HTTP 状态码：DELETE/GET 失败也打印「清理…」并继续上传",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "scripts/release-gitee.sh|环境变量可覆盖验签/上传工具路径（测试钩子的注入面）": {
     "closed_at": "2026-12-20 22:42",
@@ -21439,6 +21494,27 @@
     "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "scripts/test-installers.sh|新增清理测试只覆盖 keep=2 正常路径与配额满，未覆盖 DELETE 失败、": {
+    "closed_at": "2026-12-27 19:03",
+    "evidence": "dup: 同一处的更新一条是 新增清理测试只覆盖 keep=2 正常路径与配额满，未覆盖 DELETE 失败与",
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-27 19:03",
+    "rule": "新增清理测试只覆盖 keep=2 正常路径与配额满，未覆盖 DELETE 失败、keep=0 与上传是否真发生",
+    "sev": "low",
+    "status": "dup",
+    "verified_by": "dedupe"
+  },
+  "scripts/test-installers.sh|新增清理测试只覆盖 keep=2 正常路径与配额满，未覆盖 DELETE 失败与": {
+    "closed_at": "2026-12-27 20:17",
+    "evidence": "human:review-20261227 + 手工审查轮修复（commit 5cd58ca / 379a0df）：已改代码并补 test-installers.sh 用例，805 条断言全绿",
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-27 19:03",
+    "note": "review-20261227 + 手工审查轮修复（commit 5cd58ca / 379a0df）：已改代码并补 test-installers.sh 用例，805 条断言全绿",
+    "rule": "新增清理测试只覆盖 keep=2 正常路径与配额满，未覆盖 DELETE 失败与 keep=0",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "scripts/test-installers.sh|新增白名单 parity 检查读的文件不在 workflow 触发路径也不在自检": {
     "closed_at": "2026-12-25 15:52",
