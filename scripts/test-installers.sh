@@ -3321,7 +3321,7 @@ expect_not_in "install.sh --base file:// 缺 latest：不误报成 404" "$WORK/s
       bad "release-gitee.sh 非法 --tag（${tagbad}）应 exit 2：exit=${c} out=${out}"
     fi
   done
-  for repobad in 'evil?x/y' 'a/b/c' 'onlyowner' 'bad owner/name' '.' '..' './b' 'a/..'; do
+  for repobad in 'evil?x/y' 'a/b/c' 'onlyowner' 'bad owner/name' '.' '..' './b' 'a/..' ''; do
     set +e
     out=$(cd "$ROOT" && DIST="$RGD" sh scripts/release-gitee.sh --repo "$repobad" 2>&1); c=$?
     set -e
@@ -3331,6 +3331,22 @@ expect_not_in "install.sh --base file:// 缺 latest：不误报成 404" "$WORK/s
       bad "release-gitee.sh 非法 --repo（${repobad}）应 exit 2：exit=${c} out=${out}"
     fi
   done
+  set +e
+  out=$(cd "$ROOT" && DIST="$RGD" PK_GITEE_REPO= sh scripts/release-gitee.sh --dry-run 2>&1); c=$?
+  set -e
+  if [ "$c" = 2 ] && printf '%s\n' "$out" | grep -qF "PK_GITEE_REPO"; then
+    ok "release-gitee.sh 环境变量 PK_GITEE_REPO 显式空串：exit 2（不静默回落默认仓）"
+  else
+    bad "release-gitee.sh PK_GITEE_REPO 空串应 exit 2：exit=${c} out=${out}"
+  fi
+  set +e
+  out=$(cd "$ROOT" && DIST= sh scripts/release-gitee.sh --dry-run 2>&1); c=$?
+  set -e
+  if [ "$c" = 2 ] && printf '%s\n' "$out" | grep -qF "DIST"; then
+    ok "release-gitee.sh 环境变量 DIST 显式空串：exit 2（不静默回落 dist）"
+  else
+    bad "release-gitee.sh DIST 空串应 exit 2：exit=${c} out=${out}"
+  fi
   for keepbad in 'abc' '-1' '1.5' ' 2' '2x' ''; do
     set +e
     out=$(cd "$ROOT" && DIST="$RGD" PK_GITEE_KEEP_RELEASES="$keepbad" sh scripts/release-gitee.sh --dry-run 2>&1); c=$?

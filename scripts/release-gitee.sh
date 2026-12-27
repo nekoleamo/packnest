@@ -70,9 +70,9 @@ print_api_err() { # $1=前缀 $2=HTTP 码：只报状态码与固定文案，绝
   echo "$1（HTTP $2），响应体已省略" >&2
 }
 
-TOKEN_FILE="${PK_SECRETS_FILE:-$HOME/.pi/agent/local/secrets.env}"
-DIST="${DIST:-dist}"
-REPO="${PK_GITEE_REPO:-null_593_5354/packnest}"
+TOKEN_FILE="${PK_SECRETS_FILE-$HOME/.pi/agent/local/secrets.env}"
+DIST="${DIST-dist}"
+REPO="${PK_GITEE_REPO-null_593_5354/packnest}"
 TAG=""
 DRY=0
 while [ $# -gt 0 ]; do
@@ -84,6 +84,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 
+[ -n "$DIST" ] || { echo "DIST 不能为空（默认 dist）" >&2; exit 2; }
 [ -f "$DIST/latest" ] || { echo "先跑 make release" >&2; exit 1; }
 valid_repo "$REPO" || { echo "--repo / PK_GITEE_REPO 必须形如 owner/name：${REPO}" >&2; exit 2; }
 VERSION=$("$CATBIN" "$DIST/latest")
