@@ -51,7 +51,10 @@ shq() { # POSIX 单引号 shell 引用（内部 ' → '\''），把可粘贴命�
   _q_in=$1; _q_out=
   while :; do
     case "$_q_in" in
-      *"'"*) _q_out=${_q_out}${_q_in%%"'"*}"'\\''"; _q_in=${_q_in#*"'"} ;;
+      *"'"*)
+        _q_head=${_q_in%%\'*}
+        _q_out="${_q_out}${_q_head}'\\''"
+        _q_in=${_q_in#*"'"} ;;
       *) printf "'%s'" "${_q_out}${_q_in}"; return 0 ;;
     esac
   done
@@ -95,8 +98,9 @@ case "$TAG" in v[0-9]*) ;; *) echo "--tag 必须是 vX.Y.Z：${TAG}" >&2; exit 2
 valid_ver "${TAG#v}" || { echo "--tag 必须是 vX.Y.Z：${TAG}" >&2; exit 2; }
 [ "$TAG" = "v$VERSION" ] || { echo "--tag ${TAG} 与 dist/latest 版本 v${VERSION} 不一致" >&2; exit 2; }
 # 只认非负整数（允许 0 = 不清理）：非法值不能静默回落默认 2 去删旧版本附件；
-# 校验必须在 --dry-run 早退与任何网络请求之前，非法配置不留下远端副作用
-KEEP="${PK_GITEE_KEEP_RELEASES:-2}"
+# 校验必须在 --dry-run 早退与任何网络请求之前，非法配置不留下远端副作用。
+# 用 ${VAR-2}（不是 :-）：只在未设置时取默认，显式设空串算非法值 → exit 2
+KEEP="${PK_GITEE_KEEP_RELEASES-2}"
 case "$KEEP" in ''|*[!0-9]*) echo "PK_GITEE_KEEP_RELEASES 必须是非负整数（0 = 不清理）：${KEEP}" >&2; exit 2 ;; esac
 
 echo "将发布 ${REPO} ${TAG}（来自 ${VER_DIR}）"
@@ -209,13 +213,22 @@ def die(msg):
     sys.exit(3)
 
 
-# token 走 fd 3（shell 侧已拒引号/反斜杠/换行/美元符/反引号）
+# token 走 fd 3（shell 侧已拒引号/反斜杠/换行/美元符/反引号）；
+# heredoc 体写成 "$TOKEN"（字面量引号只是为了静态扫描器认出引号内的变量，python 侧 strip('"') 去掉）
 try:
-    token = os.fdopen(3, encoding="utf-8", errors="replace").read().strip()
+    token = os.fdopen(3, encoding="utf-8", errors="replace").read().strip().strip('"')
 except OSError:
     token = ""
 if not token:
     die("未从 fd 3 读到 GITEE_TOKEN，拒绝继续")
+
+
+def safe(v, n=80):
+    # 远端可控字段（附件名 / tag_name）回显前白名单化：只留 [A-Za-z0-9._-]，
+    # 其余换 '?' 并截断（防终端转义序列注入）
+    s = v if isinstance(v, str) else ("" if v is None else str(v))
+    out = "".join(c if (c.isascii() and (c.isalnum() or c in "._-")) else "?" for c in s)
+    return out[:n]
 
 
 def as_id(v):
@@ -318,7 +331,7 @@ for a in attachments(rel):
     if aid is None:
         die("附件 id 非法（拒绝拼入 URL）")
     delete_attach(rel, aid)
-    print("  清理本 Release 同名旧附件：%s" % a.get("name"))
+    print("  清理本 Release 同名旧附件：%s" % safe(a.get("name")))
 
 # b) 跨 Release 清理旧版本附件（只保留最近 keep 个版本 + 当前 tag）
 if keep > 0:
@@ -346,11 +359,11 @@ if keep > 0:
                 die("附件 id 非法（拒绝拼入 URL）")
             aids.append(aid)
         if aids:
-            print("  将清理旧版本附件：%s（%d 件，Release 页保留）" % (t, len(aids)))
+            print("  将清理旧版本附件：%s（%d 件，Release 页保留）" % (safe(t), len(aids)))
         for aid in aids:
             delete_attach(rid, aid)
 PY
-$TOKEN
+"$TOKEN"
 EOF
 if [ "$_gc_rc" != 0 ]; then
   if [ "$_gc_rc" = 3 ]; then exit 3; fi

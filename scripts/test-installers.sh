@@ -3331,7 +3331,7 @@ expect_not_in "install.sh --base file:// 缺 latest：不误报成 404" "$WORK/s
       bad "release-gitee.sh 非法 --repo（${repobad}）应 exit 2：exit=${c} out=${out}"
     fi
   done
-  for keepbad in 'abc' '-1' '1.5' ' 2' '2x'; do
+  for keepbad in 'abc' '-1' '1.5' ' 2' '2x' ''; do
     set +e
     out=$(cd "$ROOT" && DIST="$RGD" PK_GITEE_KEEP_RELEASES="$keepbad" sh scripts/release-gitee.sh --dry-run 2>&1); c=$?
     set -e
@@ -3451,13 +3451,26 @@ sp = os.environ["FAKE_STATE"]
 st = json.load(open(sp))
 st.setdefault("log", []).append([method, url])
 code, body = 200, ""
-if method == "POST" and url.endswith("/releases"):
+get_fail = os.environ.get("FAKE_GET_FAIL", "")
+if get_fail == "1":
+    get_fail = "all"
+if method == "GET" and os.environ.get("FAKE_NETFAIL") == "1" and ("/attach_files" in url or "/releases?" in url):
+    json.dump(st, open(sp, "w"))
+    sys.exit(7)
+if method == "GET" and (get_fail == "all"
+                        or (get_fail == "attach" and url.endswith("/attach_files"))
+                        or (get_fail == "releases" and "/releases?" in url)):
+    code, body = 500, '{"message":"boom"}'
+elif method == "POST" and url.endswith("/releases"):
     code, body = 400, '{"message":"exists"}'
 elif method == "GET" and "/releases/tags/" in url:
-    body = '{"id": 999}'
+    body = '{"id":"abc"}' if os.environ.get("FAKE_BAD_REL_ID") == "1" else '{"id": 999}'
 elif method == "GET" and url.endswith("/attach_files"):
     rid = url.split("/releases/")[1].split("/")[0]
-    body = json.dumps(st["attachments"].get(rid, []))
+    atts = st["attachments"].get(rid, [])
+    if os.environ.get("FAKE_BAD_ATT_ID") == "1":
+        atts = [dict(a, id="x%s" % a.get("id")) for a in atts]
+    body = json.dumps(atts)
 elif method == "DELETE" and "/attach_files/" in url:
     if os.environ.get("FAKE_DELETE_FAIL") == "1":
         code, body = 500, '{"message":"boom"}'
@@ -3592,6 +3605,119 @@ PYCHK
   else
     bad "release-gitee 删除附件 404 应视为成功：exit=${c} out=${out}"
   fi
+  # 列附件非 2xx（500）：重试 3 次后 exit 3、不上传、不报完成
+  cat > "$RGS2" <<JSON
+{"attachments":{"999":[{"id":11,"name":"checksums.txt"}]},"releases":[{"id":999,"tag_name":"v${VERSION}"}]}
+JSON
+  fresh_hook
+  set +e
+  out=$(cd "$ROOT" && PK_TEST=1 PK_CURL_BIN="$RGC/curl" FAKE_STATE="$RGS2" FAKE_GET_FAIL=attach GITEE_TOKEN=dummy DIST="$RGFD" \
+    sh scripts/release-gitee.sh 2>&1); c=$?
+  set -e
+  if [ "$c" = 3 ] && printf '%s\n' "$out" | grep -qF "列附件失败（HTTP 500）" \
+     && ! printf '%s\n' "$out" | grep -qF "完成："; then
+    ok "release-gitee 列附件非 2xx：exit 3、不打印完成"
+  else
+    bad "release-gitee 列附件非 2xx 应 exit 3：exit=${c} out=${out}"
+  fi
+  if python3 - "$RGS2" <<'PYCHK'
+import json, sys
+st = json.load(open(sys.argv[1]))
+log = st.get("log", [])
+assert not any(m == "POST" and u.endswith("/attach_files") for m, u in log), log
+assert sum(1 for m, u in log if m == "GET" and u.endswith("/attach_files")) == 3, log
+PYCHK
+  then ok "release-gitee 列附件非 2xx：重试 3 次后中止、未上传任何附件"; else bad "release-gitee 列附件非 2xx 后的请求序列不对"; fi
+  # 列 release 非 2xx（500）：exit 3、不上传、不报完成
+  cat > "$RGS2" <<JSON
+{"attachments":{},"releases":[{"id":999,"tag_name":"v${VERSION}"}]}
+JSON
+  fresh_hook
+  set +e
+  out=$(cd "$ROOT" && PK_TEST=1 PK_CURL_BIN="$RGC/curl" FAKE_STATE="$RGS2" FAKE_GET_FAIL=releases GITEE_TOKEN=dummy DIST="$RGFD" \
+    sh scripts/release-gitee.sh 2>&1); c=$?
+  set -e
+  if [ "$c" = 3 ] && printf '%s\n' "$out" | grep -qF "列 release 失败（HTTP 500）" \
+     && ! printf '%s\n' "$out" | grep -qF "完成："; then
+    ok "release-gitee 列 release 非 2xx：exit 3、不打印完成"
+  else
+    bad "release-gitee 列 release 非 2xx 应 exit 3：exit=${c} out=${out}"
+  fi
+  if python3 - "$RGS2" <<'PYCHK'
+import json, sys
+st = json.load(open(sys.argv[1]))
+log = st.get("log", [])
+assert not any(m == "POST" and u.endswith("/attach_files") for m, u in log), log
+assert sum(1 for m, u in log if m == "GET" and "/releases?" in u) == 3, log
+PYCHK
+  then ok "release-gitee 列 release 非 2xx：重试 3 次后中止、未上传任何附件"; else bad "release-gitee 列 release 非 2xx 后的请求序列不对"; fi
+  # 清理阶段 curl 网络失败（非 0 退出）：exit 3、不上传
+  cat > "$RGS2" <<JSON
+{"attachments":{"999":[{"id":11,"name":"checksums.txt"}]},"releases":[{"id":999,"tag_name":"v${VERSION}"}]}
+JSON
+  fresh_hook
+  set +e
+  out=$(cd "$ROOT" && PK_TEST=1 PK_CURL_BIN="$RGC/curl" FAKE_STATE="$RGS2" FAKE_NETFAIL=1 GITEE_TOKEN=dummy DIST="$RGFD" \
+    sh scripts/release-gitee.sh 2>&1); c=$?
+  set -e
+  if [ "$c" = 3 ] && printf '%s\n' "$out" | grep -qF "网络失败（curl 未能取到状态码）" \
+     && ! printf '%s\n' "$out" | grep -qF "完成："; then
+    ok "release-gitee 清理阶段 curl 网络失败：exit 3、不报 HTTP 0、不打印完成"
+  else
+    bad "release-gitee 清理阶段网络失败应 exit 3：exit=${c} out=${out}"
+  fi
+  if python3 - "$RGS2" <<'PYCHK'
+import json, sys
+st = json.load(open(sys.argv[1]))
+log = st.get("log", [])
+assert not any(m == "POST" and u.endswith("/attach_files") for m, u in log), log
+assert sum(1 for m, u in log if m == "GET" and u.endswith("/attach_files")) == 3, log
+PYCHK
+  then ok "release-gitee 网络失败：重试 3 次后中止、未上传任何附件"; else bad "release-gitee 网络失败后的请求序列不对"; fi
+  # API 返回非数字 release id：exit 3、不发任何 DELETE/POST
+  cat > "$RGS2" <<JSON
+{"attachments":{},"releases":[{"id":999,"tag_name":"v${VERSION}"}]}
+JSON
+  fresh_hook
+  set +e
+  out=$(cd "$ROOT" && PK_TEST=1 PK_CURL_BIN="$RGC/curl" FAKE_STATE="$RGS2" FAKE_BAD_REL_ID=1 GITEE_TOKEN=dummy DIST="$RGFD" \
+    sh scripts/release-gitee.sh 2>&1); c=$?
+  set -e
+  if [ "$c" = 3 ] && printf '%s\n' "$out" | grep -qF "id 非法" \
+     && ! printf '%s\n' "$out" | grep -qF "完成："; then
+    ok "release-gitee 非数字 release id：exit 3"
+  else
+    bad "release-gitee 非数字 release id 应 exit 3：exit=${c} out=${out}"
+  fi
+  if python3 - "$RGS2" <<'PYCHK'
+import json, sys
+st = json.load(open(sys.argv[1]))
+log = st.get("log", [])
+assert not any(m == "DELETE" or (m == "POST" and u.endswith("/attach_files")) for m, u in log), log
+PYCHK
+  then ok "release-gitee 非数字 release id：未发任何 DELETE/上传"; else bad "release-gitee 非数字 release id 后仍发了 DELETE/POST"; fi
+  # API 返回非数字附件 id：exit 3、不发任何 DELETE/POST
+  cat > "$RGS2" <<JSON
+{"attachments":{"999":[{"id":11,"name":"checksums.txt"}]},"releases":[{"id":999,"tag_name":"v${VERSION}"}]}
+JSON
+  fresh_hook
+  set +e
+  out=$(cd "$ROOT" && PK_TEST=1 PK_CURL_BIN="$RGC/curl" FAKE_STATE="$RGS2" FAKE_BAD_ATT_ID=1 GITEE_TOKEN=dummy DIST="$RGFD" \
+    sh scripts/release-gitee.sh 2>&1); c=$?
+  set -e
+  if [ "$c" = 3 ] && printf '%s\n' "$out" | grep -qF "附件 id 非法" \
+     && ! printf '%s\n' "$out" | grep -qF "完成："; then
+    ok "release-gitee 非数字附件 id：exit 3"
+  else
+    bad "release-gitee 非数字附件 id 应 exit 3：exit=${c} out=${out}"
+  fi
+  if python3 - "$RGS2" <<'PYCHK'
+import json, sys
+st = json.load(open(sys.argv[1]))
+log = st.get("log", [])
+assert not any(m == "DELETE" or (m == "POST" and u.endswith("/attach_files")) for m, u in log), log
+PYCHK
+  then ok "release-gitee 非数字附件 id：未发任何 DELETE/上传"; else bad "release-gitee 非数字附件 id 后仍发了 DELETE/POST"; fi
 
 
   # release-github.sh
