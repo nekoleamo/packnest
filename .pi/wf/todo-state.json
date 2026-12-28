@@ -13230,6 +13230,12 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "packaging/setup-pk/publish.sh|发布仓库名未按 owner/name 白名单校验即拼入 API URL（同类漏点": {
+    "file": "packaging/setup-pk/publish.sh",
+    "first_seen": "2026-12-28 00:18",
+    "rule": "发布仓库名未按 owner/name 白名单校验即拼入 API URL（同类漏点）",
+    "sev": "low"
+  },
   "packaging/setup-pk/publish.sh|发布步骤仍走 PATH 裸 git，与同脚本 sysbin 固定目录策略不一致": {
     "closed_at": "2026-12-24 03:01",
     "evidence": "human:本轮修复（publish.sh 默认版本空 tag 报 exit 3+git 仓库先判定、发布段全用 GITBIN、故障表补 git 变体与 exit 3 行、test-installers 补 tag 排序测试、README 补 --version+--sha256 说明）",

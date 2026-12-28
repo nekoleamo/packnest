@@ -32,8 +32,8 @@ valid_repo() { # owner/name：只允许字母数字与 _.-，拒路径分隔/查
   case "$_n" in ''|.|..|*/*|*[!A-Za-z0-9_.-]*) return 1 ;; esac
   return 0
 }
-DIST="${DIST:-dist}"
-REPO="${PK_GH_REPO:-nekoleamo/packnest}"
+DIST="${DIST-dist}"
+REPO="${PK_GH_REPO-nekoleamo/packnest}"
 DRY=0
 TAG=""
 while [ $# -gt 0 ]; do
@@ -46,6 +46,7 @@ while [ $# -gt 0 ]; do
 done
 
 valid_repo "$REPO" || { echo "--repo / PK_GH_REPO 必须形如 owner/name：${REPO}" >&2; exit 2; }
+[ -n "$DIST" ] || { echo "DIST 不能为空（默认 dist）" >&2; exit 2; }
 [ -f "$DIST/latest" ] || { echo "先跑 make release" >&2; exit 1; }
 VER=$("$CATBIN" "$DIST/latest")
 valid_ver "$VER" || { echo "$DIST/latest 不是合法版本号（需 X.Y.Z 纯数字三段）：${VER}" >&2; exit 1; }

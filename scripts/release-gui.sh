@@ -15,13 +15,13 @@
 # 用一个可整体删除重建的 tag 才不会把旧产物留在同一个 release 里。
 set -eu
 _sd=${0%/*}; [ "$_sd" = "$0" ] && _sd=.
-DIST="${DIST:-dist}"
+DIST="${DIST-dist}"
 # 产物可字节复现（与 CLI 侧 make release 同一口径）：归档内文件 mtime 全钉为 SOURCE_DATE，
 # tar 走 `gzip -n`（不写名/时间戳）、zip 用 -X 且按排序后的成员清单打包。同版本重跑两次
 # 必须得到同样的 5 份 sha256（只影响新生成产物；不重签也不改已发布的 gui-v1.0.1）。
 SRC_DATE="${SOURCE_DATE:-202001010000}"
-GITEE_REPO="${PK_GITEE_REPO:-null_593_5354/packnest}"
-GH_REPO="${PK_GH_REPO:-nekoleamo/packnest}"
+GITEE_REPO="${PK_GITEE_REPO-null_593_5354/packnest}"
+GH_REPO="${PK_GH_REPO-nekoleamo/packnest}"
 DRY=0
 VER=""
 FROM=""   # --from-dir：上传 CI 构建好的产物（不再本机重编）
@@ -55,7 +55,7 @@ fi
 # 也按凭据类错误 exit 3（不让 set -e 落成与「用法错误」碰撞的 exit 2）。
 load_gitee_token() {
   if [ -n "${GITEE_TOKEN:-}" ]; then TOKEN="$GITEE_TOKEN"; return 0; fi
-  _tf="${PK_SECRETS_FILE:-$HOME/.pi/agent/local/secrets.env}"
+  _tf="${PK_SECRETS_FILE-$HOME/.pi/agent/local/secrets.env}"
   [ -e "$_tf" ] || { echo "凭据文件不存在：${_tf}（或设 GITEE_TOKEN）" >&2; exit 3; }
   [ -f "$_tf" ] || { echo "凭据路径不是普通文件（给了目录？）：${_tf}" >&2; exit 3; }
   [ -r "$_tf" ] || { echo "凭据文件不可读（检查属主/权限）：${_tf}" >&2; exit 3; }
@@ -116,6 +116,16 @@ valid_ver() { # 与安装脚本 / setup-pk 同口径：纯数字三段 X.Y.Z（�
   case "$_vv" in ''|*.*) return 1 ;; esac
   return 0
 }
+valid_repo() { # owner/name：只允许字母数字与 _.-，拒路径分隔/查询串/空白与纯点段（"."/".." 会成 URL 路径遍历）
+  case "$1" in */*) ;; *) return 1 ;; esac
+  _o=${1%%/*}; _n=${1#*/}
+  case "$_o" in ''|.|..|*[!A-Za-z0-9_.-]*) return 1 ;; esac
+  case "$_n" in ''|.|..|*/*|*[!A-Za-z0-9_.-]*) return 1 ;; esac
+  return 0
+}
+[ -n "$DIST" ] || { echo "DIST 不能为空（默认 dist）" >&2; exit 2; }
+valid_repo "$GITEE_REPO" || { echo "PK_GITEE_REPO 必须形如 owner/name：${GITEE_REPO}" >&2; exit 2; }
+valid_repo "$GH_REPO" || { echo "PK_GH_REPO 必须形如 owner/name：${GH_REPO}" >&2; exit 2; }
 # GUI 自己的版本（与 CLI 解耦，见 cmd/pk-desktop/main.go:30-32：guiVersion 是编译期常量，
 # 没有 ldflags 覆盖）。为什么不再回退到 $DIST/latest（2026-12-14 审查，high）：
 # 那是 Makefile 写的 **CLI** 版本（当时 1.9.2），会被原样写进 scripts/latest-gui，

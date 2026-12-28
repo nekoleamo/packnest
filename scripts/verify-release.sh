@@ -18,7 +18,7 @@ cd "$_sd/.."
 # 固定目录工具解析复用 scripts/lib/sign.sh 的共享 sysbin（固定 5 目录，白名单见该文件）
 . scripts/lib/sign.sh
 
-DIST="${DIST:-dist}"
+DIST="${DIST-dist}"
 # 只解析本脚本实际调用的文本工具（共享 sysbin：固定目录，不经 PATH）；缺任一按校验失败 exit 4（防同名命令劫持改写校验结果）。
 __bins() { for _b in "$@"; do [ -n "$_b" ] || { echo "固定系统位置缺少本脚本需要的文本工具（/usr/bin：grep/tr/cat/sed）（扫描范围：$(sysbin_scan_dirs)，不查 PATH），拒绝继续" >&2; exit 4; }; done; }
 GREPBIN=$(sysbin grep || true); TRBIN=$(sysbin tr || true); CATBIN=$(sysbin cat || true); SEDBIN=$(sysbin sed || true)
@@ -41,7 +41,7 @@ fi
 [ -n "$CURLBIN" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：curl）（扫描范围：$(sysbin_scan_dirs)，不查 PATH），拒绝继续" >&2; exit 4; }
 MKTEMPBIN=$(sysbin mktemp || true); RMBIN=$(sysbin rm || true)
 [ -n "$MKTEMPBIN" ] && [ -n "$RMBIN" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：mktemp/rm）（扫描范围：$(sysbin_scan_dirs)，不查 PATH），拒绝继续" >&2; exit 4; }
-GITEE_REPO="${PK_GITEE_REPO:-null_593_5354/packnest}"
+GITEE_REPO="${PK_GITEE_REPO-null_593_5354/packnest}"
 # 验签信任根默认内置；生产核对禁止环境变量替换信任根（测试可用显式 --signers 参数）
 SIGNERS="internal/verify/keys/allowed_signers"
 GUI=0
@@ -55,6 +55,13 @@ valid_ver() { # 与安装脚本 / setup-pk 同口径：纯数字三段 X.Y.Z（�
   case "$_vv" in ''|*.*) return 1 ;; esac
   return 0
 }
+valid_repo() { # owner/name：只允许字母数字与 _.-，拒路径分隔/查询串/空白与纯点段（"."/".." 会成 URL 路径遍历）
+  case "$1" in */*) ;; *) return 1 ;; esac
+  _o=${1%%/*}; _n=${1#*/}
+  case "$_o" in ''|.|..|*[!A-Za-z0-9_.-]*) return 1 ;; esac
+  case "$_n" in ''|.|..|*/*|*[!A-Za-z0-9_.-]*) return 1 ;; esac
+  return 0
+}
 while [ $# -gt 0 ]; do
   case "$1" in
     --base) BASE="${2%/}"; shift 2 ;;
@@ -65,6 +72,8 @@ while [ $# -gt 0 ]; do
     *) echo "未知参数: $1" >&2; exit 2 ;;
   esac
 done
+[ -n "$DIST" ] || { echo "DIST 不能为空（默认 dist）" >&2; exit 2; }
+valid_repo "$GITEE_REPO" || { echo "PK_GITEE_REPO 必须形如 owner/name：${GITEE_REPO}" >&2; exit 2; }
 if [ -n "$VER" ] && ! valid_ver "$VER"; then
   echo "--version 必须是纯数字三段 X.Y.Z：${VER}" >&2; exit 2
 fi

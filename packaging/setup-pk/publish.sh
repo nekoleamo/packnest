@@ -32,9 +32,9 @@ for _p in "$MKTEMPBIN" "$RMBIN" "$TRBIN" "$CUTBIN" "$SEDBIN" "$GREPBIN" "$SORTBI
   [ -n "$_p" ] || { echo "固定系统位置缺少本脚本需要的工具（/usr/bin：mktemp/rm/tr/cut/sed/grep/sort/tail/cp/mkdir/cat）（扫描范围：$(sysbin_scan_dirs)，不查 PATH），拒绝继续" >&2; exit 4; }
 done
 
-OWNER="${PK_GH_OWNER:-nekoleamo}"
-REPO="${PK_SETUP_REPO:-setup-pk}"
-GITEE_REPO="${PK_GITEE_REPO:-null_593_5354/packnest}"
+OWNER="${PK_GH_OWNER-nekoleamo}"
+REPO="${PK_SETUP_REPO-setup-pk}"
+GITEE_REPO="${PK_GITEE_REPO-null_593_5354/packnest}"
 VERSION=""
 SHA256=""
 DRY=0
@@ -68,6 +68,15 @@ valid_ver() { # 与安装脚本 / setup-pk 同口径：纯数字三段 X.Y.Z
   case "$_vv" in ''|*.*) return 1 ;; esac
   return 0
 }
+valid_repo() { # owner/name：只允许字母数字与 _.-，拒路径分隔/查询串/空白与纯点段（"."/".." 会成 URL 路径遍历）
+  case "$1" in */*) ;; *) return 1 ;; esac
+  _o=${1%%/*}; _n=${1#*/}
+  case "$_o" in ''|.|..|*[!A-Za-z0-9_.-]*) return 1 ;; esac
+  case "$_n" in ''|.|..|*/*|*[!A-Za-z0-9_.-]*) return 1 ;; esac
+  return 0
+}
+valid_repo "${OWNER}/${REPO}" || { echo "--owner/--repo（或 PK_GH_OWNER/PK_SETUP_REPO）必须是合法 owner/name 段：${OWNER}/${REPO}" >&2; exit 2; }
+valid_repo "$GITEE_REPO" || { echo "PK_GITEE_REPO 必须形如 owner/name：${GITEE_REPO}" >&2; exit 2; }
 valid_sha256() { [ ${#1} -eq 64 ] || return 1; case "$1" in *[!0-9a-f]*) return 1 ;; esac; }
 sha256_of() { # $1=文件：输出 64 位 sha256；工具缺失/执行失败/空输出都返回 1 并说明原因（不被管道末端 cut 掩盖）
   _out=""
