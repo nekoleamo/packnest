@@ -2604,6 +2604,17 @@ if [ "$WANT_SH" = "1" ]; then
       bad "verify-release.sh ${_vrenv} 应 exit 2：exit=${c} out=${out}"
     fi
   done
+  # 显式空串的 CLI 参数不得静默回落默认行为（与 env 口径一致）
+  for _vrflag in "--base" "--version" "--tag" "--signers"; do
+    set +e
+    out=$(cd "$ROOT" && sh scripts/verify-release.sh "$_vrflag" '' 2>&1); c=$?
+    set -e
+    if [ "$c" = 2 ] && printf '%s\n' "$out" | grep -qF -- "$_vrflag"; then
+      ok "verify-release.sh 显式空串参数（${_vrflag} ''）exit 2（不静默回落默认）"
+    else
+      bad "verify-release.sh ${_vrflag} '' 应 exit 2：exit=${c} out=${out}"
+    fi
+  done
   printf '%s\n' "$VRS_VER" > "$VRGUI/latest"
   "$PY" - "$VRGUI" "$VRS_VER" <<'PY'
 import os, sys, zipfile
@@ -2806,6 +2817,34 @@ PY
     ok "verify-release 摘要：指针过期只归因版本指针（不误报产物不一致/工具失败）"
   else
     bad "verify-release 指针过期摘要归因不对：exit=${c} out=${out}"
+  fi
+
+  # ①b CLI 版本指针双写点：scripts/latest 与 dist/latest 必须同步（--version 显式指定时也不能漏检）
+  VRCL="$WORK/vr-cli"; rm -rf "$VRCL"; mkdir -p "$VRCL/scripts/lib" "$VRCL/dist/v$VRS_VER"
+  cp "$ROOT/scripts/verify-release.sh" "$VRCL/scripts/"
+  cp "$ROOT/scripts/lib/sign.sh" "$VRCL/scripts/lib/"
+  printf '%s\n' "$VRS_VER" > "$VRCL/scripts/latest"
+  printf '%s\n' "$VRS_VER" > "$VRCL/dist/latest"
+  cp -R "$VRGUI/." "$VRCL/dist/v$VRS_VER/"
+  set +e
+  out=$(DIST="$VRCL/dist" sh "$VRCL/scripts/verify-release.sh" --base "file://$VRCL/dist/v$VRS_VER" --signers "$WORK/vr-signers" 2>&1)
+  c=$?
+  set -e
+  if [ "$c" = 0 ]; then
+    ok "verify-release CLI：scripts/latest 与 dist/latest 同步时核对通过"
+  else
+    bad "verify-release CLI 同步指针应通过：exit=${c} out=${out}"
+  fi
+  printf '0.0.0\n' > "$VRCL/dist/latest"
+  set +e
+  out=$(DIST="$VRCL/dist" sh "$VRCL/scripts/verify-release.sh" --version "$VRS_VER" --base "file://$VRCL/dist/v$VRS_VER" --signers "$WORK/vr-signers" 2>&1)
+  c=$?
+  set -e
+  if [ "$c" = 1 ] && printf '%s\n' "$out" | grep -qF "dist/latest = 0.0.0" \
+     && printf '%s\n' "$out" | grep -qF "核对未通过（版本指针过期/缺失）"; then
+    ok "verify-release CLI：dist/latest 与 scripts/latest 不同步判指针过期"
+  else
+    bad "verify-release CLI dist/latest 不同步应报指针过期：exit=${c} out=${out}"
   fi
 
   # ② 产物与清单不一致：只报不一致
@@ -3365,6 +3404,15 @@ expect_not_in "install.sh --base file:// 缺 latest：不误报成 404" "$WORK/s
   else
     bad "release-gitee.sh DIST 空串应 exit 2：exit=${c} out=${out}"
   fi
+  RGEH="$WORK/rg-ge-home"; rm -rf "$RGEH"; mkdir -p "$RGEH"
+  set +e
+  out=$(cd "$ROOT" && DIST="$RGD" GITEE_TOKEN= HOME="$RGEH" PK_SECRETS_FILE= sh scripts/release-gitee.sh 2>&1); c=$?
+  set -e
+  if [ "$c" = 3 ] && printf '%s\n' "$out" | grep -qF '凭据文件不存在：（' && ! printf '%s\n' "$out" | grep -qF '.pi/agent'; then
+    ok "release-gitee.sh 环境变量 PK_SECRETS_FILE 显式空串：exit 3 报空路径（不静默改读默认凭据文件）"
+  else
+    bad "release-gitee.sh PK_SECRETS_FILE 空串应 exit 3 报空路径：exit=${c} out=${out}"
+  fi
   for keepbad in 'abc' '-1' '1.5' ' 2' '2x' ''; do
     set +e
     out=$(cd "$ROOT" && DIST="$RGD" PK_GITEE_KEEP_RELEASES="$keepbad" sh scripts/release-gitee.sh --dry-run 2>&1); c=$?
@@ -3444,14 +3492,27 @@ expect_not_in "install.sh --base file:// 缺 latest：不误报成 404" "$WORK/s
   else
     bad "release-gui.sh DIST 空串应 exit 2：exit=${c} out=${out}"
   fi
+  # 空 HOME + 空路径文案断言：把 PK_SECRETS_FILE 改回 :- 会回落 $HOME/.pi/agent/...，两条断言都会红
+  RGGH="$WORK/rg-gui-home"; rm -rf "$RGGH"; mkdir -p "$RGGH"
   set +e
-  out=$(cd "$ROOT" && DIST="$RGGD" PK_SECRETS_FILE= sh scripts/release-gui.sh --prune-only 2>&1); c=$?
+  out=$(cd "$ROOT" && DIST="$RGGD" GITEE_TOKEN= HOME="$RGGH" PK_SECRETS_FILE= sh scripts/release-gui.sh --prune-only 2>&1); c=$?
   set -e
-  if [ "$c" = 3 ] && printf '%s\n' "$out" | grep -qF "凭据文件不存在"; then
-    ok "release-gui.sh 环境变量 PK_SECRETS_FILE 显式空串：exit 3（不静默改读默认凭据文件）"
+  if [ "$c" = 3 ] && printf '%s\n' "$out" | grep -qF '凭据文件不存在：（' && ! printf '%s\n' "$out" | grep -qF '.pi/agent'; then
+    ok "release-gui.sh 环境变量 PK_SECRETS_FILE 显式空串：exit 3 报空路径（不静默改读默认凭据文件）"
   else
-    bad "release-gui.sh PK_SECRETS_FILE 空串应 exit 3：exit=${c} out=${out}"
+    bad "release-gui.sh PK_SECRETS_FILE 空串应 exit 3 报空路径：exit=${c} out=${out}"
   fi
+  # 显式空串的 CLI 参数不得静默回落默认行为（与 env 口径一致）
+  for _rgflag in "--version" "--from-dir" "--tag" "--prune"; do
+    set +e
+    out=$(cd "$ROOT" && DIST="$RGGD" GITEE_TOKEN= HOME="$RGGH" sh scripts/release-gui.sh "$_rgflag" '' --dry-run 2>&1); c=$?
+    set -e
+    if [ "$c" = 2 ] && printf '%s\n' "$out" | grep -qF -- "$_rgflag"; then
+      ok "release-gui.sh 显式空串参数（${_rgflag} ''）exit 2（不静默回落默认）"
+    else
+      bad "release-gui.sh ${_rgflag} '' 应 exit 2：exit=${c} out=${out}"
+    fi
+  done
 
   # release-gitee 缺 token：「查看键名」提示必须是粘贴即用、路径已展开引用的命令（换 cwd 也能跑）
   RGS="$WORK/rg secrets dir"; mkdir -p "$RGS"
@@ -4251,7 +4312,7 @@ SH
   printf '#!/bin/sh\nfor a in "$@"; do\n  if [ "$a" = rev-parse ]; then printf "%%s\\n" 1111111111111111111111111111111111111111; exit 0; fi\ndone\nexit 0\n' > "$PUB_RB/git"
   chmod +x "$PUB_RB/gh" "$PUB_RB/git"
   set +e
-  out=$(cd "$WORK" && PUB_FAKE_GIT=ok PATH="$PUB_RB:$PATH" sh "$PUB_T/packaging/setup-pk/publish.sh" --version 1.7.0 --sha256 "$_p_sha" --owner Nekoleamo --repo Setup-PK 2>&1); c=$?
+  out=$(cd "$WORK" && env -u PK_GH_OWNER -u PK_SETUP_REPO -u PK_GITEE_REPO PUB_FAKE_GIT=ok PATH="$PUB_RB:$PATH" sh "$PUB_T/packaging/setup-pk/publish.sh" --version 1.7.0 --sha256 "$_p_sha" --owner Nekoleamo --repo Setup-PK 2>&1); c=$?
   set -e
   if [ "$c" = 0 ] && contains "$out" "⚠ 必做" && contains "$out" "更新为 1111111111111111111111111111111111111111" && ! contains "$out" "不涉及"; then
     ok "publish.sh：--owner Nekoleamo --repo Setup-PK 大小写归一后命中「必做」白名单提醒"
@@ -4259,7 +4320,7 @@ SH
     bad "publish.sh 大写 owner/repo 提醒分支不对（exit ${c}）：${out}"
   fi
   set +e
-  out=$(cd "$WORK" && PUB_FAKE_GIT=ok PATH="$PUB_RB:$PATH" sh "$PUB_T/packaging/setup-pk/publish.sh" --version 1.7.0 --sha256 "$_p_sha" 2>&1); c=$?
+  out=$(cd "$WORK" && env -u PK_GH_OWNER -u PK_SETUP_REPO -u PK_GITEE_REPO PUB_FAKE_GIT=ok PATH="$PUB_RB:$PATH" sh "$PUB_T/packaging/setup-pk/publish.sh" --version 1.7.0 --sha256 "$_p_sha" 2>&1); c=$?
   set -e
   if [ "$c" = 0 ] && contains "$out" "⚠ 必做" && ! contains "$out" "不涉及"; then
     ok "publish.sh：默认 owner/repo（nekoleamo/setup-pk）命中「必做」白名单提醒"
@@ -4267,7 +4328,7 @@ SH
     bad "publish.sh 默认 owner/repo 提醒分支不对（exit ${c}）：${out}"
   fi
   set +e
-  out=$(cd "$WORK" && PUB_FAKE_GIT=ok PATH="$PUB_RB:$PATH" sh "$PUB_T/packaging/setup-pk/publish.sh" --version 1.7.0 --sha256 "$_p_sha" --owner okowner 2>&1); c=$?
+  out=$(cd "$WORK" && env -u PK_GH_OWNER -u PK_SETUP_REPO -u PK_GITEE_REPO PUB_FAKE_GIT=ok PATH="$PUB_RB:$PATH" sh "$PUB_T/packaging/setup-pk/publish.sh" --version 1.7.0 --sha256 "$_p_sha" --owner okowner 2>&1); c=$?
   set -e
   if [ "$c" = 0 ] && contains "$out" "不涉及" && ! contains "$out" "必做"; then
     ok "publish.sh：非 nekoleamo/setup-pk 仓库命中「不涉及」提醒"
@@ -4277,7 +4338,7 @@ SH
   # 显式空串/非法 owner/repo 环境变量不静默回落（silent-invalid-config-fallback / unvalidated-repo-env 回归）
   for _pubenv in "PK_GH_OWNER=" "PK_SETUP_REPO=" "PK_GITEE_REPO=" "PK_GH_OWNER=bad owner" "PK_SETUP_REPO=a/b"; do
     set +e
-    out=$(cd "$WORK" && env "$_pubenv" PUB_FAKE_GIT=ok PATH="$PUB_RB:$PATH" sh "$PUB_T/packaging/setup-pk/publish.sh" --version 1.7.0 --sha256 "$_p_sha" 2>&1); c=$?
+    out=$(cd "$WORK" && env -u PK_GH_OWNER -u PK_SETUP_REPO -u PK_GITEE_REPO "$_pubenv" PUB_FAKE_GIT=ok PATH="$PUB_RB:$PATH" sh "$PUB_T/packaging/setup-pk/publish.sh" --version 1.7.0 --sha256 "$_p_sha" 2>&1); c=$?
     set -e
     _v=${_pubenv%%=*}
     if [ "$c" = 2 ] && printf '%s\n' "$out" | grep -qF "$_v"; then
@@ -4287,7 +4348,7 @@ SH
     fi
   done
   set +e
-  out=$(cd "$WORK" && PUB_FAKE_GIT=ok PATH="$PUB_RB:$PATH" sh "$PUB_T/packaging/setup-pk/publish.sh" --version 1.7.0 --sha256 "$_p_sha" --owner '' 2>&1); c=$?
+  out=$(cd "$WORK" && env -u PK_GH_OWNER -u PK_SETUP_REPO -u PK_GITEE_REPO PUB_FAKE_GIT=ok PATH="$PUB_RB:$PATH" sh "$PUB_T/packaging/setup-pk/publish.sh" --version 1.7.0 --sha256 "$_p_sha" --owner '' 2>&1); c=$?
   set -e
   if [ "$c" = 2 ] && printf '%s\n' "$out" | grep -qF -- "--owner/--repo"; then
     ok "publish.sh 显式 --owner '' exit 2（不静默回落默认 owner）"

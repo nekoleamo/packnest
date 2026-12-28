@@ -29,20 +29,28 @@ TAG=""    # 默认 gui-v<ver>；GUI 单独一个 release，便于整体重建
 PRUNE=""  # --prune [N]：只保留最近 N 个 gui-v* release（默认 3）。gitee 单仓库附件总量 1GB
 PRUNE_ONLY=0 # --prune-only：只做回收（不需要产物、不构建、不上传）
 REPUBLISH=0  # --republish：先删掉同名 release 再整套重传（产物重新构建后 hash 会变）
+# 显式给出的参数单独记 seen：显式空串是非法配置（exit 2），不得静默回落默认行为
+VER_SEEN=0
+FROM_SEEN=0
+TAG_SEEN=0
+PRUNE_SEEN=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --dry-run) DRY=1; shift ;;
-    --version) VER="$2"; shift 2 ;;
-    --from-dir) FROM="$2"; shift 2 ;;
-    --tag) TAG="$2"; shift 2 ;;
-    --prune) PRUNE="3"; if [ $# -ge 2 ] && [ "${2#-}" = "$2" ]; then PRUNE="$2"; shift 2; else shift; fi ;;
+    --version) VER="$2"; VER_SEEN=1; shift 2 ;;
+    --from-dir) FROM="$2"; FROM_SEEN=1; shift 2 ;;
+    --tag) TAG="$2"; TAG_SEEN=1; shift 2 ;;
+    --prune) PRUNE="3"; PRUNE_SEEN=1; if [ $# -ge 2 ] && [ "${2#-}" = "$2" ]; then PRUNE="$2"; shift 2; else shift; fi ;;
     --prune-only) PRUNE_ONLY=1; shift ;;
     --republish) REPUBLISH=1; shift ;;
     *) echo "未知参数: $1" >&2; exit 2 ;;
   esac
 done
-if [ -n "$PRUNE" ]; then
-  case "$PRUNE" in *[!0-9]*) echo "--prune 需要非负整数：${PRUNE}" >&2; exit 2 ;; esac
+[ "$VER_SEEN" = 0 ] || [ -n "$VER" ] || { echo "--version 不能为空（需 X.Y.Z）" >&2; exit 2; }
+[ "$FROM_SEEN" = 0 ] || [ -n "$FROM" ] || { echo "--from-dir 不能为空（需目录路径）" >&2; exit 2; }
+[ "$TAG_SEEN" = 0 ] || [ -n "$TAG" ] || { echo "--tag 不能为空（默认 gui-v<版本>）" >&2; exit 2; }
+if [ "$PRUNE_SEEN" = 1 ]; then
+  case "$PRUNE" in ''|*[!0-9]*) echo "--prune 需要非负整数：${PRUNE}" >&2; exit 2 ;; esac
   # 前导零（08/007）会被 $((...)) 当八进制解析（08 直接报 value too great for base），按校验拒绝
   case "$PRUNE" in 0 | 0*) [ "$PRUNE" = 0 ] || { echo "--prune 不接受前导零：${PRUNE}" >&2; exit 2; } ;; esac
 fi

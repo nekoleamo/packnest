@@ -3,7 +3,7 @@
 #
 #   sh scripts/verify-release.sh                          # 默认对 CLI 的 gitee release
 #   sh scripts/verify-release.sh --base https://your-host/packnest
-#   PK_VERSION=0.7.0 sh scripts/verify-release.sh
+#   sh scripts/verify-release.sh --version 0.7.0
 #   sh scripts/verify-release.sh --gui                    # 核对 GUI 的 gui-v<版本> release
 #   sh scripts/verify-release.sh --gui --base file://$PWD/dist/gui   # 离线核对本地产物
 #
@@ -62,16 +62,25 @@ valid_repo() { # owner/name：只允许字母数字与 _.-，拒路径分隔/查
   case "$_n" in ''|.|..|*/*|*[!A-Za-z0-9_.-]*) return 1 ;; esac
   return 0
 }
+# 显式给出的参数单独记 seen：显式空串是非法配置（exit 2），不得静默回落默认值
+BASE_SEEN=0
+VER_SEEN=0
+TAG_SEEN=0
+SIGNERS_SEEN=0
 while [ $# -gt 0 ]; do
   case "$1" in
-    --base) BASE="${2%/}"; shift 2 ;;
-    --version) VER="${2#v}"; shift 2 ;;
-    --tag) TAG="$2"; shift 2 ;;
-    --signers) SIGNERS="$2"; shift 2 ;;
+    --base) BASE="${2%/}"; BASE_SEEN=1; shift 2 ;;
+    --version) VER="${2#v}"; VER_SEEN=1; shift 2 ;;
+    --tag) TAG="$2"; TAG_SEEN=1; shift 2 ;;
+    --signers) SIGNERS="$2"; SIGNERS_SEEN=1; shift 2 ;;
     --gui) GUI=1; shift ;;
     *) echo "未知参数: $1" >&2; exit 2 ;;
   esac
 done
+[ "$BASE_SEEN" = 0 ] || [ -n "$BASE" ] || { echo "--base 不能为空（如 https://your-host/packnest 或 file://<目录>）" >&2; exit 2; }
+[ "$VER_SEEN" = 0 ] || [ -n "$VER" ] || { echo "--version 不能为空（需 X.Y.Z）" >&2; exit 2; }
+[ "$TAG_SEEN" = 0 ] || [ -n "$TAG" ] || { echo "--tag 不能为空" >&2; exit 2; }
+[ "$SIGNERS_SEEN" = 0 ] || [ -n "$SIGNERS" ] || { echo "--signers 不能为空（需公钥文件路径）" >&2; exit 2; }
 [ -n "$DIST" ] || { echo "DIST 不能为空（默认 dist）" >&2; exit 2; }
 valid_repo "$GITEE_REPO" || { echo "PK_GITEE_REPO 必须形如 owner/name：${GITEE_REPO}" >&2; exit 2; }
 if [ -n "$VER" ] && ! valid_ver "$VER"; then
@@ -271,7 +280,8 @@ while read -r want file; do
 done < "$SUMS"
 
 # 版本指针必须与本次发布一致：scripts/latest 是安装脚本在 gitee API 不可用时的版本来源，
-# scripts/latest-gui 是 GUI 自更新的唯一版本来源（`pk-desktop` 启动时读它算"已发布"）。
+# dist/latest 是构建侧发布的版本指针（release-gitee/github/gen-manifests/release-taps 都读它），
+# 两个指针必须同步；scripts/latest-gui 是 GUI 自更新的唯一版本来源（`pk-desktop` 启动时读它算"已发布"）。
 # 指针过期时用户会拿到"指向不存在的 tag"或旧版本 —— 0.14.0 的指针就这样在库里存了两周。
 if [ "$GUI" = "0" ]; then
   if [ -f scripts/latest ]; then
@@ -283,6 +293,13 @@ if [ "$GUI" = "0" ]; then
   else
     echo "缺少 scripts/latest（安装脚本的兜底版本源）" >&2
     fail=1; pointer_fail=1
+  fi
+  if [ -f "$DIST/latest" ]; then
+    pinned=$("$SEDBIN" 's/^[[:space:]]*//; s/[[:space:]]*$//' < "$DIST/latest")
+    if [ "$pinned" != "$VER" ]; then
+      echo "dist/latest = ${pinned}，但发布版本是 ${VER}（构建侧版本指针与 scripts/latest 不同步）" >&2
+      fail=1; pointer_fail=1
+    fi
   fi
 else
   if [ -f scripts/latest-gui ]; then
@@ -342,7 +359,7 @@ EOS
   fi
   if [ "$pointer_fail" = 1 ]; then
     "$CATBIN" >&2 <<'EOS'
-  · 版本指针过期/缺失：把 scripts/latest（CLI）或 scripts/latest-gui（GUI）更新到本次发布版本并推送到主分支。
+  · 版本指针过期/缺失：把 scripts/latest（CLI）与 dist/latest 同步，或 scripts/latest-gui（GUI）更新到本次发布版本并推送到主分支。
 EOS
   fi
   exit 1

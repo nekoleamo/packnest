@@ -13234,7 +13234,9 @@
     "file": "packaging/setup-pk/publish.sh",
     "first_seen": "2026-12-28 00:18",
     "rule": "发布仓库名未按 owner/name 白名单校验即拼入 API URL（同类漏点）",
-    "sev": "low"
+    "sev": "low",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-28 00:18"
   },
   "packaging/setup-pk/publish.sh|发布步骤仍走 PATH 裸 git，与同脚本 sysbin 固定目录策略不一致": {
     "closed_at": "2026-12-24 03:01",
@@ -13386,6 +13388,12 @@
     "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "packaging/setup-pk/publish.sh|校验了一个脚本从不读取的环境变量": {
+    "file": "packaging/setup-pk/publish.sh",
+    "first_seen": "2026-12-28 23:35",
+    "rule": "校验了一个脚本从不读取的环境变量",
+    "sev": "low"
   },
   "packaging/setup-pk/publish.sh|白名单副本无 parity 护栏": {
     "closed_at": "2026-12-25 15:52",
@@ -18263,7 +18271,9 @@
     "file": "scripts/release-gui.sh",
     "first_seen": "2026-12-27 22:20",
     "rule": "PK_SECRETS_FILE 显式空串时错误信息为空路径且不提变量名，三个改动变量里唯独它既无守卫也无用例",
-    "sev": "low"
+    "sev": "low",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-27 22:20"
   },
   "scripts/release-gui.sh|PK_TEST 门禁只测了开门方向，缺「不带 PK_TEST=1 忽略 PK_C": {
     "closed_at": "2026-12-25 15:52",
@@ -20924,6 +20934,12 @@
     "status": "wontfix",
     "verified_by": "human"
   },
+  "scripts/test-installers.sh|test-assertion-weak：PK_SECRETS_FILE 空串回归": {
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-28 23:35",
+    "rule": "test-assertion-weak：PK_SECRETS_FILE 空串回归用例无法区分「不回落」与「回落默认凭据文件」",
+    "sev": "medium"
+  },
   "scripts/test-installers.sh|test-coverage-gap": {
     "closed_at": "2026-12-25 15:52",
     "evidence": "card:review-all-clear-20261222-152650.json",
@@ -21247,7 +21263,9 @@
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-27 22:20",
     "rule": "只断言空串被拒，未断言非空 PK_GITEE_REPO/--repo 能进入发布 URL",
-    "sev": "low"
+    "sev": "low",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-27 22:20"
   },
   "scripts/test-installers.sh|只测了 gui_release_list 纯离线排序，无 HTTP 失败路径测试": {
     "closed_at": "2026-12-20 08:48",
@@ -21270,6 +21288,12 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "scripts/test-installers.sh|同类漏点：release-gitee.sh 的 PK_SECRETS_FILE ": {
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-28 23:35",
+    "rule": "同类漏点：release-gitee.sh 的 PK_SECRETS_FILE 显式空串守卫无任何回归用例",
+    "sev": "low"
   },
   "scripts/test-installers.sh|哈希工具失败判别用例未覆盖 verify-release.sh 与 smoke.": {
     "closed_at": "2026-12-20 18:08",
@@ -22567,6 +22591,12 @@
     "sev": "medium",
     "status": "wontfix",
     "verified_by": "human"
+  },
+  "scripts/verify-release.sh|头注释写的 PK_VERSION 用法脚本并不实现": {
+    "file": "scripts/verify-release.sh",
+    "first_seen": "2026-12-28 23:35",
+    "rule": "头注释写的 PK_VERSION 用法脚本并不实现",
+    "sev": "low"
   },
   "scripts/verify-release.sh|成员匹配的 grep 走 PATH，新加的防漏件门禁可被同名命令劫持绕过": {
     "closed_at": "2026-12-20 05:29",
