@@ -17826,6 +17826,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/release-gitee.sh|显式空串的 PK_GITEE_REPO 静默回落默认仓，与 --repo '' ": {
+    "closed_at": "2026-12-28 12:30",
+    "evidence": "card:review-20261227-214820-cda9e6.json",
+    "file": "scripts/release-gitee.sh",
+    "first_seen": "2026-12-27 22:09",
+    "note": "同类已扫 4 处卡外漏点（scripts/release-gui.sh:18/23/24/58、scripts/release-github.sh:35/36、scripts/verify-release.sh:21/44、packaging/setup-pk/publish.sh:35/36/37，均以 leftover 记入下轮卡，未越界改）；卡内 3 个 site 已一并修复：scripts",
+    "rule": "显式空串的 PK_GITEE_REPO 静默回落默认仓，与 --repo '' ",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "card"
+  },
   "scripts/release-gitee.sh|查 release 响应解析失败原样打印响应体": {
     "closed_at": "2026-12-20 19:07",
     "evidence": "card:review-20261220-172839-346968.json",
