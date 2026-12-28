@@ -297,9 +297,12 @@ if [ "$GUI" = "0" ]; then
   if [ -f "$DIST/latest" ]; then
     pinned=$("$SEDBIN" 's/^[[:space:]]*//; s/[[:space:]]*$//' < "$DIST/latest")
     if [ "$pinned" != "$VER" ]; then
-      echo "dist/latest = ${pinned}，但发布版本是 ${VER}（构建侧版本指针与 scripts/latest 不同步）" >&2
+      echo "${DIST}/latest = ${pinned}，但发布版本是 ${VER}（构建侧版本指针与 scripts/latest 不同步）" >&2
       fail=1; pointer_fail=1
     fi
+  else
+    echo "缺少 ${DIST}/latest（构建侧版本指针）" >&2
+    fail=1; pointer_fail=1
   fi
 else
   if [ -f scripts/latest-gui ]; then

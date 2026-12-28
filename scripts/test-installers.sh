@@ -2840,11 +2840,23 @@ PY
   out=$(DIST="$VRCL/dist" sh "$VRCL/scripts/verify-release.sh" --version "$VRS_VER" --base "file://$VRCL/dist/v$VRS_VER" --signers "$WORK/vr-signers" 2>&1)
   c=$?
   set -e
-  if [ "$c" = 1 ] && printf '%s\n' "$out" | grep -qF "dist/latest = 0.0.0" \
+  if [ "$c" = 1 ] && printf '%s\n' "$out" | grep -qF "$VRCL/dist/latest = 0.0.0" \
      && printf '%s\n' "$out" | grep -qF "核对未通过（版本指针过期/缺失）"; then
     ok "verify-release CLI：dist/latest 与 scripts/latest 不同步判指针过期"
   else
     bad "verify-release CLI dist/latest 不同步应报指针过期：exit=${c} out=${out}"
+  fi
+  rm -f "$VRCL/dist/latest"
+  set +e
+  out=$(DIST="$VRCL/dist" sh "$VRCL/scripts/verify-release.sh" --version "$VRS_VER" --base "file://$VRCL/dist/v$VRS_VER" --signers "$WORK/vr-signers" 2>&1)
+  c=$?
+  set -e
+  if [ "$c" = 1 ] && printf '%s\n' "$out" | grep -qF "缺少 $VRCL/dist/latest" \
+     && printf '%s\n' "$out" | grep -qF "核对未通过（版本指针过期/缺失）" \
+     && ! printf '%s\n' "$out" | grep -qF "全部一致"; then
+    ok "verify-release CLI：dist/latest 缺失判指针过期（不静默报全部一致）"
+  else
+    bad "verify-release CLI dist/latest 缺失应判指针过期：exit=${c} out=${out}"
   fi
 
   # ② 产物与清单不一致：只报不一致

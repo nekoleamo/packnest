@@ -18174,6 +18174,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/release-gui.sh|CLI 参数显式空串仍静默回落默认行为（与本轮修复的 env 口径不一致）": {
+    "closed_at": "2026-12-29 00:26",
+    "evidence": "card:review-20261228-230718-c3c753.json",
+    "file": "scripts/release-gui.sh",
+    "first_seen": "2026-12-28 23:35",
+    "note": "同类已扫：scope 内 release-gui.sh / verify-release.sh 的全部带值 CLI 参数（共 8 个）一并加 seen 标志；已修 sites：release-gui.sh:138（--version ''）、:300（--from-dir ''），并含 --tag '' / --prune ''；verify-release.sh:91（--version ''）",
+    "rule": "CLI 参数显式空串仍静默回落默认行为（与本轮修复的 env 口径不一致）",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "card"
+  },
   "scripts/release-gui.sh|DELETE 结果未校验，失败静默": {
     "closed_at": "2026-12-25 15:52",
     "evidence": "card:review-all-clear-20261222-152650.json",
@@ -18800,6 +18811,17 @@
     "first_seen": "2026-12-20 20:35",
     "note": "release-gui.sh 的 --prune 解析与 prune_gui keep 校验都拒绝前导零（0 除外）exit 2，不再落进 $(( )) 八进制；test-installers.sh 负向用例补 08/007",
     "rule": "前导零整数绕过 --prune 白名单后在算术展开处崩溃",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "card"
+  },
+  "scripts/release-gui.sh|发布仓库名未按 owner/name 白名单校验即拼入 API URL（同类漏点": {
+    "closed_at": "2026-12-29 00:26",
+    "evidence": "card:review-20261228-230718-c3c753.json",
+    "file": "scripts/release-gui.sh",
+    "first_seen": "2026-12-28 00:18",
+    "note": "盘点确认已在上轮 e7df162 修复：release-gui.sh 已在启动时对 GITEE_REPO/GH_REPO 做 valid_repo 校验（现 119-128 行），报告里的 477 行号因前轮改动漂移；无需再改。",
+    "rule": "发布仓库名未按 owner/name 白名单校验即拼入 API URL（同类漏点",
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
@@ -20935,10 +20957,15 @@
     "verified_by": "human"
   },
   "scripts/test-installers.sh|test-assertion-weak：PK_SECRETS_FILE 空串回归": {
+    "closed_at": "2026-12-29 00:26",
+    "evidence": "card:review-20261228-230718-c3c753.json",
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-28 23:35",
+    "note": "test-installers.sh PK_SECRETS_FILE 空串用例改为空 HOME + 空路径文案断言（grep '凭据文件不存在：（' 且不命中 .pi/agent），改回 :- 回落默认凭据文件时断言必红（已本地验证：原用例恒真）；同时补 release-gitee.sh PK_SECRETS_FILE= 用例。",
     "rule": "test-assertion-weak：PK_SECRETS_FILE 空串回归用例无法区分「不回落」与「回落默认凭据文件」",
-    "sev": "medium"
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "card"
   },
   "scripts/test-installers.sh|test-coverage-gap": {
     "closed_at": "2026-12-25 15:52",
@@ -21290,10 +21317,15 @@
     "verified_by": "card"
   },
   "scripts/test-installers.sh|同类漏点：release-gitee.sh 的 PK_SECRETS_FILE ": {
+    "closed_at": "2026-12-29 00:26",
+    "evidence": "card:review-20261228-230718-c3c753.json",
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-28 23:35",
+    "note": "已在 test-installers.sh 补 release-gitee.sh PK_SECRETS_FILE= 用例：空 HOME + GITEE_TOKEN=，断言 exit 3 且输出为空路径文案（不含 .pi/agent）。",
     "rule": "同类漏点：release-gitee.sh 的 PK_SECRETS_FILE 显式空串守卫无任何回归用例",
-    "sev": "low"
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "card"
   },
   "scripts/test-installers.sh|哈希工具失败判别用例未覆盖 verify-release.sh 与 smoke.": {
     "closed_at": "2026-12-20 18:08",
@@ -21371,6 +21403,12 @@
     "sev": "low",
     "weak_streak": 1,
     "weak_streak_at": "2026-12-24 00:13"
+  },
+  "scripts/test-installers.sh|指针检查在 dist/latest 缺失时静默跳过，仍报「全部一致」": {
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-29 00:26",
+    "rule": "指针检查在 dist/latest 缺失时静默跳过，仍报「全部一致」",
+    "sev": "medium"
   },
   "scripts/test-installers.sh|接受 PATH 上的 python（可能是 python2），但夹具依赖 py3": {
     "closed_at": "2026-12-20 08:48",
@@ -21948,6 +21986,17 @@
     "status": "wontfix",
     "verified_by": "tier-policy"
   },
+  "scripts/test-installers.sh|用例去掉环境变量中和后依赖开发者本机环境": {
+    "closed_at": "2026-12-29 00:26",
+    "evidence": "card:review-20261228-230718-c3c753.json",
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-28 23:35",
+    "note": "3 条 publish.sh 用例改 env -u PK_GH_OWNER -u PK_SETUP_REPO -u PK_GITEE_REPO（含新加的 env 用例循环）恢复环境无关性。",
+    "rule": "用例去掉环境变量中和后依赖开发者本机环境",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "card"
+  },
   "scripts/test-installers.sh|白名单 parity 自检清单硬编码，新增文件会静默漏检": {
     "closed_at": "2026-12-25 15:52",
     "evidence": "card:review-all-clear-20261222-152650.json",
@@ -22237,6 +22286,17 @@
     "first_seen": "2026-12-20 22:42",
     "note": "同类已扫 scope 内 scripts/*.sh、packaging/setup-pk/*、.github/actions+workflows（含双写点 docs）共 19 处卡内 sites + 同类 7 处一并修复：全部改为只 trim 首尾空白/换行、内部空白/控制字符原样交 valid_ver/valid_sha/正则拒绝，不再用 tr -d 删字符洗白；v 前缀只剥一次 ${X#v}；",
     "rule": "CLI dist/latest 先删空白再校验，可造出合法版本",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "card"
+  },
+  "scripts/verify-release.sh|CLI 参数显式空串仍静默回落默认行为（与本轮修复的 env 口径不一致）": {
+    "closed_at": "2026-12-29 00:26",
+    "evidence": "card:review-20261228-230718-c3c753.json",
+    "file": "scripts/verify-release.sh",
+    "first_seen": "2026-12-28 23:35",
+    "note": "同类已扫：scope 内 release-gui.sh / verify-release.sh 的全部带值 CLI 参数（共 8 个）一并加 seen 标志；已修 sites：release-gui.sh:138（--version ''）、:300（--from-dir ''），并含 --tag '' / --prune ''；verify-release.sh:91（--version ''）",
+    "rule": "CLI 参数显式空串仍静默回落默认行为（与本轮修复的 env 口径不一致）",
     "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
@@ -22593,10 +22653,15 @@
     "verified_by": "human"
   },
   "scripts/verify-release.sh|头注释写的 PK_VERSION 用法脚本并不实现": {
+    "closed_at": "2026-12-29 00:26",
+    "evidence": "card:review-20261228-230718-c3c753.json",
     "file": "scripts/verify-release.sh",
     "first_seen": "2026-12-28 23:35",
+    "note": "头注释示例改为 sh scripts/verify-release.sh --version 0.7.0（与实现一致）。",
     "rule": "头注释写的 PK_VERSION 用法脚本并不实现",
-    "sev": "low"
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "card"
   },
   "scripts/verify-release.sh|成员匹配的 grep 走 PATH，新加的防漏件门禁可被同名命令劫持绕过": {
     "closed_at": "2026-12-20 05:29",
@@ -22619,6 +22684,12 @@
     "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "scripts/verify-release.sh|指针检查在 dist/latest 缺失时静默跳过，仍报「全部一致」": {
+    "file": "scripts/verify-release.sh",
+    "first_seen": "2026-12-29 00:26",
+    "rule": "指针检查在 dist/latest 缺失时静默跳过，仍报「全部一致」",
+    "sev": "medium"
   },
   "scripts/verify-release.sh|故障表引「原文」与 verify-release.sh 实际消息漂移": {
     "closed_at": "2026-12-24 01:07",
@@ -22672,6 +22743,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/verify-release.sh|版本指针双写点：scripts/latest 与 dist/latest 必须同": {
+    "closed_at": "2026-12-29 00:26",
+    "evidence": "card:review-20261228-230718-c3c753.json",
+    "file": "scripts/verify-release.sh",
+    "first_seen": "2026-12-28 23:27",
+    "note": "verify-release.sh GUI=0 分支新增 $DIST/latest 与发布版本同步校验（不同步判 pointer_fail，摘要仍归因版本指针过期）；test-installers.sh 补 2 条 CLI 用例：双指针同步通过、dist/latest 不同步报指针过期。",
+    "rule": "版本指针双写点：scripts/latest 与 dist/latest 必须同",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "card"
+  },
   "scripts/verify-release.sh|目录/不可读文件被误报为「文件不存在」": {
     "closed_at": "2026-12-21 03:59",
     "evidence": "card:review-20261221-022014-fe7911.json",
@@ -22704,6 +22786,12 @@
     "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "scripts/verify-release.sh|诊断文案硬编码 dist/latest，与真正读取的 $DIST/latest ": {
+    "file": "scripts/verify-release.sh",
+    "first_seen": "2026-12-29 00:26",
+    "rule": "诊断文案硬编码 dist/latest，与真正读取的 $DIST/latest 不一致",
+    "sev": "low"
   },
   "scripts/verify-release.sh|错误文案只提 /usr/bin，实际 sysbin 扫描五目录": {
     "closed_at": "2026-12-23 13:16",
