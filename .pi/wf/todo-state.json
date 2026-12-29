@@ -21405,10 +21405,27 @@
     "weak_streak_at": "2026-12-24 00:13"
   },
   "scripts/test-installers.sh|指针检查在 dist/latest 缺失时静默跳过，仍报「全部一致」": {
+    "closed_at": "2026-12-29 01:22",
+    "evidence": "card:review-20261229-001349-62f3e6.json",
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-29 00:26",
+    "note": "同类已扫：verify-release.sh 里全部版本指针检查（scripts/latest、scripts/latest-gui、$DIST/latest）均已有缺失/过期硬失败分支；本卡 2 个 site 一并修齐：verify-release.sh:297 给 $DIST/latest 补 else 分支（缺失 → fail=1; pointer_fail=1，与 scripts/late",
     "rule": "指针检查在 dist/latest 缺失时静默跳过，仍报「全部一致」",
-    "sev": "medium"
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "card"
+  },
+  "scripts/test-installers.sh|指针缺失 fail-closed 分支仍缺测试覆盖（只补了 dist/lates": {
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-29 01:22",
+    "rule": "指针缺失 fail-closed 分支仍缺测试覆盖（只补了 dist/latest）",
+    "sev": "low"
+  },
+  "scripts/test-installers.sh|指针缺失 fail-closed 分支缺测试覆盖": {
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-29 01:22",
+    "rule": "指针缺失 fail-closed 分支缺测试覆盖",
+    "sev": "low"
   },
   "scripts/test-installers.sh|接受 PATH 上的 python（可能是 python2），但夹具依赖 py3": {
     "closed_at": "2026-12-20 08:48",
@@ -22686,10 +22703,15 @@
     "verified_by": "card"
   },
   "scripts/verify-release.sh|指针检查在 dist/latest 缺失时静默跳过，仍报「全部一致」": {
+    "closed_at": "2026-12-29 01:22",
+    "evidence": "card:review-20261229-001349-62f3e6.json",
     "file": "scripts/verify-release.sh",
     "first_seen": "2026-12-29 00:26",
+    "note": "同类已扫：verify-release.sh 里全部版本指针检查（scripts/latest、scripts/latest-gui、$DIST/latest）均已有缺失/过期硬失败分支；本卡 2 个 site 一并修齐：verify-release.sh:297 给 $DIST/latest 补 else 分支（缺失 → fail=1; pointer_fail=1，与 scripts/late",
     "rule": "指针检查在 dist/latest 缺失时静默跳过，仍报「全部一致」",
-    "sev": "medium"
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "card"
   },
   "scripts/verify-release.sh|故障表引「原文」与 verify-release.sh 实际消息漂移": {
     "closed_at": "2026-12-24 01:07",
@@ -22788,10 +22810,15 @@
     "verified_by": "card"
   },
   "scripts/verify-release.sh|诊断文案硬编码 dist/latest，与真正读取的 $DIST/latest ": {
+    "closed_at": "2026-12-29 01:22",
+    "evidence": "card:review-20261229-001349-62f3e6.json",
     "file": "scripts/verify-release.sh",
     "first_seen": "2026-12-29 00:26",
+    "note": "诊断文案改为 ${DIST}/latest（不再硬编码 dist/latest），测试断言同步改为 $VRCL/dist/latest = 0.0.0。",
     "rule": "诊断文案硬编码 dist/latest，与真正读取的 $DIST/latest 不一致",
-    "sev": "low"
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "card"
   },
   "scripts/verify-release.sh|错误文案只提 /usr/bin，实际 sysbin 扫描五目录": {
     "closed_at": "2026-12-23 13:16",

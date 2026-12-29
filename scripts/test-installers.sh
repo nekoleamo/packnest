@@ -2858,6 +2858,32 @@ PY
   else
     bad "verify-release CLI dist/latest 缺失应判指针过期：exit=${c} out=${out}"
   fi
+  printf '%s\n' "$VRS_VER" > "$VRCL/dist/latest"
+  rm -f "$VRCL/scripts/latest"
+  set +e
+  out=$(DIST="$VRCL/dist" sh "$VRCL/scripts/verify-release.sh" --version "$VRS_VER" --base "file://$VRCL/dist/v$VRS_VER" --signers "$WORK/vr-signers" 2>&1)
+  c=$?
+  set -e
+  if [ "$c" = 1 ] && printf '%s\n' "$out" | grep -qF "缺少 scripts/latest" \
+     && printf '%s\n' "$out" | grep -qF "核对未通过（版本指针过期/缺失）" \
+     && ! printf '%s\n' "$out" | grep -qF "全部一致"; then
+    ok "verify-release CLI：scripts/latest 缺失判指针过期（不静默报全部一致）"
+  else
+    bad "verify-release CLI scripts/latest 缺失应判指针过期：exit=${c} out=${out}"
+  fi
+  VRT="$WORK/vr-nogui-latest"; vr_mkcopy "$VRT" "$VRGUI"
+  rm -f "$VRT/scripts/latest-gui"
+  set +e
+  out=$(DIST="$VRT/dist" sh "$VRT/scripts/verify-release.sh" --gui --base "file://$VRT/dist/gui" --signers "$WORK/vr-signers" 2>&1)
+  c=$?
+  set -e
+  if [ "$c" = 1 ] && printf '%s\n' "$out" | grep -qF "缺少 scripts/latest-gui" \
+     && printf '%s\n' "$out" | grep -qF "核对未通过（版本指针过期/缺失）" \
+     && ! printf '%s\n' "$out" | grep -qF "全部一致"; then
+    ok "verify-release GUI：scripts/latest-gui 缺失判指针过期（不静默报全部一致）"
+  else
+    bad "verify-release GUI scripts/latest-gui 缺失应判指针过期：exit=${c} out=${out}"
+  fi
 
   # ② 产物与清单不一致：只报不一致
   VRGM="$WORK/vr-mm-base"; rm -rf "$VRGM"; cp -R "$VRGUI" "$VRGM"
