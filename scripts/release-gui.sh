@@ -63,7 +63,13 @@ fi
 # 也按凭据类错误 exit 3（不让 set -e 落成与「用法错误」碰撞的 exit 2）。
 load_gitee_token() {
   if [ -n "${GITEE_TOKEN:-}" ]; then TOKEN="$GITEE_TOKEN"; return 0; fi
-  _tf="${PK_SECRETS_FILE-$HOME/.pi/agent/local/secrets.env}"
+  if [ -n "${PK_SECRETS_FILE+x}" ]; then
+    _tf="$PK_SECRETS_FILE"
+  elif [ -n "${HOME:-}" ]; then
+    _tf="$HOME/.pi/agent/local/secrets.env"
+  else
+    _tf=""   # HOME 也未设：走下面的空路径守卫报 exit 3（不在 set -eu 下崩在 shell 层）
+  fi
   [ -e "$_tf" ] || { echo "凭据文件不存在：${_tf}（或设 GITEE_TOKEN）" >&2; exit 3; }
   [ -f "$_tf" ] || { echo "凭据路径不是普通文件（给了目录？）：${_tf}" >&2; exit 3; }
   [ -r "$_tf" ] || { echo "凭据文件不可读（检查属主/权限）：${_tf}" >&2; exit 3; }

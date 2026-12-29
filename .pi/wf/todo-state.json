@@ -13385,10 +13385,15 @@
     "verified_by": "human"
   },
   "packaging/setup-pk/publish.sh|显式传入的空串参数被静默当作未传，回落默认行为": {
+    "closed_at": "2026-12-29 11:49",
+    "evidence": "card:review-20261229-104025-fad9cd.json",
     "file": "packaging/setup-pk/publish.sh",
     "first_seen": "2026-12-29 11:08",
+    "note": "同类已扫：scope 内 3 个脚本的带值 CLI 参数（publish.sh --version/--sha256、release-gitee.sh --tag、release-github.sh --tag）全部加 seen 标志，显式空串 exit 2（owner/repo 已有 valid_repo 校验）；测试：test-installers.sh 补 4 条空串断言（publish -",
     "rule": "显式传入的空串参数被静默当作未传，回落默认行为",
-    "sev": "medium"
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "card"
   },
   "packaging/setup-pk/publish.sh|本轮新增的错误分支零测试覆盖": {
     "closed_at": "2026-12-21 05:05",
@@ -13402,10 +13407,15 @@
     "verified_by": "card"
   },
   "packaging/setup-pk/publish.sh|校验了一个全脚本从未使用的配置变量，使无关环境变量可中止发布": {
+    "closed_at": "2026-12-29 11:49",
+    "evidence": "card:review-20261229-104025-fad9cd.json",
     "file": "packaging/setup-pk/publish.sh",
     "first_seen": "2026-12-29 11:08",
+    "note": "已删 publish.sh 里未使用的 GITEE_REPO 赋值与 valid_repo 校验（脚本只发 GitHub，不读 gitee 仓库配置）；测试：publish.sh PK_GITEE_REPO= --dry-run 不再阻断（exit 0），并移除旧的 PK_GITEE_REPO= 期望 exit 2 断言。",
     "rule": "校验了一个全脚本从未使用的配置变量，使无关环境变量可中止发布",
-    "sev": "medium"
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "card"
   },
   "packaging/setup-pk/publish.sh|校验了一个脚本从不读取的环境变量": {
     "file": "packaging/setup-pk/publish.sh",
@@ -17573,10 +17583,15 @@
     "weak_streak_at": "2026-12-27 22:20"
   },
   "scripts/release-gitee.sh|PK_SECRETS_FILE 置空时 TOKEN_FILE 变为空串，后续凭据": {
+    "closed_at": "2026-12-29 11:49",
+    "evidence": "card:review-20261229-104025-fad9cd.json",
     "file": "scripts/release-gitee.sh",
     "first_seen": "2026-12-27 22:19",
+    "note": "release-gitee.sh 凭据加载前新增显式守卫 [ -n \"$TOKEN_FILE\" ]（PK_SECRETS_FILE 显式空串 → exit 3 空路径文案，不静默改读默认凭据文件）；已有 test-installers.sh RGEH 用例覆盖（空 HOME + PK_SECRETS_FILE= 断言 exit 3 + 空路径文案）。",
     "rule": "PK_SECRETS_FILE 置空时 TOKEN_FILE 变为空串，后续凭据加载行为未显式校验",
-    "sev": "low"
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "card"
   },
   "scripts/release-gitee.sh|PK_TEST 门控下 PK_CURL_BIN 仍可替换发布脚本 curl，被替": {
     "closed_at": "2026-12-21 02:00",
@@ -17757,6 +17772,12 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/release-gitee.sh|凭据路径推导直接展开 $HOME，HOME 未设置时在 set -eu 下崩在 ": {
+    "file": "scripts/release-gitee.sh",
+    "first_seen": "2026-12-29 11:49",
+    "rule": "凭据路径推导直接展开 $HOME，HOME 未设置时在 set -eu 下崩在 shell 层而非走凭据守卫",
+    "sev": "low"
+  },
   "scripts/release-gitee.sh|同库调用方未映射 return 2：set -eu 下命令替换把缺工具/文件缺失": {
     "closed_at": "2026-12-24 01:07",
     "evidence": "human: 2026-12-23/24 批处理已修（落盘口径/守卫扩面/退出码/文档）",
@@ -17857,16 +17878,26 @@
     "verified_by": "card"
   },
   "scripts/release-gitee.sh|新增分页逻辑无任何用例覆盖，且 fake curl 不支持 page 参数": {
+    "closed_at": "2026-12-29 11:49",
+    "evidence": "card:review-20261229-104025-fad9cd.json",
     "file": "scripts/release-gitee.sh",
     "first_seen": "2026-12-29 11:08",
+    "note": "fake curl 的 /releases 分支按 URL 的 page/per_page 切片返回；test-installers.sh 新增 2 条分页用例：105+ 条 release 跨页合并（断言请求了 page=2 且第二页旧版本附件被删）、5000 条（每页满 100）触发 50 页上限 exit 3 且不打印完成。",
     "rule": "新增分页逻辑无任何用例覆盖，且 fake curl 不支持 page 参数",
-    "sev": "low"
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "card"
   },
   "scripts/release-gitee.sh|显式传入的空串参数被静默当作未传，回落默认行为": {
+    "closed_at": "2026-12-29 11:49",
+    "evidence": "card:review-20261229-104025-fad9cd.json",
     "file": "scripts/release-gitee.sh",
     "first_seen": "2026-12-29 11:08",
+    "note": "同类已扫：scope 内 3 个脚本的带值 CLI 参数（publish.sh --version/--sha256、release-gitee.sh --tag、release-github.sh --tag）全部加 seen 标志，显式空串 exit 2（owner/repo 已有 valid_repo 校验）；测试：test-installers.sh 补 4 条空串断言（publish -",
     "rule": "显式传入的空串参数被静默当作未传，回落默认行为",
-    "sev": "medium"
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "card"
   },
   "scripts/release-gitee.sh|显式空串的 PK_GITEE_REPO 静默回落默认仓，与 --repo '' ": {
     "closed_at": "2026-12-28 12:30",
@@ -17901,10 +17932,15 @@
     "verified_by": "dedupe"
   },
   "scripts/release-gitee.sh|清理日志回显远端可控字段（tag_name/附件名），存在终端转义序列注入面": {
+    "closed_at": "2026-12-29 11:49",
+    "evidence": "card:review-20261229-104025-fad9cd.json",
     "file": "scripts/release-gitee.sh",
     "first_seen": "2026-12-27 20:31",
+    "note": "盘点确认已在 2eedfc1 修复：safe() 对远端可控字段（a.get('name') / tag_name）做白名单化回显，全文无剩余裸回显；无需再改。",
     "rule": "清理日志回显远端可控字段（tag_name/附件名），存在终端转义序列注入面",
     "sev": "low",
+    "status": "fixed",
+    "verified_by": "card",
     "weak_streak": 1,
     "weak_streak_at": "2026-12-27 20:37"
   },
@@ -18165,10 +18201,15 @@
     "verified_by": "card"
   },
   "scripts/release-github.sh|显式传入的空串参数被静默当作未传，回落默认行为": {
+    "closed_at": "2026-12-29 11:49",
+    "evidence": "card:review-20261229-104025-fad9cd.json",
     "file": "scripts/release-github.sh",
     "first_seen": "2026-12-29 11:08",
+    "note": "同类已扫：scope 内 3 个脚本的带值 CLI 参数（publish.sh --version/--sha256、release-gitee.sh --tag、release-github.sh --tag）全部加 seen 标志，显式空串 exit 2（owner/repo 已有 valid_repo 校验）；测试：test-installers.sh 补 4 条空串断言（publish -",
     "rule": "显式传入的空串参数被静默当作未传，回落默认行为",
-    "sev": "medium"
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "card"
   },
   "scripts/release-github.sh|目录/不可读文件被误报为「文件不存在」": {
     "closed_at": "2026-12-25 15:52",
@@ -20797,6 +20838,12 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/test-installers.sh|release-github.sh 的非法 --repo 用例循环缺空串，与 r": {
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-29 11:49",
+    "rule": "release-github.sh 的非法 --repo 用例循环缺空串，与 release-gitee.sh 同款循环不一致",
+    "sev": "low"
+  },
   "scripts/test-installers.sh|release-gui 路径规范化分支无测试": {
     "closed_at": "2026-12-20 01:17",
     "evidence": "card:review-20261219-235406-b0e302.json",
@@ -21668,7 +21715,9 @@
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-29 11:08",
     "rule": "新增 list_releases 分页逻辑仍无用例覆盖，fake curl 忽略 page 参数",
-    "sev": "low"
+    "sev": "low",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-29 11:08"
   },
   "scripts/test-installers.sh|新增 origin 校验无任何测试覆盖，新 gh 缺失文案未进退出码文案清单": {
     "closed_at": "2026-12-25 14:36",
@@ -21868,6 +21917,12 @@
     "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "scripts/test-installers.sh|测试假服务器对 query 参数直接 int() 无异常处理（恶意/畸形查询致进": {
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-29 11:49",
+    "rule": "测试假服务器对 query 参数直接 int() 无异常处理（恶意/畸形查询致进程崩溃）",
+    "sev": "low"
   },
   "scripts/test-installers.sh|测试固化了缺 .sig 也退出 0 的 fail-open 行为": {
     "closed_at": "2026-12-20 01:17",

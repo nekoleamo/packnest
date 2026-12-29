@@ -3471,6 +3471,14 @@ expect_not_in "install.sh --base file:// 缺 latest：不误报成 404" "$WORK/s
   else
     bad "release-gitee.sh PK_SECRETS_FILE 空串应 exit 3 报空路径：exit=${c} out=${out}"
   fi
+  set +e
+  out=$(cd "$ROOT" && env -u HOME -u PK_SECRETS_FILE GITEE_TOKEN= DIST="$RGD" sh scripts/release-gitee.sh 2>&1); c=$?
+  set -e
+  if [ "$c" = 3 ] && printf '%s\n' "$out" | grep -qF '凭据文件不存在：（' && ! printf '%s\n' "$out" | grep -qF 'unbound variable'; then
+    ok "release-gitee.sh HOME 未设且 PK_SECRETS_FILE 未设：exit 3 走凭据守卫（不崩在 shell unbound variable）"
+  else
+    bad "release-gitee.sh HOME 未设应 exit 3 走凭据守卫：exit=${c} out=${out}"
+  fi
   for keepbad in 'abc' '-1' '1.5' ' 2' '2x' ''; do
     set +e
     out=$(cd "$ROOT" && DIST="$RGD" PK_GITEE_KEEP_RELEASES="$keepbad" sh scripts/release-gitee.sh --dry-run 2>&1); c=$?
@@ -3559,6 +3567,14 @@ expect_not_in "install.sh --base file:// 缺 latest：不误报成 404" "$WORK/s
     ok "release-gui.sh 环境变量 PK_SECRETS_FILE 显式空串：exit 3 报空路径（不静默改读默认凭据文件）"
   else
     bad "release-gui.sh PK_SECRETS_FILE 空串应 exit 3 报空路径：exit=${c} out=${out}"
+  fi
+  set +e
+  out=$(cd "$ROOT" && env -u HOME -u PK_SECRETS_FILE GITEE_TOKEN= DIST="$RGGD" sh scripts/release-gui.sh --prune-only 2>&1); c=$?
+  set -e
+  if [ "$c" = 3 ] && printf '%s\n' "$out" | grep -qF '凭据文件不存在：（' && ! printf '%s\n' "$out" | grep -qF 'unbound variable'; then
+    ok "release-gui.sh HOME 未设且 PK_SECRETS_FILE 未设：exit 3 走凭据守卫（不崩在 shell unbound variable）"
+  else
+    bad "release-gui.sh HOME 未设应 exit 3 走凭据守卫：exit=${c} out=${out}"
   fi
   # 显式空串的 CLI 参数不得静默回落默认行为（与 env 口径一致）
   for _rgflag in "--version" "--from-dir" "--tag" "--prune"; do
@@ -3671,8 +3687,11 @@ else:
         # 按 URL 里的 page/per_page 切片返回（分页用例用；无 page 参数默认 page=1）
         from urllib.parse import urlparse, parse_qs
         q = parse_qs(urlparse(url).query)
-        page = int((q.get("page") or ["1"])[0])
-        per = int((q.get("per_page") or ["100"])[0])
+        try:
+            page = int((q.get("page") or ["1"])[0])
+            per = int((q.get("per_page") or ["100"])[0])
+        except (TypeError, ValueError):
+            page, per = 1, 100
         body = json.dumps(st["releases"][(page - 1) * per: page * per])
     else:
         body = json.dumps(st["releases"])
@@ -3969,7 +3988,7 @@ PY
       bad "release-github.sh 非法 --tag（${tagbad}）应 exit 2：exit=${c} out=${out}"
     fi
   done
-  for repobad in 'a/b/c' 'evil?x/y' 'onlyowner' 'bad owner/name' '.' '..' './b' 'a/..'; do
+  for repobad in 'a/b/c' 'evil?x/y' 'onlyowner' 'bad owner/name' '.' '..' './b' 'a/..' ''; do
     set +e
     out=$(cd "$ROOT" && DIST="$RGD" sh scripts/release-github.sh --repo "$repobad" 2>&1); c=$?
     set -e

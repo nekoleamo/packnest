@@ -70,7 +70,13 @@ print_api_err() { # $1=前缀 $2=HTTP 码：只报状态码与固定文案，绝
   echo "$1（HTTP $2），响应体已省略" >&2
 }
 
-TOKEN_FILE="${PK_SECRETS_FILE-$HOME/.pi/agent/local/secrets.env}"
+if [ -n "${PK_SECRETS_FILE+x}" ]; then
+  TOKEN_FILE="$PK_SECRETS_FILE"
+elif [ -n "${HOME:-}" ]; then
+  TOKEN_FILE="$HOME/.pi/agent/local/secrets.env"
+else
+  TOKEN_FILE=""   # HOME 也未设：交给下面的空路径守卫统一报 exit 3（不在 set -eu 下崩在 shell 层）
+fi
 DIST="${DIST-dist}"
 REPO="${PK_GITEE_REPO-null_593_5354/packnest}"
 TAG=""
