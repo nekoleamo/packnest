@@ -31,6 +31,53 @@ bad() { FAIL=$((FAIL + 1)); say "  ✘ $*"; }
 # 显式跳过（不能静默跳过：PASS/FAIL 总数随执行者身份变化会掩盖覆盖缺口）
 skip() { SKIP=$((SKIP + 1)); say "  ⊘ SKIP $*"; }
 contains() { case "$1" in *"$2"*) return 0 ;; *) return 1 ;; esac; }
+# trap-overwrite-leak 静态扫描：函数内 `trap ... EXIT` 若用 `{ }` 定义会覆盖脚本顶层 EXIT trap。
+# 命中输出 `文件: 函数名 L行号`；无命中输出空。识别缩进/顶格的 `name() {`、`function name() {`
+# 与单行 `name() { trap ... EXIT; }`；子 shell 形式 `name() (` 是正解，不报。
+# awk 自身报错时返回非 0（不静默吞成"干净"）。
+scan_brace_trap_funcs() { # $1...=待扫脚本
+  awk '
+    function defname(s,   t) {
+      t = s
+      sub(/^[ \t]*/, "", t)
+      if (t ~ /^function[ \t]+[A-Za-z_][A-Za-z0-9_]*/) {
+        sub(/^function[ \t]+/, "", t)
+        sub(/[^A-Za-z0-9_].*$/, "", t)
+        return t
+      }
+      if (t ~ /^[A-Za-z_][A-Za-z0-9_]*[ \t]*\(\)/) {
+        sub(/[^A-Za-z0-9_].*$/, "", t)
+        return t
+      }
+      return ""
+    }
+    BEGIN { inb = 0; fname = "" }
+    {
+      if (FNR == 1) { inb = 0; fname = "" }
+      dn = defname($0)
+      if (dn != "") {
+        rest = $0
+        sub(/^[ \t]*(function[ \t]+)?[A-Za-z_][A-Za-z0-9_]*[ \t]*(\(\))?/, "", rest)
+        sub(/^[ \t]*/, "", rest)
+        if (rest ~ /^\{/) {
+          if ($0 ~ /\}/) {
+            if ($0 ~ /(^|[ \t;])trap[ \t]/) print FILENAME ": " dn " L" FNR
+            inb = 0
+          } else {
+            inb = 1; fname = dn
+          }
+        } else {
+          inb = 0
+        }
+        next
+      }
+      if (inb) {
+        if ($0 ~ /^[ \t]*\}/) { inb = 0; next }
+        if ($0 ~ /^[ \t]*trap[ \t]/) print FILENAME ": " fname " L" FNR
+      }
+    }
+  ' "$@"
+}
 
 PASS=0
 FAIL=0
@@ -2842,7 +2889,8 @@ PY
   set -e
   if [ "$c" = 1 ] && printf '%s\n' "$out" | grep -qF "$VRCL/dist/latest = 0.0.0" \
      && printf '%s\n' "$out" | grep -qF "构建侧版本指针与本次核对版本不一致" \
-     && ! printf '%s\n' "$out" | grep -qF "与 scripts/latest 不同步" \
+     && ! printf '%s\n' "$out" | grep -qF "scripts/latest =" \
+     && ! printf '%s\n' "$out" | grep -qF "安装脚本的兜底版本源过期" \
      && printf '%s\n' "$out" | grep -qF "核对未通过（版本指针过期/缺失）"; then
     ok "verify-release CLI：dist/latest 与核对版本不一致判指针过期（文案归因到本次核对版本）"
   else
@@ -2858,9 +2906,9 @@ PY
   set -e
   if [ "$c" = 1 ] && printf '%s\n' "$out" | grep -qF "$VRCL/dist/latest = ${VRS_VER}，但本次核对版本是 0.0.1" \
      && printf '%s\n' "$out" | grep -qF "构建侧版本指针与本次核对版本不一致" \
-     && ! printf '%s\n' "$out" | grep -qF "构建侧版本指针与 scripts/latest 不同步" \
+     && ! printf '%s\n' "$out" | grep -F "$VRCL/dist/latest =" | grep -qF "scripts/latest" \
      && printf '%s\n' "$out" | grep -qF "核对未通过（版本指针过期/缺失）"; then
-    ok "verify-release CLI：双指针同值但 --version 旧版，归因到本次核对版本（不误报与 scripts/latest 不同步）"
+    ok "verify-release CLI：双指针同值但 --version 旧版，归因到本次核对版本（不说成与 scripts/latest 不同步）"
   else
     bad "verify-release CLI 双指针同值+旧 --version 归因不对：exit=${c} out=${out}"
   fi
@@ -5088,20 +5136,52 @@ SH
   fi
 
   # [class=trap-overwrite-leak] 函数内 `trap ... EXIT` 若用 `{ }` 定义会覆盖脚本顶层 EXIT trap（顶层临时目录不再被清）。
-  # 这类函数必须用子 shell 形式 `() (` 定义；静态扫全仓脚本，命中即失败。
+  # 这类函数必须用子 shell 形式 `() (` 定义；静态扫全仓脚本（scripts 含 lib、tools、packaging、
+  # cmd/pk-desktop/packaging；构建生成的 dist/ 不在其列），命中即失败；扫描器自身报错也判失败。
+  # 夹具用 printf 逐行拼（不写成 heredoc 正文，否则本文件自己会被扫中）
+  RT_FIX="$WORK/trap-scan-fixtures"; rm -rf "$RT_FIX"; mkdir -p "$RT_FIX"
+  printf '%s\n' 'if true; then' '  foo() {' "    trap 'echo tmp' EXIT" '    echo body' '  }' 'fi' > "$RT_FIX/indent.sh"
+  printf '%s\n' "bar() { trap 'echo tmp' EXIT; }" > "$RT_FIX/oneline.sh"
+  printf '%s\n' 'function baz() {' "  trap 'echo tmp' EXIT" '}' > "$RT_FIX/funcform.sh"
+  printf '%s\n' 'good() (' "  trap 'echo tmp' EXIT" ')' 'plain() {' '  echo body' '}' > "$RT_FIX/subshell.sh"
+  # 正向对照：扫描器规则写错/漏形式时必须红（不能恒打印 ok）
+  set +e
+  _hits=$(scan_brace_trap_funcs "$RT_FIX/indent.sh" "$RT_FIX/oneline.sh" "$RT_FIX/funcform.sh" 2>&1); _rc=$?
+  set -e
+  if [ "$_rc" = 0 ] && contains "$_hits" "indent.sh: foo L3" \
+     && contains "$_hits" "oneline.sh: bar L1" && contains "$_hits" "funcform.sh: baz L2"; then
+    ok "trap-overwrite-leak 扫描器正向对照：缩进多行/单行/function 形式函数内 trap 全部命中"
+  else
+    bad "trap-overwrite-leak 扫描器漏报（缩进/单行/function 形式）：exit=${_rc} hits=${_hits}"
+  fi
+  # 负向对照：子 shell 形式与无 trap 的函数不得误报
+  set +e
+  _hits=$(scan_brace_trap_funcs "$RT_FIX/subshell.sh" 2>&1); _rc=$?
+  set -e
+  if [ "$_rc" = 0 ] && [ -z "$_hits" ]; then
+    ok "trap-overwrite-leak 扫描器负向对照：子 shell () ( 形式与无 trap 函数不误报"
+  else
+    bad "trap-overwrite-leak 扫描器误报子 shell/无 trap 函数：exit=${_rc} hits=${_hits}"
+  fi
   RT_TRAP_HITS=""
-  for _f in "$ROOT"/scripts/*.sh "$ROOT"/packaging/setup-pk/*.sh; do
+  RT_TRAP_ERR=""
+  for _f in "$ROOT"/scripts/*.sh "$ROOT"/scripts/lib/*.sh "$ROOT"/tools/*.sh \
+            "$ROOT"/packaging/*/*.sh "$ROOT"/cmd/pk-desktop/packaging/*.sh; do
     [ -f "$_f" ] || continue
-    _hits=$(awk '
-      /^[A-Za-z_][A-Za-z0-9_]*\(\)[ \t]*\{/ && $0 !~ /\}/ { fn=$0; sub(/\(\).*/,"",fn); inbrace=1; fname=fn; next }
-      /^[A-Za-z_][A-Za-z0-9_]*\(\)[ \t]*[{(]/ { inbrace=0; next }
-      /^\}/ { inbrace=0 }
-      /^[ \t]*trap / && inbrace { print FILENAME ": " fname " L" NR }
-    ' "$_f" 2>/dev/null)
+    set +e
+    _hits=$(scan_brace_trap_funcs "$_f" 2>&1); _rc=$?
+    set -e
+    if [ "$_rc" != 0 ]; then
+      RT_TRAP_ERR="${RT_TRAP_ERR}${_f} (exit ${_rc}): ${_hits}
+"
+      continue
+    fi
     [ -z "$_hits" ] || RT_TRAP_HITS="${RT_TRAP_HITS}${_hits}
 "
   done
-  if [ -z "$RT_TRAP_HITS" ]; then
+  if [ -n "$RT_TRAP_ERR" ]; then
+    bad "trap-overwrite-leak 扫描器自身失败（不静默当通过）：$(printf '%s' "$RT_TRAP_ERR" | tr '\n' ' ')"
+  elif [ -z "$RT_TRAP_HITS" ]; then
     ok "trap-overwrite-leak：脚本函数内 trap 均为子 shell 形式（不覆盖顶层 EXIT trap）"
   else
     bad "trap-overwrite-leak：以下函数内 trap 未用子 shell 定义，会覆盖顶层 EXIT trap：$(printf '%s' "$RT_TRAP_HITS" | tr '\n' ' ')"
