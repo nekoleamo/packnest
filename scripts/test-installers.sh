@@ -3487,6 +3487,14 @@ expect_not_in "install.sh --base file:// 缺 latest：不误报成 404" "$WORK/s
     bad "release-gitee.sh dist 缺失 + --tag '' 应先报参数错误：exit=${c} out=${out}"
   fi
   set +e
+  out=$(cd "$ROOT" && DIST="$WORK/rg-nodist" sh scripts/release-gitee.sh --tag bad 2>&1); c=$?
+  set -e
+  if [ "$c" = 2 ] && printf '%s\n' "$out" | grep -qF -- "--tag" && ! printf '%s\n' "$out" | grep -qF "先跑 make release"; then
+    ok "release-gitee.sh dist 缺失时非法 --tag 格式仍先报 exit 2（不被 dist 检查掩盖）"
+  else
+    bad "release-gitee.sh dist 缺失 + --tag bad 应先报参数错误：exit=${c} out=${out}"
+  fi
+  set +e
   out=$(cd "$ROOT" && DIST="$RGD" PK_GITEE_REPO= sh scripts/release-gitee.sh --dry-run 2>&1); c=$?
   set -e
   if [ "$c" = 2 ] && printf '%s\n' "$out" | grep -qF "PK_GITEE_REPO"; then
@@ -3701,12 +3709,17 @@ if method == "GET" and (get_fail == "all"
 elif method == "POST" and url.endswith("/releases"):
     code, body = 400, '{"message":"exists"}'
 elif method == "GET" and "/releases/tags/" in url:
-    body = '{"id":"abc"}' if os.environ.get("FAKE_BAD_REL_ID") == "1" else '{"id": 999}'
+    if os.environ.get("FAKE_UNICODE_REL_ID") == "1":
+        body = '{"id":"\uff11\uff11"}'
+    else:
+        body = '{"id":"abc"}' if os.environ.get("FAKE_BAD_REL_ID") == "1" else '{"id": 999}'
 elif method == "GET" and url.endswith("/attach_files"):
     rid = url.split("/releases/")[1].split("/")[0]
     atts = st["attachments"].get(rid, [])
     if os.environ.get("FAKE_BAD_ATT_ID") == "1":
         atts = [dict(a, id="x%s" % a.get("id")) for a in atts]
+    elif os.environ.get("FAKE_UNICODE_ATT_ID") == "1":
+        atts = [dict(a, id="\uff11\uff11") for a in atts]
     body = json.dumps(atts)
 elif method == "DELETE" and "/attach_files/" in url:
     if os.environ.get("FAKE_DELETE_FAIL") == "1":
@@ -3966,6 +3979,64 @@ log = st.get("log", [])
 assert not any(m == "DELETE" or (m == "POST" and u.endswith("/attach_files")) for m, u in log), log
 PYCHK
   then ok "release-gitee 非数字附件 id：未发任何 DELETE/上传"; else bad "release-gitee 非数字附件 id 后仍发了 DELETE/POST"; fi
+  # 全角数字 id 同样拒绝（str.isdigit() 会放行 Unicode 数字，拼进 URL 前必须 ASCII 白名单）
+  cat > "$RGS2" <<JSON
+{"attachments":{},"releases":[{"id":999,"tag_name":"v${VERSION}"}]}
+JSON
+  fresh_hook
+  set +e
+  out=$(cd "$ROOT" && PK_TEST=1 PK_CURL_BIN="$RGC/curl" FAKE_STATE="$RGS2" FAKE_UNICODE_REL_ID=1 GITEE_TOKEN=dummy DIST="$RGFD" \
+    sh scripts/release-gitee.sh 2>&1); c=$?
+  set -e
+  if [ "$c" = 3 ] && printf '%s\n' "$out" | grep -qF "id 非法" && ! printf '%s\n' "$out" | grep -qF "完成："; then
+    ok "release-gitee 全角数字 release id：exit 3（ascii_digits 拒 Unicode 数字）"
+  else
+    bad "release-gitee 全角数字 release id 应 exit 3：exit=${c} out=${out}"
+  fi
+  cat > "$RGS2" <<JSON
+{"attachments":{"999":[{"id":11,"name":"checksums.txt"}]},"releases":[{"id":999,"tag_name":"v${VERSION}"}]}
+JSON
+  fresh_hook
+  set +e
+  out=$(cd "$ROOT" && PK_TEST=1 PK_CURL_BIN="$RGC/curl" FAKE_STATE="$RGS2" FAKE_UNICODE_ATT_ID=1 GITEE_TOKEN=dummy DIST="$RGFD" \
+    sh scripts/release-gitee.sh 2>&1); c=$?
+  set -e
+  if [ "$c" = 3 ] && printf '%s\n' "$out" | grep -qF "附件 id 非法" && ! printf '%s\n' "$out" | grep -qF "完成："; then
+    ok "release-gitee 全角数字附件 id：exit 3（ascii_digits 拒 Unicode 数字）"
+  else
+    bad "release-gitee 全角数字附件 id 应 exit 3：exit=${c} out=${out}"
+  fi
+  if python3 - "$RGS2" <<'PYCHK'
+import json, sys
+st = json.load(open(sys.argv[1]))
+log = st.get("log", [])
+assert not any(m == "DELETE" or (m == "POST" and u.endswith("/attach_files")) for m, u in log), log
+PYCHK
+  then ok "release-gitee 全角数字附件 id：未发任何 DELETE/上传"; else bad "release-gitee 全角数字附件 id 后仍发了 DELETE/POST"; fi
+  # 全角数字 tag（v１.0.0）不是合法版本号：vkey 必须跳过它，不能当旧版本清理
+  cat > "$RGS2" <<JSON
+{"attachments":{"999":[],"101":[{"id":21,"name":"a.tar.gz"}],"102":[{"id":22,"name":"b.tar.gz"}]},
+ "releases":[{"id":999,"tag_name":"v${VERSION}"},{"id":101,"tag_name":"v１.0.0"},{"id":102,"tag_name":"v1.2.1"}]}
+JSON
+  fresh_hook
+  set +e
+  out=$(cd "$ROOT" && PK_TEST=1 PK_CURL_BIN="$RGC/curl" FAKE_STATE="$RGS2" GITEE_TOKEN=dummy DIST="$RGFD" \
+    sh scripts/release-gitee.sh 2>&1); c=$?
+  set -e
+  if [ "$c" = 0 ] && ! printf '%s\n' "$out" | grep -qF "清理旧版本附件" \
+     && printf '%s\n' "$out" | grep -qF "完成："; then
+    ok "release-gitee 全角数字 tag（v１.0.0）不当版本号：跳过不清理"
+  else
+    bad "release-gitee 全角数字 tag 处理不对：exit=${c} out=${out}"
+  fi
+  if python3 - "$RGS2" <<'PYCHK'
+import json, sys
+st = json.load(open(sys.argv[1]))
+a = st["attachments"]
+assert [x["name"] for x in a["101"]] == ["a.tar.gz"], a["101"]
+assert [x["name"] for x in a["102"]] == ["b.tar.gz"], a["102"]
+PYCHK
+  then ok "release-gitee 全角数字 tag：附件保持不动"; else bad "release-gitee 全角数字 tag 的附件被误清理"; fi
   # 分页：>100 条 release 必须跨页合并（fake curl 按 page 切片），第二页旧版本附件也要清理
   RGP="$WORK/rg-page-state.json"
   "$PY" - "$RGP" "$VERSION" <<'PY'

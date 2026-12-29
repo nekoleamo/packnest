@@ -17654,7 +17654,9 @@
     "file": "scripts/release-gitee.sh",
     "first_seen": "2026-12-29 13:31",
     "rule": "URL 拼接前的 id 校验用 str.isdigit()，会放行非 ASCII 的 Unicode 数字字符",
-    "sev": "low"
+    "sev": "low",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-29 13:38"
   },
   "scripts/release-gitee.sh|VERSION 直接 cat dist/latest 未过 X.Y.Z 校验，与": {
     "closed_at": "2026-12-20 19:07",
@@ -17704,7 +17706,9 @@
     "file": "scripts/release-gitee.sh",
     "first_seen": "2026-12-29 13:31",
     "rule": "raw_keep.isdigit() 同样放行 Unicode 数字，随后 int() 抛未捕获 ValueError",
-    "sev": "low"
+    "sev": "low",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-29 13:38"
   },
   "scripts/release-gitee.sh|release-gitee.sh 门禁第二因子在其真实运行环境恒真，退化为 PK": {
     "closed_at": "2026-12-21 03:59",
@@ -17806,6 +17810,14 @@
     "file": "scripts/release-gitee.sh",
     "first_seen": "2026-12-29 13:38",
     "rule": "参数校验被更早的 dist 缺失检查掩盖，退出码与文案指向错误原因",
+    "sev": "low",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-29 13:38"
+  },
+  "scripts/release-gitee.sh|参数格式校验仍排在 dist/latest 存在性检查之后，非法 --tag 会": {
+    "file": "scripts/release-gitee.sh",
+    "first_seen": "2026-12-29 14:01",
+    "rule": "参数格式校验仍排在 dist/latest 存在性检查之后，非法 --tag 会被 exit 1 掩盖",
     "sev": "low"
   },
   "scripts/release-gitee.sh|同库调用方未映射 return 2：set -eu 下命令替换把缺工具/文件缺失": {
@@ -17906,6 +17918,12 @@
     "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "scripts/release-gitee.sh|新增 ascii_digits 防线在 as_id/vkey 上无回归用例，唯一": {
+    "file": "scripts/release-gitee.sh",
+    "first_seen": "2026-12-29 14:01",
+    "rule": "新增 ascii_digits 防线在 as_id/vkey 上无回归用例，唯一新用例只覆盖 shell 侧",
+    "sev": "low"
   },
   "scripts/release-gitee.sh|新增分页逻辑无任何用例覆盖，且 fake curl 不支持 page 参数": {
     "closed_at": "2026-12-29 11:49",
@@ -20885,7 +20903,9 @@
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-29 13:38",
     "rule": "release-gitee 非法参数用例始终预设已就绪的 DIST，未覆盖 dist 缺失时的校验顺序",
-    "sev": "low"
+    "sev": "low",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-29 13:38"
   },
   "scripts/test-installers.sh|release-gitee.sh/release-gui.sh 用例未用假 PA": {
     "closed_at": "2026-12-20 22:42",
@@ -21243,7 +21263,9 @@
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-29 13:38",
     "rule": "verify-release 指针文案用例只断言路径与摘要，未断言成因归因",
-    "sev": "low"
+    "sev": "low",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-29 13:38"
   },
   "scripts/test-installers.sh|verify-release 签名信任根/--signers 缺失路径无负例测试": {
     "closed_at": "2026-12-25 15:52",
@@ -21789,6 +21811,12 @@
     "sev": "low",
     "weak_streak": 1,
     "weak_streak_at": "2026-12-23 17:57"
+  },
+  "scripts/test-installers.sh|新增 ascii_digits 防线在 as_id/vkey 上无回归用例，唯一": {
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-29 14:01",
+    "rule": "新增 ascii_digits 防线在 as_id/vkey 上无回归用例，唯一新用例只覆盖 shell 侧",
+    "sev": "low"
   },
   "scripts/test-installers.sh|新增 exit 3 空 tag 列表分支零测试覆盖": {
     "closed_at": "2026-12-24 07:37",
@@ -22954,7 +22982,9 @@
     "file": "scripts/verify-release.sh",
     "first_seen": "2026-12-29 13:38",
     "rule": "指针不符文案断言的成因与实际比较对象不符",
-    "sev": "low"
+    "sev": "low",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-29 13:38"
   },
   "scripts/verify-release.sh|指针检查在 dist/latest 缺失时静默跳过，仍报「全部一致」": {
     "closed_at": "2026-12-29 01:22",

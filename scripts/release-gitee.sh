@@ -97,6 +97,10 @@ done
 # 显式非法参数先报 exit 2：不能因 dist 缺失（exit 1）掩盖参数校验
 valid_repo "$REPO" || { echo "--repo / PK_GITEE_REPO 必须形如 owner/name：${REPO}" >&2; exit 2; }
 [ "$TAG_SEEN" = 0 ] || [ -n "$TAG" ] || { echo "--tag 不能为空（默认 v<版本>）" >&2; exit 2; }
+if [ -n "$TAG" ]; then
+  case "$TAG" in v[0-9]*) ;; *) echo "--tag 必须是 vX.Y.Z：${TAG}" >&2; exit 2 ;; esac
+  valid_ver "${TAG#v}" || { echo "--tag 必须是 vX.Y.Z：${TAG}" >&2; exit 2; }
+fi
 [ -f "$DIST/latest" ] || { echo "先跑 make release" >&2; exit 1; }
 VERSION=$("$CATBIN" "$DIST/latest")
 valid_ver "$VERSION" || { echo "$DIST/latest 不是合法版本号（需 X.Y.Z 纯数字三段）：${VERSION}" >&2; exit 1; }
@@ -106,8 +110,6 @@ if [ ! -d "$VER_DIR" ]; then
   exit 1
 fi
 [ -n "$TAG" ] || TAG="v$VERSION"
-case "$TAG" in v[0-9]*) ;; *) echo "--tag 必须是 vX.Y.Z：${TAG}" >&2; exit 2 ;; esac
-valid_ver "${TAG#v}" || { echo "--tag 必须是 vX.Y.Z：${TAG}" >&2; exit 2; }
 [ "$TAG" = "v$VERSION" ] || { echo "--tag ${TAG} 与 dist/latest 版本 v${VERSION} 不一致" >&2; exit 2; }
 # 只认非负整数（允许 0 = 不清理）：非法值不能静默回落默认 2 去删旧版本附件；
 # 校验必须在 --dry-run 早退与任何网络请求之前，非法配置不留下远端副作用。
