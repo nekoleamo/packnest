@@ -3502,6 +3502,16 @@ expect_not_in "install.sh --base file:// 缺 latest：不误报成 404" "$WORK/s
   else
     bad "release-gitee.sh dist 缺失 + --repo bad 应先报参数错误：exit=${c} out=${out}"
   fi
+  for keepbad in abc ''; do
+    set +e
+    out=$(cd "$ROOT" && DIST="$WORK/rg-nodist" PK_GITEE_KEEP_RELEASES="$keepbad" sh scripts/release-gitee.sh 2>&1); c=$?
+    set -e
+    if [ "$c" = 2 ] && printf '%s\n' "$out" | grep -qF "PK_GITEE_KEEP_RELEASES" && ! printf '%s\n' "$out" | grep -qF "先跑 make release"; then
+      ok "release-gitee.sh dist 缺失时非法 PK_GITEE_KEEP_RELEASES（${keepbad}）仍先报 exit 2（不被 dist 检查掩盖）"
+    else
+      bad "release-gitee.sh dist 缺失 + PK_GITEE_KEEP_RELEASES=${keepbad} 应先报参数错误：exit=${c} out=${out}"
+    fi
+  done
   set +e
   out=$(cd "$ROOT" && DIST="$RGD" PK_GITEE_REPO= sh scripts/release-gitee.sh --dry-run 2>&1); c=$?
   set -e

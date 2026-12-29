@@ -101,6 +101,12 @@ if [ -n "$TAG" ]; then
   case "$TAG" in v[0-9]*) ;; *) echo "--tag 必须是 vX.Y.Z：${TAG}" >&2; exit 2 ;; esac
   valid_ver "${TAG#v}" || { echo "--tag 必须是 vX.Y.Z：${TAG}" >&2; exit 2; }
 fi
+# 只认非负整数（允许 0 = 不清理）：非法值不能静默回落默认 2 去删旧版本附件；
+# 校验必须在 dist 缺失检查、--dry-run 早退与任何网络请求之前（否则 exit 1 会掩盖参数错误），
+# 非法配置不留下远端副作用。
+# 用 ${VAR-2}（不是 :-）：只在未设置时取默认，显式设空串算非法值 → exit 2
+KEEP="${PK_GITEE_KEEP_RELEASES-2}"
+case "$KEEP" in ''|*[!0-9]*) echo "PK_GITEE_KEEP_RELEASES 必须是非负整数（0 = 不清理）：${KEEP}" >&2; exit 2 ;; esac
 [ -f "$DIST/latest" ] || { echo "先跑 make release" >&2; exit 1; }
 VERSION=$("$CATBIN" "$DIST/latest")
 valid_ver "$VERSION" || { echo "$DIST/latest 不是合法版本号（需 X.Y.Z 纯数字三段）：${VERSION}" >&2; exit 1; }
@@ -111,11 +117,6 @@ if [ ! -d "$VER_DIR" ]; then
 fi
 [ -n "$TAG" ] || TAG="v$VERSION"
 [ "$TAG" = "v$VERSION" ] || { echo "--tag ${TAG} 与 dist/latest 版本 v${VERSION} 不一致" >&2; exit 2; }
-# 只认非负整数（允许 0 = 不清理）：非法值不能静默回落默认 2 去删旧版本附件；
-# 校验必须在 --dry-run 早退与任何网络请求之前，非法配置不留下远端副作用。
-# 用 ${VAR-2}（不是 :-）：只在未设置时取默认，显式设空串算非法值 → exit 2
-KEEP="${PK_GITEE_KEEP_RELEASES-2}"
-case "$KEEP" in ''|*[!0-9]*) echo "PK_GITEE_KEEP_RELEASES 必须是非负整数（0 = 不清理）：${KEEP}" >&2; exit 2 ;; esac
 
 echo "将发布 ${REPO} ${TAG}（来自 ${VER_DIR}）"
 for f in "$VER_DIR"/packnest_* "$VER_DIR"/provenance.json "$VER_DIR"/sbom.cdx.json \
