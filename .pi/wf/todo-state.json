@@ -17573,6 +17573,12 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/release-gitee.sh|PK_GITEE_KEEP_RELEASES 校验仍排在 dist 缺失检查之后": {
+    "file": "scripts/release-gitee.sh",
+    "first_seen": "2026-12-29 15:05",
+    "rule": "PK_GITEE_KEEP_RELEASES 校验仍排在 dist 缺失检查之后，非法配置被 exit 1 掩盖",
+    "sev": "low"
+  },
   "scripts/release-gitee.sh|PK_GITEE_KEEP_RELEASES 非法值静默回落为 2，直接删旧版本": {
     "closed_at": "2026-12-27 20:17",
     "evidence": "card:review-20261227-163934-9e01fc.json",
@@ -20899,6 +20905,17 @@
     "status": "fixed",
     "verified_by": "human"
   },
+  "scripts/test-installers.sh|release-gitee 参数校验顺序缺少缺 dist × 非法参数交叉用例": {
+    "closed_at": "2026-12-29 15:38",
+    "evidence": "card:review-20261229-141422-a2a858.json",
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-29 13:34",
+    "note": "cac0c76/48398e5 已补 dist 缺失 × --tag ''/--tag bad 交叉用例；本轮再补 dist 缺失 × 非法 --repo 用例（断言 exit 2 + --repo / PK_GITEE_REPO + 不含「先跑 make release」），test-installers 873 条全绿。",
+    "rule": "release-gitee 参数校验顺序缺少缺 dist × 非法参数交叉用例",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "card"
+  },
   "scripts/test-installers.sh|release-gitee 非法参数用例始终预设已就绪的 DIST，未覆盖 di": {
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-29 13:38",
@@ -21572,6 +21589,28 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/test-installers.sh|回归用例断言仍过松且 ok 文案声称覆盖 ascii_digits，实际只命中 ": {
+    "closed_at": "2026-12-29 15:38",
+    "evidence": "card:review-20261229-141422-a2a858.json",
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-29 15:05",
+    "note": "同类扫描 scripts/test-installers.sh 内 4 处 id 非法断言（3947/3969/3991/4004），已修 2 处 release id 断言（3947 FAKE_BAD_REL_ID、3991 FAKE_UNICODE_REL_ID）：收紧为 shell 专属文案「建/查 release 返回的 id 非法（应为数字）」并把 ok 文案改为 shell 守卫拒绝（",
+    "rule": "回归用例断言仍过松且 ok 文案声称覆盖 ascii_digits，实际只命中 shell 守卫，Python release id 校验路径零覆盖",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "card"
+  },
+  "scripts/test-installers.sh|回归用例断言过松，命中的是 shell 守卫而非它声称覆盖的 Python as": {
+    "closed_at": "2026-12-29 15:38",
+    "evidence": "card:review-20261229-141422-a2a858.json",
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-29 15:05",
+    "note": "同类扫描 scripts/test-installers.sh 内 4 处 id 非法断言（3947/3969/3991/4004），已修 2 处 release id 断言（3947 FAKE_BAD_REL_ID、3991 FAKE_UNICODE_REL_ID）：收紧为 shell 专属文案「建/查 release 返回的 id 非法（应为数字）」并把 ok 文案改为 shell 守卫拒绝（",
+    "rule": "回归用例断言过松，命中的是 shell 守卫而非它声称覆盖的 Python ascii_digits 路径",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "card"
+  },
   "scripts/test-installers.sh|固定系统目录白名单 parity 守卫只覆盖 7 处，漏掉 ps1/Go 副本": {
     "closed_at": "2026-12-25 15:52",
     "evidence": "card:review-all-clear-20261222-152650.json",
@@ -21626,6 +21665,17 @@
     "sev": "low",
     "weak_streak": 1,
     "weak_streak_at": "2026-12-24 00:13"
+  },
+  "scripts/test-installers.sh|指针分支未断言误导性括号文案，无法捕获 verify-release.sh:30": {
+    "closed_at": "2026-12-29 15:38",
+    "evidence": "card:review-20261229-141422-a2a858.json",
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-29 13:34",
+    "note": "已由 cac0c76 修复并在本轮复核：test-installers.sh 2843-2846 断言「构建侧版本指针与本次核对版本不一致」且否定「与 scripts/latest 不同步」，2851 起补双指针同值+旧 --version 归因用例；本轮未改该段，test-installers 全绿。",
+    "rule": "指针分支未断言误导性括号文案，无法捕获 verify-release.sh:30",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "card"
   },
   "scripts/test-installers.sh|指针检查在 dist/latest 缺失时静默跳过，仍报「全部一致」": {
     "closed_at": "2026-12-29 01:22",
@@ -21816,7 +21866,9 @@
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-29 14:01",
     "rule": "新增 ascii_digits 防线在 as_id/vkey 上无回归用例，唯一新用例只覆盖 shell 侧",
-    "sev": "low"
+    "sev": "low",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-29 14:01"
   },
   "scripts/test-installers.sh|新增 exit 3 空 tag 列表分支零测试覆盖": {
     "closed_at": "2026-12-24 07:37",
