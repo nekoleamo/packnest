@@ -71,6 +71,7 @@ load_gitee_token() {
     echo "凭据文件路径未定：HOME 与 PK_SECRETS_FILE 都未设置（设 PK_SECRETS_FILE，或设 GITEE_TOKEN）" >&2
     exit 3
   fi
+  [ -n "$_tf" ] || { echo "凭据文件路径未定：PK_SECRETS_FILE 显式为空（或设 GITEE_TOKEN）" >&2; exit 3; }
   [ -e "$_tf" ] || { echo "凭据文件不存在：${_tf}（或设 GITEE_TOKEN）" >&2; exit 3; }
   [ -f "$_tf" ] || { echo "凭据路径不是普通文件（给了目录？）：${_tf}" >&2; exit 3; }
   [ -r "$_tf" ] || { echo "凭据文件不可读（检查属主/权限）：${_tf}" >&2; exit 3; }

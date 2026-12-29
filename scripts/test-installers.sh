@@ -2896,6 +2896,19 @@ PY
   else
     bad "verify-release GUI scripts/latest-gui 缺失应判指针过期：exit=${c} out=${out}"
   fi
+  VRT="$WORK/vr-stale-gui"; vr_mkcopy "$VRT" "$VRGUI"
+  printf '0.0.0\n' > "$VRT/scripts/latest-gui"
+  set +e
+  out=$(DIST="$VRT/dist" sh "$VRT/scripts/verify-release.sh" --gui --base "file://$VRT/dist/gui" --signers "$WORK/vr-signers" 2>&1)
+  c=$?
+  set -e
+  if [ "$c" = 1 ] && printf '%s\n' "$out" | grep -qF "scripts/latest-gui = 0.0.0，但核对的是 $VRS_VER" \
+     && printf '%s\n' "$out" | grep -qF "核对未通过（版本指针过期/缺失）" \
+     && ! printf '%s\n' "$out" | grep -qF "全部一致"; then
+    ok "verify-release GUI：scripts/latest-gui 过期（内容不符）判指针过期"
+  else
+    bad "verify-release GUI scripts/latest-gui 过期应判指针过期：exit=${c} out=${out}"
+  fi
 
   # ② 产物与清单不一致：只报不一致
   VRGM="$WORK/vr-mm-base"; rm -rf "$VRGM"; cp -R "$VRGUI" "$VRGM"
@@ -3466,8 +3479,8 @@ expect_not_in "install.sh --base file:// 缺 latest：不误报成 404" "$WORK/s
   set +e
   out=$(cd "$ROOT" && DIST="$RGD" GITEE_TOKEN= HOME="$RGEH" PK_SECRETS_FILE= sh scripts/release-gitee.sh 2>&1); c=$?
   set -e
-  if [ "$c" = 3 ] && printf '%s\n' "$out" | grep -qF '凭据文件不存在：（' && ! printf '%s\n' "$out" | grep -qF '.pi/agent'; then
-    ok "release-gitee.sh 环境变量 PK_SECRETS_FILE 显式空串：exit 3 报空路径（不静默改读默认凭据文件）"
+  if [ "$c" = 3 ] && printf '%s\n' "$out" | grep -qF '凭据文件不存在：（PK_SECRETS_FILE 不能为空' && ! printf '%s\n' "$out" | grep -qF '.pi/agent'; then
+    ok "release-gitee.sh 环境变量 PK_SECRETS_FILE 显式空串：exit 3 报明 PK_SECRETS_FILE 为空（不静默改读默认凭据文件）"
   else
     bad "release-gitee.sh PK_SECRETS_FILE 空串应 exit 3 报空路径：exit=${c} out=${out}"
   fi
@@ -3563,8 +3576,8 @@ expect_not_in "install.sh --base file:// 缺 latest：不误报成 404" "$WORK/s
   set +e
   out=$(cd "$ROOT" && DIST="$RGGD" GITEE_TOKEN= HOME="$RGGH" PK_SECRETS_FILE= sh scripts/release-gui.sh --prune-only 2>&1); c=$?
   set -e
-  if [ "$c" = 3 ] && printf '%s\n' "$out" | grep -qF '凭据文件不存在：（' && ! printf '%s\n' "$out" | grep -qF '.pi/agent'; then
-    ok "release-gui.sh 环境变量 PK_SECRETS_FILE 显式空串：exit 3 报空路径（不静默改读默认凭据文件）"
+  if [ "$c" = 3 ] && printf '%s\n' "$out" | grep -qF 'PK_SECRETS_FILE 显式为空' && ! printf '%s\n' "$out" | grep -qF '.pi/agent'; then
+    ok "release-gui.sh 环境变量 PK_SECRETS_FILE 显式空串：exit 3 报明 PK_SECRETS_FILE 为空（不静默改读默认凭据文件）"
   else
     bad "release-gui.sh PK_SECRETS_FILE 空串应 exit 3 报空路径：exit=${c} out=${out}"
   fi
