@@ -17541,6 +17541,12 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/release-gitee.sh|HOME 未设分支复用了 PK_SECRETS_FILE 显式空串的报错文案，成": {
+    "file": "scripts/release-gitee.sh",
+    "first_seen": "2026-12-29 12:15",
+    "rule": "HOME 未设分支复用了 PK_SECRETS_FILE 显式空串的报错文案，成因描述与事实不符",
+    "sev": "low"
+  },
   "scripts/release-gitee.sh|PATH-lookup-inconsistent-with-fixed-dir": {
     "closed_at": "2026-12-20 20:35",
     "evidence": "card:review-20261220-182723-1ad0b3.json",
@@ -18314,6 +18320,12 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "scripts/release-gui.sh|HOME 未设分支复用了 PK_SECRETS_FILE 显式空串的报错文案，成": {
+    "file": "scripts/release-gui.sh",
+    "first_seen": "2026-12-29 12:15",
+    "rule": "HOME 未设分支复用了 PK_SECRETS_FILE 显式空串的报错文案，成因描述与事实不符",
+    "sev": "low"
   },
   "scripts/release-gui.sh|PATH-lookup-inconsistent-with-fixed-dir": {
     "closed_at": "2026-12-20 20:35",
@@ -21922,7 +21934,9 @@
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-29 11:49",
     "rule": "测试假服务器对 query 参数直接 int() 无异常处理（恶意/畸形查询致进程崩溃）",
-    "sev": "low"
+    "sev": "low",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-29 11:49"
   },
   "scripts/test-installers.sh|测试固化了缺 .sig 也退出 0 的 fail-open 行为": {
     "closed_at": "2026-12-20 01:17",

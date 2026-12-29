@@ -75,7 +75,8 @@ if [ -n "${PK_SECRETS_FILE+x}" ]; then
 elif [ -n "${HOME:-}" ]; then
   TOKEN_FILE="$HOME/.pi/agent/local/secrets.env"
 else
-  TOKEN_FILE=""   # HOME 也未设：交给下面的空路径守卫统一报 exit 3（不在 set -eu 下崩在 shell 层）
+  TOKEN_FILE=""
+  TOKEN_FILE_NO_HOME=1   # HOME 也未设：凭据加载时报明成因（exit 3，不在 set -eu 下崩在 shell 层）
 fi
 DIST="${DIST-dist}"
 REPO="${PK_GITEE_REPO-null_593_5354/packnest}"
@@ -122,7 +123,14 @@ done
 if [ "$DRY" -eq 1 ]; then echo "dry-run：没有上传"; exit 0; fi
 
 if [ -z "${GITEE_TOKEN:-}" ]; then
-  [ -n "$TOKEN_FILE" ] || { echo "凭据文件不存在：（PK_SECRETS_FILE 不能为空，或设 GITEE_TOKEN 临时给）" >&2; exit 3; }
+  if [ -z "$TOKEN_FILE" ]; then
+    if [ "${TOKEN_FILE_NO_HOME:-0}" = 1 ]; then
+      echo "凭据文件路径未定：HOME 与 PK_SECRETS_FILE 都未设置（设 PK_SECRETS_FILE，或设 GITEE_TOKEN 临时给）" >&2
+    else
+      echo "凭据文件不存在：（PK_SECRETS_FILE 不能为空，或设 GITEE_TOKEN 临时给）" >&2
+    fi
+    exit 3
+  fi
   [ -e "$TOKEN_FILE" ] || { echo "凭据文件不存在：${TOKEN_FILE}（或设 GITEE_TOKEN 临时给）" >&2; exit 3; }
   [ -f "$TOKEN_FILE" ] || { echo "凭据路径不是普通文件（给了目录？）：${TOKEN_FILE}" >&2; exit 3; }
   [ -r "$TOKEN_FILE" ] || { echo "凭据文件不可读（检查属主/权限）：${TOKEN_FILE}" >&2; exit 3; }

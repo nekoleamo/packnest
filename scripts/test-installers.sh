@@ -3474,10 +3474,10 @@ expect_not_in "install.sh --base file:// 缺 latest：不误报成 404" "$WORK/s
   set +e
   out=$(cd "$ROOT" && env -u HOME -u PK_SECRETS_FILE GITEE_TOKEN= DIST="$RGD" sh scripts/release-gitee.sh 2>&1); c=$?
   set -e
-  if [ "$c" = 3 ] && printf '%s\n' "$out" | grep -qF '凭据文件不存在：（' && ! printf '%s\n' "$out" | grep -qF 'unbound variable'; then
-    ok "release-gitee.sh HOME 未设且 PK_SECRETS_FILE 未设：exit 3 走凭据守卫（不崩在 shell unbound variable）"
+  if [ "$c" = 3 ] && printf '%s\n' "$out" | grep -qF 'HOME 与 PK_SECRETS_FILE 都未设置' && ! printf '%s\n' "$out" | grep -qF 'unbound variable'; then
+    ok "release-gitee.sh HOME 未设且 PK_SECRETS_FILE 未设：exit 3 报明 HOME/PK_SECRETS_FILE 未设（不误报 PK_SECRETS_FILE 为空）"
   else
-    bad "release-gitee.sh HOME 未设应 exit 3 走凭据守卫：exit=${c} out=${out}"
+    bad "release-gitee.sh HOME 未设应 exit 3 报明成因：exit=${c} out=${out}"
   fi
   for keepbad in 'abc' '-1' '1.5' ' 2' '2x' ''; do
     set +e
@@ -3571,10 +3571,10 @@ expect_not_in "install.sh --base file:// 缺 latest：不误报成 404" "$WORK/s
   set +e
   out=$(cd "$ROOT" && env -u HOME -u PK_SECRETS_FILE GITEE_TOKEN= DIST="$RGGD" sh scripts/release-gui.sh --prune-only 2>&1); c=$?
   set -e
-  if [ "$c" = 3 ] && printf '%s\n' "$out" | grep -qF '凭据文件不存在：（' && ! printf '%s\n' "$out" | grep -qF 'unbound variable'; then
-    ok "release-gui.sh HOME 未设且 PK_SECRETS_FILE 未设：exit 3 走凭据守卫（不崩在 shell unbound variable）"
+  if [ "$c" = 3 ] && printf '%s\n' "$out" | grep -qF 'HOME 与 PK_SECRETS_FILE 都未设置' && ! printf '%s\n' "$out" | grep -qF 'unbound variable'; then
+    ok "release-gui.sh HOME 未设且 PK_SECRETS_FILE 未设：exit 3 报明 HOME/PK_SECRETS_FILE 未设（不误报 PK_SECRETS_FILE 为空）"
   else
-    bad "release-gui.sh HOME 未设应 exit 3 走凭据守卫：exit=${c} out=${out}"
+    bad "release-gui.sh HOME 未设应 exit 3 报明成因：exit=${c} out=${out}"
   fi
   # 显式空串的 CLI 参数不得静默回落默认行为（与 env 口径一致）
   for _rgflag in "--version" "--from-dir" "--tag" "--prune"; do
