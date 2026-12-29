@@ -199,7 +199,9 @@ fi
 
 # 读远端清单用 git 而不是 raw.githubusercontent：raw 有几十秒到几分钟的 CDN 缓存，
 # 会把刚推上去的正确清单误报成"旧"（首发时就这样被坑过）。
-remote_hashes() { # 读远端两处清单里的 sha256（tap 的 .rb + bucket 的 .json），排序输出
+remote_hashes() ( # 读远端两处清单里的 sha256（tap 的 .rb + bucket 的 .json），排序输出
+  # 必须用子 shell 形式定义：函数内的 trap ... EXIT 只作用于本子 shell，
+  # 不会覆盖脚本顶层（line ~335）注册的 "$tap_dir" "$bucket_dir" 清理 trap
   tmp=$("$MKTEMPBIN" -d)
   trap '"$RMBIN" -rf "$tmp"' EXIT HUP INT TERM
   for r in homebrew-packnest scoop-bucket; do
@@ -211,7 +213,7 @@ remote_hashes() { # 读远端两处清单里的 sha256（tap 的 .rb + bucket �
   "$RMBIN" -rf "$tmp"
   [ "$_rh_rc" = 0 ] || return "$_rh_rc"
   printf '%s\n' "$_rh"
-}
+)
 
 verify_pushed_gui() ( # GUI 清单单独回读（不与 CLI 的 hash 集合混在一起比较）
   [ -f "$GUI_JSON" ] || exit 0

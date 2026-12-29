@@ -5087,6 +5087,26 @@ SH
     bad "release-taps.sh gh api user 失败分类不对（exit ${c}）：${out}"
   fi
 
+  # [class=trap-overwrite-leak] 函数内 `trap ... EXIT` 若用 `{ }` 定义会覆盖脚本顶层 EXIT trap（顶层临时目录不再被清）。
+  # 这类函数必须用子 shell 形式 `() (` 定义；静态扫全仓脚本，命中即失败。
+  RT_TRAP_HITS=""
+  for _f in "$ROOT"/scripts/*.sh "$ROOT"/packaging/setup-pk/*.sh; do
+    [ -f "$_f" ] || continue
+    _hits=$(awk '
+      /^[A-Za-z_][A-Za-z0-9_]*\(\)[ \t]*\{/ && $0 !~ /\}/ { fn=$0; sub(/\(\).*/,"",fn); inbrace=1; fname=fn; next }
+      /^[A-Za-z_][A-Za-z0-9_]*\(\)[ \t]*[{(]/ { inbrace=0; next }
+      /^\}/ { inbrace=0 }
+      /^[ \t]*trap / && inbrace { print FILENAME ": " fname " L" NR }
+    ' "$_f" 2>/dev/null)
+    [ -z "$_hits" ] || RT_TRAP_HITS="${RT_TRAP_HITS}${_hits}
+"
+  done
+  if [ -z "$RT_TRAP_HITS" ]; then
+    ok "trap-overwrite-leak：脚本函数内 trap 均为子 shell 形式（不覆盖顶层 EXIT trap）"
+  else
+    bad "trap-overwrite-leak：以下函数内 trap 未用子 shell 定义，会覆盖顶层 EXIT trap：$(printf '%s' "$RT_TRAP_HITS" | tr '\n' ' ')"
+  fi
+
   # mcp-smoke.sh：PK_VERSION 白名单 + 半套环境变量文案
   MS="$WORK/mcp-smoke-repo"; mkdir -p "$MS/scripts/lib"
   cp "$ROOT/scripts/mcp-smoke.sh" "$MS/scripts/"; cp "$ROOT/scripts/lib/sign.sh" "$MS/scripts/lib/"

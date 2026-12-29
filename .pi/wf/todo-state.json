@@ -2250,6 +2250,12 @@
     "status": "fixed",
     "verified_by": "human"
   },
+  ".pi/wf/todo-state.json|weak_streak_at 记的是已冻结的报告时间而非本轮扫描时间，weak ": {
+    "file": ".pi/wf/todo-state.json",
+    "first_seen": "2026-12-29 19:53",
+    "rule": "weak_streak_at 记的是已冻结的报告时间而非本轮扫描时间，weak 收口计数无法前进",
+    "sev": "low"
+  },
   ".pi/wf/todo-state.json|台账提交版被截断，历史证据在 HEAD 不可追溯": {
     "file": ".pi/wf/todo-state.json",
     "first_seen": "2026-12-22 21:07",
@@ -9593,12 +9599,16 @@
     "verified_by": "card"
   },
   "docs/publishing.md|文档同一句内自相矛盾：绝对断言“附件删不掉”与新增的附件级删除说明冲突": {
+    "closed_at": "2026-12-29 21:42",
+    "evidence": "weak:2 轮未再出现",
     "file": "docs/publishing.md",
     "first_seen": "2026-12-29 11:08",
     "rule": "文档同一句内自相矛盾：绝对断言“附件删不掉”与新增的附件级删除说明冲突",
     "sev": "low",
-    "weak_streak": 1,
-    "weak_streak_at": "2026-12-29 11:08"
+    "status": "fixed",
+    "verified_by": "weak",
+    "weak_streak": 2,
+    "weak_streak_at": "2026-12-29 21:42"
   },
   "docs/publishing.md|文档声称覆盖范围大于实现": {
     "closed_at": "2026-12-25 15:52",
@@ -9664,12 +9674,16 @@
     "verified_by": "card"
   },
   "docs/publishing.md|文档称只留最近 N 个版本，实现额外保留当前 tag（可能 N+1）": {
+    "closed_at": "2026-12-29 21:42",
+    "evidence": "weak:2 轮未再出现",
     "file": "docs/publishing.md",
     "first_seen": "2026-12-27 20:26",
     "rule": "文档称只留最近 N 个版本，实现额外保留当前 tag（可能 N+1）",
     "sev": "low",
-    "weak_streak": 1,
-    "weak_streak_at": "2026-12-27 20:26"
+    "status": "fixed",
+    "verified_by": "weak",
+    "weak_streak": 2,
+    "weak_streak_at": "2026-12-29 21:42"
   },
   "docs/publishing.md|文档自相矛盾 / 与脚本实际行为不符": {
     "closed_at": "2026-12-15 04:33",
@@ -9683,6 +9697,12 @@
     "verified_by": "human",
     "weak_streak": 1,
     "weak_streak_at": "2026-12-05 10:55"
+  },
+  "docs/publishing.md|特性版本归属写错（文档与实现/其它文档不符）": {
+    "file": "docs/publishing.md",
+    "first_seen": "2026-12-29 21:42",
+    "rule": "特性版本归属写错（文档与实现/其它文档不符）",
+    "sev": "low"
   },
   "docs/publishing.md|禁止现算的口径与 publish.sh/发版文档直接冲突": {
     "file": "docs/publishing.md",
@@ -13261,12 +13281,16 @@
     "verified_by": "card"
   },
   "packaging/setup-pk/publish.sh|发布仓库名未按 owner/name 白名单校验即拼入 API URL（同类漏点": {
+    "closed_at": "2026-12-29 21:42",
+    "evidence": "weak:2 轮未再出现",
     "file": "packaging/setup-pk/publish.sh",
     "first_seen": "2026-12-28 00:18",
     "rule": "发布仓库名未按 owner/name 白名单校验即拼入 API URL（同类漏点）",
     "sev": "low",
-    "weak_streak": 1,
-    "weak_streak_at": "2026-12-28 00:18"
+    "status": "fixed",
+    "verified_by": "weak",
+    "weak_streak": 2,
+    "weak_streak_at": "2026-12-29 21:42"
   },
   "packaging/setup-pk/publish.sh|发布步骤仍走 PATH 裸 git，与同脚本 sysbin 固定目录策略不一致": {
     "closed_at": "2026-12-24 03:01",
@@ -13442,12 +13466,16 @@
     "verified_by": "card"
   },
   "packaging/setup-pk/publish.sh|校验了一个脚本从不读取的环境变量": {
+    "closed_at": "2026-12-29 21:42",
+    "evidence": "weak:2 轮未再出现",
     "file": "packaging/setup-pk/publish.sh",
     "first_seen": "2026-12-28 23:35",
     "rule": "校验了一个脚本从不读取的环境变量",
     "sev": "low",
-    "weak_streak": 1,
-    "weak_streak_at": "2026-12-28 23:35"
+    "status": "fixed",
+    "verified_by": "weak",
+    "weak_streak": 2,
+    "weak_streak_at": "2026-12-29 21:42"
   },
   "packaging/setup-pk/publish.sh|白名单副本无 parity 护栏": {
     "closed_at": "2026-12-25 15:52",
@@ -17566,12 +17594,16 @@
     "verified_by": "card"
   },
   "scripts/release-gitee.sh|HOME 未设分支复用了 PK_SECRETS_FILE 显式空串的报错文案，成": {
+    "closed_at": "2026-12-29 21:42",
+    "evidence": "weak:2 轮未再出现",
     "file": "scripts/release-gitee.sh",
     "first_seen": "2026-12-29 12:15",
     "rule": "HOME 未设分支复用了 PK_SECRETS_FILE 显式空串的报错文案，成因描述与事实不符",
     "sev": "low",
-    "weak_streak": 1,
-    "weak_streak_at": "2026-12-29 12:15"
+    "status": "fixed",
+    "verified_by": "weak",
+    "weak_streak": 2,
+    "weak_streak_at": "2026-12-29 21:42"
   },
   "scripts/release-gitee.sh|PATH-lookup-inconsistent-with-fixed-dir": {
     "closed_at": "2026-12-20 20:35",
@@ -17596,12 +17628,16 @@
     "verified_by": "card"
   },
   "scripts/release-gitee.sh|PK_GITEE_KEEP_RELEASES 校验仍排在 dist 缺失检查之后": {
+    "closed_at": "2026-12-29 21:42",
+    "evidence": "weak:2 轮未再出现",
     "file": "scripts/release-gitee.sh",
     "first_seen": "2026-12-29 15:05",
     "rule": "PK_GITEE_KEEP_RELEASES 校验仍排在 dist 缺失检查之后，非法配置被 exit 1 掩盖",
     "sev": "low",
-    "weak_streak": 1,
-    "weak_streak_at": "2026-12-29 15:05"
+    "status": "fixed",
+    "verified_by": "weak",
+    "weak_streak": 2,
+    "weak_streak_at": "2026-12-29 21:42"
   },
   "scripts/release-gitee.sh|PK_GITEE_KEEP_RELEASES 非法值静默回落为 2，直接删旧版本": {
     "closed_at": "2026-12-27 20:17",
@@ -17615,12 +17651,16 @@
     "verified_by": "card"
   },
   "scripts/release-gitee.sh|PK_SECRETS_FILE 显式空串时错误信息为空路径且不提变量名，三个改动": {
+    "closed_at": "2026-12-29 21:42",
+    "evidence": "weak:2 轮未再出现",
     "file": "scripts/release-gitee.sh",
     "first_seen": "2026-12-27 22:20",
     "rule": "PK_SECRETS_FILE 显式空串时错误信息为空路径且不提变量名，三个改动变量里唯独它既无守卫也无用例",
     "sev": "low",
-    "weak_streak": 1,
-    "weak_streak_at": "2026-12-27 22:20"
+    "status": "fixed",
+    "verified_by": "weak",
+    "weak_streak": 2,
+    "weak_streak_at": "2026-12-29 21:42"
   },
   "scripts/release-gitee.sh|PK_SECRETS_FILE 置空时 TOKEN_FILE 变为空串，后续凭据": {
     "closed_at": "2026-12-29 11:49",
@@ -17681,12 +17721,16 @@
     "verified_by": "card"
   },
   "scripts/release-gitee.sh|URL 拼接前的 id 校验用 str.isdigit()，会放行非 ASCII": {
+    "closed_at": "2026-12-29 21:42",
+    "evidence": "weak:2 轮未再出现",
     "file": "scripts/release-gitee.sh",
     "first_seen": "2026-12-29 13:31",
     "rule": "URL 拼接前的 id 校验用 str.isdigit()，会放行非 ASCII 的 Unicode 数字字符",
     "sev": "low",
-    "weak_streak": 1,
-    "weak_streak_at": "2026-12-29 13:38"
+    "status": "fixed",
+    "verified_by": "weak",
+    "weak_streak": 2,
+    "weak_streak_at": "2026-12-29 21:42"
   },
   "scripts/release-gitee.sh|VERSION 直接 cat dist/latest 未过 X.Y.Z 校验，与": {
     "closed_at": "2026-12-20 19:07",
@@ -17733,12 +17777,16 @@
     "verified_by": "card"
   },
   "scripts/release-gitee.sh|raw_keep.isdigit() 同样放行 Unicode 数字，随后 in": {
+    "closed_at": "2026-12-29 21:42",
+    "evidence": "weak:2 轮未再出现",
     "file": "scripts/release-gitee.sh",
     "first_seen": "2026-12-29 13:31",
     "rule": "raw_keep.isdigit() 同样放行 Unicode 数字，随后 int() 抛未捕获 ValueError",
     "sev": "low",
-    "weak_streak": 1,
-    "weak_streak_at": "2026-12-29 13:38"
+    "status": "fixed",
+    "verified_by": "weak",
+    "weak_streak": 2,
+    "weak_streak_at": "2026-12-29 21:42"
   },
   "scripts/release-gitee.sh|release-gitee.sh 门禁第二因子在其真实运行环境恒真，退化为 PK": {
     "closed_at": "2026-12-21 03:59",
@@ -17774,12 +17822,16 @@
     "verified_by": "card"
   },
   "scripts/release-gitee.sh|test-coverage-gap：PK_GITEE_KEEP_RELEASES": {
+    "closed_at": "2026-12-29 21:42",
+    "evidence": "weak:2 轮未再出现",
     "file": "scripts/release-gitee.sh",
     "first_seen": "2026-12-29 17:09",
     "rule": "test-coverage-gap：PK_GITEE_KEEP_RELEASES 非法值校验仍排在 dist 缺失检查之后，且缺交叉用例",
     "sev": "low",
-    "weak_streak": 1,
-    "weak_streak_at": "2026-12-29 17:09"
+    "status": "fixed",
+    "verified_by": "weak",
+    "weak_streak": 2,
+    "weak_streak_at": "2026-12-29 21:42"
   },
   "scripts/release-gitee.sh|trap 里 rm 走 PATH，与 curl 固定目录硬化不一致": {
     "closed_at": "2026-12-20 22:42",
@@ -17825,6 +17877,18 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/release-gitee.sh|凭据文件路径可被环境变量指到任意路径（含符号链接/非常规位置）": {
+    "file": "scripts/release-gitee.sh",
+    "first_seen": "2026-12-29 21:42",
+    "rule": "凭据文件路径可被环境变量指到任意路径（含符号链接/非常规位置）",
+    "sev": "low"
+  },
+  "scripts/release-gitee.sh|凭据经 fd 3 unquoted heredoc 传递，安全性完全依赖前置字符": {
+    "file": "scripts/release-gitee.sh",
+    "first_seen": "2026-12-29 21:42",
+    "rule": "凭据经 fd 3 unquoted heredoc 传递，安全性完全依赖前置字符黑名单且可能短暂落盘",
+    "sev": "low"
+  },
   "scripts/release-gitee.sh|凭据经命令行参数传递（argv 可见）": {
     "closed_at": "2026-12-20 22:42",
     "evidence": "card:review-20261220-205353-233355.json",
@@ -17837,28 +17901,40 @@
     "verified_by": "card"
   },
   "scripts/release-gitee.sh|凭据路径推导直接展开 $HOME，HOME 未设置时在 set -eu 下崩在 ": {
+    "closed_at": "2026-12-29 21:42",
+    "evidence": "weak:2 轮未再出现",
     "file": "scripts/release-gitee.sh",
     "first_seen": "2026-12-29 11:49",
     "rule": "凭据路径推导直接展开 $HOME，HOME 未设置时在 set -eu 下崩在 shell 层而非走凭据守卫",
     "sev": "low",
-    "weak_streak": 1,
-    "weak_streak_at": "2026-12-29 11:49"
+    "status": "fixed",
+    "verified_by": "weak",
+    "weak_streak": 2,
+    "weak_streak_at": "2026-12-29 21:42"
   },
   "scripts/release-gitee.sh|参数校验被更早的 dist 缺失检查掩盖，退出码与文案指向错误原因": {
+    "closed_at": "2026-12-29 21:42",
+    "evidence": "weak:2 轮未再出现",
     "file": "scripts/release-gitee.sh",
     "first_seen": "2026-12-29 13:38",
     "rule": "参数校验被更早的 dist 缺失检查掩盖，退出码与文案指向错误原因",
     "sev": "low",
-    "weak_streak": 1,
-    "weak_streak_at": "2026-12-29 13:38"
+    "status": "fixed",
+    "verified_by": "weak",
+    "weak_streak": 2,
+    "weak_streak_at": "2026-12-29 21:42"
   },
   "scripts/release-gitee.sh|参数格式校验仍排在 dist/latest 存在性检查之后，非法 --tag 会": {
+    "closed_at": "2026-12-29 21:42",
+    "evidence": "weak:2 轮未再出现",
     "file": "scripts/release-gitee.sh",
     "first_seen": "2026-12-29 14:01",
     "rule": "参数格式校验仍排在 dist/latest 存在性检查之后，非法 --tag 会被 exit 1 掩盖",
     "sev": "low",
-    "weak_streak": 1,
-    "weak_streak_at": "2026-12-29 14:01"
+    "status": "fixed",
+    "verified_by": "weak",
+    "weak_streak": 2,
+    "weak_streak_at": "2026-12-29 21:42"
   },
   "scripts/release-gitee.sh|同库调用方未映射 return 2：set -eu 下命令替换把缺工具/文件缺失": {
     "closed_at": "2026-12-24 01:07",
@@ -17960,12 +18036,16 @@
     "verified_by": "card"
   },
   "scripts/release-gitee.sh|新增 ascii_digits 防线在 as_id/vkey 上无回归用例，唯一": {
+    "closed_at": "2026-12-29 21:42",
+    "evidence": "weak:2 轮未再出现",
     "file": "scripts/release-gitee.sh",
     "first_seen": "2026-12-29 14:01",
     "rule": "新增 ascii_digits 防线在 as_id/vkey 上无回归用例，唯一新用例只覆盖 shell 侧",
     "sev": "low",
-    "weak_streak": 1,
-    "weak_streak_at": "2026-12-29 14:01"
+    "status": "fixed",
+    "verified_by": "weak",
+    "weak_streak": 2,
+    "weak_streak_at": "2026-12-29 21:42"
   },
   "scripts/release-gitee.sh|新增分页逻辑无任何用例覆盖，且 fake curl 不支持 page 参数": {
     "closed_at": "2026-12-29 11:49",
@@ -18085,12 +18165,16 @@
     "sev": "medium"
   },
   "scripts/release-gitee.sh|空路径配置错误被断言成「凭据文件不存在」，与 release-gui 的新文案不": {
+    "closed_at": "2026-12-29 21:42",
+    "evidence": "weak:2 轮未再出现",
     "file": "scripts/release-gitee.sh",
     "first_seen": "2026-12-29 13:10",
     "rule": "空路径配置错误被断言成「凭据文件不存在」，与 release-gui 的新文案不对称",
     "sev": "low",
-    "weak_streak": 1,
-    "weak_streak_at": "2026-12-29 13:10"
+    "status": "fixed",
+    "verified_by": "weak",
+    "weak_streak": 2,
+    "weak_streak_at": "2026-12-29 21:42"
   },
   "scripts/release-gitee.sh|裸 python3 不走固定目录且无可用性检查": {
     "closed_at": "2026-12-25 15:52",
@@ -18189,12 +18273,16 @@
     "verified_by": "card"
   },
   "scripts/release-github.sh|arg-validation-order：--tag 格式校验排在 dist/l": {
+    "closed_at": "2026-12-29 21:42",
+    "evidence": "weak:2 轮未再出现",
     "file": "scripts/release-github.sh",
     "first_seen": "2026-12-29 16:44",
     "rule": "arg-validation-order：--tag 格式校验排在 dist/latest 缺失 exit 1 之后，非法 --tag 被「先跑 make release」掩盖",
     "sev": "low",
-    "weak_streak": 1,
-    "weak_streak_at": "2026-12-29 16:44"
+    "status": "fixed",
+    "verified_by": "weak",
+    "weak_streak": 2,
+    "weak_streak_at": "2026-12-29 21:42"
   },
   "scripts/release-github.sh|error-message-misleading": {
     "closed_at": "2026-12-25 15:52",
@@ -18422,12 +18510,16 @@
     "verified_by": "card"
   },
   "scripts/release-gui.sh|HOME 未设分支复用了 PK_SECRETS_FILE 显式空串的报错文案，成": {
+    "closed_at": "2026-12-29 21:42",
+    "evidence": "weak:2 轮未再出现",
     "file": "scripts/release-gui.sh",
     "first_seen": "2026-12-29 12:15",
     "rule": "HOME 未设分支复用了 PK_SECRETS_FILE 显式空串的报错文案，成因描述与事实不符",
     "sev": "low",
-    "weak_streak": 1,
-    "weak_streak_at": "2026-12-29 12:15"
+    "status": "fixed",
+    "verified_by": "weak",
+    "weak_streak": 2,
+    "weak_streak_at": "2026-12-29 21:42"
   },
   "scripts/release-gui.sh|PATH-lookup-inconsistent-with-fixed-dir": {
     "closed_at": "2026-12-20 20:35",
@@ -18474,20 +18566,28 @@
     "verified_by": "card"
   },
   "scripts/release-gui.sh|PK_SECRETS_FILE 显式空串时打印「凭据文件不存在：（或设 GITE": {
+    "closed_at": "2026-12-29 21:42",
+    "evidence": "weak:2 轮未再出现",
     "file": "scripts/release-gui.sh",
     "first_seen": "2026-12-29 12:36",
     "rule": "PK_SECRETS_FILE 显式空串时打印「凭据文件不存在：（或设 GITEE_TOKEN）」，括号里没有成因",
     "sev": "low",
-    "weak_streak": 1,
-    "weak_streak_at": "2026-12-29 12:36"
+    "status": "fixed",
+    "verified_by": "weak",
+    "weak_streak": 2,
+    "weak_streak_at": "2026-12-29 21:42"
   },
   "scripts/release-gui.sh|PK_SECRETS_FILE 显式空串时错误信息为空路径且不提变量名，三个改动": {
+    "closed_at": "2026-12-29 21:42",
+    "evidence": "weak:2 轮未再出现",
     "file": "scripts/release-gui.sh",
     "first_seen": "2026-12-27 22:20",
     "rule": "PK_SECRETS_FILE 显式空串时错误信息为空路径且不提变量名，三个改动变量里唯独它既无守卫也无用例",
     "sev": "low",
-    "weak_streak": 1,
-    "weak_streak_at": "2026-12-27 22:20"
+    "status": "fixed",
+    "verified_by": "weak",
+    "weak_streak": 2,
+    "weak_streak_at": "2026-12-29 21:42"
   },
   "scripts/release-gui.sh|PK_TEST 门禁只测了开门方向，缺「不带 PK_TEST=1 忽略 PK_C": {
     "closed_at": "2026-12-25 15:52",
@@ -19651,12 +19751,16 @@
     "verified_by": "card"
   },
   "scripts/release-taps.sh|temp-dir-leak：remote_hashes 的 mktemp 目录无": {
+    "closed_at": "2026-12-29 21:42",
+    "evidence": "weak:2 轮未再出现",
     "file": "scripts/release-taps.sh",
     "first_seen": "2026-12-29 16:44",
     "rule": "temp-dir-leak：remote_hashes 的 mktemp 目录无 trap，中断时泄漏",
     "sev": "low",
-    "weak_streak": 1,
-    "weak_streak_at": "2026-12-29 16:44"
+    "status": "fixed",
+    "verified_by": "weak",
+    "weak_streak": 2,
+    "weak_streak_at": "2026-12-29 21:42"
   },
   "scripts/release-taps.sh|temp-dir-overwrite-leak": {
     "closed_at": "2026-12-25 16:00",
@@ -19701,6 +19805,12 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "scripts/release-taps.sh|函数内 trap 覆盖脚本顶层 EXIT trap，导致既有临时目录清理失效": {
+    "file": "scripts/release-taps.sh",
+    "first_seen": "2026-12-29 21:42",
+    "rule": "函数内 trap 覆盖脚本顶层 EXIT trap，导致既有临时目录清理失效",
+    "sev": "medium"
   },
   "scripts/release-taps.sh|发布链关键读取/落盘仍走 PATH，同族脚本已钉死": {
     "closed_at": "2026-12-25 14:36",
@@ -20969,12 +21079,16 @@
     "verified_by": "card"
   },
   "scripts/test-installers.sh|release-gitee 非法参数用例始终预设已就绪的 DIST，未覆盖 di": {
+    "closed_at": "2026-12-29 21:42",
+    "evidence": "weak:2 轮未再出现",
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-29 13:38",
     "rule": "release-gitee 非法参数用例始终预设已就绪的 DIST，未覆盖 dist 缺失时的校验顺序",
     "sev": "low",
-    "weak_streak": 1,
-    "weak_streak_at": "2026-12-29 13:38"
+    "status": "fixed",
+    "verified_by": "weak",
+    "weak_streak": 2,
+    "weak_streak_at": "2026-12-29 21:42"
   },
   "scripts/test-installers.sh|release-gitee.sh/release-gui.sh 用例未用假 PA": {
     "closed_at": "2026-12-20 22:42",
@@ -20999,12 +21113,16 @@
     "verified_by": "card"
   },
   "scripts/test-installers.sh|release-github.sh 的非法 --repo 用例循环缺空串，与 r": {
+    "closed_at": "2026-12-29 21:42",
+    "evidence": "weak:2 轮未再出现",
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-29 11:49",
     "rule": "release-github.sh 的非法 --repo 用例循环缺空串，与 release-gitee.sh 同款循环不一致",
     "sev": "low",
-    "weak_streak": 1,
-    "weak_streak_at": "2026-12-29 11:49"
+    "status": "fixed",
+    "verified_by": "weak",
+    "weak_streak": 2,
+    "weak_streak_at": "2026-12-29 21:42"
   },
   "scripts/test-installers.sh|release-gui 路径规范化分支无测试": {
     "closed_at": "2026-12-20 01:17",
@@ -21040,12 +21158,16 @@
     "verified_by": "card"
   },
   "scripts/test-installers.sh|scripts/latest-gui 过期用例只 grep 文件名，断言可被通用": {
+    "closed_at": "2026-12-29 21:42",
+    "evidence": "weak:2 轮未再出现",
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-29 10:38",
     "rule": "scripts/latest-gui 过期用例只 grep 文件名，断言可被通用排查提示满足",
     "sev": "low",
-    "weak_streak": 1,
-    "weak_streak_at": "2026-12-29 10:38"
+    "status": "fixed",
+    "verified_by": "weak",
+    "weak_streak": 2,
+    "weak_streak_at": "2026-12-29 21:42"
   },
   "scripts/test-installers.sh|setup-pk action 新增分支缺回归用例": {
     "closed_at": "2026-12-21 02:59",
@@ -21236,12 +21358,16 @@
     "verified_by": "card"
   },
   "scripts/test-installers.sh|test-coverage-gap：release-github 缺 dist ": {
+    "closed_at": "2026-12-29 21:42",
+    "evidence": "weak:2 轮未再出现",
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-29 16:44",
     "rule": "test-coverage-gap：release-github 缺 dist 缺失 × 非法 --tag 交叉用例",
     "sev": "low",
-    "weak_streak": 1,
-    "weak_streak_at": "2026-12-29 16:44"
+    "status": "fixed",
+    "verified_by": "weak",
+    "weak_streak": 2,
+    "weak_streak_at": "2026-12-29 21:42"
   },
   "scripts/test-installers.sh|tr 改用 sed 后已无调用，仍强制存在否则 exit 4": {
     "closed_at": "2026-12-21 02:59",
@@ -21310,20 +21436,28 @@
     "verified_by": "card"
   },
   "scripts/test-installers.sh|verify-release CLI 版 scripts/latest 存在但版": {
+    "closed_at": "2026-12-29 21:42",
+    "evidence": "weak:2 轮未再出现",
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-29 09:51",
     "rule": "verify-release CLI 版 scripts/latest 存在但版本过期（内容不符）分支仍无用例覆盖",
     "sev": "low",
-    "weak_streak": 1,
-    "weak_streak_at": "2026-12-29 09:51"
+    "status": "fixed",
+    "verified_by": "weak",
+    "weak_streak": 2,
+    "weak_streak_at": "2026-12-29 21:42"
   },
   "scripts/test-installers.sh|verify-release CLI 的 dist/latest 内部空白（应 ": {
+    "closed_at": "2026-12-29 21:42",
+    "evidence": "weak:2 轮未再出现",
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-29 10:38",
     "rule": "verify-release CLI 的 dist/latest 内部空白（应 exit 2 报 X.Y.Z）分支仍无对应用例",
     "sev": "low",
-    "weak_streak": 1,
-    "weak_streak_at": "2026-12-29 10:38"
+    "status": "fixed",
+    "verified_by": "weak",
+    "weak_streak": 2,
+    "weak_streak_at": "2026-12-29 21:42"
   },
   "scripts/test-installers.sh|verify-release GUI 版 scripts/latest-gui ": {
     "closed_at": "2026-12-29 13:10",
@@ -21337,12 +21471,16 @@
     "verified_by": "card"
   },
   "scripts/test-installers.sh|verify-release 指针文案用例只断言路径与摘要，未断言成因归因": {
+    "closed_at": "2026-12-29 21:42",
+    "evidence": "weak:2 轮未再出现",
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-29 13:38",
     "rule": "verify-release 指针文案用例只断言路径与摘要，未断言成因归因",
     "sev": "low",
-    "weak_streak": 1,
-    "weak_streak_at": "2026-12-29 13:38"
+    "status": "fixed",
+    "verified_by": "weak",
+    "weak_streak": 2,
+    "weak_streak_at": "2026-12-29 21:42"
   },
   "scripts/test-installers.sh|verify-release 签名信任根/--signers 缺失路径无负例测试": {
     "closed_at": "2026-12-25 15:52",
@@ -21587,12 +21725,16 @@
     "verified_by": "card"
   },
   "scripts/test-installers.sh|只断言空串被拒，未断言非空 PK_GITEE_REPO/--repo 能进入发布": {
+    "closed_at": "2026-12-29 21:42",
+    "evidence": "weak:2 轮未再出现",
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-27 22:20",
     "rule": "只断言空串被拒，未断言非空 PK_GITEE_REPO/--repo 能进入发布 URL",
     "sev": "low",
-    "weak_streak": 1,
-    "weak_streak_at": "2026-12-27 22:20"
+    "status": "fixed",
+    "verified_by": "weak",
+    "weak_streak": 2,
+    "weak_streak_at": "2026-12-29 21:42"
   },
   "scripts/test-installers.sh|只测了 gui_release_list 纯离线排序，无 HTTP 失败路径测试": {
     "closed_at": "2026-12-20 08:48",
@@ -21749,20 +21891,28 @@
     "verified_by": "card"
   },
   "scripts/test-installers.sh|指针缺失 fail-closed 分支仍缺测试覆盖（只补了 dist/lates": {
+    "closed_at": "2026-12-29 21:42",
+    "evidence": "weak:2 轮未再出现",
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-29 01:22",
     "rule": "指针缺失 fail-closed 分支仍缺测试覆盖（只补了 dist/latest）",
     "sev": "low",
-    "weak_streak": 1,
-    "weak_streak_at": "2026-12-29 01:22"
+    "status": "fixed",
+    "verified_by": "weak",
+    "weak_streak": 2,
+    "weak_streak_at": "2026-12-29 21:42"
   },
   "scripts/test-installers.sh|指针缺失 fail-closed 分支缺测试覆盖": {
+    "closed_at": "2026-12-29 21:42",
+    "evidence": "weak:2 轮未再出现",
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-29 01:22",
     "rule": "指针缺失 fail-closed 分支缺测试覆盖",
     "sev": "low",
-    "weak_streak": 1,
-    "weak_streak_at": "2026-12-29 01:22"
+    "status": "fixed",
+    "verified_by": "weak",
+    "weak_streak": 2,
+    "weak_streak_at": "2026-12-29 21:42"
   },
   "scripts/test-installers.sh|接受 PATH 上的 python（可能是 python2），但夹具依赖 py3": {
     "closed_at": "2026-12-20 08:48",
@@ -21923,12 +22073,16 @@
     "weak_streak_at": "2026-12-23 17:57"
   },
   "scripts/test-installers.sh|新增 ascii_digits 防线在 as_id/vkey 上无回归用例，唯一": {
+    "closed_at": "2026-12-29 21:42",
+    "evidence": "weak:2 轮未再出现",
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-29 14:01",
     "rule": "新增 ascii_digits 防线在 as_id/vkey 上无回归用例，唯一新用例只覆盖 shell 侧",
     "sev": "low",
-    "weak_streak": 1,
-    "weak_streak_at": "2026-12-29 14:01"
+    "status": "fixed",
+    "verified_by": "weak",
+    "weak_streak": 2,
+    "weak_streak_at": "2026-12-29 21:42"
   },
   "scripts/test-installers.sh|新增 exit 3 空 tag 列表分支零测试覆盖": {
     "closed_at": "2026-12-24 07:37",
@@ -21942,12 +22096,16 @@
     "verified_by": "card"
   },
   "scripts/test-installers.sh|新增 list_releases 分页逻辑仍无用例覆盖，fake curl 忽略": {
+    "closed_at": "2026-12-29 21:42",
+    "evidence": "weak:2 轮未再出现",
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-29 11:08",
     "rule": "新增 list_releases 分页逻辑仍无用例覆盖，fake curl 忽略 page 参数",
     "sev": "low",
-    "weak_streak": 1,
-    "weak_streak_at": "2026-12-29 11:08"
+    "status": "fixed",
+    "verified_by": "weak",
+    "weak_streak": 2,
+    "weak_streak_at": "2026-12-29 21:42"
   },
   "scripts/test-installers.sh|新增 origin 校验无任何测试覆盖，新 gh 缺失文案未进退出码文案清单": {
     "closed_at": "2026-12-25 14:36",
@@ -22149,12 +22307,16 @@
     "verified_by": "card"
   },
   "scripts/test-installers.sh|测试假服务器对 query 参数直接 int() 无异常处理（恶意/畸形查询致进": {
+    "closed_at": "2026-12-29 21:42",
+    "evidence": "weak:2 轮未再出现",
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-29 11:49",
     "rule": "测试假服务器对 query 参数直接 int() 无异常处理（恶意/畸形查询致进程崩溃）",
     "sev": "low",
-    "weak_streak": 1,
-    "weak_streak_at": "2026-12-29 11:49"
+    "status": "fixed",
+    "verified_by": "weak",
+    "weak_streak": 2,
+    "weak_streak_at": "2026-12-29 21:42"
   },
   "scripts/test-installers.sh|测试固化了缺 .sig 也退出 0 的 fail-open 行为": {
     "closed_at": "2026-12-20 01:17",
@@ -22431,12 +22593,16 @@
     "verified_by": "card"
   },
   "scripts/test-installers.sh|空路径配置错误被断言成「凭据文件不存在」，与 release-gui 的新文案不": {
+    "closed_at": "2026-12-29 21:42",
+    "evidence": "weak:2 轮未再出现",
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-29 13:10",
     "rule": "空路径配置错误被断言成「凭据文件不存在」，与 release-gui 的新文案不对称",
     "sev": "low",
-    "weak_streak": 1,
-    "weak_streak_at": "2026-12-29 13:10"
+    "status": "fixed",
+    "verified_by": "weak",
+    "weak_streak": 2,
+    "weak_streak_at": "2026-12-29 21:42"
   },
   "scripts/test-installers.sh|端到端发布接线未被行为测试覆盖，只测 dry-run 与 awk 抽出的函数副本": {
     "closed_at": "2026-12-25 15:52",
@@ -22774,6 +22940,12 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/verify-release.sh|URL 构成参数缺格式白名单（--tag 未校验，直接拼入远端 API 路径）": {
+    "file": "scripts/verify-release.sh",
+    "first_seen": "2026-12-29 21:42",
+    "rule": "URL 构成参数缺格式白名单（--tag 未校验，直接拼入远端 API 路径）",
+    "sev": "low"
+  },
   "scripts/verify-release.sh|__bins 硬性要求脚本从未调用的工具，制造假失败路径": {
     "closed_at": "2026-12-20 06:58",
     "evidence": "card:review-20261220-053854-0ea3dc.json",
@@ -22921,12 +23093,16 @@
     "verified_by": "card"
   },
   "scripts/verify-release.sh|verify-release CLI 版 scripts/latest 存在但版": {
+    "closed_at": "2026-12-29 21:42",
+    "evidence": "weak:2 轮未再出现",
     "file": "scripts/verify-release.sh",
     "first_seen": "2026-12-29 09:51",
     "rule": "verify-release CLI 版 scripts/latest 存在但版本过期（内容不符）分支无用例覆盖",
     "sev": "low",
-    "weak_streak": 1,
-    "weak_streak_at": "2026-12-29 09:51"
+    "status": "fixed",
+    "verified_by": "weak",
+    "weak_streak": 2,
+    "weak_streak_at": "2026-12-29 21:42"
   },
   "scripts/verify-release.sh|verify-release sysbin 信任用户可写目录": {
     "closed_at": "2026-12-20 03:22",
@@ -23091,12 +23267,16 @@
     "verified_by": "card"
   },
   "scripts/verify-release.sh|指针不符文案断言的成因与实际比较对象不符": {
+    "closed_at": "2026-12-29 21:42",
+    "evidence": "weak:2 轮未再出现",
     "file": "scripts/verify-release.sh",
     "first_seen": "2026-12-29 13:38",
     "rule": "指针不符文案断言的成因与实际比较对象不符",
     "sev": "low",
-    "weak_streak": 1,
-    "weak_streak_at": "2026-12-29 13:38"
+    "status": "fixed",
+    "verified_by": "weak",
+    "weak_streak": 2,
+    "weak_streak_at": "2026-12-29 21:42"
   },
   "scripts/verify-release.sh|指针检查在 dist/latest 缺失时静默跳过，仍报「全部一致」": {
     "closed_at": "2026-12-29 01:22",
