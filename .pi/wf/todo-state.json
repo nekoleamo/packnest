@@ -21044,6 +21044,12 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/test-installers.sh|verify-release CLI 版 scripts/latest 存在但版": {
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-29 09:51",
+    "rule": "verify-release CLI 版 scripts/latest 存在但版本过期（内容不符）分支仍无用例覆盖",
+    "sev": "low"
+  },
   "scripts/test-installers.sh|verify-release 签名信任根/--signers 缺失路径无负例测试": {
     "closed_at": "2026-12-25 15:52",
     "evidence": "card:review-all-clear-20261222-152650.json",
@@ -21419,13 +21425,17 @@
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-29 01:22",
     "rule": "指针缺失 fail-closed 分支仍缺测试覆盖（只补了 dist/latest）",
-    "sev": "low"
+    "sev": "low",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-29 01:22"
   },
   "scripts/test-installers.sh|指针缺失 fail-closed 分支缺测试覆盖": {
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-29 01:22",
     "rule": "指针缺失 fail-closed 分支缺测试覆盖",
-    "sev": "low"
+    "sev": "low",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-29 01:22"
   },
   "scripts/test-installers.sh|接受 PATH 上的 python（可能是 python2），但夹具依赖 py3": {
     "closed_at": "2026-12-20 08:48",
@@ -22539,6 +22549,12 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "scripts/verify-release.sh|verify-release CLI 版 scripts/latest 存在但版": {
+    "file": "scripts/verify-release.sh",
+    "first_seen": "2026-12-29 09:51",
+    "rule": "verify-release CLI 版 scripts/latest 存在但版本过期（内容不符）分支无用例覆盖",
+    "sev": "low"
   },
   "scripts/verify-release.sh|verify-release sysbin 信任用户可写目录": {
     "closed_at": "2026-12-20 03:22",

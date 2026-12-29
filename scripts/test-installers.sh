@@ -2871,6 +2871,18 @@ PY
   else
     bad "verify-release CLI scripts/latest 缺失应判指针过期：exit=${c} out=${out}"
   fi
+  printf '0.0.0\n' > "$VRCL/scripts/latest"
+  set +e
+  out=$(DIST="$VRCL/dist" sh "$VRCL/scripts/verify-release.sh" --version "$VRS_VER" --base "file://$VRCL/dist/v$VRS_VER" --signers "$WORK/vr-signers" 2>&1)
+  c=$?
+  set -e
+  if [ "$c" = 1 ] && printf '%s\n' "$out" | grep -qF "scripts/latest = 0.0.0，但发布版本是 $VRS_VER" \
+     && printf '%s\n' "$out" | grep -qF "核对未通过（版本指针过期/缺失）" \
+     && ! printf '%s\n' "$out" | grep -qF "全部一致"; then
+    ok "verify-release CLI：scripts/latest 过期（内容不符）判指针过期"
+  else
+    bad "verify-release CLI scripts/latest 过期应判指针过期：exit=${c} out=${out}"
+  fi
   VRT="$WORK/vr-nogui-latest"; vr_mkcopy "$VRT" "$VRGUI"
   rm -f "$VRT/scripts/latest-gui"
   set +e
