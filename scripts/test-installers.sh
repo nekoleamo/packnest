@@ -3439,6 +3439,14 @@ expect_not_in "install.sh --base file:// 缺 latest：不误报成 404" "$WORK/s
     fi
   done
   set +e
+  out=$(cd "$ROOT" && DIST="$RGD" sh scripts/release-gitee.sh --tag '' --dry-run 2>&1); c=$?
+  set -e
+  if [ "$c" = 2 ] && printf '%s\n' "$out" | grep -qF -- "--tag"; then
+    ok "release-gitee.sh 显式 --tag '' exit 2（不静默回落默认 tag）"
+  else
+    bad "release-gitee.sh --tag '' 应 exit 2：exit=${c} out=${out}"
+  fi
+  set +e
   out=$(cd "$ROOT" && DIST="$RGD" PK_GITEE_REPO= sh scripts/release-gitee.sh --dry-run 2>&1); c=$?
   set -e
   if [ "$c" = 2 ] && printf '%s\n' "$out" | grep -qF "PK_GITEE_REPO"; then
@@ -3659,7 +3667,15 @@ elif method == "POST" and url.endswith("/attach_files"):
     else:
         code, body = 201, '{"id": 1000}'
 else:
-    body = json.dumps(st["releases"])
+    if "/releases?" in url:
+        # 按 URL 里的 page/per_page 切片返回（分页用例用；无 page 参数默认 page=1）
+        from urllib.parse import urlparse, parse_qs
+        q = parse_qs(urlparse(url).query)
+        page = int((q.get("page") or ["1"])[0])
+        per = int((q.get("per_page") or ["100"])[0])
+        body = json.dumps(st["releases"][(page - 1) * per: page * per])
+    else:
+        body = json.dumps(st["releases"])
 json.dump(st, open(sp, "w"))
 if out:
     open(out, "w").write(body)
@@ -3891,6 +3907,55 @@ log = st.get("log", [])
 assert not any(m == "DELETE" or (m == "POST" and u.endswith("/attach_files")) for m, u in log), log
 PYCHK
   then ok "release-gitee 非数字附件 id：未发任何 DELETE/上传"; else bad "release-gitee 非数字附件 id 后仍发了 DELETE/POST"; fi
+  # 分页：>100 条 release 必须跨页合并（fake curl 按 page 切片），第二页旧版本附件也要清理
+  RGP="$WORK/rg-page-state.json"
+  "$PY" - "$RGP" "$VERSION" <<'PY'
+import json, sys
+path, ver = sys.argv[1], sys.argv[2]
+rels = [{"id": 999, "tag_name": "v%s" % ver}]
+for i in range(105):
+    rels.append({"id": 1000 + i, "tag_name": "v1.0.%d" % i})
+atts = {"999": [{"id": 11, "name": "checksums.txt"}], "1102": [{"id": 11021, "name": "page2.bin"}]}
+json.dump({"attachments": atts, "releases": rels}, open(path, "w"))
+PY
+  fresh_hook
+  set +e
+  out=$(cd "$ROOT" && PK_TEST=1 PK_CURL_BIN="$RGC/curl" FAKE_STATE="$RGP" GITEE_TOKEN=dummy PK_GITEE_KEEP_RELEASES=1 DIST="$RGFD" \
+    sh scripts/release-gitee.sh 2>&1); c=$?
+  set -e
+  if [ "$c" = 0 ] && printf '%s\n' "$out" | grep -qF "清理旧版本附件：v1.0.102" \
+     && printf '%s\n' "$out" | grep -qF "清理本 Release 同名旧附件：checksums.txt"; then
+    ok "release-gitee 分页：跨页合并（>100 条 release）并清理第二页旧版本附件"
+  else
+    bad "release-gitee 分页跨页合并/清理不对：exit=${c} out=${out}"
+  fi
+  if python3 - "$RGP" <<'PYCHK'
+import json, sys
+st = json.load(open(sys.argv[1]))
+log = st.get("log", [])
+pages = [u for m, u in log if m == "GET" and "/releases?" in u]
+assert any("page=2" in u for u in pages), pages
+assert st["attachments"].get("1102") == [], st["attachments"].get("1102")
+PYCHK
+  then ok "release-gitee 分页：确实请求了 page=2 且第二页附件已删除"; else bad "release-gitee 分页未请求第二页或未删除第二页附件"; fi
+  # 分页上限：每页都满 100 条（5000 条）→ 50 页后报错 exit 3（不无限循环）
+  RGP2="$WORK/rg-page-cap.json"
+  "$PY" - "$RGP2" <<'PY'
+import json, sys
+rels = [{"id": 3000 + i, "tag_name": "v1.0.%d" % i} for i in range(5000)]
+json.dump({"attachments": {}, "releases": rels}, open(sys.argv[1], "w"))
+PY
+  fresh_hook
+  set +e
+  out=$(cd "$ROOT" && PK_TEST=1 PK_CURL_BIN="$RGC/curl" FAKE_STATE="$RGP2" GITEE_TOKEN=dummy DIST="$RGFD" \
+    sh scripts/release-gitee.sh 2>&1); c=$?
+  set -e
+  if [ "$c" = 3 ] && printf '%s\n' "$out" | grep -qF "列 release 分页超过 50 页" \
+     && ! printf '%s\n' "$out" | grep -qF "完成："; then
+    ok "release-gitee 分页：超过 50 页上限报错 exit 3（不死循环）"
+  else
+    bad "release-gitee 分页 50 页上限应 exit 3：exit=${c} out=${out}"
+  fi
 
 
   # release-github.sh
@@ -3914,6 +3979,14 @@ PYCHK
       bad "release-github.sh 非法 --repo（${repobad}）应 exit 2：exit=${c} out=${out}"
     fi
   done
+  set +e
+  out=$(cd "$ROOT" && DIST="$RGD" sh scripts/release-github.sh --tag '' --dry-run 2>&1); c=$?
+  set -e
+  if [ "$c" = 2 ] && printf '%s\n' "$out" | grep -qF -- "--tag"; then
+    ok "release-github.sh 显式 --tag '' exit 2（不静默回落默认 tag）"
+  else
+    bad "release-github.sh --tag '' 应 exit 2：exit=${c} out=${out}"
+  fi
   for _ghenv in "PK_GH_REPO=" "PK_GH_REPO=bad owner/name"; do
     set +e
     out=$(cd "$ROOT" && DIST="$RGD" env "$_ghenv" sh scripts/release-github.sh 2>&1); c=$?
@@ -4386,7 +4459,7 @@ SH
     bad "publish.sh 其它仓库提醒分支不对（exit ${c}）：${out}"
   fi
   # 显式空串/非法 owner/repo 环境变量不静默回落（silent-invalid-config-fallback / unvalidated-repo-env 回归）
-  for _pubenv in "PK_GH_OWNER=" "PK_SETUP_REPO=" "PK_GITEE_REPO=" "PK_GH_OWNER=bad owner" "PK_SETUP_REPO=a/b"; do
+  for _pubenv in "PK_GH_OWNER=" "PK_SETUP_REPO=" "PK_GH_OWNER=bad owner" "PK_SETUP_REPO=a/b"; do
     set +e
     out=$(cd "$WORK" && env -u PK_GH_OWNER -u PK_SETUP_REPO -u PK_GITEE_REPO "$_pubenv" PUB_FAKE_GIT=ok PATH="$PUB_RB:$PATH" sh "$PUB_T/packaging/setup-pk/publish.sh" --version 1.7.0 --sha256 "$_p_sha" 2>&1); c=$?
     set -e
@@ -4405,6 +4478,26 @@ SH
   else
     bad "publish.sh --owner '' 应 exit 2：exit=${c} out=${out}"
   fi
+  # PK_GITEE_REPO 与 GitHub 发布无关（脚本从不读取）：设空/非法也不得阻断
+  set +e
+  out=$(cd "$WORK" && env -u PK_GH_OWNER -u PK_SETUP_REPO PK_GITEE_REPO= PUB_FAKE_GIT=ok PATH="$PUB_RB:$PATH" sh "$PUB_T/packaging/setup-pk/publish.sh" --version 1.7.0 --sha256 "$_p_sha" --dry-run 2>&1); c=$?
+  set -e
+  if [ "$c" = 0 ] && contains "$out" "dry-run"; then
+    ok "publish.sh PK_GITEE_REPO= 不再阻断发布（未使用的配置变量已删除）"
+  else
+    bad "publish.sh PK_GITEE_REPO= 不应阻断：exit=${c} out=${out}"
+  fi
+  # 显式空串的 CLI 参数不得静默回落自动推导
+  for _pubflag in "--version" "--sha256"; do
+    set +e
+    out=$(cd "$WORK" && env -u PK_GH_OWNER -u PK_SETUP_REPO -u PK_GITEE_REPO PUB_FAKE_GIT=ok PATH="$PUB_RB:$PATH" sh "$PUB_T/packaging/setup-pk/publish.sh" "$_pubflag" '' --dry-run 2>&1); c=$?
+    set -e
+    if [ "$c" = 2 ] && printf '%s\n' "$out" | grep -qF -- "$_pubflag"; then
+      ok "publish.sh 显式空串参数（${_pubflag} ''）exit 2（不静默回落自动推导）"
+    else
+      bad "publish.sh ${_pubflag} '' 应 exit 2：exit=${c} out=${out}"
+    fi
+  done
 
   # publish.sh 固定 gh 解析口径：缺 gh exit 4，且不采信 PATH 里的同名 gh
   PUB_NOGH="$WORK/pub-nogh"; rm -rf "$PUB_NOGH"; mkdir -p "$PUB_NOGH/packaging/setup-pk" "$PUB_NOGH/scripts/lib"

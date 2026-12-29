@@ -36,16 +36,19 @@ DIST="${DIST-dist}"
 REPO="${PK_GH_REPO-nekoleamo/packnest}"
 DRY=0
 TAG=""
+# 显式给出的参数单独记 seen：显式空串是非法配置（exit 2），不得静默回落默认行为
+TAG_SEEN=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --dry-run) DRY=1; shift ;;
-    --tag) TAG="$2"; shift 2 ;;
+    --tag) TAG="$2"; TAG_SEEN=1; shift 2 ;;
     --repo) REPO="$2"; shift 2 ;;
     *) echo "未知参数: $1" >&2; exit 2 ;;
   esac
 done
 
 valid_repo "$REPO" || { echo "--repo / PK_GH_REPO 必须形如 owner/name：${REPO}" >&2; exit 2; }
+[ "$TAG_SEEN" = 0 ] || [ -n "$TAG" ] || { echo "--tag 不能为空（默认 v<版本>）" >&2; exit 2; }
 [ -n "$DIST" ] || { echo "DIST 不能为空（默认 dist）" >&2; exit 2; }
 [ -f "$DIST/latest" ] || { echo "先跑 make release" >&2; exit 1; }
 VER=$("$CATBIN" "$DIST/latest")

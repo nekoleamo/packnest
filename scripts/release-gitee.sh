@@ -75,10 +75,12 @@ DIST="${DIST-dist}"
 REPO="${PK_GITEE_REPO-null_593_5354/packnest}"
 TAG=""
 DRY=0
+# 显式给出的参数单独记 seen：显式空串是非法配置（exit 2），不得静默回落默认行为
+TAG_SEEN=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --dry-run) DRY=1; shift ;;
-    --tag) TAG="$2"; shift 2 ;;
+    --tag) TAG="$2"; TAG_SEEN=1; shift 2 ;;
     --repo) REPO="$2"; shift 2 ;;
     *) echo "未知参数: $1" >&2; exit 2 ;;
   esac
@@ -87,6 +89,7 @@ done
 [ -n "$DIST" ] || { echo "DIST 不能为空（默认 dist）" >&2; exit 2; }
 [ -f "$DIST/latest" ] || { echo "先跑 make release" >&2; exit 1; }
 valid_repo "$REPO" || { echo "--repo / PK_GITEE_REPO 必须形如 owner/name：${REPO}" >&2; exit 2; }
+[ "$TAG_SEEN" = 0 ] || [ -n "$TAG" ] || { echo "--tag 不能为空（默认 v<版本>）" >&2; exit 2; }
 VERSION=$("$CATBIN" "$DIST/latest")
 valid_ver "$VERSION" || { echo "$DIST/latest 不是合法版本号（需 X.Y.Z 纯数字三段）：${VERSION}" >&2; exit 1; }
 VER_DIR="$DIST/v$VERSION"
@@ -113,6 +116,7 @@ done
 if [ "$DRY" -eq 1 ]; then echo "dry-run：没有上传"; exit 0; fi
 
 if [ -z "${GITEE_TOKEN:-}" ]; then
+  [ -n "$TOKEN_FILE" ] || { echo "凭据文件不存在：（PK_SECRETS_FILE 不能为空，或设 GITEE_TOKEN 临时给）" >&2; exit 3; }
   [ -e "$TOKEN_FILE" ] || { echo "凭据文件不存在：${TOKEN_FILE}（或设 GITEE_TOKEN 临时给）" >&2; exit 3; }
   [ -f "$TOKEN_FILE" ] || { echo "凭据路径不是普通文件（给了目录？）：${TOKEN_FILE}" >&2; exit 3; }
   [ -r "$TOKEN_FILE" ] || { echo "凭据文件不可读（检查属主/权限）：${TOKEN_FILE}" >&2; exit 3; }

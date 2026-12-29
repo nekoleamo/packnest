@@ -9570,6 +9570,12 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "docs/publishing.md|文档同一句内自相矛盾：绝对断言“附件删不掉”与新增的附件级删除说明冲突": {
+    "file": "docs/publishing.md",
+    "first_seen": "2026-12-29 11:08",
+    "rule": "文档同一句内自相矛盾：绝对断言“附件删不掉”与新增的附件级删除说明冲突",
+    "sev": "low"
+  },
   "docs/publishing.md|文档声称覆盖范围大于实现": {
     "closed_at": "2026-12-25 15:52",
     "evidence": "card:review-all-clear-20261222-152650.json",
@@ -13378,6 +13384,12 @@
     "status": "fixed",
     "verified_by": "human"
   },
+  "packaging/setup-pk/publish.sh|显式传入的空串参数被静默当作未传，回落默认行为": {
+    "file": "packaging/setup-pk/publish.sh",
+    "first_seen": "2026-12-29 11:08",
+    "rule": "显式传入的空串参数被静默当作未传，回落默认行为",
+    "sev": "medium"
+  },
   "packaging/setup-pk/publish.sh|本轮新增的错误分支零测试覆盖": {
     "closed_at": "2026-12-21 05:05",
     "evidence": "card:review-20261221-031200-1feeaf.json",
@@ -13389,11 +13401,19 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "packaging/setup-pk/publish.sh|校验了一个全脚本从未使用的配置变量，使无关环境变量可中止发布": {
+    "file": "packaging/setup-pk/publish.sh",
+    "first_seen": "2026-12-29 11:08",
+    "rule": "校验了一个全脚本从未使用的配置变量，使无关环境变量可中止发布",
+    "sev": "medium"
+  },
   "packaging/setup-pk/publish.sh|校验了一个脚本从不读取的环境变量": {
     "file": "packaging/setup-pk/publish.sh",
     "first_seen": "2026-12-28 23:35",
     "rule": "校验了一个脚本从不读取的环境变量",
-    "sev": "low"
+    "sev": "low",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-28 23:35"
   },
   "packaging/setup-pk/publish.sh|白名单副本无 parity 护栏": {
     "closed_at": "2026-12-25 15:52",
@@ -17548,7 +17568,9 @@
     "file": "scripts/release-gitee.sh",
     "first_seen": "2026-12-27 22:20",
     "rule": "PK_SECRETS_FILE 显式空串时错误信息为空路径且不提变量名，三个改动变量里唯独它既无守卫也无用例",
-    "sev": "low"
+    "sev": "low",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-27 22:20"
   },
   "scripts/release-gitee.sh|PK_SECRETS_FILE 置空时 TOKEN_FILE 变为空串，后续凭据": {
     "file": "scripts/release-gitee.sh",
@@ -17833,6 +17855,18 @@
     "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "scripts/release-gitee.sh|新增分页逻辑无任何用例覆盖，且 fake curl 不支持 page 参数": {
+    "file": "scripts/release-gitee.sh",
+    "first_seen": "2026-12-29 11:08",
+    "rule": "新增分页逻辑无任何用例覆盖，且 fake curl 不支持 page 参数",
+    "sev": "low"
+  },
+  "scripts/release-gitee.sh|显式传入的空串参数被静默当作未传，回落默认行为": {
+    "file": "scripts/release-gitee.sh",
+    "first_seen": "2026-12-29 11:08",
+    "rule": "显式传入的空串参数被静默当作未传，回落默认行为",
+    "sev": "medium"
   },
   "scripts/release-gitee.sh|显式空串的 PK_GITEE_REPO 静默回落默认仓，与 --repo '' ": {
     "closed_at": "2026-12-28 12:30",
@@ -18129,6 +18163,12 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "scripts/release-github.sh|显式传入的空串参数被静默当作未传，回落默认行为": {
+    "file": "scripts/release-github.sh",
+    "first_seen": "2026-12-29 11:08",
+    "rule": "显式传入的空串参数被静默当作未传，回落默认行为",
+    "sev": "medium"
   },
   "scripts/release-github.sh|目录/不可读文件被误报为「文件不存在」": {
     "closed_at": "2026-12-25 15:52",
@@ -20790,6 +20830,14 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/test-installers.sh|scripts/latest-gui 过期用例只 grep 文件名，断言可被通用": {
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-29 10:38",
+    "rule": "scripts/latest-gui 过期用例只 grep 文件名，断言可被通用排查提示满足",
+    "sev": "low",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-29 10:38"
+  },
   "scripts/test-installers.sh|setup-pk action 新增分支缺回归用例": {
     "closed_at": "2026-12-21 02:59",
     "evidence": "card:review-20261221-010904-f64a20.json",
@@ -21048,7 +21096,17 @@
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-29 09:51",
     "rule": "verify-release CLI 版 scripts/latest 存在但版本过期（内容不符）分支仍无用例覆盖",
-    "sev": "low"
+    "sev": "low",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-29 09:51"
+  },
+  "scripts/test-installers.sh|verify-release CLI 的 dist/latest 内部空白（应 ": {
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-29 10:38",
+    "rule": "verify-release CLI 的 dist/latest 内部空白（应 exit 2 报 X.Y.Z）分支仍无对应用例",
+    "sev": "low",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-29 10:38"
   },
   "scripts/test-installers.sh|verify-release 签名信任根/--signers 缺失路径无负例测试": {
     "closed_at": "2026-12-25 15:52",
@@ -21605,6 +21663,12 @@
     "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "scripts/test-installers.sh|新增 list_releases 分页逻辑仍无用例覆盖，fake curl 忽略": {
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-29 11:08",
+    "rule": "新增 list_releases 分页逻辑仍无用例覆盖，fake curl 忽略 page 参数",
+    "sev": "low"
   },
   "scripts/test-installers.sh|新增 origin 校验无任何测试覆盖，新 gh 缺失文案未进退出码文案清单": {
     "closed_at": "2026-12-25 14:36",
@@ -22554,7 +22618,9 @@
     "file": "scripts/verify-release.sh",
     "first_seen": "2026-12-29 09:51",
     "rule": "verify-release CLI 版 scripts/latest 存在但版本过期（内容不符）分支无用例覆盖",
-    "sev": "low"
+    "sev": "low",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-29 09:51"
   },
   "scripts/verify-release.sh|verify-release sysbin 信任用户可写目录": {
     "closed_at": "2026-12-20 03:22",

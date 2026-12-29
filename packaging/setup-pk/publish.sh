@@ -34,16 +34,18 @@ done
 
 OWNER="${PK_GH_OWNER-nekoleamo}"
 REPO="${PK_SETUP_REPO-setup-pk}"
-GITEE_REPO="${PK_GITEE_REPO-null_593_5354/packnest}"
 VERSION=""
 SHA256=""
 DRY=0
+# 显式给出的参数单独记 seen：显式空串是非法配置（exit 2），不得静默回落默认/自动推导
+VERSION_SEEN=0
+SHA256_SEEN=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --owner) OWNER="$2"; shift 2 ;;
     --repo) REPO="$2"; shift 2 ;;
-    --version) VERSION="$2"; shift 2 ;;
-    --sha256) SHA256="$2"; shift 2 ;;
+    --version) VERSION="$2"; VERSION_SEEN=1; shift 2 ;;
+    --sha256) SHA256="$2"; SHA256_SEEN=1; shift 2 ;;
     --dry-run) DRY=1; shift ;;
     -h|--help)
       # 只打印文件头注释块（到第一行非 '#' 为止），不写死行号：注释增删后不会漂移
@@ -76,7 +78,8 @@ valid_repo() { # owner/name：只允许字母数字与 _.-，拒路径分隔/查
   return 0
 }
 valid_repo "${OWNER}/${REPO}" || { echo "--owner/--repo（或 PK_GH_OWNER/PK_SETUP_REPO）必须是合法 owner/name 段：${OWNER}/${REPO}" >&2; exit 2; }
-valid_repo "$GITEE_REPO" || { echo "PK_GITEE_REPO 必须形如 owner/name：${GITEE_REPO}" >&2; exit 2; }
+[ "$VERSION_SEEN" = 0 ] || [ -n "$VERSION" ] || { echo "--version 不能为空（需 X.Y.Z）" >&2; exit 2; }
+[ "$SHA256_SEEN" = 0 ] || [ -n "$SHA256" ] || { echo "--sha256 不能为空（需 64 位十六进制）" >&2; exit 2; }
 valid_sha256() { [ ${#1} -eq 64 ] || return 1; case "$1" in *[!0-9a-f]*) return 1 ;; esac; }
 sha256_of() { # $1=文件：输出 64 位 sha256；工具缺失/执行失败/空输出都返回 1 并说明原因（不被管道末端 cut 掩盖）
   _out=""
