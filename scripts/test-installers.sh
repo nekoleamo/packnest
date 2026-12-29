@@ -3495,6 +3495,14 @@ expect_not_in "install.sh --base file:// 缺 latest：不误报成 404" "$WORK/s
     bad "release-gitee.sh dist 缺失 + --tag bad 应先报参数错误：exit=${c} out=${out}"
   fi
   set +e
+  out=$(cd "$ROOT" && DIST="$WORK/rg-nodist" sh scripts/release-gitee.sh --repo bad 2>&1); c=$?
+  set -e
+  if [ "$c" = 2 ] && printf '%s\n' "$out" | grep -qF -- "--repo / PK_GITEE_REPO" && ! printf '%s\n' "$out" | grep -qF "先跑 make release"; then
+    ok "release-gitee.sh dist 缺失时非法 --repo 仍先报 exit 2（不被 dist 检查掩盖）"
+  else
+    bad "release-gitee.sh dist 缺失 + --repo bad 应先报参数错误：exit=${c} out=${out}"
+  fi
+  set +e
   out=$(cd "$ROOT" && DIST="$RGD" PK_GITEE_REPO= sh scripts/release-gitee.sh --dry-run 2>&1); c=$?
   set -e
   if [ "$c" = 2 ] && printf '%s\n' "$out" | grep -qF "PK_GITEE_REPO"; then
@@ -3944,9 +3952,9 @@ JSON
   out=$(cd "$ROOT" && PK_TEST=1 PK_CURL_BIN="$RGC/curl" FAKE_STATE="$RGS2" FAKE_BAD_REL_ID=1 GITEE_TOKEN=dummy DIST="$RGFD" \
     sh scripts/release-gitee.sh 2>&1); c=$?
   set -e
-  if [ "$c" = 3 ] && printf '%s\n' "$out" | grep -qF "id 非法" \
+  if [ "$c" = 3 ] && printf '%s\n' "$out" | grep -qF "建/查 release 返回的 id 非法（应为数字）" \
      && ! printf '%s\n' "$out" | grep -qF "完成："; then
-    ok "release-gitee 非数字 release id：exit 3"
+    ok "release-gitee 非数字 release id：exit 3（shell 守卫拒绝）"
   else
     bad "release-gitee 非数字 release id 应 exit 3：exit=${c} out=${out}"
   fi
@@ -3979,7 +3987,9 @@ log = st.get("log", [])
 assert not any(m == "DELETE" or (m == "POST" and u.endswith("/attach_files")) for m, u in log), log
 PYCHK
   then ok "release-gitee 非数字附件 id：未发任何 DELETE/上传"; else bad "release-gitee 非数字附件 id 后仍发了 DELETE/POST"; fi
-  # 全角数字 id 同样拒绝（str.isdigit() 会放行 Unicode 数字，拼进 URL 前必须 ASCII 白名单）
+  # 全角数字 release id 由 shell 守卫（case [0-9]）拦下：断言必须命中 shell 专属文案，
+  # 不能只匹配与 Python「release id 非法」共有的 "id 非法"（否则退回 str.isdigit() 也照样绿）
+  # 全角附件 id 走 Python as_id/ascii_digits（shell 不校验附件 id），真正覆盖 Unicode 数字分支
   cat > "$RGS2" <<JSON
 {"attachments":{},"releases":[{"id":999,"tag_name":"v${VERSION}"}]}
 JSON
@@ -3988,8 +3998,8 @@ JSON
   out=$(cd "$ROOT" && PK_TEST=1 PK_CURL_BIN="$RGC/curl" FAKE_STATE="$RGS2" FAKE_UNICODE_REL_ID=1 GITEE_TOKEN=dummy DIST="$RGFD" \
     sh scripts/release-gitee.sh 2>&1); c=$?
   set -e
-  if [ "$c" = 3 ] && printf '%s\n' "$out" | grep -qF "id 非法" && ! printf '%s\n' "$out" | grep -qF "完成："; then
-    ok "release-gitee 全角数字 release id：exit 3（ascii_digits 拒 Unicode 数字）"
+  if [ "$c" = 3 ] && printf '%s\n' "$out" | grep -qF "建/查 release 返回的 id 非法（应为数字）" && ! printf '%s\n' "$out" | grep -qF "完成："; then
+    ok "release-gitee 全角数字 release id：exit 3（shell 守卫拒绝，未落 Python as_id）"
   else
     bad "release-gitee 全角数字 release id 应 exit 3：exit=${c} out=${out}"
   fi
