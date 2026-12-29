@@ -17599,7 +17599,9 @@
     "file": "scripts/release-gitee.sh",
     "first_seen": "2026-12-29 15:05",
     "rule": "PK_GITEE_KEEP_RELEASES 校验仍排在 dist 缺失检查之后，非法配置被 exit 1 掩盖",
-    "sev": "low"
+    "sev": "low",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-29 15:05"
   },
   "scripts/release-gitee.sh|PK_GITEE_KEEP_RELEASES 非法值静默回落为 2，直接删旧版本": {
     "closed_at": "2026-12-27 20:17",
@@ -17775,7 +17777,9 @@
     "file": "scripts/release-gitee.sh",
     "first_seen": "2026-12-29 17:09",
     "rule": "test-coverage-gap：PK_GITEE_KEEP_RELEASES 非法值校验仍排在 dist 缺失检查之后，且缺交叉用例",
-    "sev": "low"
+    "sev": "low",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-29 17:09"
   },
   "scripts/release-gitee.sh|trap 里 rm 走 PATH，与 curl 固定目录硬化不一致": {
     "closed_at": "2026-12-20 22:42",
@@ -17852,7 +17856,9 @@
     "file": "scripts/release-gitee.sh",
     "first_seen": "2026-12-29 14:01",
     "rule": "参数格式校验仍排在 dist/latest 存在性检查之后，非法 --tag 会被 exit 1 掩盖",
-    "sev": "low"
+    "sev": "low",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-29 14:01"
   },
   "scripts/release-gitee.sh|同库调用方未映射 return 2：set -eu 下命令替换把缺工具/文件缺失": {
     "closed_at": "2026-12-24 01:07",
@@ -17957,7 +17963,9 @@
     "file": "scripts/release-gitee.sh",
     "first_seen": "2026-12-29 14:01",
     "rule": "新增 ascii_digits 防线在 as_id/vkey 上无回归用例，唯一新用例只覆盖 shell 侧",
-    "sev": "low"
+    "sev": "low",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-29 14:01"
   },
   "scripts/release-gitee.sh|新增分页逻辑无任何用例覆盖，且 fake curl 不支持 page 参数": {
     "closed_at": "2026-12-29 11:49",
