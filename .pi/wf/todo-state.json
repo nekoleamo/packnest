@@ -131,6 +131,28 @@
     "sev": "low",
     "status": "skipped"
   },
+  "(skipped)|code_light:bf809c6e3308..13c5a2c5bb04033f94215999f736ffe9202d0591": {
+    "at": "2026-12-29 15:56",
+    "chars": 6959,
+    "file": "（跳过）",
+    "files": [
+      "README.en.md",
+      "README.md",
+      "docs/en/gui.md",
+      "docs/gui.md",
+      "docs/progress.md",
+      "packaging/setup-pk/README.md",
+      "packaging/setup-pk/action.yml",
+      "packaging/setup-pk/examples/ci.yml",
+      "scripts/latest"
+    ],
+    "kind": "code_light",
+    "range": "bf809c6e3308..13c5a2c5bb04033f94215999f736ffe9202d0591",
+    "rule": "code_light：9 文件 / 6959 字符",
+    "run": "20261229-155650-af69a6",
+    "sev": "low",
+    "status": "skipped"
+  },
   "(skipped)|code_light:d9df350..b499621": {
     "at": "2026-12-22 21:11",
     "chars": 726,
