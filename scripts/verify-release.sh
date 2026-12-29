@@ -297,7 +297,7 @@ if [ "$GUI" = "0" ]; then
   if [ -f "$DIST/latest" ]; then
     pinned=$("$SEDBIN" 's/^[[:space:]]*//; s/[[:space:]]*$//' < "$DIST/latest")
     if [ "$pinned" != "$VER" ]; then
-      echo "${DIST}/latest = ${pinned}，但发布版本是 ${VER}（构建侧版本指针与 scripts/latest 不同步）" >&2
+      echo "${DIST}/latest = ${pinned}，但本次核对版本是 ${VER}（构建侧版本指针与本次核对版本不一致）" >&2
       fail=1; pointer_fail=1
     fi
   else

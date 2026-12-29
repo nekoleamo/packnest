@@ -9574,7 +9574,9 @@
     "file": "docs/publishing.md",
     "first_seen": "2026-12-29 11:08",
     "rule": "文档同一句内自相矛盾：绝对断言“附件删不掉”与新增的附件级删除说明冲突",
-    "sev": "low"
+    "sev": "low",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-29 11:08"
   },
   "docs/publishing.md|文档声称覆盖范围大于实现": {
     "closed_at": "2026-12-25 15:52",
@@ -17545,7 +17547,9 @@
     "file": "scripts/release-gitee.sh",
     "first_seen": "2026-12-29 12:15",
     "rule": "HOME 未设分支复用了 PK_SECRETS_FILE 显式空串的报错文案，成因描述与事实不符",
-    "sev": "low"
+    "sev": "low",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-29 12:15"
   },
   "scripts/release-gitee.sh|PATH-lookup-inconsistent-with-fixed-dir": {
     "closed_at": "2026-12-20 20:35",
@@ -17646,6 +17650,12 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/release-gitee.sh|URL 拼接前的 id 校验用 str.isdigit()，会放行非 ASCII": {
+    "file": "scripts/release-gitee.sh",
+    "first_seen": "2026-12-29 13:31",
+    "rule": "URL 拼接前的 id 校验用 str.isdigit()，会放行非 ASCII 的 Unicode 数字字符",
+    "sev": "low"
+  },
   "scripts/release-gitee.sh|VERSION 直接 cat dist/latest 未过 X.Y.Z 校验，与": {
     "closed_at": "2026-12-20 19:07",
     "evidence": "card:review-20261220-172839-346968.json",
@@ -17689,6 +17699,12 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "scripts/release-gitee.sh|raw_keep.isdigit() 同样放行 Unicode 数字，随后 in": {
+    "file": "scripts/release-gitee.sh",
+    "first_seen": "2026-12-29 13:31",
+    "rule": "raw_keep.isdigit() 同样放行 Unicode 数字，随后 int() 抛未捕获 ValueError",
+    "sev": "low"
   },
   "scripts/release-gitee.sh|release-gitee.sh 门禁第二因子在其真实运行环境恒真，退化为 PK": {
     "closed_at": "2026-12-21 03:59",
@@ -17782,6 +17798,14 @@
     "file": "scripts/release-gitee.sh",
     "first_seen": "2026-12-29 11:49",
     "rule": "凭据路径推导直接展开 $HOME，HOME 未设置时在 set -eu 下崩在 shell 层而非走凭据守卫",
+    "sev": "low",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-29 11:49"
+  },
+  "scripts/release-gitee.sh|参数校验被更早的 dist 缺失检查掩盖，退出码与文案指向错误原因": {
+    "file": "scripts/release-gitee.sh",
+    "first_seen": "2026-12-29 13:38",
+    "rule": "参数校验被更早的 dist 缺失检查掩盖，退出码与文案指向错误原因",
     "sev": "low"
   },
   "scripts/release-gitee.sh|同库调用方未映射 return 2：set -eu 下命令替换把缺工具/文件缺失": {
@@ -17999,6 +18023,14 @@
     "first_seen": "2026-12-27 20:26",
     "rule": "空 PK_GITEE_KEEP_RELEASES 被 :- 静默回落为 2，仍会删除旧版本附件",
     "sev": "medium"
+  },
+  "scripts/release-gitee.sh|空路径配置错误被断言成「凭据文件不存在」，与 release-gui 的新文案不": {
+    "file": "scripts/release-gitee.sh",
+    "first_seen": "2026-12-29 13:10",
+    "rule": "空路径配置错误被断言成「凭据文件不存在」，与 release-gui 的新文案不对称",
+    "sev": "low",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-29 13:10"
   },
   "scripts/release-gitee.sh|裸 python3 不走固定目录且无可用性检查": {
     "closed_at": "2026-12-25 15:52",
@@ -18325,7 +18357,9 @@
     "file": "scripts/release-gui.sh",
     "first_seen": "2026-12-29 12:15",
     "rule": "HOME 未设分支复用了 PK_SECRETS_FILE 显式空串的报错文案，成因描述与事实不符",
-    "sev": "low"
+    "sev": "low",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-29 12:15"
   },
   "scripts/release-gui.sh|PATH-lookup-inconsistent-with-fixed-dir": {
     "closed_at": "2026-12-20 20:35",
@@ -18370,6 +18404,14 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "scripts/release-gui.sh|PK_SECRETS_FILE 显式空串时打印「凭据文件不存在：（或设 GITE": {
+    "file": "scripts/release-gui.sh",
+    "first_seen": "2026-12-29 12:36",
+    "rule": "PK_SECRETS_FILE 显式空串时打印「凭据文件不存在：（或设 GITEE_TOKEN）」，括号里没有成因",
+    "sev": "low",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-29 12:36"
   },
   "scripts/release-gui.sh|PK_SECRETS_FILE 显式空串时错误信息为空路径且不提变量名，三个改动": {
     "file": "scripts/release-gui.sh",
@@ -19939,6 +19981,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/test-installers.sh|HOME 未设分支复用了 PK_SECRETS_FILE 显式空串的报错文案，成": {
+    "closed_at": "2026-12-29 13:10",
+    "evidence": "card:review-20261229-122342-ea7942.json",
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-29 12:15",
+    "note": "已在上一提交 0f31278 修好并核验：release-gui.sh:71 现在输出「凭据文件路径未定：HOME 与 PK_SECRETS_FILE 都未设置」，test-installers.sh:3574(→3588) 断言该成因片段且不含 unbound variable，实测通过（863 条断言）。",
+    "rule": "HOME 未设分支复用了 PK_SECRETS_FILE 显式空串的报错文案，成",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "card"
+  },
   "scripts/test-installers.sh|HTTP 错误用例的假响应体不含凭据，也不断言 stderr 不泄漏响应体": {
     "closed_at": "2026-12-20 19:07",
     "evidence": "card:review-20261220-172839-346968.json",
@@ -20828,6 +20881,12 @@
     "status": "fixed",
     "verified_by": "human"
   },
+  "scripts/test-installers.sh|release-gitee 非法参数用例始终预设已就绪的 DIST，未覆盖 di": {
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-29 13:38",
+    "rule": "release-gitee 非法参数用例始终预设已就绪的 DIST，未覆盖 dist 缺失时的校验顺序",
+    "sev": "low"
+  },
   "scripts/test-installers.sh|release-gitee.sh/release-gui.sh 用例未用假 PA": {
     "closed_at": "2026-12-20 22:42",
     "evidence": "card:review-20261220-205353-233355.json",
@@ -20854,7 +20913,9 @@
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-29 11:49",
     "rule": "release-github.sh 的非法 --repo 用例循环缺空串，与 release-gitee.sh 同款循环不一致",
-    "sev": "low"
+    "sev": "low",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-29 11:49"
   },
   "scripts/test-installers.sh|release-gui 路径规范化分支无测试": {
     "closed_at": "2026-12-20 01:17",
@@ -21166,6 +21227,23 @@
     "sev": "low",
     "weak_streak": 1,
     "weak_streak_at": "2026-12-29 10:38"
+  },
+  "scripts/test-installers.sh|verify-release GUI 版 scripts/latest-gui ": {
+    "closed_at": "2026-12-29 13:10",
+    "evidence": "card:review-20261229-122342-ea7942.json",
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-29 09:49",
+    "note": "同类已扫 2 处（scripts/ 里 verify-release 版本指针三写点）：scripts/latest 过期(2874)、scripts/latest-gui 缺失(2887)、scripts/latest-gui 存在但过期(本次新增)。补用例：verify-release GUI scripts/latest-gui=0.0.0 → exit 1 + 「scripts/lates",
+    "rule": "verify-release GUI 版 scripts/latest-gui ",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "card"
+  },
+  "scripts/test-installers.sh|verify-release 指针文案用例只断言路径与摘要，未断言成因归因": {
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-29 13:38",
+    "rule": "verify-release 指针文案用例只断言路径与摘要，未断言成因归因",
+    "sev": "low"
   },
   "scripts/test-installers.sh|verify-release 签名信任根/--signers 缺失路径无负例测试": {
     "closed_at": "2026-12-25 15:52",
@@ -22201,6 +22279,25 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/test-installers.sh|空串凭据用例只断言前缀「凭据文件不存在：（」，不校验成因文案，误导文案改不改都能": {
+    "closed_at": "2026-12-29 13:10",
+    "evidence": "card:review-20261229-122342-ea7942.json",
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-29 12:36",
+    "note": "同类已扫 3 处（scripts/ 全量 grep「凭据文件不存在：（」/「PK_SECRETS_FILE」/「latest-gui」）：scripts/release-gui.sh:74、scripts/release-gitee.sh:130、scripts/test-installers.sh:3469(→3482)+3566(→3580)，全部在卡内或经用户确认扩 scope 的 rele",
+    "rule": "空串凭据用例只断言前缀「凭据文件不存在：（」，不校验成因文案，误导文案改不改都能过",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "card"
+  },
+  "scripts/test-installers.sh|空路径配置错误被断言成「凭据文件不存在」，与 release-gui 的新文案不": {
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-29 13:10",
+    "rule": "空路径配置错误被断言成「凭据文件不存在」，与 release-gui 的新文案不对称",
+    "sev": "low",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-29 13:10"
+  },
   "scripts/test-installers.sh|端到端发布接线未被行为测试覆盖，只测 dry-run 与 awk 抽出的函数副本": {
     "closed_at": "2026-12-25 15:52",
     "evidence": "card:review-all-clear-20261222-152650.json",
@@ -22852,6 +22949,12 @@
     "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "scripts/verify-release.sh|指针不符文案断言的成因与实际比较对象不符": {
+    "file": "scripts/verify-release.sh",
+    "first_seen": "2026-12-29 13:38",
+    "rule": "指针不符文案断言的成因与实际比较对象不符",
+    "sev": "low"
   },
   "scripts/verify-release.sh|指针检查在 dist/latest 缺失时静默跳过，仍报「全部一致」": {
     "closed_at": "2026-12-29 01:22",

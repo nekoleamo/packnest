@@ -2841,11 +2841,30 @@ PY
   c=$?
   set -e
   if [ "$c" = 1 ] && printf '%s\n' "$out" | grep -qF "$VRCL/dist/latest = 0.0.0" \
+     && printf '%s\n' "$out" | grep -qF "构建侧版本指针与本次核对版本不一致" \
+     && ! printf '%s\n' "$out" | grep -qF "与 scripts/latest 不同步" \
      && printf '%s\n' "$out" | grep -qF "核对未通过（版本指针过期/缺失）"; then
-    ok "verify-release CLI：dist/latest 与 scripts/latest 不同步判指针过期"
+    ok "verify-release CLI：dist/latest 与核对版本不一致判指针过期（文案归因到本次核对版本）"
   else
-    bad "verify-release CLI dist/latest 不同步应报指针过期：exit=${c} out=${out}"
+    bad "verify-release CLI dist/latest 不一致应报指针过期：exit=${c} out=${out}"
   fi
+  # scripts/latest 与 dist/latest 同值、但 --version 为旧版：不能归因成「与 scripts/latest 不同步」
+  printf '%s\n' "$VRS_VER" > "$VRCL/scripts/latest"
+  printf '%s\n' "$VRS_VER" > "$VRCL/dist/latest"
+  rm -rf "$VRCL/dist/v0.0.1"; cp -R "$VRCL/dist/v$VRS_VER" "$VRCL/dist/v0.0.1"
+  set +e
+  out=$(DIST="$VRCL/dist" sh "$VRCL/scripts/verify-release.sh" --version 0.0.1 --base "file://$VRCL/dist/v0.0.1" --signers "$WORK/vr-signers" 2>&1)
+  c=$?
+  set -e
+  if [ "$c" = 1 ] && printf '%s\n' "$out" | grep -qF "$VRCL/dist/latest = ${VRS_VER}，但本次核对版本是 0.0.1" \
+     && printf '%s\n' "$out" | grep -qF "构建侧版本指针与本次核对版本不一致" \
+     && ! printf '%s\n' "$out" | grep -qF "构建侧版本指针与 scripts/latest 不同步" \
+     && printf '%s\n' "$out" | grep -qF "核对未通过（版本指针过期/缺失）"; then
+    ok "verify-release CLI：双指针同值但 --version 旧版，归因到本次核对版本（不误报与 scripts/latest 不同步）"
+  else
+    bad "verify-release CLI 双指针同值+旧 --version 归因不对：exit=${c} out=${out}"
+  fi
+  rm -rf "$VRCL/dist/v0.0.1"
   rm -f "$VRCL/dist/latest"
   set +e
   out=$(DIST="$VRCL/dist" sh "$VRCL/scripts/verify-release.sh" --version "$VRS_VER" --base "file://$VRCL/dist/v$VRS_VER" --signers "$WORK/vr-signers" 2>&1)
@@ -3460,6 +3479,14 @@ expect_not_in "install.sh --base file:// 缺 latest：不误报成 404" "$WORK/s
     bad "release-gitee.sh --tag '' 应 exit 2：exit=${c} out=${out}"
   fi
   set +e
+  out=$(cd "$ROOT" && DIST="$WORK/rg-nodist" sh scripts/release-gitee.sh --tag '' 2>&1); c=$?
+  set -e
+  if [ "$c" = 2 ] && printf '%s\n' "$out" | grep -qF -- "--tag" && ! printf '%s\n' "$out" | grep -qF "先跑 make release"; then
+    ok "release-gitee.sh dist 缺失时显式 --tag '' 仍先报 exit 2（不被 dist 检查掩盖）"
+  else
+    bad "release-gitee.sh dist 缺失 + --tag '' 应先报参数错误：exit=${c} out=${out}"
+  fi
+  set +e
   out=$(cd "$ROOT" && DIST="$RGD" PK_GITEE_REPO= sh scripts/release-gitee.sh --dry-run 2>&1); c=$?
   set -e
   if [ "$c" = 2 ] && printf '%s\n' "$out" | grep -qF "PK_GITEE_REPO"; then
@@ -3492,7 +3519,7 @@ expect_not_in "install.sh --base file:// 缺 latest：不误报成 404" "$WORK/s
   else
     bad "release-gitee.sh HOME 未设应 exit 3 报明成因：exit=${c} out=${out}"
   fi
-  for keepbad in 'abc' '-1' '1.5' ' 2' '2x' ''; do
+  for keepbad in 'abc' '-1' '1.5' ' 2' '2x' '' '１'; do
     set +e
     out=$(cd "$ROOT" && DIST="$RGD" PK_GITEE_KEEP_RELEASES="$keepbad" sh scripts/release-gitee.sh --dry-run 2>&1); c=$?
     set -e

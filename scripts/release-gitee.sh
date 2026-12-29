@@ -94,9 +94,10 @@ while [ $# -gt 0 ]; do
 done
 
 [ -n "$DIST" ] || { echo "DIST 不能为空（默认 dist）" >&2; exit 2; }
-[ -f "$DIST/latest" ] || { echo "先跑 make release" >&2; exit 1; }
+# 显式非法参数先报 exit 2：不能因 dist 缺失（exit 1）掩盖参数校验
 valid_repo "$REPO" || { echo "--repo / PK_GITEE_REPO 必须形如 owner/name：${REPO}" >&2; exit 2; }
 [ "$TAG_SEEN" = 0 ] || [ -n "$TAG" ] || { echo "--tag 不能为空（默认 v<版本>）" >&2; exit 2; }
+[ -f "$DIST/latest" ] || { echo "先跑 make release" >&2; exit 1; }
 VERSION=$("$CATBIN" "$DIST/latest")
 valid_ver "$VERSION" || { echo "$DIST/latest 不是合法版本号（需 X.Y.Z 纯数字三段）：${VERSION}" >&2; exit 1; }
 VER_DIR="$DIST/v$VERSION"
@@ -250,18 +251,24 @@ def safe(v, n=80):
     return out[:n]
 
 
+def ascii_digits(s):
+    # 只认 ASCII 0-9：str.isdigit() 会放行全角/其它 Unicode 数字（int() 也可能接受），
+    # 拼进 URL 或被当版本号解析都会出偏差；与 shell 侧 case [0-9] 口径对齐
+    return s.isascii() and s.isdigit()
+
+
 def as_id(v):
     # API 返回的 id 必须是纯数字，否则拒绝拼进 URL（防路径/查询串注入）
     if isinstance(v, bool):
         return None
     s = str(v) if isinstance(v, int) else (v if isinstance(v, str) else None)
-    if not s or not s.isdigit():
+    if not s or not ascii_digits(s):
         return None
     return s
 
 
 # 配置不合法不回落默认值（回落会直接删旧版本附件）；shell 侧已校验，这里兜底
-if not raw_keep.isdigit():
+if not ascii_digits(raw_keep):
     die("PK_GITEE_KEEP_RELEASES 非法：%r（需非负整数，0 = 不清理）" % raw_keep)
 keep = int(raw_keep)
 rel = as_id(rel)
@@ -281,7 +288,7 @@ def call(url, method="GET"):
                            capture_output=True, encoding="utf-8", errors="replace")
         out = p.stdout or ""
         raw_code, body = out[-3:], out[:-3]
-        code = int(raw_code) if p.returncode == 0 and raw_code.isdigit() else -1
+        code = int(raw_code) if p.returncode == 0 and ascii_digits(raw_code) else -1
         if code >= 0 and code != 429 and not 500 <= code < 600:
             return code, body
         if attempt < 2:
@@ -324,7 +331,7 @@ def vkey(t):
     if not t or not t.startswith("v"):
         return None
     parts = t[1:].split(".")
-    if len(parts) != 3 or not all(p.isdigit() for p in parts):
+    if len(parts) != 3 or not all(ascii_digits(p) for p in parts):
         return None
     return tuple(int(p) for p in parts)
 

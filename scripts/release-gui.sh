@@ -11,7 +11,7 @@
 # 产物：dist/gui/packnest-desktop_<ver>_<os>_<arch>.{app.zip,zip,tar.gz}
 #
 # 挂在**独立的 release tag**（默认 `gui-v<guiVer>`，guiVer 取 cmd/pk-desktop/main.go 的 guiVersion，与 CLI 版本解耦）而不是 CLI 的 `v<cliVer>`：
-# gitee 的 release API 不返回附件 id，同名附件**删不掉也换不了**；GUI 会频繁重发，
+# release-gui.sh 不做附件级删除（只能整体 --republish；附件级删除接口见 release-gitee.sh 的 attach_files）；GUI 会频繁重发，
 # 用一个可整体删除重建的 tag 才不会把旧产物留在同一个 release 里。
 set -eu
 _sd=${0%/*}; [ "$_sd" = "$0" ] && _sd=.
@@ -502,7 +502,7 @@ load_gitee_token
 check_token "$TOKEN"
 api="https://gitee.com/api/v5/repos/$GITEE_REPO"
 if [ "$REPUBLISH" = "1" ]; then
-  # gitee 的附件删不掉、也换不掉：要"重新构建后整套重传"只能删整条 release 再建。
+  # release-gui.sh 不做附件级删除（只能整体 --republish）：要"重新构建后整套重传"只能删整条 release 再建。
   # 不这么做就会出现"产物是上一批、checksums.txt 是新的"——校验必然对不上（0.12.2 实测踩到）。
   _rf=$("$MKTEMPBIN")
   code=$(gitee_curl -sS -o "$_rf" -w '%{http_code}' --max-time 30 "$api/releases/tags/$TAG") || code=000
@@ -573,7 +573,7 @@ if [ -z "$rel_id" ]; then
   echo "  建 GUI release $TAG → $code (id=$rel_id)"
 fi
 [ -n "$rel_id" ] || { echo "gitee 上建/找 release $TAG 失败（token 权限？）" >&2; exit 3; }
-# gitee 的 release API 不提供附件 id（只有名字 + URL），**删不掉**已上传的附件：
+# release-gui.sh 不做附件级删除（只能整体 --republish；接口见 release-gitee.sh 的 attach_files）：
 # 所以上传前先查一遍，同名直接跳过，避免同名重复累积。
 _rf=$("$MKTEMPBIN")
 code=$(gitee_curl -sS -o "$_rf" -w '%{http_code}' --max-time 30 "$api/releases/tags/$TAG") || code=000
