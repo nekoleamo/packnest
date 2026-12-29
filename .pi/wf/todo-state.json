@@ -18174,6 +18174,12 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/release-github.sh|arg-validation-order：--tag 格式校验排在 dist/l": {
+    "file": "scripts/release-github.sh",
+    "first_seen": "2026-12-29 16:44",
+    "rule": "arg-validation-order：--tag 格式校验排在 dist/latest 缺失 exit 1 之后，非法 --tag 被「先跑 make release」掩盖",
+    "sev": "low"
+  },
   "scripts/release-github.sh|error-message-misleading": {
     "closed_at": "2026-12-25 15:52",
     "evidence": "card:review-all-clear-20261222-152650.json",
@@ -19627,6 +19633,12 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "scripts/release-taps.sh|temp-dir-leak：remote_hashes 的 mktemp 目录无": {
+    "file": "scripts/release-taps.sh",
+    "first_seen": "2026-12-29 16:44",
+    "rule": "temp-dir-leak：remote_hashes 的 mktemp 目录无 trap，中断时泄漏",
+    "sev": "low"
   },
   "scripts/release-taps.sh|temp-dir-overwrite-leak": {
     "closed_at": "2026-12-25 16:00",
@@ -21204,6 +21216,12 @@
     "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "scripts/test-installers.sh|test-coverage-gap：release-github 缺 dist ": {
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-29 16:44",
+    "rule": "test-coverage-gap：release-github 缺 dist 缺失 × 非法 --tag 交叉用例",
+    "sev": "low"
   },
   "scripts/test-installers.sh|tr 改用 sed 后已无调用，仍强制存在否则 exit 4": {
     "closed_at": "2026-12-21 02:59",

@@ -201,6 +201,7 @@ fi
 # 会把刚推上去的正确清单误报成"旧"（首发时就这样被坑过）。
 remote_hashes() { # 读远端两处清单里的 sha256（tap 的 .rb + bucket 的 .json），排序输出
   tmp=$("$MKTEMPBIN" -d)
+  trap '"$RMBIN" -rf "$tmp"' EXIT HUP INT TERM
   for r in homebrew-packnest scoop-bucket; do
     git clone -q --depth 1 "https://github.com/${OWNER}/$r.git" "$tmp/$r" 2>/dev/null \
       || { "$RMBIN" -rf "$tmp"; return 2; }

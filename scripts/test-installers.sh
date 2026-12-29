@@ -4119,6 +4119,31 @@ PY
       bad "release-github.sh 非法 --repo（${repobad}）应 exit 2：exit=${c} out=${out}"
     fi
   done
+  # 同类交叉用例（照 release-gitee 的写法）：dist 缺失（exit 1）不得掩盖参数校验（exit 2）
+  set +e
+  out=$(cd "$ROOT" && DIST="$WORK/rg-nodist" sh scripts/release-github.sh --tag '' 2>&1); c=$?
+  set -e
+  if [ "$c" = 2 ] && printf '%s\n' "$out" | grep -qF -- "--tag" && ! printf '%s\n' "$out" | grep -qF "先跑 make release"; then
+    ok "release-github.sh dist 缺失时显式 --tag '' 仍先报 exit 2（不被 dist 检查掩盖）"
+  else
+    bad "release-github.sh dist 缺失 + --tag '' 应先报参数错误：exit=${c} out=${out}"
+  fi
+  set +e
+  out=$(cd "$ROOT" && DIST="$WORK/rg-nodist" sh scripts/release-github.sh --tag bad 2>&1); c=$?
+  set -e
+  if [ "$c" = 2 ] && printf '%s\n' "$out" | grep -qF -- "--tag" && ! printf '%s\n' "$out" | grep -qF "先跑 make release"; then
+    ok "release-github.sh dist 缺失时非法 --tag 格式仍先报 exit 2（不被 dist 检查掩盖）"
+  else
+    bad "release-github.sh dist 缺失 + --tag bad 应先报参数错误：exit=${c} out=${out}"
+  fi
+  set +e
+  out=$(cd "$ROOT" && DIST="$WORK/rg-nodist" sh scripts/release-github.sh --repo bad 2>&1); c=$?
+  set -e
+  if [ "$c" = 2 ] && printf '%s\n' "$out" | grep -qF -- "--repo" && ! printf '%s\n' "$out" | grep -qF "先跑 make release"; then
+    ok "release-github.sh dist 缺失时非法 --repo 仍先报 exit 2（不被 dist 检查掩盖）"
+  else
+    bad "release-github.sh dist 缺失 + --repo bad 应先报参数错误：exit=${c} out=${out}"
+  fi
   set +e
   out=$(cd "$ROOT" && DIST="$RGD" sh scripts/release-github.sh --tag '' --dry-run 2>&1); c=$?
   set -e

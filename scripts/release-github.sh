@@ -50,12 +50,15 @@ done
 valid_repo "$REPO" || { echo "--repo / PK_GH_REPO 必须形如 owner/name：${REPO}" >&2; exit 2; }
 [ "$TAG_SEEN" = 0 ] || [ -n "$TAG" ] || { echo "--tag 不能为空（默认 v<版本>）" >&2; exit 2; }
 [ -n "$DIST" ] || { echo "DIST 不能为空（默认 dist）" >&2; exit 2; }
+# 显式非法参数先报 exit 2：不能因 dist 缺失（exit 1）掩盖参数校验（与 release-gitee.sh 同口径）
+if [ -n "$TAG" ]; then
+  case "$TAG" in v[0-9]*) ;; *) echo "--tag 必须是 vX.Y.Z：${TAG}" >&2; exit 2 ;; esac
+  valid_ver "${TAG#v}" || { echo "--tag 必须是 vX.Y.Z：${TAG}" >&2; exit 2; }
+fi
 [ -f "$DIST/latest" ] || { echo "先跑 make release" >&2; exit 1; }
 VER=$("$CATBIN" "$DIST/latest")
 valid_ver "$VER" || { echo "$DIST/latest 不是合法版本号（需 X.Y.Z 纯数字三段）：${VER}" >&2; exit 1; }
 [ -n "$TAG" ] || TAG="v$VER"
-case "$TAG" in v[0-9]*) ;; *) echo "--tag 必须是 vX.Y.Z：${TAG}" >&2; exit 2 ;; esac
-valid_ver "${TAG#v}" || { echo "--tag 必须是 vX.Y.Z：${TAG}" >&2; exit 2; }
 [ "$TAG" = "v$VER" ] || { echo "--tag ${TAG} 与 dist/latest 版本 v${VER} 不一致" >&2; exit 2; }
 DIR="$DIST/v$VER"
 [ -d "$DIR" ] || { echo "找不到 $DIR" >&2; exit 1; }
