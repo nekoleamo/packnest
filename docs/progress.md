@@ -696,7 +696,7 @@ osx-arm64 自包含包，用真 `pwsh` 跑五个分支（gitee / `-Mirror cn` / 
 ### 提醒（别重犯）
 
 - `make loc` 是硬红线，任何新功能前先 `make loc`；减行只能靠**合并小文件**（拆文件是净增）
-- gitee release **同名附件删不掉也换不了** → 重发只能删 release 重建（命令在 `docs/publishing.md`）
+- gitee release **同名附件删不掉也换不了**（历史结论：现 `release-gitee.sh` 上传前先删同名附件再传，重跑即替换，无需手工删；`release-gui.sh` 仍不做附件级删除，只能整体 `--republish` 重建，命令在 `docs/publishing.md`）
 - 发布只在本机（唯一发布者）：CI 只构建不发布，win/linux GUI 用 `gh run download` 拉回再 `--from-dir` 上传
 - GUI 改了前端必须 `make gui-frontend`（`frontend/dist` 提交进库，否则 Go 里是旧 UI）
 
@@ -2829,7 +2829,7 @@ H4 的 #1（起窗口读到 CLI 版本）与 #4（单实例）**没在 1.0.1 产
 
 ## v1.10.2 准备发布（2026-12-29）
 
-- **发布链路加固（wf 闭环，v1.10.1 之后 23 提交，其中 15 条修复/测试）**：`release-gitee.sh` 上传前自愈同名附件 + 跨 Release 清旧版本附件（`PK_GITEE_KEEP_RELEASES`，默认留最近 2 个版本）/KEEP 校验前置/dry-run 前校验；`--tag`/`--repo`/`DIST` 显式非法参数先报 exit 2（不被 dist 缺失 exit 1 掩盖）；远端 id/tag 走 Python `ascii_digits`/`as_id` ASCII 白名单（拒全角数字）；清理段分页合并、429/5xx/网络失败重试 3 次、DELETE 404 幂等、token 走 fd 3 不经 argv/env、远端字段回显白名单化；`release-github.sh` / `release-gui.sh` / `verify-release.sh` 同类收口（显式空串不静默回落、owner/name 白名单、指针归因文案、`dist/latest` 缺失 fail-closed、HOME 未设报明成因）；`publish.sh` `--help` 绝对路径/引号/`_redact_url`/`PK_GH_BIN` 绝对路径校验；`test-installers.sh` 补全角数字 id/tag、分页、网络失败、参数校验顺序等回归用例。
+- **发布链路加固（wf 闭环，v1.10.1 之后 23 提交，其中 15 条修复/测试）**：`release-gitee.sh` 上传前自愈同名附件 + 跨 Release 清旧版本附件（`PK_GITEE_KEEP_RELEASES`，默认留最近 2 个版本）/KEEP 校验前置/dry-run 前校验；`--tag`/`--repo`/`DIST` 显式非法参数先报 exit 2（不被 dist 缺失 exit 1 掩盖）；远端 id/tag 走 Python `ascii_digits`/`as_id` ASCII 白名单（拒全角数字）；清理段分页合并、429/5xx/网络失败重试 3 次、DELETE 404 幂等、token 经 curl `--config` stdin / 内嵌 python stdin 管道传递、不经 argv/env、远端字段回显白名单化；`release-github.sh` / `release-gui.sh` / `verify-release.sh` 同类收口（显式空串不静默回落、owner/name 白名单、指针归因文案、`dist/latest` 缺失 fail-closed、HOME 未设报明成因）；`publish.sh` `--help` 绝对路径/引号/`_redact_url`/`PK_GH_BIN` 绝对路径校验；`test-installers.sh` 补全角数字 id/tag、分页、网络失败、参数校验顺序等回归用例。
 - **版本指针**：`scripts/latest` 1.10.1 → 1.10.2；README/README.en 的 setup-pk 示例、`docs/gui.md` / `docs/en/gui.md` 的 CLI 示例、`packaging/setup-pk/README.md`/`action.yml`/`examples/ci.yml` 同步（GUI 保持 1.0.1）。
 - **发版前审查 low 收口（2026-12-29）**：`release-github.sh` `--tag` 格式校验前置到 `dist/latest` 缺失检查之前（与 release-gitee 同口径）；`release-taps.sh` `remote_hashes` 的 `mktemp -d` 补 trap（与 219/306 行同口径）；`release-gitee.sh` `PK_GITEE_KEEP_RELEASES` 校验同样前置（不被 dist 缺失 exit 1 掩盖）；`test-installers.sh` 补 5 条 dist 缺失 × 非法参数交叉用例。
 - **门禁**：`make check` 14 项全绿；`sh scripts/test-installers.sh` 878 条全绿；`make sync` 版本指针一致。

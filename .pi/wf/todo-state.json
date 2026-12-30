@@ -2212,6 +2212,17 @@
     "weak_streak": 1,
     "weak_streak_at": "2026-12-15 13:59"
   },
+  ".pi/wf/todo-state.json|doc-impl-mismatch": {
+    "closed_at": "2026-12-30 13:01",
+    "evidence": "human:历史条目措辞已更新为 stdin 管道（同文件同类条目一并处理）",
+    "file": ".pi/wf/todo-state.json",
+    "first_seen": "2026-12-30 09:34",
+    "note": "历史条目措辞已更新为 stdin 管道（同文件同类条目一并处理）",
+    "rule": "doc-impl-mismatch",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   ".pi/wf/todo-state.json|duplicate counting": {
     "file": ".pi/wf/todo-state.json",
     "first_seen": "2026-12-15 14:40",
@@ -2251,10 +2262,26 @@
     "verified_by": "human"
   },
   ".pi/wf/todo-state.json|weak_streak_at 记的是已冻结的报告时间而非本轮扫描时间，weak ": {
+    "closed_at": "2026-12-30 13:01",
+    "evidence": "human:wf-run.py 2026-12-29 已改为用 reviewed 报告时间做轮次标识（wf-run.py:4128-4132）；状态文件该条为历史快照",
     "file": ".pi/wf/todo-state.json",
     "first_seen": "2026-12-29 19:53",
+    "note": "wf-run.py 2026-12-29 已改为用 reviewed 报告时间做轮次标识（wf-run.py:4128-4132）；状态文件该条为历史快照",
     "rule": "weak_streak_at 记的是已冻结的报告时间而非本轮扫描时间，weak 收口计数无法前进",
-    "sev": "low"
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
+  },
+  ".pi/wf/todo-state.json|wf 状态文件仍记录凭据经 fd 3 传递": {
+    "closed_at": "2026-12-30 13:01",
+    "evidence": "human:历史条目措辞已更新为 stdin 管道（todo-state.json 键/rule）",
+    "file": ".pi/wf/todo-state.json",
+    "first_seen": "2026-12-30 09:34",
+    "note": "历史条目措辞已更新为 stdin 管道（todo-state.json 键/rule）",
+    "rule": "wf 状态文件仍记录凭据经 fd 3 传递",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
   },
   ".pi/wf/todo-state.json|台账提交版被截断，历史证据在 HEAD 不可追溯": {
     "file": ".pi/wf/todo-state.json",
@@ -9134,6 +9161,17 @@
     "weak_streak": 1,
     "weak_streak_at": "2026-12-14 01:23"
   },
+  "docs/progress.md|发布链路文档仍写 token 走 fd 3": {
+    "closed_at": "2026-12-30 13:01",
+    "evidence": "human:已改为「token 经 curl --config stdin / 内嵌 python stdin 管道传递、不经 argv/env」",
+    "file": "docs/progress.md",
+    "first_seen": "2026-12-30 09:34",
+    "note": "已改为「token 经 curl --config stdin / 内嵌 python stdin 管道传递、不经 argv/env」",
+    "rule": "发布链路文档仍写 token 走 fd 3",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "docs/progress.md|发布验证状态自相矛盾": {
     "closed_at": "2026-12-19 22:40",
     "evidence": "code:docs/progress.md:2786-2790 已改口径：“没在 1.0.1 产物上人工复核”，与 gui.md/en/gui.md/verify-manual.md 一致",
@@ -9587,6 +9625,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "docs/publishing.md|文档仍断言 gitee 附件删不掉，与同句括号内的删除接口说明及实现矛盾": {
+    "closed_at": "2026-12-30 13:01",
+    "evidence": "human:已修 docs/progress.md:699 历史断言：release-gitee 先删同名再传；release-gui 仍只能整体 --republish；publishing.md:252 与实现一致",
+    "file": "docs/publishing.md",
+    "first_seen": "2026-12-29 13:38",
+    "note": "已修 docs/progress.md:699 历史断言：release-gitee 先删同名再传；release-gui 仍只能整体 --republish；publishing.md:252 与实现一致",
+    "rule": "文档仍断言 gitee 附件删不掉，与同句括号内的删除接口说明及实现矛盾",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "docs/publishing.md|文档仍称 gitee 同名附件不会被替换，与 release-gitee.sh ": {
     "closed_at": "2026-12-27 20:17",
     "evidence": "card:review-20261227-163934-9e01fc.json",
@@ -9698,11 +9747,24 @@
     "weak_streak": 1,
     "weak_streak_at": "2026-12-05 10:55"
   },
+  "docs/publishing.md|版本指针双写点文案与 verify-release 实际比较对象需同步": {
+    "closed_at": "2026-12-30 13:01",
+    "evidence": "human:publishing.md:136 已明确 CLI 侧 scripts/latest 与 dist/latest 各自与本次核对版本比对、不互比",
+    "file": "docs/publishing.md",
+    "first_seen": "2026-12-29 13:34",
+    "note": "publishing.md:136 已明确 CLI 侧 scripts/latest 与 dist/latest 各自与本次核对版本比对、不互比",
+    "rule": "版本指针双写点文案与 verify-release 实际比较对象需同步",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "docs/publishing.md|特性版本归属写错（文档与实现/其它文档不符）": {
     "file": "docs/publishing.md",
     "first_seen": "2026-12-29 21:42",
     "rule": "特性版本归属写错（文档与实现/其它文档不符）",
-    "sev": "low"
+    "sev": "low",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-30 08:51"
   },
   "docs/publishing.md|禁止现算的口径与 publish.sh/发版文档直接冲突": {
     "file": "docs/publishing.md",
@@ -13477,6 +13539,17 @@
     "weak_streak": 2,
     "weak_streak_at": "2026-12-29 21:42"
   },
+  "packaging/setup-pk/publish.sh|环境变量显式空串静默回落默认仓库/目录（同类漏点，release-gitee.s": {
+    "closed_at": "2026-12-30 13:01",
+    "evidence": "human:现用 ${PK_GH_OWNER-…}/${PK_SETUP_REPO-…}（仅未设回落）+ valid_repo 校验，空串 exit 2",
+    "file": "packaging/setup-pk/publish.sh",
+    "first_seen": "2026-12-28 00:18",
+    "note": "现用 ${PK_GH_OWNER-…}/${PK_SETUP_REPO-…}（仅未设回落）+ valid_repo 校验，空串 exit 2",
+    "rule": "环境变量显式空串静默回落默认仓库/目录（同类漏点，release-gitee.sh 已修）",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "packaging/setup-pk/publish.sh|白名单副本无 parity 护栏": {
     "closed_at": "2026-12-25 15:52",
     "evidence": "card:review-all-clear-20261222-152650.json",
@@ -13592,6 +13665,14 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/build-site.sh|PK_VERSION 空值口径与注释声称的兄弟脚本不一致，同类静默回落仍在": {
+    "file": "scripts/build-site.sh",
+    "first_seen": "2026-12-30 09:34",
+    "rule": "PK_VERSION 空值口径与注释声称的兄弟脚本不一致，同类静默回落仍在",
+    "sev": "low",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-30 10:20"
+  },
   "scripts/build-site.sh|dist/latest 删字符后校验，删改可造出合法版本": {
     "closed_at": "2026-12-21 00:06",
     "evidence": "card:review-20261220-220903-1f3b96.json",
@@ -13603,6 +13684,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/build-site.sh|doc-impl-mismatch": {
+    "closed_at": "2026-12-30 13:01",
+    "evidence": "human:build-site 已在不一致时告警，make release 同一步写两份指针（Makefile:228-229）",
+    "file": "scripts/build-site.sh",
+    "first_seen": "2026-12-28 23:35",
+    "note": "build-site 已在不一致时告警，make release 同一步写两份指针（Makefile:228-229）",
+    "rule": "doc-impl-mismatch",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "scripts/build-site.sh|tag 不合规/无 tag 时静默回退 scripts/latest 且无告警，": {
     "closed_at": "2026-12-20 19:07",
     "evidence": "card:review-20261220-172839-346968.json",
@@ -13613,6 +13705,17 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "scripts/build-site.sh|双源回落顺序：scripts/latest 与 dist/latest 两份版本": {
+    "closed_at": "2026-12-30 13:01",
+    "evidence": "human:build-site 发现不一致时告警；make release 同一步写 scripts/latest 与 dist/latest（Makefile:228-229）",
+    "file": "scripts/build-site.sh",
+    "first_seen": "2026-12-28 23:27",
+    "note": "build-site 发现不一致时告警；make release 同一步写 scripts/latest 与 dist/latest（Makefile:228-229）",
+    "rule": "双源回落顺序：scripts/latest 与 dist/latest 两份版本指针",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "scripts/build-site.sh|发布目录清理 rm -rf 走 PATH": {
     "closed_at": "2026-12-21 00:06",
@@ -16849,6 +16952,14 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/lib/secrets.sh|TOTP 密钥经 argv 传给子进程，进程列表（ps）可见": {
+    "file": "scripts/lib/secrets.sh",
+    "first_seen": "2026-12-30 12:06",
+    "rule": "TOTP 密钥经 argv 传给子进程，进程列表（ps）可见",
+    "sev": "low",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-30 12:23"
+  },
   "scripts/lib/secrets.sh|error-handling-inconsistent": {
     "closed_at": "2026-12-25 14:39",
     "evidence": "verify:公开入口文件/工具错误均 return 2，_secrets_tool 的 1 由调用方转 2",
@@ -17146,6 +17257,18 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "scripts/mcp-smoke.sh|PK_VERSION 空值口径与注释声称的兄弟脚本不一致，同类静默回落仍在": {
+    "closed_at": "2026-12-30 12:06",
+    "evidence": "weak:2 轮未再出现",
+    "file": "scripts/mcp-smoke.sh",
+    "first_seen": "2026-12-30 09:34",
+    "rule": "PK_VERSION 空值口径与注释声称的兄弟脚本不一致，同类静默回落仍在",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "weak",
+    "weak_streak": 2,
+    "weak_streak_at": "2026-12-30 12:06"
   },
   "scripts/mcp-smoke.sh|__bins 硬性要求脚本从未调用的工具，制造假失败路径": {
     "closed_at": "2026-12-20 06:58",
@@ -17776,6 +17899,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/release-gitee.sh|python3 -c 未加 -I，cwd 仍在 sys.path[0]，与本次刚": {
+    "closed_at": "2026-12-30 13:01",
+    "evidence": "human:已是 \"$PYBIN\" -I -c …",
+    "file": "scripts/release-gitee.sh",
+    "first_seen": "2026-12-30 10:20",
+    "note": "已是 \"$PYBIN\" -I -c …",
+    "rule": "python3 -c 未加 -I，cwd 仍在 sys.path[0]，与本次刚修的临时脚本同一类 syspath 劫持只补了一处",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "scripts/release-gitee.sh|raw_keep.isdigit() 同样放行 Unicode 数字，随后 in": {
     "closed_at": "2026-12-29 21:42",
     "evidence": "weak:2 轮未再出现",
@@ -17866,6 +18000,30 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/release-gitee.sh|临时目录脚本被 python 执行，sys.path[0] 指向 TMPDIR ": {
+    "closed_at": "2026-12-30 12:06",
+    "evidence": "weak:2 轮未再出现",
+    "file": "scripts/release-gitee.sh",
+    "first_seen": "2026-12-30 09:34",
+    "rule": "临时目录脚本被 python 执行，sys.path[0] 指向 TMPDIR 可被同名模块劫持",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "weak",
+    "weak_streak": 2,
+    "weak_streak_at": "2026-12-30 12:06"
+  },
+  "scripts/release-gitee.sh|凭据传递机制的注释与实现不符（fd 3 → stdin 管道）": {
+    "closed_at": "2026-12-30 12:06",
+    "evidence": "weak:2 轮未再出现",
+    "file": "scripts/release-gitee.sh",
+    "first_seen": "2026-12-30 09:34",
+    "rule": "凭据传递机制的注释与实现不符（fd 3 → stdin 管道）",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "weak",
+    "weak_streak": 2,
+    "weak_streak_at": "2026-12-30 12:06"
+  },
   "scripts/release-gitee.sh|凭据文件不存在被误报为没有 GITEE_TOKEN": {
     "closed_at": "2026-12-25 15:52",
     "evidence": "card:review-all-clear-20261222-152650.json",
@@ -17878,16 +18036,37 @@
     "verified_by": "card"
   },
   "scripts/release-gitee.sh|凭据文件路径可被环境变量指到任意路径（含符号链接/非常规位置）": {
+    "closed_at": "2026-12-30 09:34",
+    "evidence": "weak:2 轮未再出现",
     "file": "scripts/release-gitee.sh",
     "first_seen": "2026-12-29 21:42",
     "rule": "凭据文件路径可被环境变量指到任意路径（含符号链接/非常规位置）",
-    "sev": "low"
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "weak",
+    "weak_streak": 2,
+    "weak_streak_at": "2026-12-30 09:32"
   },
   "scripts/release-gitee.sh|凭据经 fd 3 unquoted heredoc 传递，安全性完全依赖前置字符": {
     "file": "scripts/release-gitee.sh",
     "first_seen": "2026-12-29 21:42",
     "rule": "凭据经 fd 3 unquoted heredoc 传递，安全性完全依赖前置字符黑名单且可能短暂落盘",
-    "sev": "low"
+    "sev": "low",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-30 12:06"
+  },
+  "scripts/release-gitee.sh|凭据经 stdin 管道传递（历史：旧实现为 unquoted heredoc ": {
+    "closed_at": "2026-12-30 09:34",
+    "evidence": "weak:2 轮未再出现",
+    "file": "scripts/release-gitee.sh",
+    "first_seen": "2026-12-29 21:42",
+    "note": "2026-12-30 更新措辞：历史条目，当前实现为 stdin 管道",
+    "rule": "凭据经 stdin 管道传递（历史：旧实现为 unquoted heredoc 传递，现为 curl --config stdin / 内嵌 python stdin）",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "weak",
+    "weak_streak": 2,
+    "weak_streak_at": "2026-12-30 09:32"
   },
   "scripts/release-gitee.sh|凭据经命令行参数传递（argv 可见）": {
     "closed_at": "2026-12-20 22:42",
@@ -18159,10 +18338,15 @@
     "verified_by": "card"
   },
   "scripts/release-gitee.sh|空 PK_GITEE_KEEP_RELEASES 被 :- 静默回落为 2，仍会": {
+    "closed_at": "2026-12-30 13:01",
+    "evidence": "human:现用 ${PK_GITEE_KEEP_RELEASES-2} + case 白名单，空串/非数字 exit 2",
     "file": "scripts/release-gitee.sh",
     "first_seen": "2026-12-27 20:26",
+    "note": "现用 ${PK_GITEE_KEEP_RELEASES-2} + case 白名单，空串/非数字 exit 2",
     "rule": "空 PK_GITEE_KEEP_RELEASES 被 :- 静默回落为 2，仍会删除旧版本附件",
-    "sev": "medium"
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "scripts/release-gitee.sh|空路径配置错误被断言成「凭据文件不存在」，与 release-gui 的新文案不": {
     "closed_at": "2026-12-29 21:42",
@@ -18186,6 +18370,18 @@
     "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "scripts/release-gitee.sh|访问令牌（含来自 GITEE_TOKEN 环境变量的令牌）统一落盘 0600 临": {
+    "closed_at": "2026-12-30 10:20",
+    "evidence": "weak:2 轮未再出现",
+    "file": "scripts/release-gitee.sh",
+    "first_seen": "2026-12-30 08:47",
+    "rule": "访问令牌（含来自 GITEE_TOKEN 环境变量的令牌）统一落盘 0600 临时文件，暴露面从纯管道变为磁盘暂存",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "weak",
+    "weak_streak": 2,
+    "weak_streak_at": "2026-12-30 10:20"
   },
   "scripts/release-gitee.sh|错误提示里粘贴即用的命令实际跑不通": {
     "closed_at": "2026-12-22 18:53",
@@ -18404,6 +18600,17 @@
     "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "scripts/release-github.sh|环境变量显式空串静默回落默认仓库/目录（同类漏点，release-gitee.s": {
+    "closed_at": "2026-12-30 13:01",
+    "evidence": "human:现用 ${PK_GH_REPO-…} + valid_repo 校验",
+    "file": "scripts/release-github.sh",
+    "first_seen": "2026-12-28 00:18",
+    "note": "现用 ${PK_GH_REPO-…} + valid_repo 校验",
+    "rule": "环境变量显式空串静默回落默认仓库/目录（同类漏点，release-gitee.sh 已修）",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "scripts/release-github.sh|目录/不可读文件被误报为「文件不存在」": {
     "closed_at": "2026-12-25 15:52",
@@ -19362,6 +19569,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/release-gui.sh|环境变量显式空串静默回落默认仓库/目录（同类漏点，release-gitee.s": {
+    "closed_at": "2026-12-30 13:01",
+    "evidence": "human:GITEE_REPO/GH_REPO 均用 - 形式 + valid_repo 校验",
+    "file": "scripts/release-gui.sh",
+    "first_seen": "2026-12-28 00:18",
+    "note": "GITEE_REPO/GH_REPO 均用 - 形式 + valid_repo 校验",
+    "rule": "环境变量显式空串静默回落默认仓库/目录（同类漏点，release-gitee.sh 已修）",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "scripts/release-gui.sh|目录/不可读文件被误报为「文件不存在」": {
     "closed_at": "2026-12-25 15:52",
     "evidence": "card:review-all-clear-20261222-152650.json",
@@ -20018,6 +20236,14 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/sign-release.sh|PK_VERSION 空值口径与注释声称的兄弟脚本不一致，同类静默回落仍在": {
+    "file": "scripts/sign-release.sh",
+    "first_seen": "2026-12-30 09:34",
+    "rule": "PK_VERSION 空值口径与注释声称的兄弟脚本不一致，同类静默回落仍在",
+    "sev": "low",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-30 10:20"
+  },
   "scripts/sign-release.sh|dist/latest 删空白后校验，可造出合法版本": {
     "closed_at": "2026-12-21 00:06",
     "evidence": "card:review-20261220-220903-1f3b96.json",
@@ -20028,6 +20254,17 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "scripts/sign-release.sh|doc-impl-mismatch": {
+    "closed_at": "2026-12-30 13:01",
+    "evidence": "human:头注释第 5 行已声明 PK_VERSION 示例（同文件同类条目一并处理）",
+    "file": "scripts/sign-release.sh",
+    "first_seen": "2026-12-28 23:35",
+    "note": "头注释第 5 行已声明 PK_VERSION 示例（同文件同类条目一并处理）",
+    "rule": "doc-impl-mismatch",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "scripts/sign-release.sh|error-handling-inconsistent": {
     "closed_at": "2026-12-24 01:07",
@@ -20050,6 +20287,17 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "scripts/sign-release.sh|脚本实现了 PK_VERSION 但头注释未声明，文档与实现反向不一致": {
+    "closed_at": "2026-12-30 13:01",
+    "evidence": "human:头注释第 5 行已有 PK_VERSION=0.7.0 示例",
+    "file": "scripts/sign-release.sh",
+    "first_seen": "2026-12-28 23:27",
+    "note": "头注释第 5 行已有 PK_VERSION=0.7.0 示例",
+    "rule": "脚本实现了 PK_VERSION 但头注释未声明，文档与实现反向不一致",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "scripts/sign-release.sh|读取 dist/latest 用裸 cat/tr，未走固定目录": {
     "closed_at": "2026-12-20 22:42",
@@ -21498,6 +21746,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/test-installers.sh|verify-release 缺 PK_VERSION 行为/负例测试": {
+    "closed_at": "2026-12-30 13:01",
+    "evidence": "human:已补：非法 PK_VERSION 循环 exit 2、PK_VERSION=vX.Y.Z 剥前缀优先于 dist/latest、--version 优先于 PK_VERSION",
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-28 23:27",
+    "note": "已补：非法 PK_VERSION 循环 exit 2、PK_VERSION=vX.Y.Z 剥前缀优先于 dist/latest、--version 优先于 PK_VERSION",
+    "rule": "verify-release 缺 PK_VERSION 行为/负例测试",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "scripts/test-installers.sh|verify-release.sh 的 sha256 缺失文案未被逐字校验，注释": {
     "closed_at": "2026-12-24 01:07",
     "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
@@ -21560,6 +21819,17 @@
     "sev": "low",
     "weak_streak": 1,
     "weak_streak_at": "2026-12-23 21:01"
+  },
+  "scripts/test-installers.sh|为 release-gitee.sh 清理阶段补回归测试：DELETE/GET ": {
+    "closed_at": "2026-12-30 13:01",
+    "evidence": "human:已补：KEEP 非法值 exit 2（含 dry-run）、KEEP=0 不清理旧版本、DELETE/GET 非 2xx 与网络失败 exit 3、非数字 id 拒绝",
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-27 20:27",
+    "note": "已补：KEEP 非法值 exit 2（含 dry-run）、KEEP=0 不清理旧版本、DELETE/GET 非 2xx 与网络失败 exit 3、非数字 id 拒绝",
+    "rule": "为 release-gitee.sh 清理阶段补回归测试：DELETE/GET 非 2xx 与 curl 失败 exit 3、KEEP 非法值 exit 2、KEEP=0 跳过清理、非数字 id 拒绝拼 URL",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "scripts/test-installers.sh|主产物 404/410 与 5xx 非确定性失败无测试用例": {
     "closed_at": "2026-12-25 15:52",
@@ -21814,6 +22084,17 @@
     "first_seen": "2026-12-29 15:05",
     "note": "同类扫描 scripts/test-installers.sh 内 4 处 id 非法断言（3947/3969/3991/4004），已修 2 处 release id 断言（3947 FAKE_BAD_REL_ID、3991 FAKE_UNICODE_REL_ID）：收紧为 shell 专属文案「建/查 release 返回的 id 非法（应为数字）」并把 ok 文案改为 shell 守卫拒绝（",
     "rule": "回归用例断言过松，命中的是 shell 守卫而非它声称覆盖的 Python ascii_digits 路径",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "card"
+  },
+  "scripts/test-installers.sh|回归用例未断言 stdin 投递，假 python 丢弃 stdin 且输出写死": {
+    "closed_at": "2026-12-30 12:41",
+    "evidence": "card:review-20261230-121746-2ff027.json",
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-30 12:23",
+    "note": "同类扫描：本仓 scripts/ grep 假 python/`cat >/dev/null`/stdin 投递，同类仅此 1 处（3 个 sites 同属一个断言块）；已修：假 python 改为 cat > \"$FAKE_STDIN_OUT\" 落盘并断言 stdin 内容 == JBSWY3DPEHPK3PXP（仍不校验 argv 密钥），另加真 python3 跑 totp_code 的断言",
+    "rule": "回归用例未断言 stdin 投递，假 python 丢弃 stdin 且输出写死",
     "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
@@ -22510,6 +22791,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/test-installers.sh|清理阶段加固分支缺回归用例：GET 非 2xx / curl 网络失败 / 非数": {
+    "closed_at": "2026-12-30 13:01",
+    "evidence": "human:已补：GET 非 2xx / 网络失败重试后 exit 3、非数字 id 拒绝拼 URL",
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-27 20:37",
+    "note": "已补：GET 非 2xx / 网络失败重试后 exit 3、非数字 id 拒绝拼 URL",
+    "rule": "清理阶段加固分支缺回归用例：GET 非 2xx / curl 网络失败 / 非数字 id 拒绝拼 URL",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "scripts/test-installers.sh|版本/格式闸的回归只覆盖 gen-manifests 与 install.sh，": {
     "closed_at": "2026-12-20 19:07",
     "evidence": "card:review-20261220-172839-346968.json",
@@ -22978,11 +23270,55 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/verify-release.sh|PK_VERSION 剥 v 前缀后为空串时静默回落 dist/latest，绕": {
+    "file": "scripts/verify-release.sh",
+    "first_seen": "2026-12-30 08:47",
+    "rule": "PK_VERSION 剥 v 前缀后为空串时静默回落 dist/latest，绕过“非法值 exit 2 不静默回落”的版本白名单契约",
+    "sev": "low",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-30 09:32"
+  },
+  "scripts/verify-release.sh|PK_VERSION 剥 v 后为空串时静默回落 dist/latest，未报 ": {
+    "file": "scripts/verify-release.sh",
+    "first_seen": "2026-12-30 08:51",
+    "rule": "PK_VERSION 剥 v 后为空串时静默回落 dist/latest，未报 exit 2",
+    "sev": "low",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-30 09:34"
+  },
+  "scripts/verify-release.sh|PK_VERSION 空值口径与注释声称的兄弟脚本不一致，同类静默回落仍在": {
+    "closed_at": "2026-12-30 13:01",
+    "evidence": "human:四个脚本（build-site:32 / mcp-smoke:37 / sign-release:26 / verify-release:100）均 -n \"${PK_VERSION+x}\" + valid_ver，空串 exit 2",
+    "file": "scripts/verify-release.sh",
+    "first_seen": "2026-12-30 09:34",
+    "note": "四个脚本（build-site:32 / mcp-smoke:37 / sign-release:26 / verify-release:100）均 -n \"${PK_VERSION+x}\" + valid_ver，空串 exit 2",
+    "rule": "PK_VERSION 空值口径与注释声称的兄弟脚本不一致，同类静默回落仍在",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "scripts/verify-release.sh|URL 构成参数缺格式白名单（--tag 未校验，直接拼入远端 API 路径）": {
+    "closed_at": "2026-12-30 09:34",
+    "evidence": "weak:2 轮未再出现",
     "file": "scripts/verify-release.sh",
     "first_seen": "2026-12-29 21:42",
     "rule": "URL 构成参数缺格式白名单（--tag 未校验，直接拼入远端 API 路径）",
-    "sev": "low"
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "weak",
+    "weak_streak": 2,
+    "weak_streak_at": "2026-12-30 09:32"
+  },
+  "scripts/verify-release.sh|VER 从不读取 PK_VERSION，与同类发布脚本不一致": {
+    "closed_at": "2026-12-30 13:01",
+    "evidence": "human:现已读 PK_VERSION（剥 v + valid_ver，非法 exit 2），--version 优先",
+    "file": "scripts/verify-release.sh",
+    "first_seen": "2026-12-28 23:27",
+    "note": "现已读 PK_VERSION（剥 v + valid_ver，非法 exit 2），--version 优先",
+    "rule": "VER 从不读取 PK_VERSION，与同类发布脚本不一致",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "scripts/verify-release.sh|__bins 硬性要求脚本从未调用的工具，制造假失败路径": {
     "closed_at": "2026-12-20 06:58",
@@ -23005,6 +23341,17 @@
     "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "scripts/verify-release.sh|doc-impl-mismatch": {
+    "closed_at": "2026-12-30 13:01",
+    "evidence": "human:注释已写明 scripts/latest 与 dist/latest 各自与 $VER 比对、不互比；make release 同一步写两份指针",
+    "file": "scripts/verify-release.sh",
+    "first_seen": "2026-12-28 23:35",
+    "note": "注释已写明 scripts/latest 与 dist/latest 各自与 $VER 比对、不互比；make release 同一步写两份指针",
+    "rule": "doc-impl-mismatch",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "scripts/verify-release.sh|error-message-misleading": {
     "closed_at": "2026-12-25 14:36",
@@ -23119,6 +23466,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/verify-release.sh|test-coverage-gap": {
+    "closed_at": "2026-12-30 13:01",
+    "evidence": "human:test-installers.sh 已有 GUI 指针过期/缺失与 CLI 双指针缺失的精确断言用例（同文件同类条目一并处理）",
+    "file": "scripts/verify-release.sh",
+    "first_seen": "2026-12-29 09:51",
+    "note": "test-installers.sh 已有 GUI 指针过期/缺失与 CLI 双指针缺失的精确断言用例（同文件同类条目一并处理）",
+    "rule": "test-coverage-gap",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "scripts/verify-release.sh|unquoted-word-split": {
     "closed_at": "2026-12-21 02:59",
     "evidence": "card:review-20261221-010904-f64a20.json",
@@ -23141,6 +23499,17 @@
     "verified_by": "weak",
     "weak_streak": 2,
     "weak_streak_at": "2026-12-29 21:42"
+  },
+  "scripts/verify-release.sh|verify-release GUI 版 scripts/latest-gui ": {
+    "closed_at": "2026-12-30 13:01",
+    "evidence": "human:test-installers.sh 已有 vr-stale-gui 用例，断言「scripts/latest-gui = 0.0.0，但核对的是 …」+ 摘要归因",
+    "file": "scripts/verify-release.sh",
+    "first_seen": "2026-12-29 09:49",
+    "note": "test-installers.sh 已有 vr-stale-gui 用例，断言「scripts/latest-gui = 0.0.0，但核对的是 …」+ 摘要归因",
+    "rule": "verify-release GUI 版 scripts/latest-gui 存在但版本过期（内容不符）分支无精确断言覆盖",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "scripts/verify-release.sh|verify-release sysbin 信任用户可写目录": {
     "closed_at": "2026-12-20 03:22",
@@ -23327,6 +23696,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/verify-release.sh|指针缺失 fail-closed 分支缺测试覆盖": {
+    "closed_at": "2026-12-30 13:01",
+    "evidence": "human:test-installers.sh 已有 CLI dist/latest 缺失、scripts/latest 缺失、GUI latest-gui 缺失三条 fail-closed 用例",
+    "file": "scripts/verify-release.sh",
+    "first_seen": "2026-12-29 01:22",
+    "note": "test-installers.sh 已有 CLI dist/latest 缺失、scripts/latest 缺失、GUI latest-gui 缺失三条 fail-closed 用例",
+    "rule": "指针缺失 fail-closed 分支缺测试覆盖",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "scripts/verify-release.sh|故障表引「原文」与 verify-release.sh 实际消息漂移": {
     "closed_at": "2026-12-24 01:07",
     "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
@@ -23389,6 +23769,17 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "scripts/verify-release.sh|环境变量显式空串静默回落默认仓库/目录（同类漏点，release-gitee.s": {
+    "closed_at": "2026-12-30 13:01",
+    "evidence": "human:现用 ${PK_GITEE_REPO-…} + valid_repo 校验",
+    "file": "scripts/verify-release.sh",
+    "first_seen": "2026-12-28 00:18",
+    "note": "现用 ${PK_GITEE_REPO-…} + valid_repo 校验",
+    "rule": "环境变量显式空串静默回落默认仓库/目录（同类漏点，release-gitee.sh 已修）",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "scripts/verify-release.sh|目录/不可读文件被误报为「文件不存在」": {
     "closed_at": "2026-12-21 03:59",
