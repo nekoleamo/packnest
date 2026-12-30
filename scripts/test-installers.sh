@@ -2952,7 +2952,7 @@ PY
   fi
   # PK_VERSION 环境变量白名单：非法值 exit 2（不静默回落 dist/latest）
   printf '%s\n' "$VRS_VER" > "$VRCL/scripts/latest"
-  for pvbad in '1.2.3;x' 'v1..2' '1. 2.3'; do
+  for pvbad in '1.2.3;x' 'v1..2' '1. 2.3' 'v' ''; do
     set +e
     out=$(cd "$ROOT" && DIST="$VRCL/dist" PK_VERSION="$pvbad" sh "$VRCL/scripts/verify-release.sh" --base "file://$VRCL/dist/v$VRS_VER" --signers "$WORK/vr-signers" 2>&1); c=$?
     set -e

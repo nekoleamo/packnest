@@ -95,16 +95,13 @@ if [ -n "$TAG" ]; then
   fi
 fi
 # 版本来源优先级：--version > PK_VERSION（可带 v 前缀）> 下方按 CLI/GUI 回落 latest 文件。
-# 非法 PK_VERSION 同样 exit 2（不静默回落 dist/latest）；与 build-site/sign-release/mcp-smoke 同口径。
-if [ -z "$VER" ] && [ -n "${PK_VERSION:-}" ]; then
+# 非法 PK_VERSION（含剥 v 后为空）同样 exit 2（不静默回落 dist/latest）；与 build-site/sign-release/mcp-smoke 同口径。
+if [ -z "$VER" ] && [ -n "${PK_VERSION+x}" ]; then
   VER="${PK_VERSION#v}"
+  valid_ver "$VER" || { echo "PK_VERSION 必须是纯数字三段 X.Y.Z：${PK_VERSION}" >&2; exit 2; }
 fi
 if [ -n "$VER" ] && ! valid_ver "$VER"; then
-  if [ "$VER_SEEN" = 1 ]; then
-    echo "--version 必须是纯数字三段 X.Y.Z：${VER}" >&2
-  else
-    echo "PK_VERSION 必须是纯数字三段 X.Y.Z：${PK_VERSION}" >&2
-  fi
+  echo "--version 必须是纯数字三段 X.Y.Z：${VER}" >&2
   exit 2
 fi
 if [ -n "$BASE" ]; then

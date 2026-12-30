@@ -168,8 +168,8 @@ EOF
 
 api="https://gitee.com/api/v5/repos/$REPO"
 resp=$("$MKTEMPBIN")
-_tokf=$("$MKTEMPBIN")
-trap '"$RMBIN" -f "$resp" "$_tokf"' EXIT
+_scriptf=$("$MKTEMPBIN")
+trap '"$RMBIN" -f "$resp" "$_scriptf"' EXIT
 
 # 1) 建 release（已存在则复用）：捕获 HTTP 状态与响应体，解析失败不压成空串
 code=$(gitee_curl -sS -o "$resp" -w '%{http_code}' --max-time 60 -X POST "$api/releases" \
@@ -227,12 +227,8 @@ for f in "$VER_DIR"/packnest_* "$VER_DIR"/provenance.json "$VER_DIR"/sbom.cdx.js
   NAMES="${NAMES}$("$BASENAMEBIN" "$f")
 "
 done
-# token 不经环境变量/argv 传入内嵌 Python：写到 0600 临时文件再由 fd 3 读入
-# （不用未加引号的 heredoc 展开 $TOKEN，消除展开依赖与暂存落盘风险）
-printf '%s\n' "$TOKEN" > "$_tokf"
-_gc_rc=0
-PK_GC_API="$api" PK_GC_REL="$rel_id" PK_GC_TAG="$TAG" PK_GC_KEEP="$KEEP" \
-PK_GC_NAMES="$NAMES" PK_GC_CURL="$CURLBIN" "$PYBIN" - <<'PY' 3< "$_tokf" || _gc_rc=$?
+# token 不经环境变量/argv/磁盘：内嵌 Python 脚本落 0600 临时文件，token 走 stdin 管道传入
+"$CATBIN" > "$_scriptf" <<'PY'
 import json, os, subprocess, sys, time
 
 curl = os.environ["PK_GC_CURL"]
@@ -248,13 +244,13 @@ def die(msg):
     sys.exit(3)
 
 
-# token 走 fd 3（0600 临时文件；shell 侧已拒引号/反斜杠/换行/美元符/反引号）
+# token 从 stdin 管道读入（shell 侧已拒引号/反斜杠/换行/美元符/反引号；不落盘不进 argv）
 try:
-    token = os.fdopen(3, encoding="utf-8", errors="replace").read().strip()
+    token = sys.stdin.read().strip()
 except OSError:
     token = ""
 if not token:
-    die("未从 fd 3 读到 GITEE_TOKEN，拒绝继续")
+    die("未从 stdin 读到 GITEE_TOKEN，拒绝继续")
 
 
 def safe(v, n=80):
@@ -403,7 +399,10 @@ if keep > 0:
         for aid in aids:
             delete_attach(rid, aid)
 PY
-"$RMBIN" -f "$_tokf"
+_gc_rc=0
+printf '%s\n' "$TOKEN" | PK_GC_API="$api" PK_GC_REL="$rel_id" PK_GC_TAG="$TAG" PK_GC_KEEP="$KEEP" \
+  PK_GC_NAMES="$NAMES" PK_GC_CURL="$CURLBIN" "$PYBIN" "$_scriptf" || _gc_rc=$?
+"$RMBIN" -f "$_scriptf"
 if [ "$_gc_rc" != 0 ]; then
   if [ "$_gc_rc" = 3 ]; then exit 3; fi
   echo "清理阶段异常中止（退出码 ${_gc_rc}）" >&2
