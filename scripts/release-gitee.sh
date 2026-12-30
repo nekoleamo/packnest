@@ -139,7 +139,7 @@ if [ -z "${GITEE_TOKEN:-}" ]; then
   [ -f "$TOKEN_FILE" ] || { echo "凭据路径不是普通文件（给了目录？）：${TOKEN_FILE}" >&2; exit 3; }
   [ -r "$TOKEN_FILE" ] || { echo "凭据文件不可读（检查属主/权限）：${TOKEN_FILE}" >&2; exit 3; }
   # T1 可选加固：凭据路径被指到符号链接/权限过宽时提示（不阻断，保持现有凭据布局可用）
-  _tf_warn=$("$PYBIN" -c 'import os, stat, sys
+  _tf_warn=$("$PYBIN" -I -c 'import os, stat, sys
 p = sys.argv[1]
 st = os.lstat(p)
 if stat.S_ISLNK(st.st_mode):
@@ -178,7 +178,7 @@ code=$(gitee_curl -sS -o "$resp" -w '%{http_code}' --max-time 60 -X POST "$api/r
 rel_id=""
 case "$code" in
   2[0-9][0-9])
-    rel_id=$("$PYBIN" -c 'import json, sys
+    rel_id=$("$PYBIN" -I -c 'import json, sys
 try:
     d = json.load(open(sys.argv[1], encoding="utf-8"))
 except Exception as e:
@@ -198,7 +198,7 @@ if [ -z "$rel_id" ]; then
   code=$("$CURLBIN" -sS -o "$resp" -w '%{http_code}' --max-time 60 "$api/releases/tags/$TAG") || code=000
   case "$code" in
     2[0-9][0-9])
-      rel_id=$("$PYBIN" -c 'import json, sys
+      rel_id=$("$PYBIN" -I -c 'import json, sys
 try:
     d = json.load(open(sys.argv[1], encoding="utf-8"))
 except Exception as e:
@@ -421,7 +421,7 @@ for f in "$VER_DIR"/packnest_* "$VER_DIR"/provenance.json "$VER_DIR"/sbom.cdx.js
     2[0-9][0-9]) ;;
     *)
       # 响应体不打印（防泄漏），但本地读一眼判断是不是配额满（Gitee 回 400 + {"message":"…超出仓库附件配额：1 GB"}）
-      if "$PYBIN" -c 'import sys;d=open(sys.argv[1],"rb").read();sys.exit(0 if "配额" in d.decode("utf-8","ignore") else 1)' "$resp" 2>/dev/null; then
+      if "$PYBIN" -I -c 'import sys;d=open(sys.argv[1],"rb").read();sys.exit(0 if "配额" in d.decode("utf-8","ignore") else 1)' "$resp" 2>/dev/null; then
         echo "  上传失败：$("$BASENAMEBIN" "$f")（HTTP ${code}）—— Gitee 仓库附件配额已满（清理旧版本附件后重跑；PK_GITEE_KEEP_RELEASES 控制保留版本数）" >&2
       else
         print_api_err "  上传失败：$("$BASENAMEBIN" "$f")" "$code"

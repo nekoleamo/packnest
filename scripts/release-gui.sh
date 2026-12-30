@@ -164,7 +164,7 @@ valid_ver "$VER" || { echo "--version / guiVersion 必须是纯数字三段 X.Y.
 
 # json_py <文件> <id|assets>：严格解析 gitee JSON（解析失败必须非 0 并说明原因，不压成空串）。
 json_py() {
-  "$PYBIN" -c '
+  "$PYBIN" -I -c '
 import json, sys
 path, mode = sys.argv[1], sys.argv[2]
 try:
@@ -189,7 +189,7 @@ print_api_err() { # $1=前缀 $2=HTTP 码：只报状态码与固定文案，绝
 # gui_release_list 读 stdin 的 gitee releases JSON，输出 `tag id`（按版本升序）。
 # 抽成独立函数是为了能离线测：喂一段 fixture JSON 就能验证"删哪几个"。
 gui_release_list() {
-  "$PYBIN" -c '
+  "$PYBIN" -I -c '
 import json, sys
 try:
     data = json.load(sys.stdin)

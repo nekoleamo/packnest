@@ -142,7 +142,7 @@ printf '%s\n' \
 # 1-3) 协议断言：initialize（版本精确）/ tools/list（10 个 tool 名称集合 + inputSchema）/
 # tools/call pk_list（非错误、exit 0、schema 1、文本内容可解析）；exit 3 专指 initialize 失败。
 check_out() {
-	"$PYBIN" - "$out" "$VER" <<'PY'
+	"$PYBIN" -I - "$out" "$VER" <<'PY'
 import json, sys
 outpath, want = sys.argv[1], sys.argv[2]
 rows = {}

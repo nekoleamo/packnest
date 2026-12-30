@@ -113,7 +113,7 @@ totp_code() {
   [ -n "$1" ] || return 0
   _py=$(sysbin python3 || true)
   [ -n "$_py" ] || { echo "totp_code 需要固定系统目录里的 python3（/usr/bin/python3 等）" >&2; return 2; }
-  "$_py" - "$1" <<'PY'
+  "$_py" -I - "$1" <<'PY'
 import base64, hashlib, hmac, struct, sys, time
 secret = sys.argv[1].strip().replace(' ', '')
 pad = '=' * (-len(secret) % 8)
