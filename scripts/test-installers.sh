@@ -5529,18 +5529,42 @@ TOTP_FAKE="$WORK/totp-fake-py"
 cat > "$TOTP_FAKE" <<'SH'
 #!/bin/sh
 printf '%s\n' "$@" > "$FAKE_ARGV_OUT"
-cat >/dev/null
+cat > "$FAKE_STDIN_OUT"
 printf '123456\n'
 SH
 chmod +x "$TOTP_FAKE"
+rm -f "$WORK/totp-stdin.txt"
 set +e
-out=$(FAKE_PY="$TOTP_FAKE" FAKE_ARGV_OUT="$WORK/totp-argv.txt" sh -c '. "$1"; sysbin() { printf "%s\n" "$FAKE_PY"; }; totp_code JBSWY3DPEHPK3PXP' _ "$ROOT/scripts/lib/secrets.sh" 2>&1); c=$?
+out=$(FAKE_PY="$TOTP_FAKE" FAKE_ARGV_OUT="$WORK/totp-argv.txt" FAKE_STDIN_OUT="$WORK/totp-stdin.txt" sh -c '. "$1"; sysbin() { printf "%s\n" "$FAKE_PY"; }; totp_code JBSWY3DPEHPK3PXP' _ "$ROOT/scripts/lib/secrets.sh" 2>&1); c=$?
 set -e
 if [ "$c" = 0 ] && [ "$out" = "123456" ] && ! grep -qF "JBSWY3DPEHPK3PXP" "$WORK/totp-argv.txt" \
-   && grep -qF -- "-I" "$WORK/totp-argv.txt"; then
+   && grep -qF -- "-I" "$WORK/totp-argv.txt" \
+   && [ "$(cat "$WORK/totp-stdin.txt" 2>/dev/null)" = "JBSWY3DPEHPK3PXP" ]; then
   ok "secrets.sh totp_code：密钥经 stdin（不走 argv）且 Python 带 -I"
 else
-  bad "secrets.sh totp_code 传参方式不对：exit=${c} out=${out} argv=$(tr '\n' ' ' < "$WORK/totp-argv.txt" 2>/dev/null)"
+  bad "secrets.sh totp_code 传参方式不对：exit=${c} out=${out} argv=$(tr '\n' ' ' < "$WORK/totp-argv.txt" 2>/dev/null) stdin=$(cat "$WORK/totp-stdin.txt" 2>/dev/null)"
+fi
+# totp_code 正常路径走真 python3：输出 6 位数字，且落在 RFC 6238 独立算出的当前/相邻窗口值里（跨 30s 边界不抖）
+set +e
+out=$(PY_REAL="$PY" sh -c '. "$1"; sysbin() { printf "%s\n" "$PY_REAL"; }; totp_code JBSWY3DPEHPK3PXP' _ "$ROOT/scripts/lib/secrets.sh" 2>&1); c=$?
+exp=$("$PY" - <<'PY'
+import base64, hashlib, hmac, struct, time
+key = base64.b32decode("JBSWY3DPEHPK3PXP")
+c0 = int(time.time()) // 30
+vals = []
+for c in (c0 - 1, c0, c0 + 1):
+    d = hmac.new(key, struct.pack(">Q", c), hashlib.sha1).digest()
+    o = d[-1] & 0x0F
+    vals.append("%06d" % ((struct.unpack(">I", d[o:o + 4])[0] & 0x7FFFFFFF) % 1000000))
+print(" ".join(vals))
+PY
+)
+set -e
+if [ "$c" = 0 ] && printf '%s\n' "$out" | grep -Eq '^[0-9]{6}$' \
+   && printf '%s\n' "$exp" | grep -qF -- "$out"; then
+  ok "secrets.sh totp_code：真 python3 算出 6 位数字且与 RFC 6238 独立计算吻合"
+else
+  bad "secrets.sh totp_code 真 python3 结果不对：exit=${c} out=${out} 期望窗口=${exp}"
 fi
 
 # scripts/lib/sign.sh --help 用 shell 内置 read（不经 PATH sed）
