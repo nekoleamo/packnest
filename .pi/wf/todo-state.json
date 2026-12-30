@@ -19807,10 +19807,15 @@
     "verified_by": "card"
   },
   "scripts/release-taps.sh|函数内 trap 覆盖脚本顶层 EXIT trap，导致既有临时目录清理失效": {
+    "closed_at": "2026-12-29 22:40",
+    "evidence": "card:review-20261229-204707-fad9cd.json",
     "file": "scripts/release-taps.sh",
     "first_seen": "2026-12-29 21:42",
+    "note": "同类扫描：全仓 grep `trap `（scripts/*.sh、scripts/lib、packaging/setup-pk/*.sh、dist/install.sh、Makefile 共 13 处）逐个核对作用域——非子 shell 函数 `{ }` 内注册 trap 的只有 release-taps.sh:204（1 处，卡内 sites 已含全部）；verify_pushed_gui:2",
     "rule": "函数内 trap 覆盖脚本顶层 EXIT trap，导致既有临时目录清理失效",
-    "sev": "medium"
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "card"
   },
   "scripts/release-taps.sh|发布链关键读取/落盘仍走 PATH，同族脚本已钉死": {
     "closed_at": "2026-12-25 14:36",
@@ -21868,6 +21873,17 @@
     "weak_streak": 1,
     "weak_streak_at": "2026-12-24 00:13"
   },
+  "scripts/test-installers.sh|扫描范围缺脚本目录，断言覆盖率与文案宣称不符": {
+    "closed_at": "2026-12-29 23:19",
+    "evidence": "card:review-20261229-222816-4fed44.json",
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-29 22:40",
+    "note": "同类已扫：全仓 tracked .sh 分布 scripts(含 lib)/tools/packaging/cmd/pk-desktop/packaging 与构建生成 dist/；一并修复扫描范围扩为 scripts/*.sh + scripts/lib/*.sh + tools/*.sh + packaging/*/*.sh + cmd/pk-desktop/packaging/*.sh（不含",
+    "rule": "扫描范围缺脚本目录，断言覆盖率与文案宣称不符",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "card"
+  },
   "scripts/test-installers.sh|指针分支未断言误导性括号文案，无法捕获 verify-release.sh:30": {
     "closed_at": "2026-12-29 15:38",
     "evidence": "card:review-20261229-141422-a2a858.json",
@@ -22757,6 +22773,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/test-installers.sh|负向断言匹配不存在的文案，断言行恒真无守护力": {
+    "closed_at": "2026-12-29 23:19",
+    "evidence": "card:review-20261229-222816-4fed44.json",
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-29 21:42",
+    "note": "同类已扫 2 处（2861 + 2845 同一「与 scripts/latest 不同步」不存在文案）；一并修复：2845 改为断言不出现 scripts/latest = / 安装脚本的兜底版本源过期；2861 改为断言 dist/latest 归因行里不含 scripts/latest（实际双指针同值时 scripts/latest 确实过期会被报，不能笼统断言不出现）。正面对照 2898 已",
+    "rule": "负向断言匹配不存在的文案，断言行恒真无守护力",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "card"
+  },
   "scripts/test-installers.sh|跳过校验用例只断言照装成功，未断言警告行": {
     "closed_at": "2026-12-20 18:08",
     "evidence": "card:review-20261220-080405-475fd1.json",
@@ -22806,6 +22833,17 @@
     "note": "install.sh 参数解析后校验 --version 为 X.Y.Z、--dir 拒引号/反斜杠/换行（防 install.json 注入），写台账前字段受控；gen-manifests.sh 增加 valid_ver/valid_sha 并预计算哈希，所有插值字段受控；test-installers.sh 用 python json.load 校验 install.json 字段并加非法 -",
     "rule": "集成测试未断言安装台账内容与转义",
     "sev": "low",
+    "status": "fixed",
+    "verified_by": "card"
+  },
+  "scripts/test-installers.sh|静态扫描的 awk 规则漏掉缩进/单行/`function` 形式的函数定义，且": {
+    "closed_at": "2026-12-29 23:19",
+    "evidence": "card:review-20261229-222816-4fed44.json",
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-29 22:40",
+    "note": "同类扫描：test-installers.sh 静态扫描 awk 块 1 处（本块）+ 同类恒真负向断言 2 处（src 行 2845/2861）；同类已扫 1 类 3 处 / 一并修复。修复：抽 scan_brace_trap_funcs（允许前导空白、支持单行 f() { trap ...; } 与 function name() { 形式、用 FNR 按文件计行并在每文件重置状态），去掉 2",
+    "rule": "静态扫描的 awk 规则漏掉缩进/单行/`function` 形式的函数定义，且",
+    "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
   },
