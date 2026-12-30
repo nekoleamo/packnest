@@ -2,6 +2,7 @@
 # 给已构建好的 dist/v<版本>/checksums.txt 打 sshsig 发布签名（人工、离线私钥）。
 #
 #   PK_SIGNING_KEY=/Volumes/usb/pk-release-2026 sh scripts/sign-release.sh
+#   PK_VERSION=0.7.0 PK_SIGNING_KEY=/Volumes/usb/pk-release-2026 sh scripts/sign-release.sh  # 指定版本（默认取 dist/latest）
 #
 # 签名实现只有一处：scripts/lib/sign.sh（GUI 产物用同一个函数，见 scripts/release-gui.sh）。
 # 为什么不在 make release 里自动签：私钥一旦常驻发布机，"发布机被接管"就能签出恶意产物，

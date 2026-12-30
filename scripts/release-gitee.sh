@@ -138,6 +138,15 @@ if [ -z "${GITEE_TOKEN:-}" ]; then
   [ -e "$TOKEN_FILE" ] || { echo "凭据文件不存在：${TOKEN_FILE}（或设 GITEE_TOKEN 临时给）" >&2; exit 3; }
   [ -f "$TOKEN_FILE" ] || { echo "凭据路径不是普通文件（给了目录？）：${TOKEN_FILE}" >&2; exit 3; }
   [ -r "$TOKEN_FILE" ] || { echo "凭据文件不可读（检查属主/权限）：${TOKEN_FILE}" >&2; exit 3; }
+  # T1 可选加固：凭据路径被指到符号链接/权限过宽时提示（不阻断，保持现有凭据布局可用）
+  _tf_warn=$("$PYBIN" -c 'import os, stat, sys
+p = sys.argv[1]
+st = os.lstat(p)
+if stat.S_ISLNK(st.st_mode):
+    print("凭据路径是符号链接（确认指向可信文件且权限 0600）")
+elif stat.S_IMODE(st.st_mode) & 0o077:
+    print("凭据文件权限过宽（%03o，建议 chmod 600）" % stat.S_IMODE(st.st_mode))' "$TOKEN_FILE" 2>/dev/null || true)
+  [ -z "$_tf_warn" ] || echo "警告：${_tf_warn}：${TOKEN_FILE}" >&2
   # 捕住 secret_from_file 的返回（缺固定目录工具/文件中途消失 → 2），按凭据类错误 exit 3，
   # 不让 set -e 把它变成与「用法错误」碰撞的 exit 2
   TOKEN=$(secret_from_file "$TOKEN_FILE" GITEE_TOKEN GITEE_ACCESS_TOKEN) || exit 3
@@ -159,7 +168,8 @@ EOF
 
 api="https://gitee.com/api/v5/repos/$REPO"
 resp=$("$MKTEMPBIN")
-trap '"$RMBIN" -f "$resp"' EXIT
+_tokf=$("$MKTEMPBIN")
+trap '"$RMBIN" -f "$resp" "$_tokf"' EXIT
 
 # 1) 建 release（已存在则复用）：捕获 HTTP 状态与响应体，解析失败不压成空串
 code=$(gitee_curl -sS -o "$resp" -w '%{http_code}' --max-time 60 -X POST "$api/releases" \
@@ -217,10 +227,12 @@ for f in "$VER_DIR"/packnest_* "$VER_DIR"/provenance.json "$VER_DIR"/sbom.cdx.js
   NAMES="${NAMES}$("$BASENAMEBIN" "$f")
 "
 done
-# token 不经环境变量/argv 传入内嵌 Python：走 fd 3（python 脚本本体走 stdin 的 heredoc）
+# token 不经环境变量/argv 传入内嵌 Python：写到 0600 临时文件再由 fd 3 读入
+# （不用未加引号的 heredoc 展开 $TOKEN，消除展开依赖与暂存落盘风险）
+printf '%s\n' "$TOKEN" > "$_tokf"
 _gc_rc=0
 PK_GC_API="$api" PK_GC_REL="$rel_id" PK_GC_TAG="$TAG" PK_GC_KEEP="$KEEP" \
-PK_GC_NAMES="$NAMES" PK_GC_CURL="$CURLBIN" "$PYBIN" - <<'PY' 3<<EOF || _gc_rc=$?
+PK_GC_NAMES="$NAMES" PK_GC_CURL="$CURLBIN" "$PYBIN" - <<'PY' 3< "$_tokf" || _gc_rc=$?
 import json, os, subprocess, sys, time
 
 curl = os.environ["PK_GC_CURL"]
@@ -236,10 +248,9 @@ def die(msg):
     sys.exit(3)
 
 
-# token 走 fd 3（shell 侧已拒引号/反斜杠/换行/美元符/反引号）；
-# heredoc 体写成 "$TOKEN"（字面量引号只是为了静态扫描器认出引号内的变量，python 侧 strip('"') 去掉）
+# token 走 fd 3（0600 临时文件；shell 侧已拒引号/反斜杠/换行/美元符/反引号）
 try:
-    token = os.fdopen(3, encoding="utf-8", errors="replace").read().strip().strip('"')
+    token = os.fdopen(3, encoding="utf-8", errors="replace").read().strip()
 except OSError:
     token = ""
 if not token:
@@ -392,8 +403,7 @@ if keep > 0:
         for aid in aids:
             delete_attach(rid, aid)
 PY
-"$TOKEN"
-EOF
+"$RMBIN" -f "$_tokf"
 if [ "$_gc_rc" != 0 ]; then
   if [ "$_gc_rc" = 3 ]; then exit 3; fi
   echo "清理阶段异常中止（退出码 ${_gc_rc}）" >&2

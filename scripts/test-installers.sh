@@ -2950,6 +2950,39 @@ PY
   else
     bad "verify-release CLI scripts/latest 过期应判指针过期：exit=${c} out=${out}"
   fi
+  # PK_VERSION 环境变量白名单：非法值 exit 2（不静默回落 dist/latest）
+  printf '%s\n' "$VRS_VER" > "$VRCL/scripts/latest"
+  for pvbad in '1.2.3;x' 'v1..2' '1. 2.3'; do
+    set +e
+    out=$(cd "$ROOT" && DIST="$VRCL/dist" PK_VERSION="$pvbad" sh "$VRCL/scripts/verify-release.sh" --base "file://$VRCL/dist/v$VRS_VER" --signers "$WORK/vr-signers" 2>&1); c=$?
+    set -e
+    if [ "$c" = 2 ] && printf '%s\n' "$out" | grep -qF "PK_VERSION 必须是纯数字三段 X.Y.Z"; then
+      ok "verify-release PK_VERSION 非法（${pvbad}）exit 2"
+    else
+      bad "verify-release 非法 PK_VERSION 应 exit 2：exit=${c} out=${out}"
+    fi
+  done
+  # PK_VERSION=vX.Y.Z 在 dist/latest 指向旧值时仍按 PK_VERSION 取版本（与回落 dist/latest 可区分）
+  printf '0.0.0\n' > "$VRCL/dist/latest"
+  set +e
+  out=$(DIST="$VRCL/dist" PK_VERSION="v$VRS_VER" sh "$VRCL/scripts/verify-release.sh" --base "file://$VRCL/dist/v$VRS_VER" --signers "$WORK/vr-signers" 2>&1); c=$?
+  set -e
+  if [ "$c" = 1 ] && printf '%s\n' "$out" | grep -qF "dist/latest = 0.0.0，但本次核对版本是 $VRS_VER" \
+     && ! printf '%s\n' "$out" | grep -qF "找不到 $VRCL/dist/v0.0.0/checksums.txt"; then
+    ok "verify-release PK_VERSION=v${VRS_VER}：剥 v 前缀并优先于 dist/latest 回落"
+  else
+    bad "verify-release PK_VERSION 未生效：exit=${c} out=${out}"
+  fi
+  # 显式 --version 优先于 PK_VERSION
+  printf '%s\n' "$VRS_VER" > "$VRCL/dist/latest"
+  set +e
+  out=$(DIST="$VRCL/dist" PK_VERSION="0.0.9" sh "$VRCL/scripts/verify-release.sh" --version "$VRS_VER" --base "file://$VRCL/dist/v$VRS_VER" --signers "$WORK/vr-signers" 2>&1); c=$?
+  set -e
+  if [ "$c" = 0 ]; then
+    ok "verify-release --version 优先于 PK_VERSION"
+  else
+    bad "verify-release --version 应优先于 PK_VERSION：exit=${c} out=${out}"
+  fi
   VRT="$WORK/vr-nogui-latest"; vr_mkcopy "$VRT" "$VRGUI"
   rm -f "$VRT/scripts/latest-gui"
   set +e
@@ -4309,6 +4342,14 @@ SH
     ok "verify-release.sh 非法/不一致 --tag exit 2"
   else
     bad "verify-release.sh 非法 --tag 应 exit 2：exit=${c} out=${out}"
+  fi
+  set +e
+  out=$(cd "$ROOT" && sh scripts/verify-release.sh --version "$VERSION" --tag 'v1.2.3;x' 2>&1); c=$?
+  set -e
+  if [ "$c" = 2 ] && printf '%s\n' "$out" | grep -qF -- "--tag 必须是 vX.Y.Z"; then
+    ok "verify-release.sh --tag 格式白名单（v1.2.3;x）exit 2"
+  else
+    bad "verify-release.sh --tag 格式非法应 exit 2：exit=${c} out=${out}"
   fi
   set +e
   out=$(cd "$ROOT" && sh scripts/verify-release.sh --base 'file://x y' 2>&1); c=$?

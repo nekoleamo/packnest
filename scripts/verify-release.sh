@@ -4,6 +4,7 @@
 #   sh scripts/verify-release.sh                          # 默认对 CLI 的 gitee release
 #   sh scripts/verify-release.sh --base https://your-host/packnest
 #   sh scripts/verify-release.sh --version 0.7.0
+#   PK_VERSION=0.7.0 sh scripts/verify-release.sh         # 等价于 --version（--version 优先）
 #   sh scripts/verify-release.sh --gui                    # 核对 GUI 的 gui-v<版本> release
 #   sh scripts/verify-release.sh --gui --base file://$PWD/dist/gui   # 离线核对本地产物
 #
@@ -83,8 +84,28 @@ done
 [ "$SIGNERS_SEEN" = 0 ] || [ -n "$SIGNERS" ] || { echo "--signers 不能为空（需公钥文件路径）" >&2; exit 2; }
 [ -n "$DIST" ] || { echo "DIST 不能为空（默认 dist）" >&2; exit 2; }
 valid_repo "$GITEE_REPO" || { echo "PK_GITEE_REPO 必须形如 owner/name：${GITEE_REPO}" >&2; exit 2; }
+# --tag 先过格式白名单（随后还会与版本严格比对）；非法值 exit 2，不被后续文件检查掩盖
+if [ -n "$TAG" ]; then
+  if [ "$GUI" = "1" ]; then
+    case "$TAG" in gui-v[0-9]*) ;; *) echo "--tag 必须是 gui-vX.Y.Z：${TAG}" >&2; exit 2 ;; esac
+    valid_ver "${TAG#gui-v}" || { echo "--tag 必须是 gui-vX.Y.Z：${TAG}" >&2; exit 2; }
+  else
+    case "$TAG" in v[0-9]*) ;; *) echo "--tag 必须是 vX.Y.Z：${TAG}" >&2; exit 2 ;; esac
+    valid_ver "${TAG#v}" || { echo "--tag 必须是 vX.Y.Z：${TAG}" >&2; exit 2; }
+  fi
+fi
+# 版本来源优先级：--version > PK_VERSION（可带 v 前缀）> 下方按 CLI/GUI 回落 latest 文件。
+# 非法 PK_VERSION 同样 exit 2（不静默回落 dist/latest）；与 build-site/sign-release/mcp-smoke 同口径。
+if [ -z "$VER" ] && [ -n "${PK_VERSION:-}" ]; then
+  VER="${PK_VERSION#v}"
+fi
 if [ -n "$VER" ] && ! valid_ver "$VER"; then
-  echo "--version 必须是纯数字三段 X.Y.Z：${VER}" >&2; exit 2
+  if [ "$VER_SEEN" = 1 ]; then
+    echo "--version 必须是纯数字三段 X.Y.Z：${VER}" >&2
+  else
+    echo "PK_VERSION 必须是纯数字三段 X.Y.Z：${PK_VERSION}" >&2
+  fi
+  exit 2
 fi
 if [ -n "$BASE" ]; then
   _bad=$(printf '%s' "$BASE" | LC_ALL=C "$TRBIN" -d '\041-\176')
@@ -279,9 +300,10 @@ while read -r want file; do
   fi
 done < "$SUMS"
 
-# 版本指针必须与本次发布一致：scripts/latest 是安装脚本在 gitee API 不可用时的版本来源，
+# 版本指针必须与本次核对版本一致：scripts/latest 是安装脚本在 gitee API 不可用时的版本来源，
 # dist/latest 是构建侧发布的版本指针（release-gitee/github/gen-manifests/release-taps 都读它），
-# 两个指针必须同步；scripts/latest-gui 是 GUI 自更新的唯一版本来源（`pk-desktop` 启动时读它算"已发布"）。
+# 两者由 make release 同一步写入；这里各自与 $VER 比对（dist/latest 分支不与 scripts/latest 互比）。
+# scripts/latest-gui 是 GUI 自更新的唯一版本来源（`pk-desktop` 启动时读它算"已发布"）。
 # 指针过期时用户会拿到"指向不存在的 tag"或旧版本 —— 0.14.0 的指针就这样在库里存了两周。
 if [ "$GUI" = "0" ]; then
   if [ -f scripts/latest ]; then

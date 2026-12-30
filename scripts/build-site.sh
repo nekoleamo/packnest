@@ -1,7 +1,7 @@
 #!/bin/sh
 # 把 site/ 渲染成 site/dist/：只做一件事 —— 注入版本号，不引任何前端工具链。
 #
-#   sh scripts/build-site.sh            # 版本号取自 git tag（回退 dist/latest、dev）
+#   sh scripts/build-site.sh            # 版本号取自 git tag（回退 scripts/latest → dist/latest → dev）
 #   PK_VERSION=0.7.0 sh scripts/build-site.sh
 #
 # 语言：site/index.html（中文，默认）+ site/en/index.html（英文），共用 site/css/ 四层样式
@@ -60,6 +60,13 @@ if [ -z "$VER" ]; then
   if [ -n "$VER" ] && ! valid_ver "$VER"; then
     echo "警告：scripts/latest 内容不是 X.Y.Z（${VER}），忽略" >&2
     VER=""
+  fi
+  # 两份版本指针（scripts/latest 与 dist/latest）由 make release 同一步写入；发现不一致时警告，不静默混用
+  if [ -n "$VER" ] && [ -f dist/latest ]; then
+    _dl=$("$SEDBIN" 's/^[[:space:]]*//; s/[[:space:]]*$//' < dist/latest 2>/dev/null || true)
+    if [ -n "$_dl" ] && valid_ver "$_dl" && [ "$_dl" != "$VER" ]; then
+      echo "警告：scripts/latest=${VER} 与 dist/latest=${_dl} 不一致；按 scripts/latest 取版本（make release 会同步两者）" >&2
+    fi
   fi
 fi
 if [ -z "$VER" ]; then
