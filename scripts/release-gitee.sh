@@ -154,7 +154,7 @@ else
   TOKEN="$GITEE_TOKEN"
 fi
 [ -n "$TOKEN" ] || { _diag="sh -c $(shq '. "$1/lib/secrets.sh"; secret_diagnose "$2"') _ $(shq "$_sd_abs") $(shq "$TOKEN_FILE")"; echo "凭据文件 ${TOKEN_FILE} 里没有 GITEE_TOKEN（或设 GITEE_TOKEN=xxx）；查看键名：${_diag}" >&2; exit 3; }
-# 凭据不落 argv：经 curl --config stdin / 内嵌 python 的 fd 3 传 Authorization 头
+# 凭据不落 argv：经 curl --config stdin / 内嵌 python 从 stdin 管道读 token
 # （令牌不得含破坏配置行或 heredoc 展开的引号/反斜杠/换行/美元符/反引号）
 case "$TOKEN" in
   *'"'*|*\\*|*'
@@ -401,7 +401,7 @@ if keep > 0:
 PY
 _gc_rc=0
 printf '%s\n' "$TOKEN" | PK_GC_API="$api" PK_GC_REL="$rel_id" PK_GC_TAG="$TAG" PK_GC_KEEP="$KEEP" \
-  PK_GC_NAMES="$NAMES" PK_GC_CURL="$CURLBIN" "$PYBIN" "$_scriptf" || _gc_rc=$?
+  PK_GC_NAMES="$NAMES" PK_GC_CURL="$CURLBIN" "$PYBIN" -I "$_scriptf" || _gc_rc=$?
 "$RMBIN" -f "$_scriptf"
 if [ "$_gc_rc" != 0 ]; then
   if [ "$_gc_rc" = 3 ]; then exit 3; fi

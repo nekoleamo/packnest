@@ -34,9 +34,8 @@ valid_ver() { # 与安装脚本 / setup-pk 同口径：纯数字三段 X.Y.Z（�
   case "$_vv" in ''|*.*) return 1 ;; esac
   return 0
 }
-VER="${PK_VERSION:-}"
-if [ -n "$VER" ]; then
-  VER=${VER#v}
+if [ -n "${PK_VERSION+x}" ]; then
+  VER=${PK_VERSION#v}
   valid_ver "$VER" || { echo "mcp-smoke: PK_VERSION 必须是纯数字三段 X.Y.Z：${PK_VERSION}" >&2; exit 2; }
 else
   [ -f scripts/latest ] || { echo "mcp-smoke: 缺 scripts/latest" >&2; exit 2; }

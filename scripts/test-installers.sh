@@ -3485,7 +3485,7 @@ expect_not_in "install.sh --base file:// 缺 latest：不误报成 404" "$WORK/s
   printf '__PK_VERSION__ __GUI_VERSION__\n' > "$BS/site/index.html"
   printf '%s\n' "$VERSION" > "$BS/scripts/latest"
   printf 'const guiVersion = "%s"\n' "$VERSION" > "$BS/cmd/pk-desktop/main.go"
-  for bad in '1.2' '1.2.3;x' '1.2.3&x'; do
+  for bad in '1.2' '1.2.3;x' '1.2.3&x' 'v' ''; do
     set +e
     out=$(PATH="$RLFAKE:$PATH" PK_VERSION="$bad" sh "$BS/scripts/build-site.sh" 2>&1); c=$?
     set -e
@@ -5232,14 +5232,16 @@ SH
   MS="$WORK/mcp-smoke-repo"; mkdir -p "$MS/scripts/lib"
   cp "$ROOT/scripts/mcp-smoke.sh" "$MS/scripts/"; cp "$ROOT/scripts/lib/sign.sh" "$MS/scripts/lib/"
   printf '%s\n' "$VERSION" > "$MS/scripts/latest"
-  set +e
-  out=$(PK_VERSION='1.2.3;x' sh "$MS/scripts/mcp-smoke.sh" 2>&1); c=$?
-  set -e
-  if [ "$c" = 2 ] && printf '%s\n' "$out" | grep -qF "PK_VERSION"; then
-    ok "mcp-smoke.sh 非法 PK_VERSION exit 2"
-  else
-    bad "mcp-smoke.sh 非法 PK_VERSION 应 exit 2：exit=${c} out=${out}"
-  fi
+  for pvbad in '1.2.3;x' 'v' ''; do
+    set +e
+    out=$(PK_VERSION="$pvbad" sh "$MS/scripts/mcp-smoke.sh" 2>&1); c=$?
+    set -e
+    if [ "$c" = 2 ] && printf '%s\n' "$out" | grep -qF "PK_VERSION"; then
+      ok "mcp-smoke.sh 非法 PK_VERSION（${pvbad}）exit 2"
+    else
+      bad "mcp-smoke.sh 非法 PK_VERSION（${pvbad}）应 exit 2：exit=${c} out=${out}"
+    fi
+  done
   printf '1. 2.3\n' > "$MS/scripts/latest"
   set +e
   out=$(cd "$MS" && env -u PK_VERSION sh scripts/mcp-smoke.sh 2>&1); c=$?
@@ -5400,7 +5402,7 @@ fi
 say ""
 say "== sign-release.sh 版本白名单"
 SRD="$WORK/sign-dist"; mkdir -p "$SRD"
-for vbad in '1.2.3;x' '1.2' '../1.2.3' '1. 2.3'; do
+for vbad in '1.2.3;x' '1.2' '../1.2.3' '1. 2.3' 'v' ''; do
   set +e
   out=$(cd "$ROOT" && DIST="$SRD" PK_VERSION="$vbad" sh scripts/sign-release.sh 2>&1); c=$?
   set -e

@@ -23,10 +23,15 @@ valid_ver() { # 与安装脚本 / setup-pk 同口径：纯数字三段 X.Y.Z（�
 CATBIN=$(sysbin cat || true); SEDBIN=$(sysbin sed || true)
 [ -n "$CATBIN" ] && [ -n "$SEDBIN" ] || {
   echo "固定系统位置缺少本脚本需要的工具（/usr/bin：cat/sed）（扫描范围：$(sysbin_scan_dirs)，不查 PATH），拒绝继续" >&2; exit 4; }
-VER="${PK_VERSION:-$("$CATBIN" "$DIST/latest" 2>/dev/null | "$SEDBIN" 's/^[[:space:]]*//; s/[[:space:]]*$//' || true)}"
-[ -n "$VER" ] || { echo "拿不到版本号（先 make release，或用 PK_VERSION=vX.Y.Z）" >&2; exit 1; }
-VER=${VER#v}
-valid_ver "$VER" || { echo "版本号必须是纯数字三段 X.Y.Z（PK_VERSION / $DIST/latest）：${VER}" >&2; exit 2; }
+if [ -n "${PK_VERSION+x}" ]; then
+  VER=${PK_VERSION#v}
+  valid_ver "$VER" || { echo "版本号必须是纯数字三段 X.Y.Z（PK_VERSION）：${PK_VERSION}" >&2; exit 2; }
+else
+  VER=$("$CATBIN" "$DIST/latest" 2>/dev/null | "$SEDBIN" 's/^[[:space:]]*//; s/[[:space:]]*$//' || true)
+  [ -n "$VER" ] || { echo "拿不到版本号（先 make release，或用 PK_VERSION=vX.Y.Z）" >&2; exit 1; }
+  VER=${VER#v}
+  valid_ver "$VER" || { echo "版本号必须是纯数字三段 X.Y.Z（$DIST/latest）：${VER}" >&2; exit 2; }
+fi
 
 _rc=0
 sign_checksums "$DIST/v$VER" || _rc=$?

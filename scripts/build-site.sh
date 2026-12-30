@@ -29,9 +29,8 @@ valid_ver() { # 与安装脚本 / setup-pk 同口径：纯数字三段 X.Y.Z（�
   return 0
 }
 sed_esc() { printf '%s' "$1" | "$SEDBIN" 's/[\\/&]/\\&/g'; } # sed 替换串转义（防 & / \ 破坏模板）
-VER="${PK_VERSION:-}"
-if [ -n "$VER" ]; then
-  VER=${VER#v}
+if [ -n "${PK_VERSION+x}" ]; then
+  VER=${PK_VERSION#v}
   valid_ver "$VER" || { echo "PK_VERSION 必须是纯数字三段 X.Y.Z：${PK_VERSION}" >&2; exit 2; }
 else
   # 只认 vX.Y.Z 形式的 tag：不用 --always（它会退化成短 SHA，`635c593` 这种还会被下面的数字匹配误当成版本号），
