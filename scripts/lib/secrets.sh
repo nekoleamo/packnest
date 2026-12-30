@@ -113,15 +113,16 @@ totp_code() {
   [ -n "$1" ] || return 0
   _py=$(sysbin python3 || true)
   [ -n "$_py" ] || { echo "totp_code 需要固定系统目录里的 python3（/usr/bin/python3 等）" >&2; return 2; }
-  "$_py" -I - "$1" <<'PY'
+  # 密钥不走 argv（ps 可见）：经 stdin 管道传入；脚本本体走 -I -c（隔离 sys.path，防 cwd 模块劫持）
+  printf '%s\n' "$1" | "$_py" -I -c '
 import base64, hashlib, hmac, struct, sys, time
-secret = sys.argv[1].strip().replace(' ', '')
-pad = '=' * (-len(secret) % 8)
+secret = sys.stdin.read().strip().replace(" ", "")
+pad = "=" * (-len(secret) % 8)
 key = base64.b32decode(secret.upper() + pad)
 counter = int(time.time()) // 30
-digest = hmac.new(key, struct.pack('>Q', counter), hashlib.sha1).digest()
+digest = hmac.new(key, struct.pack(">Q", counter), hashlib.sha1).digest()
 offset = digest[-1] & 0x0F
-code = struct.unpack('>I', digest[offset:offset + 4])[0] & 0x7FFFFFFF
-print('%06d' % (code % 1000000))
-PY
+code = struct.unpack(">I", digest[offset:offset + 4])[0] & 0x7FFFFFFF
+print("%06d" % (code % 1000000))
+'
 }

@@ -5524,6 +5524,24 @@ if [ "$c" = 2 ] && printf '%s\n' "$out" | grep -qF "totp_code 需要固定系统
 else
   bad "secrets.sh totp_code 缺 python3 应返回 2 并说明原因：exit=${c} out=${out}"
 fi
+# totp_code 正常路径：密钥经 stdin 不走 argv，Python 调用带 -I 隔离 sys.path
+TOTP_FAKE="$WORK/totp-fake-py"
+cat > "$TOTP_FAKE" <<'SH'
+#!/bin/sh
+printf '%s\n' "$@" > "$FAKE_ARGV_OUT"
+cat >/dev/null
+printf '123456\n'
+SH
+chmod +x "$TOTP_FAKE"
+set +e
+out=$(FAKE_PY="$TOTP_FAKE" FAKE_ARGV_OUT="$WORK/totp-argv.txt" sh -c '. "$1"; sysbin() { printf "%s\n" "$FAKE_PY"; }; totp_code JBSWY3DPEHPK3PXP' _ "$ROOT/scripts/lib/secrets.sh" 2>&1); c=$?
+set -e
+if [ "$c" = 0 ] && [ "$out" = "123456" ] && ! grep -qF "JBSWY3DPEHPK3PXP" "$WORK/totp-argv.txt" \
+   && grep -qF -- "-I" "$WORK/totp-argv.txt"; then
+  ok "secrets.sh totp_code：密钥经 stdin（不走 argv）且 Python 带 -I"
+else
+  bad "secrets.sh totp_code 传参方式不对：exit=${c} out=${out} argv=$(tr '\n' ' ' < "$WORK/totp-argv.txt" 2>/dev/null)"
+fi
 
 # scripts/lib/sign.sh --help 用 shell 内置 read（不经 PATH sed）
 set +e
