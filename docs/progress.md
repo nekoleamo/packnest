@@ -2834,3 +2834,9 @@ H4 的 #1（起窗口读到 CLI 版本）与 #4（单实例）**没在 1.0.1 产
 - **发版前审查 low 收口（2026-12-29）**：`release-github.sh` `--tag` 格式校验前置到 `dist/latest` 缺失检查之前（与 release-gitee 同口径）；`release-taps.sh` `remote_hashes` 的 `mktemp -d` 补 trap（与 219/306 行同口径）；`release-gitee.sh` `PK_GITEE_KEEP_RELEASES` 校验同样前置（不被 dist 缺失 exit 1 掩盖）；`test-installers.sh` 补 5 条 dist 缺失 × 非法参数交叉用例。
 - **门禁**：`make check` 14 项全绿；`sh scripts/test-installers.sh` 878 条全绿；`make sync` 版本指针一致。
 - **发布链路**：`make check` 14 项全绿 → 已审 HEAD `28491df`（+ 记账提交 `3ebcbd3`）推 main + tag `v1.10.2`（origin + gitee）→ `make release`（6 归档 + provenance + sbom + checksums，共 8 产物）→ 离线私钥签 `checksums.txt.sig` → Gitee 10 附件全 201（自动清掉 v1.10.0 旧附件，release 1543207）→ `make github-release` 10 附件 → `make verify-release`/`make publish-manifests` 验签 + 8 产物一致 + 推 `homebrew-packnest` / `scoop-bucket` 并远端核对 OK。`scripts/install.sh` sha256（按 tag）`bc6ec9f5c7a8e014c5dbf6e823aad08f61e413306e316b0f667b3ac1052aad98`。
+
+## v1.10.3 准备发布（2026-12-31）
+
+- **修复与加固（wf 闭环，v1.10.2 之后 5 条修复/测试提交）**：`install.sh` 记账改 `printf` 拼装 + 写入失败显式告警；`install.ps1` 记账改无 BOM UTF-8（`[IO.File]::WriteAllText` + `UTF8Encoding($false)`，PS 5.1 的 `Set-Content -Encoding UTF8` 带 BOM 会让 Go 端 `LoadInstallInfo` 解析失败返回 nil）+ 记账失败 `Write-Warning` 显式告警；`publish.sh`/`sign.sh`/`release-gitee.sh`/`release-github.sh`/`release-gui.sh`/`verify-release.sh` 补缺值守卫 exit 2；`install.sh`/`install-gui.sh`/`release-taps.sh` 显式空串参数 exit 2 + HOME 未设置明确报错；`docs/publishing.md` 补 `publish.sh` gh/信任边界。
+- **版本指针**：`scripts/latest` 1.10.2 → 1.10.3；README/README.en 的 setup-pk 示例、`docs/gui.md` / `docs/en/gui.md` 的 CLI 示例、`packaging/setup-pk/README.md`/`action.yml`/`examples/ci.yml` 同步（GUI 保持 1.0.1）。
+- **门禁**：`make check` 14 项全绿；`make sync` 版本指针一致。
