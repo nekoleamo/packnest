@@ -18,8 +18,8 @@ jobs:
       - uses: nekoleamo/setup-pk@v1
         with:
           version: 1.10.3
-          # 占位值：按当前 version 的 tag 实算 scripts/install.sh 的 sha256（算法见 ../README.md）
-          installer-sha256: 9f2c000000000000000000000000000000000000000000000000000000000000
+          # v1.10.3 tag 上 scripts/install.sh 的 sha256（算法见 ../README.md；发布时 publish.sh 会按本次 pin 的 version/sha256 回填这两行）
+          installer-sha256: faba6df6dcbf1cfd09a570b4127d6153633b5afe5f172f259d6d90f204b70dd0
       - run: node -v && pnpm -v
       - run: pnpm install --frozen-lockfile
       - run: pnpm test

@@ -284,7 +284,13 @@ trap '"$RMBIN" -rf "$work"' EXIT
 "$CPBIN" "$SRC/README.md" "$work/README.md"
 "$MKDIRBIN" -p "$work/.github/workflows" "$work/examples"
 "$CPBIN" "$SRC/examples/self-test.yml" "$work/.github/workflows/self-test.yml"
-"$CPBIN" "$SRC/examples/ci.yml" "$work/examples/ci.yml"
+# examples/ci.yml 是给人照抄的示例：把 version 与 installer-sha256 回填成本次发布 pin 的值
+# （仓库副本里只存当前最新版的实算值，换版本发布时以这里为唯一出口，免得旧版本号/占位哈希漏出去）。
+# 两个值都过了白名单（X.Y.Z / 64 位小写 hex），与 sed 替换串无特殊字符冲突。
+"$SEDBIN" \
+  -e "s/^\([[:space:]]*version:\).*/\1 ${VERSION}/" \
+  -e "s/^\([[:space:]]*installer-sha256:\).*/\1 ${SHA256}/" \
+  "$SRC/examples/ci.yml" > "$work/examples/ci.yml"
 "$CATBIN" > "$work/.gitignore" <<'EOF'
 # examples/ci.yml 是给人抄的示例；别让 Actions 把它当工作流跑
 EOF
