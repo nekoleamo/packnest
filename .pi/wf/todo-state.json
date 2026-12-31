@@ -14540,6 +14540,17 @@
     "weak_streak": 1,
     "weak_streak_at": "2026-12-21 11:48"
   },
+  "scripts/install.ps1|install-json-catch": {
+    "closed_at": "2026-12-31 21:38",
+    "evidence": "card:review-20261231-211023-41be5d.json",
+    "file": "scripts/install.ps1",
+    "first_seen": "2026-12-31 21:20",
+    "note": "同类已扫 scripts/ 下 2 份 ps1（install.ps1/install-gui.ps1）+ 2 份 sh，silent-failure-swallowed 同类的「记账失败静默吞」仅此 1 处（install.ps1:382），已修：catch { } → catch { Write-Warning \"failed to record install.json ($where): ",
+    "rule": "同类漏点：install.json 记账失败被 catch {} 静默吞掉",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "card"
+  },
   "scripts/install.ps1|install-ps1-windows": {
     "closed_at": "2026-12-25 15:52",
     "evidence": "card:review-all-clear-20261222-152650.json",
@@ -14798,6 +14809,17 @@
     "note": "同类扫卡内 11 sites：apply.go sshKeygenPaths 补 /bin /sbin /usr/sbin 与 sh sysbin 五目录同源并改注释；apply_test 改白名单成员断言；sshsig_interop_test 候选同源并修 buildSSHSIG 调用编译错；docs/gui.md、docs/en/gui.md、docs/troubleshooting.md、",
     "rule": "注释声称 Unix 只认 /usr/bin/ssh-keygen，与 sh 脚本共享五目录白名单不符",
     "sev": "low",
+    "status": "fixed",
+    "verified_by": "card"
+  },
+  "scripts/install.ps1|utf8-bom-breaks": {
+    "closed_at": "2026-12-31 21:55",
+    "evidence": "card:review-20261231-213440-108740.json",
+    "file": "scripts/install.ps1",
+    "first_seen": "2026-12-31 21:38",
+    "note": "已修 scripts/install.ps1:381（唯一 site）：记账改 [IO.File]::WriteAllText(path, $json, [Text.UTF8Encoding]::new($false))，不再用 PS5.1 带 BOM 的 Set-Content -Encoding UTF8；补中文注释说明为何必须无 BOM。同类扫描：scripts/*.ps1 全部 Conve",
+    "rule": "UTF8 BOM breaks Go json.Unmarshal on install.json",
+    "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
   },
