@@ -26,7 +26,7 @@ BASE="${PK_INSTALL_BASE:-}"
 FROM=""
 GITEE_REPO="${PK_GITEE_REPO:-null_593_5354/packnest}"
 VERSION=""
-DIR="${HOME}/.local/bin"
+DIR="${HOME:+$HOME/.local/bin}"
 DRY_RUN=0
 SKIP_VERIFY=0
 SKIP_FROM_ENV=0
@@ -128,14 +128,16 @@ sha256_of() { # 输出 64 位 sha256；工具缺失/执行失败/空输出都返
 }
 SSHBIN=$(sysbin ssh-keygen || true)
 
+# 显式给出的参数单独记 seen：显式空串是非法配置（exit 2），不得静默回落默认行为
+MIRROR_SEEN=0; BASE_SEEN=0; FROM_SEEN=0; REPO_SEEN=0; VERSION_SEEN=0; DIR_SEEN=0
 while [ $# -gt 0 ]; do
   case "$1" in
-    --mirror) MIRROR="${2:-cn}"; shift 2 ;;
-    --base) BASE="$2"; shift 2 ;;
-    --from) FROM="$2"; shift 2 ;;
-    --repo) GITEE_REPO="$2"; shift 2 ;;
-    --version) VERSION="$2"; shift 2 ;;
-    --dir) DIR="$2"; shift 2 ;;
+    --mirror) MIRROR="${2:-}"; MIRROR_SEEN=1; shift 2 ;;
+    --base) BASE="${2:-}"; BASE_SEEN=1; shift 2 ;;
+    --from) FROM="${2:-}"; FROM_SEEN=1; shift 2 ;;
+    --repo) GITEE_REPO="${2:-}"; REPO_SEEN=1; shift 2 ;;
+    --version) VERSION="${2:-}"; VERSION_SEEN=1; shift 2 ;;
+    --dir) DIR="${2:-}"; DIR_SEEN=1; shift 2 ;;
     --skip-verify) SKIP_VERIFY=1; shift ;;
     --dry-run) DRY_RUN=1; shift ;;
     -h|--help)
@@ -153,6 +155,15 @@ while [ $# -gt 0 ]; do
     *) echo "未知参数: $1" >&2; exit 2 ;;
   esac
 done
+
+# 显式空串是非法配置（exit 2），不能静默回落默认；HOME 未设置时 DIR 也无法推导（用 --dir 或 export HOME）
+[ "$MIRROR_SEEN" = 0 ] || [ -n "$MIRROR" ] || { echo "--mirror 不能为空（cn|default）" >&2; exit 2; }
+[ "$BASE_SEEN" = 0 ] || [ -n "$BASE" ] || { echo "--base 不能为空（任意静态源基地址）" >&2; exit 2; }
+[ "$FROM_SEEN" = 0 ] || [ -n "$FROM" ] || { echo "--from 不能为空（gitee|base）" >&2; exit 2; }
+[ "$REPO_SEEN" = 0 ] || [ -n "$GITEE_REPO" ] || { echo "--repo 不能为空（owner/name）" >&2; exit 2; }
+[ "$VERSION_SEEN" = 0 ] || [ -n "$VERSION" ] || { echo "--version 不能为空（需 X.Y.Z）" >&2; exit 2; }
+[ "$DIR_SEEN" = 0 ] || [ -n "$DIR" ] || { echo "--dir 不能为空（默认 ~/.local/bin）" >&2; exit 2; }
+[ -n "$DIR" ] || { echo "HOME 未设置，无法推导默认安装目录（用 --dir 指定，或 export HOME）" >&2; exit 2; }
 
 # --version / --dir 进 URL 与 install.json 之前先收紧：版本只允许 X.Y.Z；
 # DIR 拒绝引号/反斜杠/换行（否则 heredoc 写出的 install.json 可被注入破坏）。
@@ -465,11 +476,14 @@ fi
 [ ! -f "$tmp/pk-mcp" ] || "$INSTALLBIN" -m 0755 "$tmp/pk-mcp" "$DIR/pk-mcp"
 
 # 记一笔"自己是怎么装的"，`pk uninstall --all` 才能精确告诉你/替你删掉哪个文件
-ROOT="${PK_ROOT:-$HOME/.packnest}"
-"$MKDIRBIN" -p "$ROOT/state" 2>/dev/null || true
-"$CATBIN" > "$ROOT/state/install.json" <<JSON 2>/dev/null || true
+# HOME 未设置时（已通过 --dir 指定安装目录）数据根无默认值，跳过记账而不是拼出 "/.packnest"
+ROOT="${PK_ROOT:-${HOME:+$HOME/.packnest}}"
+if [ -n "$ROOT" ]; then
+  "$MKDIRBIN" -p "$ROOT/state" 2>/dev/null || true
+  "$CATBIN" > "$ROOT/state/install.json" <<JSON 2>/dev/null || true
 {"schema":1,"channel":"script","platform":"${os}","version":"${VERSION}","dir":"${DIR}"}
 JSON
+fi
 
 echo "装好了：$DIR/pk（$("$DIR/pk" --version)）"
 case ":$PATH:" in

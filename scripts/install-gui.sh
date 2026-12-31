@@ -19,7 +19,7 @@ _sd=${0%/*}; [ "$_sd" = "$0" ] && _sd=.
 
 BASE="${PK_GUI_BASE:-}"
 VERSION=""
-DIR="${HOME}/Applications"
+DIR="${HOME:+$HOME/Applications}"
 GITEE_REPO="${PK_GITEE_REPO:-null_593_5354/packnest}"
 SKIP_VERIFY=0
 SKIP_FROM_ENV=0
@@ -111,12 +111,14 @@ sha256_of() { # 输出 64 位 sha256；工具缺失/执行失败/空输出都返
 }
 SSHBIN=$(sysbin ssh-keygen || true)
 
+# 显式给出的参数单独记 seen：显式空串是非法配置（exit 2），不得静默回落默认行为
+BASE_SEEN=0; VERSION_SEEN=0; DIR_SEEN=0; REPO_SEEN=0
 while [ $# -gt 0 ]; do
   case "$1" in
-    --base) BASE="$2"; shift 2 ;;
-    --version) VERSION="$2"; shift 2 ;;
-    --dir) DIR="$2"; shift 2 ;;
-    --repo) GITEE_REPO="$2"; shift 2 ;;
+    --base) BASE="${2:-}"; BASE_SEEN=1; shift 2 ;;
+    --version) VERSION="${2:-}"; VERSION_SEEN=1; shift 2 ;;
+    --dir) DIR="${2:-}"; DIR_SEEN=1; shift 2 ;;
+    --repo) GITEE_REPO="${2:-}"; REPO_SEEN=1; shift 2 ;;
     --skip-verify) SKIP_VERIFY=1; shift ;;
     --dry-run) DRY_RUN=1; shift ;;
     -h|--help)
@@ -134,6 +136,13 @@ while [ $# -gt 0 ]; do
     *) echo "未知参数: $1" >&2; exit 2 ;;
   esac
 done
+
+# 显式空串是非法配置（exit 2），不能静默回落默认；HOME 未设置时 DIR 也无法推导（用 --dir 或 export HOME）
+[ "$BASE_SEEN" = 0 ] || [ -n "$BASE" ] || { echo "--base 不能为空（任意静态源）" >&2; exit 2; }
+[ "$VERSION_SEEN" = 0 ] || [ -n "$VERSION" ] || { echo "--version 不能为空（需 X.Y.Z）" >&2; exit 2; }
+[ "$DIR_SEEN" = 0 ] || [ -n "$DIR" ] || { echo "--dir 不能为空（默认 ~/Applications）" >&2; exit 2; }
+[ "$REPO_SEEN" = 0 ] || [ -n "$GITEE_REPO" ] || { echo "--repo 不能为空（owner/name）" >&2; exit 2; }
+[ -n "$DIR" ] || { echo "HOME 未设置，无法推导默认安装目录（用 --dir 指定，或 export HOME）" >&2; exit 2; }
 
 # --dir 守卫：后面会 rm -rf "$DIR/packnest.app" —— 空串/根（含相对写法）一律拒绝，
 # 避免参数写错时把删除目标指到意外位置。

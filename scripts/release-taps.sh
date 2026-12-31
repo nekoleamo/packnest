@@ -27,14 +27,17 @@ valid_ver() { # 与安装脚本 / setup-pk 同口径：纯数字三段 X.Y.Z（�
   case "$_vv" in ''|*.*) return 1 ;; esac
   return 0
 }
+# 显式给出的参数单独记 seen：显式空串是非法配置（exit 2），不得静默回落默认行为
+OWNER_SEEN=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --dry-run) DRY=1; shift ;;
-    --owner) OWNER="$2"; shift 2 ;;
+    --owner) OWNER="${2:-}"; OWNER_SEEN=1; shift 2 ;;
     *) echo "未知参数: $1" >&2; exit 2 ;;
   esac
 done
 
+[ "$OWNER_SEEN" = 0 ] || [ -n "$OWNER" ] || { echo "--owner 不能为空（默认用 gh api user 解析）" >&2; exit 2; }
 if [ -n "$OWNER" ]; then
   case "$OWNER" in
     *[!A-Za-z0-9_-]*|[!A-Za-z0-9]*)

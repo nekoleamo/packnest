@@ -4958,6 +4958,40 @@ EOF
   else
     bad "release-taps.sh 非法 --owner 应 exit 2：exit=${c} out=${out}"
   fi
+  # 显式空串参数（2026-12-31 收口 leftover）：不得静默回落默认，一律 exit 2
+  for _spec in \
+    "scripts/install.sh|--base|--base 不能为空" \
+    "scripts/install.sh|--from|--from 不能为空" \
+    "scripts/install.sh|--repo|--repo 不能为空" \
+    "scripts/install.sh|--version|--version 不能为空" \
+    "scripts/install.sh|--dir|--dir 不能为空" \
+    "scripts/install.sh|--mirror|--mirror 不能为空" \
+    "scripts/install-gui.sh|--base|--base 不能为空" \
+    "scripts/install-gui.sh|--version|--version 不能为空" \
+    "scripts/install-gui.sh|--repo|--repo 不能为空" \
+    "scripts/install-gui.sh|--dir|--dir 不能为空" \
+    "scripts/release-taps.sh|--owner|--owner 不能为空"; do
+    _f=${_spec%%|*}; _rest=${_spec#*|}; _flag=${_rest%%|*}; _want=${_rest#*|}
+    set +e
+    out=$(cd "$ROOT" && sh "$_f" "$_flag" '' 2>&1); c=$?
+    set -e
+    if [ "$c" = 2 ] && printf '%s\n' "$out" | grep -qF -- "$_want"; then
+      ok "${_f} 显式 ${_flag} '' exit 2（不静默回落默认）"
+    else
+      bad "${_f} 显式 ${_flag} '' 应 exit 2（${_want}）：exit=${c} out=${out}"
+    fi
+  done
+  # HOME 未设置：不再在 set -eu 下崩在 shell 层（明确报错 exit 2）
+  for _f in scripts/install.sh scripts/install-gui.sh; do
+    set +e
+    out=$(cd "$ROOT" && env -u HOME sh "$_f" --dry-run 2>&1); c=$?
+    set -e
+    if [ "$c" = 2 ] && printf '%s\n' "$out" | grep -qF "HOME 未设置"; then
+      ok "${_f} HOME 未设置：明确报错 exit 2"
+    else
+      bad "${_f} HOME 未设置应明确报错 exit 2：exit=${c} out=${out}"
+    fi
+  done
   # release-taps.sh：dist/latest 内容非法必须 exit 1（不能把非法版本号推给下游）；用临时工作目录里的 dist/latest
   # PATH 前置假 gh：该用例不得依赖宿主机碰巧装了 gh
   RTW="$WORK/rt-work"; mkdir -p "$RTW/dist" "$WORK/ghonly"

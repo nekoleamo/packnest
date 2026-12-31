@@ -123,6 +123,7 @@ make verify-release                                     # 缺 .sig 或无法验�
 - **发版时顺手记下 `scripts/install.sh` 的 sha256**（**按 tag 取，不是工作树**：`f=$(mktemp) && curl -fsSL "https://gitee.com/null_593_5354/packnest/raw/v<ver>/scripts/install.sh" -o "$f" && [ -s "$f" ] && shasum -a 256 "$f"; _rc=$?; rm -f "$f"; [ "$_rc" = 0 ]`；或直接跑 `sh packaging/setup-pk/publish.sh`，它在**官方 packnest 仓库的 clone 内**按本地 `v<版本>` tag 现算（不在 clone 内 / origin 不是官方仓库 / 本地缺该 tag 都 `exit 3`，需先 `git fetch --tags`；也可 `--version <ver> --sha256 <值>` 显式指定）并设仓库变量）：CI 侧用它做版本 pin
   （`packaging/setup-pk` 的 `installer-sha256` 输入），这样"执行的安装脚本"和"发布的产物"都能被独立核对。
   发布 `nekoleamo/setup-pk` 重打 `v1` 后必须把 `.github/workflows/ci.yml` 里 `setup-pk` v1 白名单的 `want=` 换成新 peeled commit SHA（publish.sh 会打印），否则 main 的 check job 会判红。
+- `publish.sh` 的 gh/git 解析与信任边界：gh 只从固定口径取（`PK_GH_BIN`，或 `/usr/local/bin`、`/opt/homebrew/bin`、sysbin 五目录；不查 PATH），缺 gh 或 `PK_GH_BIN` 校验不过按固定文案 exit 4；`git` 走 sysbin 固定目录。origin 锚定只认 `github.com/nekoleamo/packnest` 与 `gitee.com/null_593_5354/packnest`（pin 只信官方 clone 的 tag），但它只是对本机 `git config` 里 URL 的文案比对，`url.<base>.insteadOf` 等仍能改写 remote/tag 指向——真正的信任根是本机用户与 tag 签名链；要绕过本地 clone/tag 直接发，就显式传 `--version` 与 `--sha256`。
 
 ## 四、gitee（国内二进制主源）
 
