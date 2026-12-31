@@ -91,6 +91,8 @@ RB
 # packnest.json 是未加引号的 heredoc（要展开 $VER/$BASE），体内只放纯 JSON，注释写在 heredoc 之外。
 # checkver 的 (?:^|[^-]) 排除 gui-v*：lookbehind 在 checkver 的 JS 正则里不支持，用 (?:^|[^-]) 保证 v 前面不是连字符。
 # 否则 GUI release 排在 releases 列表前面时，CLI 清单会抢到 GUI 版本（2026-12-06 审查）。
+# autoupdate.hash：从 release 的 checksums.txt 提取新版本的 sha256（$sha256/$basename 是 scoop 的正则占位符）。
+# 缺了它 scoop 升版时只能把 zip 整个下载下来现算哈希（国内网络下大文件易断，升版直接失败）。
 "$CATBIN" > packaging/scoop/packnest.json <<JSON
 {
   "version": "$VER",
@@ -113,6 +115,11 @@ RB
     "architecture": {
       "64bit": { "url": "https://gitee.com/$REPO/releases/download/v\$version/packnest_\$version_windows_amd64.zip" },
       "arm64": { "url": "https://gitee.com/$REPO/releases/download/v\$version/packnest_\$version_windows_arm64.zip" }
+    },
+    "hash": {
+      "url": "https://gitee.com/$REPO/releases/download/v\$version/checksums.txt",
+      "mode": "extract",
+      "regex": "\$sha256\\\\s+\$basename"
     }
   }
 }

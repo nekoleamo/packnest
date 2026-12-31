@@ -5,6 +5,7 @@
 package store
 
 import (
+	"bytes"
 	"encoding/json"
 	"github.com/BurntSushi/toml"
 	"github.com/packnest/packnest/internal/coded"
@@ -73,6 +74,13 @@ type Ledger struct {
 	Installs []Install `json:"installs"`
 }
 
+// utf8BOM 是 UTF-8 BOM。Windows PowerShell 5.1 的 `Set-Content -Encoding UTF8` 与旧版记事本
+// 会在文件开头写这三个字节，Go 的 json/toml 解析器都不认；读 state 里的文件前先剥掉。
+var utf8BOM = []byte{0xEF, 0xBB, 0xBF}
+
+// trimBOM 去掉开头可能存在的 UTF-8 BOM（没有就原样返回）。
+func trimBOM(data []byte) []byte { return bytes.TrimPrefix(data, utf8BOM) }
+
 // LoadLedger 读取台账；文件不存在返回空台账（不是错误）。
 func LoadLedger(path string) (*Ledger, error) {
 	data, err := os.ReadFile(path)
@@ -83,7 +91,7 @@ func LoadLedger(path string) (*Ledger, error) {
 		return nil, coded.Wrap(err, CodeLedgerLoad)
 	}
 	var l Ledger
-	if err := json.Unmarshal(data, &l); err != nil {
+	if err := json.Unmarshal(trimBOM(data), &l); err != nil {
 		return nil, coded.Wrap(err, CodeLedgerCorrupt, path)
 	}
 	if l.Schema == 0 {
@@ -253,7 +261,7 @@ func LoadConfig(path string) (*Config, error) {
 		}
 		return nil, coded.Wrap(err, CodeConfigLoad)
 	}
-	if err := toml.Unmarshal(data, cfg); err != nil {
+	if err := toml.Unmarshal(trimBOM(data), cfg); err != nil {
 		return nil, coded.Wrap(err, CodeConfigParse, path)
 	}
 	if cfg.Mirror == "" {
@@ -308,7 +316,7 @@ func LoadInstallInfo(path string) *InstallInfo {
 		return nil
 	}
 	var info InstallInfo
-	if err := json.Unmarshal(data, &info); err != nil {
+	if err := json.Unmarshal(trimBOM(data), &info); err != nil {
 		return nil
 	}
 	return &info
@@ -354,7 +362,7 @@ func LoadCacheIndex(path string) (*CacheIndex, error) {
 		return nil, coded.Wrap(err, CodeCacheIndexLoad)
 	}
 	var idx CacheIndex
-	if err := json.Unmarshal(data, &idx); err != nil {
+	if err := json.Unmarshal(trimBOM(data), &idx); err != nil {
 		// 缓存索引坏掉不是致命问题：当成空索引重建。
 		return &CacheIndex{Schema: CacheSchema, Entries: map[string]CacheEntry{}}, nil
 	}
