@@ -378,7 +378,12 @@ try {
     $stateDir = Join-Path $root 'state'
     New-Item -ItemType Directory -Path $stateDir -Force | Out-Null
     $record = [ordered]@{ schema = 1; channel = 'script'; platform = "windows-$arch"; version = $Version; dir = $Dir }
-    ($record | ConvertTo-Json -Compress) | Set-Content -Path (Join-Path $stateDir 'install.json') -Encoding UTF8
+    # 必须写**无 BOM** 的 UTF-8：Windows PowerShell 5.1（默认 `powershell -File`）的
+    # `Set-Content -Encoding UTF8` 会带 0xEF 0xBB 0xBF 头，而 Go 端 LoadInstallInfo
+    # （internal/store/store.go）直接 json.Unmarshal，遇 BOM 报错返回 nil——install.json
+    # 看似写成功却让 `pk uninstall --all --self` 查不到这笔安装。
+    $json = $record | ConvertTo-Json -Compress
+    [IO.File]::WriteAllText((Join-Path $stateDir 'install.json'), $json, [Text.UTF8Encoding]::new($false))
   } catch {
     # 记账失败不阻断安装，但必须显式告警：否则用户不知道 `pk uninstall --all --self` 查不到这笔安装。
     # 文案保持 ASCII：见文件头 NOTE（legacy GBK 控制台会把中文糊成乱码）
