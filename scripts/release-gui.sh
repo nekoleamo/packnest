@@ -35,6 +35,11 @@ FROM_SEEN=0
 TAG_SEEN=0
 PRUNE_SEEN=0
 while [ $# -gt 0 ]; do
+  # 取参型 flag 为最后一个参数（缺值）时补空串占位：不让 shift 2 在 set -eu 下越界静默退出（rc=1），
+  # 值按显式空串走循环后的 seen 校验，以同一文案 exit 2
+  case "$1" in
+    --version|--from-dir|--tag) [ $# -ge 2 ] || set -- "$1" "" ;;
+  esac
   case "$1" in
     --dry-run) DRY=1; shift ;;
     --version) VER="$2"; VER_SEEN=1; shift 2 ;;

@@ -128,6 +128,10 @@ sign_checksums() {
 if [ "${0##*/}" = "sign.sh" ]; then
   DIR=""
   while [ $# -gt 0 ]; do
+    # 取参型 flag 为最后一个参数（缺值）时补空串占位：不让 shift 2 在 set -eu 下越界静默退出（rc=1）
+    case "$1" in
+      --dir) [ $# -ge 2 ] || set -- "$1" "" ;;
+    esac
     case "$1" in
       --dir) DIR="${2%/}"; shift 2 ;;
       -h|--help)

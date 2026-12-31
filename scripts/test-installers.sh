@@ -690,9 +690,31 @@ PY
   }
   check_sh_baddir 双引号 "$WORK/bad\"dir"
   check_sh_baddir 反斜杠 "$WORK/bad\\dir"
+  check_sh_baddir 反引号 "$WORK/bad\`dir"
+  check_sh_baddir '$(...)' "$WORK/bad\$(id)dir"
   check_sh_baddir 换行 "$(printf 'bad\ndir')"
   check_sh_baddir Tab "$(printf 'bad\tdir')"
   check_sh_baddir CR "$(printf 'bad\rdir')"
+
+  # 记账失败不得静默吞掉（不再 || true + 2>/dev/null）：两条失败分支都要 stderr 告警、安装仍成功
+  restore
+  : > "$WORK/root-sh-badroot"   # PK_ROOT 是普通文件 → mkdir -p $ROOT/state 失败
+  set +e
+  PK_ROOT="$WORK/root-sh-badroot" sh "$WORK/install-it.sh" --base "$BASE" --dir "$WORK/bin-sh-badroot" \
+    > "$WORK/sh.badroot.log" 2>&1
+  c=$?
+  set -e
+  expect_exit "install.sh 记账目录建不了：安装仍成功" 0 "$c"
+  expect_in "install.sh 记账目录建不了：stderr 显式告警（不静默吞掉）" "$WORK/sh.badroot.log" "install.json 记账失败"
+  restore
+  mkdir -p "$WORK/root-sh-badjson/state/install.json"   # install.json 是个目录 → 写入失败
+  set +e
+  PK_ROOT="$WORK/root-sh-badjson" sh "$WORK/install-it.sh" --base "$BASE" --dir "$WORK/bin-sh-badjson" \
+    > "$WORK/sh.badjson.log" 2>&1
+  c=$?
+  set -e
+  expect_exit "install.sh 记账写入失败：安装仍成功" 0 "$c"
+  expect_in "install.sh 记账写入失败：stderr 显式告警（不静默吞掉）" "$WORK/sh.badjson.log" "install.json 记账失败"
 
   # 404/410 = 该源没有这个版本（确定性缺失）：分流成「版本不存在」，不得误报成网络抖动（与 ps1 同口径）
   restore
@@ -4980,7 +5002,23 @@ EOF
     "scripts/install-gui.sh|--version|--version 不能为空" \
     "scripts/install-gui.sh|--repo|--repo 不能为空" \
     "scripts/install-gui.sh|--dir|--dir 不能为空" \
-    "scripts/release-taps.sh|--owner|--owner 不能为空"; do
+    "scripts/release-taps.sh|--owner|--owner 不能为空" \
+    "scripts/release-gui.sh|--version|--version 不能为空" \
+    "scripts/release-gui.sh|--from-dir|--from-dir 不能为空" \
+    "scripts/release-gui.sh|--tag|--tag 不能为空" \
+    "scripts/release-github.sh|--tag|--tag 不能为空" \
+    "scripts/release-github.sh|--repo|--repo" \
+    "scripts/release-gitee.sh|--tag|--tag 不能为空" \
+    "scripts/release-gitee.sh|--repo|--repo" \
+    "scripts/verify-release.sh|--base|--base 不能为空" \
+    "scripts/verify-release.sh|--version|--version 不能为空" \
+    "scripts/verify-release.sh|--tag|--tag 不能为空" \
+    "scripts/verify-release.sh|--signers|--signers 不能为空" \
+    "scripts/lib/sign.sh|--dir|--dir" \
+    "packaging/setup-pk/publish.sh|--owner|--owner/--repo" \
+    "packaging/setup-pk/publish.sh|--repo|--owner/--repo" \
+    "packaging/setup-pk/publish.sh|--version|--version 不能为空" \
+    "packaging/setup-pk/publish.sh|--sha256|--sha256 不能为空"; do
     _f=${_spec%%|*}; _rest=${_spec#*|}; _flag=${_rest%%|*}; _want=${_rest#*|}
     # 两种形态都要 exit 2：显式空串 / flag 为最后一个参数（缺值时不得在 set -eu 下 shift 2 越界静默退出 rc=1）
     for _form in empty missing; do

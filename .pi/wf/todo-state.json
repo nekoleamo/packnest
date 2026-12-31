@@ -8537,12 +8537,16 @@
     "verified_by": "card"
   },
   "docs/publishing.md|cls-09795ebf": {
+    "closed_at": "2026-12-31 18:53",
+    "evidence": "weak:2 轮未再出现",
     "file": "docs/publishing.md",
     "first_seen": "2026-12-29 21:42",
     "rule": "特性版本归属写错（文档与实现/其它文档不符）",
     "sev": "low",
-    "weak_streak": 1,
-    "weak_streak_at": "2026-12-30 08:51"
+    "status": "fixed",
+    "verified_by": "weak",
+    "weak_streak": 2,
+    "weak_streak_at": "2026-12-31 18:53"
   },
   "docs/publishing.md|cls-30c81ab7": {
     "closed_at": "2026-12-25 15:52",
@@ -8618,6 +8622,19 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "docs/publishing.md|cls-a4b84651": {
+    "closed_at": "2026-12-31 20:26",
+    "evidence": "human:逐条对照 packaging/setup-pk/publish.sh —— gh 口径（PK_GH_BIN 显式→sysbin 白名单→/usr/local/bin、/opt/homebrew/bin 固定目录）、缺 gh/PK_GH_BIN 校验不过 exit 4（L139-146）、git 走 sysbin（L111）、origin 结构化锚定两官方仓库（L156-183）与 insteadOf 局限说明，均与 docs/publishing.md L126-128 一致",
+    "file": "docs/publishing.md",
+    "first_seen": "2026-12-31 18:53",
+    "note": "人工核对源码确认已修（2026-12-31）",
+    "rule": "文档与实现一致性待核（供应链信任面描述）",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human",
+    "weak_streak": 1,
+    "weak_streak_at": "2026-12-31 19:49"
   },
   "docs/publishing.md|cls-a627e5f5": {
     "closed_at": "2026-12-29 21:42",
@@ -12103,6 +12120,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "packaging/setup-pk/publish.sh|flag-shift-exit": {
+    "closed_at": "2026-12-31 21:07",
+    "evidence": "human:缺值守卫补空串占位（set -- \"$1\" \"\"），flag 为最后参数时按同文案 exit 2；补回归用例",
+    "file": "packaging/setup-pk/publish.sh",
+    "first_seen": "2026-12-31 19:12",
+    "note": "缺值守卫补空串占位（set -- \"$1\" \"\"），flag 为最后参数时按同文案 exit 2；补回归用例",
+    "rule": "flag 后缺值时 shift 2 越界，违反 exit 2 契约（--owner/--repo/--version/--sha256）",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "packaging/setup-pk/publish.sh|gh-path-git": {
     "closed_at": "2026-12-24 16:30",
     "evidence": "card:review-20261224-071829-c41d28.json",
@@ -13740,6 +13768,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/install-gui.sh|flag-shift-exit": {
+    "closed_at": "2026-12-31 19:12",
+    "evidence": "card:review-20261231-184255-02e953.json",
+    "file": "scripts/install-gui.sh",
+    "first_seen": "2026-12-31 18:53",
+    "note": "同类扫描 scripts/ packaging/ 全部 shift 2 取参点：卡内 4 处全修（install.sh 6 个 flag、install-gui.sh 4 个 flag、release-taps.sh --owner、test-installers.sh 测试块）；修法：循环头对取参型 flag 补空串占位 set -- \"$1\" \"\"，值走原有 seen 校验以同一文案 exit",
+    "rule": "flag 后缺值时 shift 2 越界，违反本次确立的 exit 2 契约",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "card"
+  },
   "scripts/install-gui.sh|for-in-sybin_dirs": {
     "closed_at": "2026-12-24 01:07",
     "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
@@ -15174,6 +15213,17 @@
     "weak_streak": 1,
     "weak_streak_at": "2026-12-21 11:48"
   },
+  "scripts/install.sh|flag-shift-exit": {
+    "closed_at": "2026-12-31 19:12",
+    "evidence": "card:review-20261231-184255-02e953.json",
+    "file": "scripts/install.sh",
+    "first_seen": "2026-12-31 18:53",
+    "note": "同类扫描 scripts/ packaging/ 全部 shift 2 取参点：卡内 4 处全修（install.sh 6 个 flag、install-gui.sh 4 个 flag、release-taps.sh --owner、test-installers.sh 测试块）；修法：循环头对取参型 flag 补空串占位 set -- \"$1\" \"\"，值走原有 seen 校验以同一文案 exit",
+    "rule": "flag 后缺值时 shift 2 越界，违反本次确立的 exit 2 契约",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "card"
+  },
   "scripts/install.sh|gitee-api-curl": {
     "closed_at": "2026-12-22 01:40",
     "evidence": "card:review-20261222-002828-b72445.json",
@@ -15203,6 +15253,17 @@
     "sev": "low",
     "weak_streak": 1,
     "weak_streak_at": "2026-12-23 19:25"
+  },
+  "scripts/install.sh|home-install-json": {
+    "closed_at": "2026-12-31 19:12",
+    "evidence": "card:review-20261231-184255-02e953.json",
+    "file": "scripts/install.sh",
+    "first_seen": "2026-12-31 18:53",
+    "note": "install.sh ROOT 为空（HOME 与 PK_ROOT 都未设）时改为向 stderr 显式警告「跳过 install.json 记账（pk uninstall --all 查不到这次安装；要记账请设 PK_ROOT）」，退出码保持 0；回归测试：HOME/PK_ROOT 均未设 + --dir 完整安装 → exit 0 且日志含该警告（2 条断言）",
+    "rule": "HOME 未设置时静默跳过 install.json 记账，下游 uninstall --all 无从得知",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "card"
   },
   "scripts/install.sh|http": {
     "file": "scripts/install.sh",
@@ -15282,6 +15343,17 @@
     "first_seen": "2026-12-20 18:08",
     "note": "同类扫描测试入口与 workflow paths：12 处卡内 sites 已修；__bins 断言消息原文+文档同步、workflow 4 处版本闸行为等价、action.yml 下游引用与白名单负向/self-test 负向 job、script-test paths 补 smoke/ci/新脚本/中英文故障表、install.sh/install-gui.sh latest 非 X.Y.Z ",
     "rule": "新增 latest 内容非 X.Y.Z 的 exit-3 分支无任何测试",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "card"
+  },
+  "scripts/install.sh|mirror-default": {
+    "closed_at": "2026-12-31 19:12",
+    "evidence": "card:review-20261231-184255-02e953.json",
+    "file": "scripts/install.sh",
+    "first_seen": "2026-12-31 18:53",
+    "note": "install.sh 补 case \"$MIRROR\" in cn|default) ;; *) 未知 --mirror 值 exit 2（与 --from 同口径）；回归测试补 --mirror bogus/CN/\" cn\" 三个非法值 exit 2（3 条断言）。同类扫描：--from 已有枚举校验、release-taps.sh --owner 已有字符集校验、install-gui.sh ",
+    "rule": "MIRROR 只查非空不查枚举，--mirror 任意值静默当 default",
     "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
@@ -15605,6 +15677,28 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/install.sh|true-dev-null": {
+    "closed_at": "2026-12-31 21:07",
+    "evidence": "human:缺值守卫补空串占位（set -- \"$1\" \"\"），flag 为最后参数时按同文案 exit 2；补回归用例",
+    "file": "scripts/install.sh",
+    "first_seen": "2026-12-31 19:49",
+    "note": "缺值守卫补空串占位（set -- \"$1\" \"\"），flag 为最后参数时按同文案 exit 2；补回归用例",
+    "rule": "记账失败被静默吞掉（|| true + 2>/dev/null），校验链可被无感绕过",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
+  },
+  "scripts/install.sh|unquoted-heredoc-install": {
+    "closed_at": "2026-12-31 21:07",
+    "evidence": "human:install.sh 记账改带引号模板+printf 拼装（不做 shell 展开）+ DIR 黑名单补反引号/$；补回归测试",
+    "file": "scripts/install.sh",
+    "first_seen": "2026-12-31 19:49",
+    "note": "install.sh 记账改带引号模板+printf 拼装（不做 shell 展开）+ DIR 黑名单补反引号/$；补回归测试",
+    "rule": "unquoted heredoc 写 install.json 时 DIR 未拦截反引号/$()，存在命令替换注入面",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "scripts/install.sh|unquoted-word-split": {
     "closed_at": "2026-12-24 01:07",
     "evidence": "human: 2026-12-24 债务清零：降档后 doc 类/低档 nitpick 只记账不再追（翻案 wf-todo.py reopen）",
@@ -15742,10 +15836,15 @@
     "verified_by": "card"
   },
   "scripts/lib/secrets.sh|totp-argv-ps": {
+    "closed_at": "2026-12-31 20:26",
+    "evidence": "human:totp_code 已改为 printf|stdin 管道传密钥（python -I -c 读 sys.stdin），代码注释明写「密钥不走 argv（ps 可见）」，argv 暴露面已消除",
     "file": "scripts/lib/secrets.sh",
     "first_seen": "2026-12-30 12:06",
+    "note": "人工核对源码确认已修（2026-12-31）",
     "rule": "TOTP 密钥经 argv 传给子进程，进程列表（ps）可见",
     "sev": "low",
+    "status": "fixed",
+    "verified_by": "human",
     "weak_streak": 1,
     "weak_streak_at": "2026-12-30 12:23"
   },
@@ -15825,6 +15924,17 @@
     "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "scripts/lib/sign.sh|flag-shift-exit": {
+    "closed_at": "2026-12-31 21:07",
+    "evidence": "human:缺值守卫补空串占位（set -- \"$1\" \"\"），flag 为最后参数时按同文案 exit 2；补回归用例",
+    "file": "scripts/lib/sign.sh",
+    "first_seen": "2026-12-31 19:12",
+    "note": "缺值守卫补空串占位（set -- \"$1\" \"\"），flag 为最后参数时按同文案 exit 2；补回归用例",
+    "rule": "flag 后缺值时 shift 2 越界，违反 exit 2 契约（--dir）",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "scripts/lib/sign.sh|for-in-sybin_dirs": {
     "closed_at": "2026-12-24 01:07",
@@ -16503,10 +16613,15 @@
     "weak_streak_at": "2026-12-30 12:06"
   },
   "scripts/release-gitee.sh|fd-unquoted-heredoc": {
+    "closed_at": "2026-12-31 20:26",
+    "evidence": "human:fd 3 unquoted heredoc 与 token 落盘已移除；token 走变量+字符黑名单（引号/反斜杠/换行/$/反引号，L160-162 exit 3），curl 配置经 stdin（gitee_curl --config -），python 段从 stdin 读 token 且为空即 die（L253）",
     "file": "scripts/release-gitee.sh",
     "first_seen": "2026-12-29 21:42",
+    "note": "人工核对源码确认已修（2026-12-31）",
     "rule": "凭据经 fd 3 unquoted heredoc 传递，安全性完全依赖前置字符黑名单且可能短暂落盘",
     "sev": "low",
+    "status": "fixed",
+    "verified_by": "human",
     "weak_streak": 1,
     "weak_streak_at": "2026-12-30 12:06"
   },
@@ -16517,6 +16632,17 @@
     "sev": "low",
     "weak_streak": 1,
     "weak_streak_at": "2026-12-21 11:48"
+  },
+  "scripts/release-gitee.sh|flag-shift-exit": {
+    "closed_at": "2026-12-31 21:07",
+    "evidence": "human:缺值守卫补空串占位（set -- \"$1\" \"\"），flag 为最后参数时按同文案 exit 2；补回归用例",
+    "file": "scripts/release-gitee.sh",
+    "first_seen": "2026-12-31 19:12",
+    "note": "缺值守卫补空串占位（set -- \"$1\" \"\"），flag 为最后参数时按同文案 exit 2；补回归用例",
+    "rule": "flag 后缺值时 shift 2 越界，违反 exit 2 契约（--tag/--repo）",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "scripts/release-gitee.sh|get-release-curl": {
     "closed_at": "2026-12-20 08:48",
@@ -17077,6 +17203,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/release-github.sh|flag-shift-exit": {
+    "closed_at": "2026-12-31 21:07",
+    "evidence": "human:缺值守卫补空串占位（set -- \"$1\" \"\"），flag 为最后参数时按同文案 exit 2；补回归用例",
+    "file": "scripts/release-github.sh",
+    "first_seen": "2026-12-31 19:12",
+    "note": "缺值守卫补空串占位（set -- \"$1\" \"\"），flag 为最后参数时按同文案 exit 2；补回归用例",
+    "rule": "flag 后缺值时 shift 2 越界，违反 exit 2 契约（--tag/--repo）",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "scripts/release-github.sh|gh-release-view": {
     "closed_at": "2026-12-25 15:52",
     "evidence": "card:review-all-clear-20261222-152650.json",
@@ -17594,6 +17731,17 @@
     "sev": "low",
     "weak_streak": 1,
     "weak_streak_at": "2026-12-21 11:48"
+  },
+  "scripts/release-gui.sh|flag-shift-exit": {
+    "closed_at": "2026-12-31 21:07",
+    "evidence": "human:缺值守卫补空串占位（set -- \"$1\" \"\"），flag 为最后参数时按同文案 exit 2；补回归用例",
+    "file": "scripts/release-gui.sh",
+    "first_seen": "2026-12-31 19:12",
+    "note": "缺值守卫补空串占位（set -- \"$1\" \"\"），flag 为最后参数时按同文案 exit 2；补回归用例",
+    "rule": "flag 后缺值时 shift 2 越界，违反 exit 2 契约（--version/--from-dir/--tag）",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "scripts/release-gui.sh|from-dir": {
     "closed_at": "2026-12-19 22:40",
@@ -18410,6 +18558,17 @@
     "note": "同类已扫 17 处卡内 sites 全修：release-gui 把 cp/mkdir/find/touch/ls/du/xargs/zip/tar/gzip 全部纳入 sysbin/__bins 并替换调用（tar/gzip 拆临时文件逐个检查退出码）；install/install-gui 补 cat；release-taps 补 find；publish 补 cp/mkdir/cat；gen",
     "rule": "find 走 PATH，未纳入固定目录闸",
     "sev": "low",
+    "status": "fixed",
+    "verified_by": "card"
+  },
+  "scripts/release-taps.sh|flag-shift-exit": {
+    "closed_at": "2026-12-31 19:12",
+    "evidence": "card:review-20261231-184255-02e953.json",
+    "file": "scripts/release-taps.sh",
+    "first_seen": "2026-12-31 18:53",
+    "note": "同类扫描 scripts/ packaging/ 全部 shift 2 取参点：卡内 4 处全修（install.sh 6 个 flag、install-gui.sh 4 个 flag、release-taps.sh --owner、test-installers.sh 测试块）；修法：循环头对取参型 flag 补空串占位 set -- \"$1\" \"\"，值走原有 seen 校验以同一文案 exit",
+    "rule": "flag 后缺值时 shift 2 越界，违反本次确立的 exit 2 契约",
+    "sev": "medium",
     "status": "fixed",
     "verified_by": "card"
   },
@@ -19564,6 +19723,17 @@
     "verified_by": "weak",
     "weak_streak": 2,
     "weak_streak_at": "2026-12-29 21:42"
+  },
+  "scripts/test-installers.sh|flag-shift-exit": {
+    "closed_at": "2026-12-31 19:12",
+    "evidence": "card:review-20261231-184255-02e953.json",
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2026-12-31 18:53",
+    "note": "同类扫描 scripts/ packaging/ 全部 shift 2 取参点：卡内 4 处全修（install.sh 6 个 flag、install-gui.sh 4 个 flag、release-taps.sh --owner、test-installers.sh 测试块）；修法：循环头对取参型 flag 补空串占位 set -- \"$1\" \"\"，值走原有 seen 校验以同一文案 exit",
+    "rule": "flag 后缺值时 shift 2 越界，违反本次确立的 exit 2 契约",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "card"
   },
   "scripts/test-installers.sh|for-in-sybin_dirs": {
     "file": "scripts/test-installers.sh",
@@ -21273,6 +21443,17 @@
     "sev": "low",
     "weak_streak": 1,
     "weak_streak_at": "2026-12-21 11:48"
+  },
+  "scripts/verify-release.sh|flag-shift-exit": {
+    "closed_at": "2026-12-31 21:07",
+    "evidence": "human:缺值守卫补空串占位（set -- \"$1\" \"\"），flag 为最后参数时按同文案 exit 2；补回归用例",
+    "file": "scripts/verify-release.sh",
+    "first_seen": "2026-12-31 19:12",
+    "note": "缺值守卫补空串占位（set -- \"$1\" \"\"），flag 为最后参数时按同文案 exit 2；补回归用例",
+    "rule": "flag 后缺值时 shift 2 越界，违反 exit 2 契约（--base/--version/--tag/--signers）",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "scripts/verify-release.sh|grep-path": {
     "closed_at": "2026-12-20 05:29",

@@ -171,13 +171,13 @@ done
 [ -n "$DIR" ] || { echo "HOME 未设置，无法推导默认安装目录（用 --dir 指定，或 export HOME）" >&2; exit 2; }
 
 # --version / --dir 进 URL 与 install.json 之前先收紧：版本只允许 X.Y.Z；
-# DIR 拒绝引号/反斜杠/换行（否则 heredoc 写出的 install.json 可被注入破坏）。
+# DIR 拒绝引号/反斜杠/反引号/$/换行（否则写出的 install.json 可被注入破坏）。
 if [ -n "$VERSION" ]; then
   case "$VERSION" in v*) VERSION=${VERSION#v} ;; esac
   valid_ver "$VERSION" || { echo "--version 必须是纯数字三段 X.Y.Z：${VERSION}" >&2; exit 2; }
 fi
 case "$DIR" in
-  *'"'*|*'\'*|*[[:cntrl:]]*) echo "--dir 不能含双引号/反斜杠/换行等控制字符（会破坏 install.json）: ${DIR}" >&2; exit 2 ;;
+  *'"'*|*'\'*|*'`'*|*'$'*|*[[:cntrl:]]*) echo "--dir 不能含双引号/反斜杠/反引号/\$/换行等控制字符（会破坏 install.json）: ${DIR}" >&2; exit 2 ;;
 esac
 
 case "$MIRROR" in
@@ -489,10 +489,13 @@ fi
 # 但必须显式告警：否则用户不知道 pk uninstall --all 查不到这笔安装
 ROOT="${PK_ROOT:-${HOME:+$HOME/.packnest}}"
 if [ -n "$ROOT" ]; then
-  "$MKDIRBIN" -p "$ROOT/state" 2>/dev/null || true
-  "$CATBIN" > "$ROOT/state/install.json" <<JSON 2>/dev/null || true
-{"schema":1,"channel":"script","platform":"${os}","version":"${VERSION}","dir":"${DIR}"}
-JSON
+  # 用 printf 拼装 JSON（不做 shell 展开，不再用无引号 heredoc）：DIR/版本里的反引号/$() 不会被求值
+  _ij=$(printf '{"schema":1,"channel":"script","platform":"%s","version":"%s","dir":"%s"}' "$os" "$VERSION" "$DIR")
+  if ! "$MKDIRBIN" -p "$ROOT/state" 2>/dev/null; then
+    echo "警告：install.json 记账失败（建不了 $ROOT/state 目录），pk uninstall --all 查不到这次安装" >&2
+  elif ! printf '%s\n' "$_ij" | "$CATBIN" > "$ROOT/state/install.json" 2>/dev/null; then
+    echo "警告：install.json 记账失败（写不了 $ROOT/state/install.json），pk uninstall --all 查不到这次安装" >&2
+  fi
 else
   echo "警告：HOME 与 PK_ROOT 都未设置，跳过 install.json 记账（pk uninstall --all 查不到这次安装；要记账请设 PK_ROOT）" >&2
 fi

@@ -41,6 +41,11 @@ DRY=0
 VERSION_SEEN=0
 SHA256_SEEN=0
 while [ $# -gt 0 ]; do
+  # 取参型 flag 为最后一个参数（缺值）时补空串占位：不让 shift 2 在 set -eu 下越界静默退出（rc=1），
+  # 值按显式空串走循环后的校验，以同一文案 exit 2
+  case "$1" in
+    --owner|--repo|--version|--sha256) [ $# -ge 2 ] || set -- "$1" "" ;;
+  esac
   case "$1" in
     --owner) OWNER="$2"; shift 2 ;;
     --repo) REPO="$2"; shift 2 ;;
