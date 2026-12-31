@@ -114,6 +114,11 @@ SSHBIN=$(sysbin ssh-keygen || true)
 # 显式给出的参数单独记 seen：显式空串是非法配置（exit 2），不得静默回落默认行为
 BASE_SEEN=0; VERSION_SEEN=0; DIR_SEEN=0; REPO_SEEN=0
 while [ $# -gt 0 ]; do
+  # 取参型 flag 为最后一个参数（缺值）时补空串占位：不让 shift 2 在 set -eu 下越界静默退出（rc=1），
+  # 值按显式空串走循环后的 seen 校验，以同一文案 exit 2
+  case "$1" in
+    --base|--version|--dir|--repo) [ $# -ge 2 ] || set -- "$1" "" ;;
+  esac
   case "$1" in
     --base) BASE="${2:-}"; BASE_SEEN=1; shift 2 ;;
     --version) VERSION="${2:-}"; VERSION_SEEN=1; shift 2 ;;

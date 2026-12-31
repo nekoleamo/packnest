@@ -524,6 +524,16 @@ if d.get("schema") != 1 or d.get("channel") != "script" or d.get("version") != v
 PY
   then ok "正常安装：install.json 是合法 JSON 且字段与参数一致"; else bad "正常安装：install.json 非法或字段不符"; fi
 
+  # HOME 与 PK_ROOT 都未设置（靠 --dir 指定安装目录）：安装仍成功，但不得静默跳过记账——必须显式告警
+  restore
+  set +e
+  ( cd "$ROOT" && env -u HOME -u PK_ROOT sh "$WORK/install-it.sh" --base "$BASE" --dir "$WORK/bin-sh-nohome" ) \
+    > "$WORK/sh.nohome.log" 2>&1
+  c=$?
+  set -e
+  expect_exit "install.sh HOME/PK_ROOT 未设置（--dir 指定）：安装仍成功" 0 "$c"
+  expect_in "install.sh HOME/PK_ROOT 未设置：显式告警跳过 install.json 记账" "$WORK/sh.nohome.log" "跳过 install.json 记账"
+
   restore_star
   c=$(run_sh star)
   expect_exit "install.sh 清单 * 文件名（二进制模式）兼容" 0 "$c"
@@ -4972,13 +4982,29 @@ EOF
     "scripts/install-gui.sh|--dir|--dir 不能为空" \
     "scripts/release-taps.sh|--owner|--owner 不能为空"; do
     _f=${_spec%%|*}; _rest=${_spec#*|}; _flag=${_rest%%|*}; _want=${_rest#*|}
+    # 两种形态都要 exit 2：显式空串 / flag 为最后一个参数（缺值时不得在 set -eu 下 shift 2 越界静默退出 rc=1）
+    for _form in empty missing; do
+      set +e
+      if [ "$_form" = empty ]; then out=$(cd "$ROOT" && sh "$_f" "$_flag" '' 2>&1); c=$?
+      else out=$(cd "$ROOT" && sh "$_f" "$_flag" 2>&1); c=$?; fi
+      set -e
+      if [ "$_form" = empty ]; then _lbl="''"; else _lbl='为最后一个参数（缺值）'; fi
+      if [ "$c" = 2 ] && printf '%s\n' "$out" | grep -qF -- "$_want"; then
+        ok "${_f} 显式 ${_flag} ${_lbl} exit 2（不静默回落默认）"
+      else
+        bad "${_f} 显式 ${_flag} ${_lbl} 应 exit 2（${_want}）：exit=${c} out=${out}"
+      fi
+    done
+  done
+  # --mirror 只接受 cn|default，任意值不能静默当 default（与 --from 枚举校验同口径）
+  for _mv in bogus CN ' cn'; do
     set +e
-    out=$(cd "$ROOT" && sh "$_f" "$_flag" '' 2>&1); c=$?
+    out=$(cd "$ROOT" && sh scripts/install.sh --mirror "$_mv" --dry-run 2>&1); c=$?
     set -e
-    if [ "$c" = 2 ] && printf '%s\n' "$out" | grep -qF -- "$_want"; then
-      ok "${_f} 显式 ${_flag} '' exit 2（不静默回落默认）"
+    if [ "$c" = 2 ] && printf '%s\n' "$out" | grep -qF -- "未知 --mirror 值"; then
+      ok "install.sh 非法 --mirror 值 '${_mv}' exit 2"
     else
-      bad "${_f} 显式 ${_flag} '' 应 exit 2（${_want}）：exit=${c} out=${out}"
+      bad "install.sh 非法 --mirror 值 '${_mv}' 应 exit 2：exit=${c} out=${out}"
     fi
   done
   # HOME 未设置：不再在 set -eu 下崩在 shell 层（明确报错 exit 2）

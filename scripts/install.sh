@@ -131,6 +131,11 @@ SSHBIN=$(sysbin ssh-keygen || true)
 # 显式给出的参数单独记 seen：显式空串是非法配置（exit 2），不得静默回落默认行为
 MIRROR_SEEN=0; BASE_SEEN=0; FROM_SEEN=0; REPO_SEEN=0; VERSION_SEEN=0; DIR_SEEN=0
 while [ $# -gt 0 ]; do
+  # 取参型 flag 为最后一个参数（缺值）时补空串占位：不让 shift 2 在 set -eu 下越界静默退出（rc=1），
+  # 值按显式空串走循环后的 seen 校验，以同一文案 exit 2
+  case "$1" in
+    --mirror|--base|--from|--repo|--version|--dir) [ $# -ge 2 ] || set -- "$1" "" ;;
+  esac
   case "$1" in
     --mirror) MIRROR="${2:-}"; MIRROR_SEEN=1; shift 2 ;;
     --base) BASE="${2:-}"; BASE_SEEN=1; shift 2 ;;
@@ -175,6 +180,10 @@ case "$DIR" in
   *'"'*|*'\'*|*[[:cntrl:]]*) echo "--dir 不能含双引号/反斜杠/换行等控制字符（会破坏 install.json）: ${DIR}" >&2; exit 2 ;;
 esac
 
+case "$MIRROR" in
+  cn|default) ;;
+  *) echo "未知 --mirror 值: ${MIRROR}（支持 cn|default）" >&2; exit 2 ;;
+esac
 case "$FROM" in
   ""|gitee|base) ;;
   npm)
@@ -476,13 +485,16 @@ fi
 [ ! -f "$tmp/pk-mcp" ] || "$INSTALLBIN" -m 0755 "$tmp/pk-mcp" "$DIR/pk-mcp"
 
 # 记一笔"自己是怎么装的"，`pk uninstall --all` 才能精确告诉你/替你删掉哪个文件
-# HOME 未设置时（已通过 --dir 指定安装目录）数据根无默认值，跳过记账而不是拼出 "/.packnest"
+# HOME 未设置时（已通过 --dir 指定安装目录）数据根无默认值，跳过记账而不是拼出 "/.packnest"——
+# 但必须显式告警：否则用户不知道 pk uninstall --all 查不到这笔安装
 ROOT="${PK_ROOT:-${HOME:+$HOME/.packnest}}"
 if [ -n "$ROOT" ]; then
   "$MKDIRBIN" -p "$ROOT/state" 2>/dev/null || true
   "$CATBIN" > "$ROOT/state/install.json" <<JSON 2>/dev/null || true
 {"schema":1,"channel":"script","platform":"${os}","version":"${VERSION}","dir":"${DIR}"}
 JSON
+else
+  echo "警告：HOME 与 PK_ROOT 都未设置，跳过 install.json 记账（pk uninstall --all 查不到这次安装；要记账请设 PK_ROOT）" >&2
 fi
 
 echo "装好了：$DIR/pk（$("$DIR/pk" --version)）"
