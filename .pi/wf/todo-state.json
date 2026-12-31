@@ -2523,6 +2523,17 @@
     "status": "fixed",
     "verified_by": "human"
   },
+  "README.en.md|commit-release-tag": {
+    "closed_at": "2027-01-01 01:01",
+    "evidence": "human:README.en.md:313 注释改为「钉 40 位 commit（CI 钉 SHA 守卫不认 tag）」，删掉已失效的「下个 release 后可改钉 tag」承诺",
+    "file": "README.en.md",
+    "first_seen": "2026-12-31 22:49",
+    "note": "README.en.md:313 注释改为「钉 40 位 commit（CI 钉 SHA 守卫不认 tag）」，删掉已失效的「下个 release 后可改钉 tag」承诺",
+    "rule": "文档注释承诺未执行：钉 commit 的理由已失效但未按注释切到 release tag",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "README.en.md|curl": {
     "closed_at": "2026-12-25 16:00",
     "evidence": "human:核对：README.en.md:22 已用 mktemp + && 链（curl 失败不执行）",
@@ -2906,6 +2917,17 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "README.md|commit-release-tag": {
+    "closed_at": "2027-01-01 01:01",
+    "evidence": "human:README.md:295 注释改为「钉 40 位 commit（CI 钉 SHA 守卫不认 tag）」，删掉已失效的「下个 release 后可改钉 tag」承诺",
+    "file": "README.md",
+    "first_seen": "2026-12-31 22:49",
+    "note": "README.md:295 注释改为「钉 40 位 commit（CI 钉 SHA 守卫不认 tag）」，删掉已失效的「下个 release 后可改钉 tag」承诺",
+    "rule": "文档注释承诺未执行：钉 commit 的理由已失效但未按注释切到 release tag",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "README.md|commit-sha-readme": {
     "closed_at": "2026-12-23 11:11",
@@ -10913,6 +10935,39 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "internal/store/store.go|loadinstallinfo-bom-ps": {
+    "closed_at": "2026-12-31 23:10",
+    "evidence": "card:review-20261231-224305-e1edcb.json",
+    "file": "internal/store/store.go",
+    "first_seen": "2026-12-31 22:49",
+    "note": "已修 internal/store/store.go 全部反序列化点 4 处（LoadLedger:86、LoadConfig TOML:256、LoadInstallInfo:311、LoadCacheIndex:357），统一先过新增 trimBOM（bytes.TrimPrefix 0xEF 0xBB 0xBF）。同类扫描：全仓 json.Unmarshal 站点 30+ 处，其余要么是子进",
+    "rule": "loadinstallinfo-bom-ps",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "card"
+  },
+  "internal/store/store.go|trimbom": {
+    "closed_at": "2026-12-31 23:27",
+    "evidence": "human:TestLoadersTrimUTF8BOM 已覆盖（4 个 loader 带 BOM 解析 + 单/双 BOM 只剥一层判损坏），go test 实跑通过",
+    "file": "internal/store/store.go",
+    "first_seen": "2026-12-31 23:10",
+    "note": "TestLoadersTrimUTF8BOM 已覆盖（4 个 loader 带 BOM 解析 + 单/双 BOM 只剥一层判损坏），go test 实跑通过",
+    "rule": "新增 trimBOM 行为零测试覆盖",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
+  },
+  "internal/store/store_test.go|bom-scope-loadinstallinfo": {
+    "closed_at": "2026-12-31 23:22",
+    "evidence": "card:review-20261231-230352-609615.json",
+    "file": "internal/store/store_test.go",
+    "first_seen": "2026-12-31 23:10",
+    "note": "同类已扫 internal/store 4 个 loader 读写点（trimBOM 已覆盖 LoadLedger/LoadConfig/LoadInstallInfo/LoadCacheIndex，无漏点）：internal/store/store_test.go 新增 TestLoadersTrimUTF8BOM 表驱动用例——4 个 loader 带 0xEF 0xBB 0xBF 前缀仍解析",
+    "rule": "bom-scope-loadinstallinfo",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "card"
+  },
   "internal/verify/sshsig_interop_test.go|PATH-lookup-inconsistent-with-fixed-dir": {
     "closed_at": "2026-12-20 20:35",
     "evidence": "card:review-20261220-182723-1ad0b3.json",
@@ -11030,6 +11085,28 @@
     "verify_head": "80d7797",
     "verify_why": "第44行已改为双引号转义写法，version 正常插值"
   },
+  "packaging/scoop/packnest-desktop.json|gui-autoupdate-hash": {
+    "closed_at": "2026-12-31 23:22",
+    "evidence": "card:review-20261231-230352-609615.json",
+    "file": "packaging/scoop/packnest-desktop.json",
+    "first_seen": "2026-12-31 23:10",
+    "note": "与 class:autoupdate-no-hash 同批修齐（同一处根因）：生成器 GUI heredoc + 已提交 packnest-desktop.json 的 autoupdate 都加全局 hash 提取块（gui-v$version/checksums.txt，mode extract，regex 与 CLI 相同）；GUI release 确实上传 checksums.txt（re",
+    "rule": "GUI 清单 autoupdate 仍缺 hash 提取块（autoupdate-no-hash 类的同类漏点）",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "card"
+  },
+  "packaging/scoop/packnest-desktop.json|scoop-autoupdate-hash": {
+    "closed_at": "2026-12-31 23:22",
+    "evidence": "card:review-20261231-230352-609615.json",
+    "file": "packaging/scoop/packnest-desktop.json",
+    "first_seen": "2026-12-31 23:10",
+    "note": "同类已扫 2 处 / 一并修复：scripts/gen-manifests.sh:185 GUI heredoc 的 autoupdate 段补 hash{url: https://gitee.com/$REPO/releases/download/gui-v$version/checksums.txt, mode: extract, regex: \"$sha256\\\\s+$basename\"}，",
+    "rule": "scoop-autoupdate-hash",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "card"
+  },
   "packaging/scoop/packnest.json|checkver-gui-tag": {
     "closed_at": "2026-12-15 04:33",
     "evidence": "human:本轮修：checkver 正则改 (?:^|[^-])\\bv([\\d.]+)",
@@ -11042,6 +11119,17 @@
     "verified_by": "human",
     "weak_streak": 1,
     "weak_streak_at": "2026-12-14 01:23"
+  },
+  "packaging/scoop/packnest.json|scoop-autoupdate-hash": {
+    "closed_at": "2026-12-31 23:10",
+    "evidence": "card:review-20261231-224305-e1edcb.json",
+    "file": "packaging/scoop/packnest.json",
+    "first_seen": "2026-12-31 22:49",
+    "note": "已修卡内 2 sites：packaging/scoop/packnest.json:20（autoupdate 加全局 hash：checksums.txt + mode=extract + regex \"$sha256\\s+$basename\"）、scripts/gen-manifests.sh:114（生成器 CLI 模板同步，用 \\$sha256/\\$basename 转义，输出与清单 n",
+    "rule": "scoop autoupdate 缺 hash 提取，自动升版后沿用旧哈希必装失败",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "card"
   },
   "packaging/scoop/packnest.json|scoop-pk-mcp": {
     "closed_at": "2026-12-22 21:39",
@@ -11663,6 +11751,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "packaging/setup-pk/examples/ci.yml|installer-sha256": {
+    "closed_at": "2027-01-01 01:01",
+    "evidence": "human:examples/ci.yml:22 换成 v1.10.3 tag 上 scripts/install.sh 的实算 sha256（faba6df6…），照抄可跑；注释同步",
+    "file": "packaging/setup-pk/examples/ci.yml",
+    "first_seen": "2026-12-31 22:49",
+    "note": "examples/ci.yml:22 换成 v1.10.3 tag 上 scripts/install.sh 的实算 sha256（faba6df6…），照抄可跑；注释同步",
+    "rule": "示例 installer-sha256 是假占位值，照抄必失败",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "packaging/setup-pk/examples/ci.yml|packaging-uses": {
     "closed_at": "2026-12-23 08:36",
     "evidence": "card:review-20261223-075601-9fcdcb.json",
@@ -12194,6 +12293,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "packaging/setup-pk/publish.sh|installer-sha256": {
+    "closed_at": "2027-01-01 01:01",
+    "evidence": "human:publish.sh 推 examples/ci.yml 前用 sed 按本次 $VERSION/$SHA256 回填 version/installer-sha256 两行（幂等：v1.10.3 下与仓库副本逐字一致）",
+    "file": "packaging/setup-pk/publish.sh",
+    "first_seen": "2026-12-31 22:49",
+    "note": "publish.sh 推 examples/ci.yml 前用 sed 按本次 $VERSION/$SHA256 回填 version/installer-sha256 两行（幂等：v1.10.3 下与仓库副本逐字一致）",
+    "rule": "示例 installer-sha256 是假占位值，照抄必失败",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "packaging/setup-pk/publish.sh|origin-host": {
     "closed_at": "2026-12-24 16:30",
     "evidence": "card:review-20261224-071829-c41d28.json",
@@ -12698,6 +12808,17 @@
     "verify_head": "80d7797",
     "verify_why": "第59行模板为 \\\"version\\\":\\\"#{version}\\\"，生成后正确插值"
   },
+  "scripts/gen-manifests.sh|gui-autoupdate-hash": {
+    "closed_at": "2026-12-31 23:22",
+    "evidence": "card:review-20261231-230352-609615.json",
+    "file": "scripts/gen-manifests.sh",
+    "first_seen": "2026-12-31 23:10",
+    "note": "与 class:autoupdate-no-hash 同批修齐（同一处根因）：生成器 GUI heredoc + 已提交 packnest-desktop.json 的 autoupdate 都加全局 hash 提取块（gui-v$version/checksums.txt，mode extract，regex 与 CLI 相同）；GUI release 确实上传 checksums.txt（re",
+    "rule": "GUI 清单 autoupdate 仍缺 hash 提取块（autoupdate-no-hash 类的同类漏点）",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "card"
+  },
   "scripts/gen-manifests.sh|gui-json-heredoc": {
     "closed_at": "2026-12-20 18:08",
     "evidence": "card:review-20261220-080405-475fd1.json",
@@ -12840,6 +12961,28 @@
     "verify_count": 1,
     "verify_head": "80d7797",
     "verify_why": "模板第59行已改为双引号转义，无引号 heredoc 下 \\\" 保留"
+  },
+  "scripts/gen-manifests.sh|scoop-autoupdate-hash": {
+    "closed_at": "2026-12-31 23:10",
+    "evidence": "card:review-20261231-224305-e1edcb.json",
+    "file": "scripts/gen-manifests.sh",
+    "first_seen": "2026-12-31 22:49",
+    "note": "已修卡内 2 sites：packaging/scoop/packnest.json:20（autoupdate 加全局 hash：checksums.txt + mode=extract + regex \"$sha256\\s+$basename\"）、scripts/gen-manifests.sh:114（生成器 CLI 模板同步，用 \\$sha256/\\$basename 转义，输出与清单 n",
+    "rule": "scoop autoupdate 缺 hash 提取，自动升版后沿用旧哈希必装失败",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "card"
+  },
+  "scripts/gen-manifests.sh|scoop-gui-autoupdate": {
+    "closed_at": "2026-12-31 23:22",
+    "evidence": "card:review-20261231-230352-609615.json",
+    "file": "scripts/gen-manifests.sh",
+    "first_seen": "2026-12-31 23:10",
+    "note": "同类已扫 2 处 / 一并修复：scripts/gen-manifests.sh:185 GUI heredoc 的 autoupdate 段补 hash{url: https://gitee.com/$REPO/releases/download/gui-v$version/checksums.txt, mode: extract, regex: \"$sha256\\\\s+$basename\"}，",
+    "rule": "scoop-gui-autoupdate",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "card"
   },
   "scripts/gen-manifests.sh|test-assertion-weak": {
     "closed_at": "2026-12-20 03:08",
