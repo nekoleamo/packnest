@@ -379,7 +379,12 @@ try {
     New-Item -ItemType Directory -Path $stateDir -Force | Out-Null
     $record = [ordered]@{ schema = 1; channel = 'script'; platform = "windows-$arch"; version = $Version; dir = $Dir }
     ($record | ConvertTo-Json -Compress) | Set-Content -Path (Join-Path $stateDir 'install.json') -Encoding UTF8
-  } catch { }
+  } catch {
+    # 记账失败不阻断安装，但必须显式告警：否则用户不知道 `pk uninstall --all --self` 查不到这笔安装。
+    # 文案保持 ASCII：见文件头 NOTE（legacy GBK 控制台会把中文糊成乱码）
+    $where = if ($stateDir) { $stateDir } else { '(state dir unresolved)' }
+    Write-Warning "failed to record install.json ($where): 'pk uninstall --all --self' will not find this install -- $($_.Exception.Message)"
+  }
 
   Write-Host "Installed: $(Join-Path $Dir 'pk.exe')"
   $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
