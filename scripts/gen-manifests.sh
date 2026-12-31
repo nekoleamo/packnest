@@ -185,6 +185,11 @@ $arch_json
   "autoupdate": {
     "architecture": {
 $autoupdate_json
+    },
+    "hash": {
+      "url": "https://gitee.com/$REPO/releases/download/gui-v\$version/checksums.txt",
+      "mode": "extract",
+      "regex": "\$sha256\\\\s+\$basename"
     }
   }
 }

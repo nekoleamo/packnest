@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -346,6 +347,96 @@ func TestLoadInstallInfo(t *testing.T) {
 	}
 	if got := LoadInstallInfo(good); got == nil || got.Dir != "/x/bin" || got.Channel != "script" {
 		t.Fatalf("正常文件解析不对: %+v", got)
+	}
+}
+
+// TestLoadersTrimUTF8BOM：Windows PowerShell 5.1 的 `Set-Content -Encoding UTF8` 与旧记事本会在
+// state 文件开头写 UTF-8 BOM（0xEF 0xBB 0xBF），Go 的 json/toml 解析器都不认；4 个 loader 读前
+// 都要剥掉。同时钉住 trimBOM 只剥一次：只剩 BOM（或双 BOM）的台账仍判损坏，不能当成空台账。
+func TestLoadersTrimUTF8BOM(t *testing.T) {
+	dir := t.TempDir()
+	writeBOM := func(name string, prefix int, body string) string {
+		p := filepath.Join(dir, name)
+		data := []byte(strings.Repeat(string(utf8BOM), prefix) + body)
+		if err := os.WriteFile(p, data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+
+	// 表驱动：4 个 loader 各读一份带 BOM 的文件，都必须解析成功且字段到位。
+	cases := []struct {
+		name string
+		file string
+		body string
+		load func(t *testing.T, path string)
+	}{
+		{
+			name: "LoadLedger",
+			file: "installs.json",
+			body: `{"schema":1,"installs":[{"tool":"node","version":"22.22.2","path":"/p/node"}]}`,
+			load: func(t *testing.T, path string) {
+				l, err := LoadLedger(path)
+				if err != nil || l == nil || len(l.Installs) != 1 || l.Installs[0].Tool != "node" {
+					t.Fatalf("带 BOM 的台账应解析成功: %+v err=%v", l, err)
+				}
+			},
+		},
+		{
+			name: "LoadConfig",
+			file: "config.toml",
+			body: "mirror = \"cn\"\n",
+			load: func(t *testing.T, path string) {
+				cfg, err := LoadConfig(path)
+				if err != nil || cfg == nil || cfg.Mirror != "cn" {
+					t.Fatalf("带 BOM 的配置应解析成功: %+v err=%v", cfg, err)
+				}
+			},
+		},
+		{
+			name: "LoadInstallInfo",
+			file: "install.json",
+			body: `{"schema":1,"channel":"script","version":"1.2.3","dir":"/x/bin"}`,
+			load: func(t *testing.T, path string) {
+				info := LoadInstallInfo(path)
+				if info == nil || info.Dir != "/x/bin" || info.Channel != "script" {
+					t.Fatalf("带 BOM 的 install.json 应解析成功: %+v", info)
+				}
+			},
+		},
+		{
+			name: "LoadCacheIndex",
+			file: "cache.json",
+			body: `{"schema":1,"entries":{"/tmp/a.zip":{"size":3}}}`,
+			load: func(t *testing.T, path string) {
+				idx, err := LoadCacheIndex(path)
+				if err != nil || idx == nil || len(idx.Entries) != 1 || idx.Entries["/tmp/a.zip"].Size != 3 {
+					t.Fatalf("带 BOM 的缓存索引应解析成功: %+v err=%v", idx, err)
+				}
+			},
+		},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			c.load(t, writeBOM(c.file, 1, c.body))
+		})
+	}
+
+	// trimBOM 只剥一层：只有 BOM 剥完是空串、双 BOM 剥完仍带 BOM，都判损坏。
+	for _, tc := range []struct {
+		name   string
+		prefix int
+		body   string
+	}{
+		{"只有BOM", 1, ""},
+		{"双BOM", 2, `{"schema":1,"installs":[]}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := writeBOM(tc.name+".json", tc.prefix, tc.body)
+			if _, err := LoadLedger(p); err == nil {
+				t.Fatal("trimBOM 只剥一次，这种台账应判损坏")
+			}
+		})
 	}
 }
 
