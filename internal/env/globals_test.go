@@ -265,3 +265,16 @@ func TestOnSyncDir(t *testing.T) {
 		}
 	}
 }
+
+// TestReadGlobalPackageTrimUTF8BOM：Windows 侧写的全局包 package.json 带 UTF-8 BOM 时仍要能识别。
+func TestReadGlobalPackageTrimUTF8BOM(t *testing.T) {
+	dir := t.TempDir()
+	body := "\xef\xbb\xbf" + `{"name":"vite","version":"7.0.0","engines":{"node":">=24"}}`
+	if err := os.WriteFile(filepath.Join(dir, "package.json"), []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	pkg, ok := readGlobalPackage(dir)
+	if !ok || pkg.Name != "vite" || pkg.Version != "7.0.0" || pkg.EnginesNode != ">=24" {
+		t.Fatalf("带 BOM 的 package.json 应解析成功: %+v ok=%v", pkg, ok)
+	}
+}

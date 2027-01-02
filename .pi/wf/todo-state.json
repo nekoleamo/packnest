@@ -10072,6 +10072,22 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "internal/install/companion.go|utf8-bom-json": {
+    "closed_at": "2027-01-02 11:24",
+    "evidence": "human:readNpmVersion 改走 store.TrimBOM（导出共用）；新增 TestReadNpmVersionTrimUTF8BOM。同类已扫 5 处一并修复（pk.toml/pk.lock/package.json×3）",
+    "file": "internal/install/companion.go",
+    "first_seen": "2027-01-01 02:54",
+    "note": "readNpmVersion 改走 store.TrimBOM（导出共用）；新增 TestReadNpmVersionTrimUTF8BOM。同类已扫 5 处一并修复（pk.toml/pk.lock/package.json×3）",
+    "rule": "utf8-bom-json 同类漏点：读用户 package.json 未剥 BOM",
+    "sev": "low",
+    "status": "fixed",
+    "still_streak": 1,
+    "verified_by": "human",
+    "verify_at": "2027-01-02 00:14",
+    "verify_count": 1,
+    "verify_head": "5bd39a1",
+    "verify_why": "readNpmVersion 仍直接 json.Unmarshal(data)，未剥 UTF-8 BOM"
+  },
   "internal/install/companion_generic_test.go|done-waitgroup": {
     "file": "internal/install/companion_generic_test.go",
     "first_seen": "2026-12-22 17:02",
@@ -10310,6 +10326,22 @@
     "verify_count": 1,
     "verify_head": "7db9d6d",
     "verify_why": "第129-133行已在删除前校验 insideTools(in.Path)，不通过则记 CodePathOutsideTools 并保留。"
+  },
+  "internal/install/lock.go|utf8-bom-json": {
+    "closed_at": "2027-01-02 11:24",
+    "evidence": "human:LoadLock/LoadProject/packageJSONEngines 均改走 store.TrimBOM；新增 TestProjectFilesTrimUTF8BOM（三入口带 BOM 全解析成功）",
+    "file": "internal/install/lock.go",
+    "first_seen": "2027-01-01 02:54",
+    "note": "LoadLock/LoadProject/packageJSONEngines 均改走 store.TrimBOM；新增 TestProjectFilesTrimUTF8BOM（三入口带 BOM 全解析成功）",
+    "rule": "utf8-bom-json 同类漏点：读用户 package.json 未剥 BOM",
+    "sev": "low",
+    "status": "fixed",
+    "still_streak": 1,
+    "verified_by": "human",
+    "verify_at": "2027-01-02 00:14",
+    "verify_count": 1,
+    "verify_head": "5bd39a1",
+    "verify_why": "packageJSONEngines 仍直接 json.Unmarshal(data)，未剥 BOM"
   },
   "internal/install/parallel.go|atomic-worker": {
     "closed_at": "2026-12-20 03:08",
@@ -11762,6 +11794,20 @@
     "status": "fixed",
     "verified_by": "human"
   },
+  "packaging/setup-pk/examples/ci.yml|installer-sha256-install": {
+    "closed_at": "2027-01-01 01:57",
+    "evidence": "verify:哈希不符会拒绝安装而非放行；publish.sh 第290-293行按实算值回填，pin 属预期机制",
+    "file": "packaging/setup-pk/examples/ci.yml",
+    "first_seen": "2027-01-01 01:09",
+    "rule": "installer-sha256 写死为具体哈希，若与实际发布产物不符会放行被替换的 install.sh",
+    "sev": "low",
+    "status": "invalid",
+    "verified_by": "deepseek-v4.1-flash-1214",
+    "verify_at": "2027-01-01 01:57",
+    "verify_count": 1,
+    "verify_head": "46f8f4c",
+    "verify_why": "哈希不符会拒绝安装而非放行；publish.sh 第290-293行按实算值回填，pin 属预期机制"
+  },
   "packaging/setup-pk/examples/ci.yml|packaging-uses": {
     "closed_at": "2026-12-23 08:36",
     "evidence": "card:review-20261223-075601-9fcdcb.json",
@@ -11783,6 +11829,20 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "packaging/setup-pk/examples/ci.yml|tag-commit-action": {
+    "closed_at": "2027-01-02 11:25",
+    "evidence": "human:nekoleamo/setup-pk@v1 是本仓发布脚本产出的 action 自己的主版本 tag（用户用法本身）：.github/workflows/ci.yml 的钉 SHA 守卫显式豁免两个已发布文件，并每轮 git ls-remote 核验 v1 指向白名单 commit；示例钉 commit SHA 无法在定义该 commit 的同一次发布里回填（publish.sh 一次提交即推 main）。已在示例里加注释给出钉 SHA 的替代写法",
+    "file": "packaging/setup-pk/examples/ci.yml",
+    "first_seen": "2027-01-01 01:09",
+    "note": "nekoleamo/setup-pk@v1 是本仓发布脚本产出的 action 自己的主版本 tag（用户用法本身）：.github/workflows/ci.yml 的钉 SHA 守卫显式豁免两个已发布文件，并每轮 git ls-remote 核验 v1 指向白名单 commit；示例钉 commit SHA 无法在定义该 commit 的同一次发布里回填（publish.sh 一次提交即推 main）。已在示例里加注释给出钉 SHA 的替代写法",
+    "rule": "示例工作流引用可变 tag 而非 commit 钉选第三方 Action，供应链消费面可被标签重指",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human",
+    "verify_count": 2,
+    "weak_streak": 1,
+    "weak_streak_at": "2027-01-01 02:58"
   },
   "packaging/setup-pk/examples/self-test.yml|action-exit": {
     "closed_at": "2026-12-20 19:07",
@@ -12455,6 +12515,22 @@
     "status": "fixed",
     "verified_by": "human"
   },
+  "packaging/setup-pk/publish.sh|sed-version-sha256": {
+    "closed_at": "2027-01-02 11:24",
+    "evidence": "human:sed 后自检：生成文件 version/installer-sha256 各仅一条且等于本次 pin，不符 exit 1（publish.sh 步骤 2）",
+    "file": "packaging/setup-pk/publish.sh",
+    "first_seen": "2027-01-01 01:09",
+    "note": "sed 后自检：生成文件 version/installer-sha256 各仅一条且等于本次 pin，不符 exit 1（publish.sh 步骤 2）",
+    "rule": "sed 将 VERSION/SHA256 变量拼入替换串写入生成文件，依赖前置白名单防注入",
+    "sev": "low",
+    "status": "fixed",
+    "still_streak": 2,
+    "verified_by": "human",
+    "verify_at": "2027-01-01 02:58",
+    "verify_count": 2,
+    "verify_head": "5bd39a1",
+    "verify_why": "290-293 行 sed 后无对生成文件两行值的 grep 校验"
+  },
   "packaging/setup-pk/publish.sh|sha256": {
     "closed_at": "2026-12-21 00:06",
     "evidence": "card:review-20261220-220903-1f3b96.json",
@@ -12750,6 +12826,18 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "scripts/gen-manifests.sh|autoupdate-hash-regex": {
+    "closed_at": "2027-01-01 03:39",
+    "evidence": "weak:2 轮未再出现",
+    "file": "scripts/gen-manifests.sh",
+    "first_seen": "2027-01-01 02:54",
+    "rule": "新增 autoupdate.hash 断言漏 regex 字段且 fixture 无 arm64 产物",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "weak",
+    "weak_streak": 2,
+    "weak_streak_at": "2027-01-01 03:39"
   },
   "scripts/gen-manifests.sh|checksums-path-awk": {
     "closed_at": "2026-12-21 00:06",
@@ -19092,6 +19180,22 @@
     "weak_streak": 2,
     "weak_streak_at": "2026-12-29 21:42"
   },
+  "scripts/test-installers.sh|autoupdate-hash-regex": {
+    "closed_at": "2027-01-02 11:24",
+    "evidence": "human:断言补 regex 字段（与 CLI 同口径）；新增 arm64 GUI 产物夹具用例（64bit/arm64 两段 hash/autoupdate 各自对应）；sh scripts/test-installers.sh 968 条全过",
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2027-01-01 02:54",
+    "note": "断言补 regex 字段（与 CLI 同口径）；新增 arm64 GUI 产物夹具用例（64bit/arm64 两段 hash/autoupdate 各自对应）；sh scripts/test-installers.sh 968 条全过",
+    "rule": "新增 autoupdate.hash 断言漏 regex 字段且 fixture 无 arm64 产物",
+    "sev": "low",
+    "status": "fixed",
+    "still_streak": 1,
+    "verified_by": "human",
+    "verify_at": "2027-01-02 00:14",
+    "verify_count": 1,
+    "verify_head": "5bd39a1",
+    "verify_why": "断言仅查 url/mode 未查 regex，fixture 只有 windows_amd64 无 arm64"
+  },
   "scripts/test-installers.sh|awk-function": {
     "closed_at": "2026-12-29 23:19",
     "evidence": "card:review-20261229-222816-4fed44.json",
@@ -19907,6 +20011,17 @@
     "sev": "low",
     "weak_streak": 1,
     "weak_streak_at": "2026-12-23 21:52"
+  },
+  "scripts/test-installers.sh|gen-manifests-gui": {
+    "closed_at": "2027-01-01 02:54",
+    "evidence": "card:review-backlog-20270101-024419.json",
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2027-01-01 02:44",
+    "note": "同类已扫 4 处（scripts/test-installers.sh、.github/workflows/ci.yml 模板 diff、scripts/gen-manifests.sh 生成器、packaging/scoop/packnest-desktop.json）；卡内已含全部缺口（仅 test-installers.sh:5454）。已修 1 处：gen-manifests 用例新增结构",
+    "rule": "gen-manifests-gui",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "card"
   },
   "scripts/test-installers.sh|gen-manifests-install": {
     "closed_at": "2026-12-20 19:07",

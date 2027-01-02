@@ -5463,15 +5463,45 @@ if grep -qF '"64bit"' "$GM/packaging/scoop/packnest-desktop.json" && ! grep -qF 
 else
   bad "gen-manifests：GUI 清单只含 amd64 时不应生成 arm64 段"
 fi
-# GUI 清单的 autoupdate.hash 段必须指向 gui-v$version/checksums.txt（不是 CLI 的 v$version）且 mode=extract
+# GUI 清单的 autoupdate.hash 段必须指向 gui-v$version/checksums.txt（不是 CLI 的 v$version）、mode=extract
+# 且 regex 与 CLI 清单同口径（缺 regex 时 scoop 拿不到提取规则，升版会回退成整包现算哈希）
 if "$PY" -c 'import json,sys
 h=json.load(open(sys.argv[1]))["autoupdate"]["hash"]
 want="https://gitee.com/null_593_5354/packnest/releases/download/gui-v$version/checksums.txt"
 assert h.get("url")==want, h
-assert h.get("mode")=="extract", h' "$GM/packaging/scoop/packnest-desktop.json"; then
-  ok "gen-manifests：GUI 清单 autoupdate.hash 段指向 gui-v\$version/checksums.txt 且 mode=extract"
+assert h.get("mode")=="extract", h
+assert h.get("regex")=="$sha256\\s+$basename", h' "$GM/packaging/scoop/packnest-desktop.json"; then
+  ok "gen-manifests：GUI 清单 autoupdate.hash 段指向 gui-v\$version/checksums.txt、mode=extract 且 regex 与 CLI 同口径"
 else
-  bad "gen-manifests：GUI 清单 autoupdate.hash 段不对（应为 gui-v\$version/checksums.txt + mode extract）"
+  bad "gen-manifests：GUI 清单 autoupdate.hash 段不对（应为 gui-v\$version/checksums.txt + mode extract + regex）"
+fi
+# GUI 产物含 arm64 时：architecture 两条都要有、hash 各自对应，autoupdate 也两条（amd64/arm64 分支回归）
+GM_ARM="$WORK/genm-arm"; mkdir -p "$GM_ARM/dist/v$VERSION" "$GM_ARM/dist/gui" "$GM_ARM/packaging/brew" "$GM_ARM/packaging/scoop"
+printf '%s\n' "$VERSION" > "$GM_ARM/dist/latest"
+for p in darwin_arm64 darwin_amd64 linux_arm64 linux_amd64; do
+  printf '%s  *packnest_%s_%s.tar.gz\n' "$h1" "$VERSION" "$p" >> "$GM_ARM/dist/v$VERSION/checksums.txt"
+done
+for p in windows_amd64 windows_arm64; do
+  printf '%s  *packnest_%s_%s.zip\n' "$h1" "$VERSION" "$p" >> "$GM_ARM/dist/v$VERSION/checksums.txt"
+done
+h3=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+printf '%s  *packnest-desktop_%s_windows_amd64.zip\n' "$h2" "$VERSION" > "$GM_ARM/dist/gui/checksums.txt"
+printf '%s  *packnest-desktop_%s_windows_arm64.zip\n' "$h3" "$VERSION" >> "$GM_ARM/dist/gui/checksums.txt"
+set +e
+out=$( cd "$GM_ARM" && DIST="$GM_ARM/dist" sh "$ROOT/scripts/gen-manifests.sh" 2>&1 )
+c=$?
+set -e
+if [ "$c" = "0" ] && "$PY" -c 'import json,sys
+d=json.load(open(sys.argv[1]))
+a=d["architecture"]
+assert a["64bit"]["hash"]==sys.argv[2], a
+assert a["arm64"]["hash"]==sys.argv[3], a
+au=d["autoupdate"]["architecture"]
+assert au["64bit"]["url"].endswith("gui-v$version/packnest-desktop_$version_windows_amd64.zip"), au
+assert au["arm64"]["url"].endswith("gui-v$version/packnest-desktop_$version_windows_arm64.zip"), au' "$GM_ARM/packaging/scoop/packnest-desktop.json" "$h2" "$h3"; then
+  ok "gen-manifests：GUI 清单含 arm64 产物时 64bit/arm64 两条都生成且 hash/autoupdate 各自对应"
+else
+  bad "gen-manifests：GUI 清单 arm64 分支不对（exit ${c}）：$out"
 fi
 for badlatest in '1.2.3;x' '1. 2.3'; do
   printf '%s\n' "$badlatest" > "$GM/dist/latest"

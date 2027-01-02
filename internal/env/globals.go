@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/packnest/packnest/internal/spec"
+	"github.com/packnest/packnest/internal/store"
 )
 
 // GlobalPackage 是扫到的一个全局包。
@@ -98,7 +99,7 @@ func readGlobalPackage(dir string) (GlobalPackage, bool) {
 		return GlobalPackage{}, false
 	}
 	var meta pkgJSON
-	if err := json.Unmarshal(data, &meta); err != nil {
+	if err := json.Unmarshal(store.TrimBOM(data), &meta); err != nil {
 		return GlobalPackage{}, false
 	}
 	pkg := GlobalPackage{

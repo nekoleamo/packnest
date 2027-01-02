@@ -9,6 +9,7 @@ import (
 	"github.com/packnest/packnest/internal/companion"
 	"github.com/packnest/packnest/internal/jsonout"
 	"github.com/packnest/packnest/internal/provider"
+	"github.com/packnest/packnest/internal/store"
 	"github.com/packnest/packnest/internal/verify"
 	"os"
 	"os/exec"
@@ -255,7 +256,7 @@ func readNpmVersion(pkgPath string) string {
 	var pkg struct {
 		Version string `json:"version"`
 	}
-	if err := json.Unmarshal(data, &pkg); err != nil {
+	if err := json.Unmarshal(store.TrimBOM(data), &pkg); err != nil {
 		return ""
 	}
 	return pkg.Version

@@ -384,8 +384,6 @@ func extOrDefault(p *provider.Provider, goos string) string {
 	return "tar.gz"
 }
 
-// readNpmVersion 读 package.json 的 version。
-
 // checkMinVersion 拦住"产物形态换了、老版本没有对应产物"（pnpm 平台包从 11 起），并给可执行建议。
 func checkMinVersion(p *provider.Provider, version string) error {
 	if p.Artifact.MinVersion == "" {

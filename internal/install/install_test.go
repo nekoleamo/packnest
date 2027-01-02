@@ -810,6 +810,18 @@ func TestReadNpmVersionErrors(t *testing.T) {
 	}
 }
 
+// TestReadNpmVersionTrimUTF8BOM：Windows 打的 zip 里 package.json 可能带 UTF-8 BOM，仍要读到版本。
+func TestReadNpmVersionTrimUTF8BOM(t *testing.T) {
+	dir := t.TempDir()
+	p := filepath.Join(dir, "package.json")
+	if err := os.WriteFile(p, []byte("\xef\xbb\xbf"+`{"version":"11.20.0"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := readNpmVersion(p); got != "11.20.0" {
+		t.Fatalf("带 BOM 的 package.json 应读到版本，得到 %q", got)
+	}
+}
+
 func TestInstalledVersionsAndRequires(t *testing.T) {
 	fm := testkit.NewFakeNode(t, testkit.FakeNodeOptions{
 		Versions: []testkit.NodeSpec{{Version: "22.22.2"}},

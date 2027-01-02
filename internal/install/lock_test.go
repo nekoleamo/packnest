@@ -502,3 +502,31 @@ func TestSaveProjectToolReadError(t *testing.T) {
 		t.Fatal("pk.toml 读不了时应报错")
 	}
 }
+
+// TestProjectFilesTrimUTF8BOM：Windows 编辑器写的 pk.toml / pk.lock / package.json 开头可能带
+// UTF-8 BOM，Go 的 json/toml 解析器不认 —— 三个入口读前都要剥掉（与 store 台账同口径）。
+func TestProjectFilesTrimUTF8BOM(t *testing.T) {
+	dir := t.TempDir()
+	const bom = "\xef\xbb\xbf"
+	write := func(name, body string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(bom+body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(ProjectFileName, "[tools]\nnode = \"22.22.2\"\n")
+	write(LockFileName, "[[tool]]\nname = \"node\"\nversion = \"22.22.2\"\n")
+	write(PackageJSONFile, `{"engines":{"node":">=22.0.0"}}`)
+
+	tools, err := LoadProject(dir)
+	if err != nil || tools["node"] != "22.22.2" {
+		t.Fatalf("带 BOM 的 pk.toml 应解析成功: %v err=%v", tools, err)
+	}
+	lock, err := LoadLock(dir)
+	if err != nil || lock == nil || len(lock.Tool) != 1 || lock.Tool[0].Version != "22.22.2" {
+		t.Fatalf("带 BOM 的 pk.lock 应解析成功: %+v err=%v", lock, err)
+	}
+	if got, notes := packageJSONEngines(dir); got != ">=22.0.0" || len(notes) != 0 {
+		t.Fatalf("带 BOM 的 package.json 应解析成功: %q %v", got, notes)
+	}
+}

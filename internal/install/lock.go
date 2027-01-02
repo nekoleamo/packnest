@@ -48,7 +48,7 @@ func LoadLock(dir string) (*Lock, error) {
 		return nil, coded.Wrap(err, CodeLockLoad)
 	}
 	var l Lock
-	if err := toml.Unmarshal(data, &l); err != nil {
+	if err := toml.Unmarshal(store.TrimBOM(data), &l); err != nil {
 		return nil, coded.Wrap(err, CodeLockParse)
 	}
 	return &l, nil
@@ -295,7 +295,7 @@ func LoadProject(dir string) (map[string]string, error) {
 	var doc struct {
 		Tools map[string]string `toml:"tools"`
 	}
-	if err := toml.Unmarshal(data, &doc); err != nil {
+	if err := toml.Unmarshal(store.TrimBOM(data), &doc); err != nil {
 		return nil, coded.Wrap(err, CodeProjectParse, path)
 	}
 	return doc.Tools, nil
@@ -348,7 +348,7 @@ func packageJSONEngines(dir string) (string, []error) {
 	var doc struct {
 		Engines map[string]string `json:"engines"`
 	}
-	if err := json.Unmarshal(data, &doc); err != nil {
+	if err := json.Unmarshal(store.TrimBOM(data), &doc); err != nil {
 		return "", []error{coded.Wrap(err, CodeProjectParseFailed, PackageJSONFile)}
 	}
 	return strings.TrimSpace(doc.Engines["node"]), nil
