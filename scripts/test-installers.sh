@@ -4915,24 +4915,47 @@ PY
   else
     bad "publish.sh _gh_bin 回落目录正例不对（exit ${c}）：${out}"
   fi
-  # examples/ci.yml 回填后自检（反回归）：模板里 version 行重复 → 生成两份 pin 行必须 exit 1，
-  # 且在 git init/push 之前就拦住（假 gh 只让 repo view 成功，git 不应该被调到）
+  # examples/ci.yml 回填后自检（反回归）：模板里 version / installer-sha256 任一行重复 → 生成两份 pin 行
+  # 必须 exit 1，且在 git init/push 之前就拦住（假 gh 只让 repo view 成功；假 git 记录是否被调用并返回 1，
+  # 既断言「git 未被调到」，也避免回归路径真的发起 git push）。
   PUB_GHOK="$WORK/pub-gh-ok"; mkdir -p "$PUB_GHOK"
   printf '#!/bin/sh\nexit 0\n' > "$PUB_GHOK/gh"; chmod +x "$PUB_GHOK/gh"
-  PUB_DUP="$WORK/pub-dup"; rm -rf "$PUB_DUP"; mkdir -p "$PUB_DUP/packaging/setup-pk" "$PUB_DUP/scripts/lib"
-  cp "$ROOT/scripts/lib/sign.sh" "$PUB_DUP/scripts/lib/"
-  cp "$ROOT/packaging/setup-pk/publish.sh" "$PUB_DUP/packaging/setup-pk/publish.sh"
-  cp "$ROOT/packaging/setup-pk/action.yml" "$ROOT/packaging/setup-pk/README.md" "$PUB_DUP/packaging/setup-pk/"
-  cp -R "$ROOT/packaging/setup-pk/examples" "$PUB_DUP/packaging/setup-pk/"
-  printf '          version: 9.9.9\n' >> "$PUB_DUP/packaging/setup-pk/examples/ci.yml"
-  set +e
-  out=$(cd "$WORK" && PK_GH_BIN="$PUB_GHOK/gh" sh "$PUB_DUP/packaging/setup-pk/publish.sh" --version 1.7.0 --sha256 "$_p_sha" --owner okowner --repo setup-pk 2>&1); c=$?
-  set -e
-  if [ "$c" = 1 ] && contains "$out" "回填校验失败"; then
-    ok "publish.sh examples/ci.yml 回填后自检：version 行重复（生成两份）→ exit 1（进 git 流程前拦住）"
-  else
-    bad "publish.sh 回填后自检未拦住重复 version 行（exit ${c}）：${out}"
-  fi
+  _pub_dup_case() { # $1=字段名（version|installer-sha256） 追加同名重复行到模板，验证回填后自检拦住
+    _pd="$WORK/pub-dup-$1"; _pd_git="$WORK/pub-dup-$1.git-called"
+    rm -rf "$_pd" "$_pd_git"; mkdir -p "$_pd/packaging/setup-pk" "$_pd/scripts/lib"
+    cp "$ROOT/scripts/lib/sign.sh" "$_pd/scripts/lib/"
+    cp "$ROOT/packaging/setup-pk/publish.sh" "$_pd/packaging/setup-pk/publish.sh"
+    cp "$ROOT/packaging/setup-pk/action.yml" "$ROOT/packaging/setup-pk/README.md" "$_pd/packaging/setup-pk/"
+    cp -R "$ROOT/packaging/setup-pk/examples" "$_pd/packaging/setup-pk/"
+    printf '          %s: 9.9.9\n' "$1" >> "$_pd/packaging/setup-pk/examples/ci.yml"
+    # 假 git：被调用就把参数记进 $_pd_git 并返回 1（挡掉真实 git init/push）
+    printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "%s"\nexit 1\n' "$_pd_git" > "$_pd/fakegit"
+    chmod +x "$_pd/fakegit"
+    # 覆盖 sysbin：git 固定指向假 git，其余工具仍走系统五目录
+    "$PY" - "$_pd/packaging/setup-pk/publish.sh" "$_pd/fakegit" <<'PY'
+import sys
+p, g = sys.argv[1], sys.argv[2]
+txt = open(p, encoding="utf-8").read()
+old = '. scripts/lib/sign.sh'
+if old not in txt:
+    sys.exit('publish.sh 找不到 sign.sh source 行')
+ov = ('sysbin() { if [ "$1" = git ]; then printf "%s\\n" ' + g + '; return 0; fi; '
+      'for d in /usr/bin /bin /sbin /usr/sbin /c/Windows/System32/OpenSSH; do '
+      '[ -x "$d/$1" ] && { printf "%s\\n" "$d/$1"; return 0; }; done; return 1; }')
+txt = txt.replace(old, old + '\n' + ov, 1)
+open(p, 'w', encoding="utf-8").write(txt)
+PY
+    set +e
+    out=$(cd "$WORK" && PK_GH_BIN="$PUB_GHOK/gh" sh "$_pd/packaging/setup-pk/publish.sh" --version 1.7.0 --sha256 "$_p_sha" --owner okowner --repo setup-pk 2>&1); c=$?
+    set -e
+    if [ "$c" = 1 ] && contains "$out" "回填校验失败" && [ ! -e "$_pd_git" ]; then
+      ok "publish.sh examples/ci.yml 回填后自检：$1 行重复（生成两份）→ exit 1（git 未被调用，进 git 流程前拦住）"
+    else
+      bad "publish.sh 回填后自检未拦住重复 $1 行或已调到 git（exit ${c}，git 调用记录 $( [ -e "$_pd_git" ] && cat "$_pd_git" || echo 无 )）：${out}"
+    fi
+  }
+  _pub_dup_case version
+  _pub_dup_case installer-sha256
   # publish.sh _redact_url / _official_origin 矩阵（URL 脱敏边界 + origin 锚定匹配）
   PUB_FN="$WORK/pub-fn.sh"
   {
