@@ -312,7 +312,7 @@ the lock and exits non-zero on any drift (aliases are rejected — pin them firs
 - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 - uses: nekoleamo/packnest/.github/actions/setup-pk@18456fbbb495095e79ac1e4fe31985f5691ded27   # installs pk (version defaults to scripts/latest); pinned to a 40-hex commit (the CI SHA-pin guard requires docs examples to pin commits, tags are rejected)
   with:
-    version: 1.10.3
+    version: 1.10.4
 - run: pk install --frozen    # installs from pk.lock (caches the archive dir)
 ```
 

@@ -12237,6 +12237,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "packaging/setup-pk/publish.sh|cls-3f7354e5": {
+    "closed_at": "2027-01-02 16:40",
+    "closed_by": "triage",
+    "file": "packaging/setup-pk/publish.sh",
+    "first_seen": "2027-01-02 16:06",
+    "note": "已修复（b8c7a68）：publish.sh 在 sed 回填前再跑 valid_ver/valid_sha256 白名单自证，回填后 grep 校验两行各一条且等于本次 pin，白名单回归不会静默写坏 examples/ci.yml；scope 内无需追加改动",
+    "rule": "sed 替换串拼接依赖白名单函数实现完整性",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
   "packaging/setup-pk/publish.sh|cls-6ae5e2bc": {
     "file": "packaging/setup-pk/publish.sh",
     "first_seen": "2026-12-23 10:13",
@@ -12882,6 +12893,28 @@
     "sev": null,
     "status": "fixed",
     "verified_by": "human"
+  },
+  "release|worktree_dirty": {
+    "closed_at": "2027-01-02 18:25",
+    "evidence": "card:review-release-20270102-181325.json",
+    "file": "release",
+    "first_seen": "2027-01-02 18:13",
+    "note": "未提交改动是 publish.sh examples/ci.yml 回填后自检的扩展（version 与 installer-sha256 两字段 + 假 git 断言未调到 git），属有效改动不丢弃：bash -n 通过、sh scripts/test-installers.sh 全绿 1m20s（两条新断言均 ok）、wf-gate --only-static 全绿、make check 1",
+    "rule": "worktree_dirty|0",
+    "sev": "high",
+    "status": "fixed",
+    "verified_by": "card"
+  },
+  "release|worktree_dirty|0": {
+    "closed_at": "2027-01-02 18:25",
+    "evidence": "card:review-release-20270102-181325.json",
+    "file": "release",
+    "first_seen": "2027-01-02 18:13",
+    "note": "未提交改动是 publish.sh examples/ci.yml 回填后自检的扩展（version 与 installer-sha256 两字段 + 假 git 断言未调到 git），属有效改动不丢弃：bash -n 通过、sh scripts/test-installers.sh 全绿 1m20s（两条新断言均 ok）、wf-gate --only-static 全绿、make check 1",
+    "rule": "worktree_dirty|0",
+    "sev": "high",
+    "status": "fixed",
+    "verified_by": "card"
   },
   "scripts/build-site.sh|cls-2b316830": {
     "closed_at": "2026-12-21 00:06",
@@ -19956,6 +19989,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "scripts/test-installers.sh|cls-f897718a": {
+    "closed_at": "2027-01-02 16:38",
+    "closed_by": "triage",
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2027-01-02 16:06",
+    "note": "审查初筛误报：shell 单引号内字面模板比对，无注入路径",
+    "rule": "无安全缺陷（初筛块复核为误报）",
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
+  },
   "scripts/test-installers.sh|cls-fe668d83": {
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-21 22:35",
@@ -20276,6 +20320,17 @@
     "status": "fixed",
     "verified_by": "human"
   },
+  "scripts/test-installers.sh|git-push": {
+    "closed_at": "2027-01-02 17:50",
+    "evidence": "card:review-debt-burn-20270102-163908.json",
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2027-01-02 17:24",
+    "note": "已修复：_pub_dup_case 在测试副本里覆盖 sysbin 把 git 指向假 git（记录调用参数到标记文件并 exit 1，兼挡真实 push），断言 `[ ! -e \"$_pd_git\" ]` 即 git 未被调用；失败文案会回显 git 调用记录。sh scripts/test-installers.sh 全绿（971 断言）。同类已扫该文件其它 PATH/工具注入用例（PUB_G",
+    "rule": "git-push",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "card"
+  },
   "scripts/test-installers.sh|grep": {
     "file": "scripts/test-installers.sh",
     "first_seen": "2026-12-23 21:01",
@@ -20467,6 +20522,17 @@
     "first_seen": "2026-12-23 17:21",
     "note": "同类逐文件审 acceptance/m4_test.go：修 4 处弱断言 —— ①全局包跨版本切换补 os.SameFile(inode)+大小+内容精确比对（原来只比 ModTime）②os.Chtimes 丢弃错误改 t.Fatalf ③GLOBAL 问题补总数与序列化含问题码断言（原来只查 Marshal 无错）④SweepStale 释放字节从 !=0 改 ≥10 精确门槛；go tes",
     "rule": "install.sh 的 scripts/latest 截断 / gitee A",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "card"
+  },
+  "scripts/test-installers.sh|installer-sha256-version": {
+    "closed_at": "2027-01-02 17:50",
+    "evidence": "card:review-debt-burn-20270102-163908.json",
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2027-01-02 17:24",
+    "note": "已修复：把重复行反回归用例抽成 _pub_dup_case 并新增 installer-sha256 行重复分支（模板追加同名行→回填后自检 exit 1「回填校验失败」）；sh scripts/test-installers.sh 全绿（971 条断言，两个分支均命中）。同类已扫该用例：version / installer-sha256 两个字段共用同一 helper，无其它待补分支。",
+    "rule": "installer-sha256 行重复分支无反回归用例，只测了 version 行重复",
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
