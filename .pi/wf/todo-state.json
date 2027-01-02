@@ -175,6 +175,20 @@
     "sev": "low",
     "status": "skipped"
   },
+  "(skipped)|code_light:84b9c3561df9..c92cf931cc037629358fc11c0db916e34d3797cc": {
+    "at": "2027-01-02 11:42",
+    "chars": 653,
+    "file": "（跳过）",
+    "files": [
+      "internal/install/lock.go"
+    ],
+    "kind": "code_light",
+    "range": "84b9c3561df9..c92cf931cc037629358fc11c0db916e34d3797cc",
+    "rule": "code_light：1 文件 / 653 字符",
+    "run": "20270102-114229-e09163",
+    "sev": "low",
+    "status": "skipped"
+  },
   "(skipped)|code_light:8f8f95aa8a32..63879247fda908e8d8b64a1037838c57a0d05c62": {
     "at": "2026-12-23 17:20",
     "chars": 7212,
@@ -11014,6 +11028,12 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "internal/store|store-trimbom-diff": {
+    "file": "internal/store",
+    "first_seen": "2027-01-02 12:15",
+    "rule": "store.TrimBOM 实现未随 diff 提供，若按字符集剥离而非精确前缀可能吞掉合法首字节",
+    "sev": "low"
+  },
   "internal/verify/sshsig_interop_test.go|PATH-lookup-inconsistent-with-fixed-dir": {
     "closed_at": "2026-12-20 20:35",
     "evidence": "card:review-20261220-182723-1ad0b3.json",
@@ -11057,7 +11077,13 @@
     "file": "internal/verify/verify.go",
     "first_seen": "2027-01-02 11:37",
     "rule": "utf8-bom-json 同类漏点：磁盘 JSON/TOML 读入未剥 BOM（本轮改动文件外，类级复核发现）",
-    "sev": "low"
+    "sev": "low",
+    "status": "open",
+    "still_streak": 1,
+    "verify_at": "2027-01-02 12:15",
+    "verify_count": 1,
+    "verify_head": "21e03fa",
+    "verify_why": "verify.LoadKnown 已用 store.TrimBOM(data) 去除 BOM，但片段中看不到 provider.readExternal 的清单解析，因此无法确认两处都已修复"
   },
   "internal/verify/verify_test.go|sameoriginrepublish": {
     "file": "internal/verify/verify_test.go",
@@ -11077,6 +11103,12 @@
     "sev": "low",
     "status": "wontfix",
     "verified_by": "human"
+  },
+  "internal/verify/verify_test.go|test-assertion-weak": {
+    "file": "internal/verify/verify_test.go",
+    "first_seen": "2027-01-02 12:15",
+    "rule": "go-test-err-swallowed",
+    "sev": "low"
   },
   "packaging/brew/packnest.rb|assert_match-version": {
     "closed_at": "2026-12-20 06:58",
@@ -12695,10 +12727,18 @@
     "verified_by": "card"
   },
   "packaging/setup-pk/publish.sh|version-sha256-count": {
+    "closed_at": "2027-01-02 12:15",
+    "evidence": "verify:第297行已补上对 version: 行的 grep -cE 计数不等于1 的校验，并与 sha256 行放在同一失败分支",
     "file": "packaging/setup-pk/publish.sh",
     "first_seen": "2027-01-02 11:37",
     "rule": "自检对 version 行不做唯一性校验，与 sha256 行 count==1 不对称",
-    "sev": "low"
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "deepseek-v4.1-flash-1214",
+    "verify_at": "2027-01-02 12:15",
+    "verify_count": 1,
+    "verify_head": "21e03fa",
+    "verify_why": "第297行已补上对 version: 行的 grep -cE 计数不等于1 的校验，并与 sha256 行放在同一失败分支"
   },
   "packaging/setup-pk/publish.sh|version-tag-exit": {
     "closed_at": "2026-12-24 03:01",

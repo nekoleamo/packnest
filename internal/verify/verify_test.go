@@ -501,7 +501,7 @@ func TestVerifySameOriginRepublish(t *testing.T) {
 	if res.Verified != VerifiedWeak || res.Mode != "network" || res.NoteCode != CodeSumRepublishNote {
 		t.Fatalf("应 weak/network 并带说明: %+v", res)
 	}
-	if entry, _ := v.Known.Get("x@1.0.0/linux-amd64"); entry.Digest != cur || entry.Verified != VerifiedWeak {
+	if entry, ok := v.Known.Get("x@1.0.0/linux-amd64"); !ok || entry.Digest != cur || entry.Verified != VerifiedWeak {
 		t.Fatalf("TOFU 应改写成新摘要且标 weak: %+v", entry)
 	}
 }

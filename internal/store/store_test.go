@@ -501,3 +501,23 @@ func TestCacheIndexTouch(t *testing.T) {
 		t.Fatalf("Touch 应覆盖旧记录: %+v", idx.Entries["node.tar.gz"])
 	}
 }
+
+// TestTrimBOMOnlyStripsExactPrefix：TrimBOM 只剥开头精确的 3 字节 EF BB BF，
+// 不做「按字符集剥首字节」——单独 0xEF / 少一字节 / 中间的 BOM 都不动，且只剥一次。
+func TestTrimBOMOnlyStripsExactPrefix(t *testing.T) {
+	cases := []struct{ name, in, want string }{
+		{"无 BOM", `{"a":1}`, `{"a":1}`},
+		{"带 BOM", "\xef\xbb\xbf" + `{"a":1}`, `{"a":1}`},
+		{"只有 BOM", "\xef\xbb\xbf", ""},
+		{"空输入", "", ""},
+		{"单独 0xEF 不算 BOM", "\xef" + `{"a":1}`, "\xef" + `{"a":1}`},
+		{"缺一字节不动", "\xef\xbb" + `{"a":1}`, "\xef\xbb" + `{"a":1}`},
+		{"双 BOM 只剥一个", "\xef\xbb\xbf\xef\xbb\xbf" + `{"a":1}`, "\xef\xbb\xbf" + `{"a":1}`},
+		{"BOM 在中间不动", `{"a":1}` + "\xef\xbb\xbf", `{"a":1}` + "\xef\xbb\xbf"},
+	}
+	for _, c := range cases {
+		if got := string(TrimBOM([]byte(c.in))); got != c.want {
+			t.Errorf("%s: TrimBOM(%q) = %q，期望 %q", c.name, c.in, got, c.want)
+		}
+	}
+}
