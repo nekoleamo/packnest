@@ -217,7 +217,9 @@ func SaveProjectTool(dir, tool, version string) error {
 	if err != nil && !os.IsNotExist(err) {
 		return coded.Wrap(err, CodeProjectRead, path)
 	}
-	lines := strings.Split(strings.TrimRight(string(raw), "\n"), "\n")
+	// 剥掉 UTF-8 BOM：Windows 编辑器写的 pk.toml 会带 BOM，TrimSpace 不认它，
+	// 首行 "[tools]" 就判不成段落头，合并时会再追加一个 [tools] 段把文件写坏。
+	lines := strings.Split(strings.TrimRight(string(store.TrimBOM(raw)), "\n"), "\n")
 	if len(lines) == 1 && lines[0] == "" {
 		lines = nil
 	}
