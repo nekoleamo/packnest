@@ -117,6 +117,29 @@
     "sev": "low",
     "status": "skipped"
   },
+  "(skipped)|code_light:2bc3025e79cd..8b5a086a3fd695c1f5010dbfc36f25616fc4aeeb": {
+    "at": "2027-01-02 18:41",
+    "chars": 7719,
+    "file": "（跳过）",
+    "files": [
+      ".gitignore",
+      "README.en.md",
+      "README.md",
+      "docs/en/gui.md",
+      "docs/gui.md",
+      "docs/progress.md",
+      "packaging/setup-pk/README.md",
+      "packaging/setup-pk/action.yml",
+      "packaging/setup-pk/examples/ci.yml",
+      "scripts/latest"
+    ],
+    "kind": "code_light",
+    "range": "2bc3025e79cd..8b5a086a3fd695c1f5010dbfc36f25616fc4aeeb",
+    "rule": "code_light：10 文件 / 7719 字符",
+    "run": "20270102-184116-041a97",
+    "sev": "low",
+    "status": "skipped"
+  },
   "(skipped)|code_light:3ac4df691d35..28491df21941ea3755118e5612176e4814c3e545": {
     "at": "2026-12-30 13:02",
     "chars": 2618,
@@ -12895,7 +12918,7 @@
     "verified_by": "human"
   },
   "release|worktree_dirty": {
-    "closed_at": "2027-01-02 18:25",
+    "closed_at": "2027-01-02 18:41",
     "evidence": "card:review-release-20270102-181325.json",
     "file": "release",
     "first_seen": "2027-01-02 18:13",
@@ -12906,7 +12929,7 @@
     "verified_by": "card"
   },
   "release|worktree_dirty|0": {
-    "closed_at": "2027-01-02 18:25",
+    "closed_at": "2027-01-02 18:41",
     "evidence": "card:review-release-20270102-181325.json",
     "file": "release",
     "first_seen": "2027-01-02 18:13",

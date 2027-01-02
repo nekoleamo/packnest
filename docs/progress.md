@@ -2842,8 +2842,9 @@ H4 的 #1（起窗口读到 CLI 版本）与 #4（单实例）**没在 1.0.1 产
 - **门禁**：`make check` 14 项全绿；`make sync` 版本指针一致。
 - **发布链路**：已审 HEAD `a553477`（+ 记账提交 `6bbc13a`、发版准备 `d67df46`）推 main + tag `v1.10.3`（origin + gitee）→ `make release`（6 归档 + provenance + sbom + checksums，共 8 产物）→ 离线私钥签 `checksums.txt.sig` → Gitee 10 附件全 201（自动清掉 v1.10.1 旧附件，release 1553173）→ `make github-release` 10 附件 → `make verify-release`/`make publish-manifests` 验签 + 8 产物一致 + 推 `homebrew-packnest` / `scoop-bucket` 并远端核对 OK。`scripts/install.sh` sha256（按 tag）`faba6df6dcbf1cfd09a570b4127d6153633b5afe5f172f259d6d90f204b70dd0`。
 
-## v1.10.4 准备发布（2027-01-02）
+## v1.10.4 已发布（2027-01-02）
 
 - **修复与加固（wf 闭环，v1.10.3 之后 15 条提交，其中 10 条修复/测试）**：磁盘 `pk.toml`/`pk.lock`/`package.json`/镜像档读入统一经 `store.TrimBOM` 剥 UTF-8 BOM（含带 BOM 回归用例与精确前缀边界）；`publish.sh` 回填后自检 `version`/`installer-sha256` 各恰好一条且等于本次 pin（重复行 exit 1，进 git 流程前拦住），发布时按本次 pin 值回填这两行；`examples/ci.yml` 回填 v1.10.3 实算 installer-sha256 + `@v1` 自引用补豁免说明；`test-installers.sh` 补 GUI 清单 `autoupdate.hash` regex 断言、arm64 GUI 产物夹具、假 git 断言回填失败路径未调到 git；`env`/globals 断言按 GOOS 拼路径、27+21 处测试忽略 err 收口（provider/companion/lock/cache/state/acceptance/`paths.New`/verify `Get`）。
 - **版本指针**：`scripts/latest` 1.10.3 → 1.10.4；README/README.en 的 setup-pk 示例、`docs/gui.md` / `docs/en/gui.md` 的 CLI 示例、`packaging/setup-pk/README.md`/`action.yml`/`examples/ci.yml` 同步（GUI 保持 1.0.1；`scripts/install.sh` 字节未变，installer-sha256 不变）。
-- **门禁**：`make check` 14 项全绿；`sh scripts/test-installers.sh` 全绿；`make sync` 版本指针一致。
+- **门禁**：`make check` 14 项全绿；`sh scripts/test-installers.sh` 全绿（971 条断言）；`make sync` 版本指针一致。
+- **发布链路**：已审 HEAD `2bc3025`（+ 发版准备 `8b5a086`）推 main + tag `v1.10.4`（origin + gitee）→ `make release`（6 归档 + provenance + sbom + checksums，共 8 产物）→ 离线私钥签 `checksums.txt.sig` → Gitee 10 附件全 201（自动清掉 v1.10.2 旧附件，release 1562436）→ `make github-release` 10 附件 → `make verify-release`/`make publish-manifests` 验签 + 8 产物一致 + 推 `homebrew-packnest` / `scoop-bucket` 并远端核对 OK。`scripts/install.sh` sha256（按 tag）`faba6df6dcbf1cfd09a570b4127d6153633b5afe5f172f259d6d90f204b70dd0`。

@@ -1,16 +1,16 @@
 {
-  "version": "1.10.3",
+  "version": "1.10.4",
   "description": "国内网络开箱可用的多语言运行时安装器（node/pnpm/bun/go/python）",
   "homepage": "https://gitee.com/null_593_5354/packnest",
   "license": "MIT",
   "architecture": {
     "64bit": {
-      "url": "https://gitee.com/null_593_5354/packnest/releases/download/v1.10.3/packnest_1.10.3_windows_amd64.zip",
-      "hash": "5b06742dbf4837ae86c9617f1df107ff9c2458c85ab4a00766327c7450a31860"
+      "url": "https://gitee.com/null_593_5354/packnest/releases/download/v1.10.4/packnest_1.10.4_windows_amd64.zip",
+      "hash": "86422429f860f256d25f0c160ecf573c90fee8cafa84e1d2a4b07cf99b7ffc2f"
     },
     "arm64": {
-      "url": "https://gitee.com/null_593_5354/packnest/releases/download/v1.10.3/packnest_1.10.3_windows_arm64.zip",
-      "hash": "d4acefeef5240ae5c4cc05f5896f4b619d2084c6ac6d6f6da5e51d0adeb84b27"
+      "url": "https://gitee.com/null_593_5354/packnest/releases/download/v1.10.4/packnest_1.10.4_windows_arm64.zip",
+      "hash": "e1c6b2ab5861f81a1134e1da0a0f003449733f0e6c0495cfd0ad9764cbfd83b5"
     }
   },
   "bin": [["packnest.exe", "pk"], "packnest.exe", ["pk-mcp.exe", "pk-mcp"]],
