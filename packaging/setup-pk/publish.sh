@@ -294,11 +294,19 @@ valid_sha256 "$SHA256" || { echo "examples/ci.yml 回填前 SHA256 非法：${SH
   -e "s/^\([[:space:]]*version:\).*/\1 ${VERSION}/" \
   -e "s/^\([[:space:]]*installer-sha256:\).*/\1 ${SHA256}/" \
   "$SRC/examples/ci.yml" > "$work/examples/ci.yml"
-# sed 后自检生成文件：两行确实各只有一条且值等于本次 pin（未来白名单回归时不会静默写坏示例）
-if ! "$GREPBIN" -qE "^[[:space:]]*version: ${VERSION}$" "$work/examples/ci.yml" \
-   || ! "$GREPBIN" -qE "^[[:space:]]*installer-sha256: ${SHA256}$" "$work/examples/ci.yml" \
-   || [ "$("$GREPBIN" -cE "^[[:space:]]*version:" "$work/examples/ci.yml")" != 1 ] \
-   || [ "$("$GREPBIN" -cE "^[[:space:]]*installer-sha256:" "$work/examples/ci.yml")" != 1 ]; then
+# sed 后自检生成文件：两行确实各只有一条且值逐字符等于本次 pin（未来白名单回归时不会静默写坏示例）。
+# 取值用字符串相等而非正则匹配：版本号里的 "." 在 -E 下是通配符，会把 1x2x3 认成 1.2.3。
+_ci_ver_n=$("$GREPBIN" -cE '^[[:space:]]*version:' "$work/examples/ci.yml" || true)
+_ci_sha_n=$("$GREPBIN" -cE '^[[:space:]]*installer-sha256:' "$work/examples/ci.yml" || true)
+_ci_ver=""; _ci_sha=""
+if [ "$_ci_ver_n" = 1 ] && [ "$_ci_sha_n" = 1 ]; then
+  _ci_ver=$("$GREPBIN" -E '^[[:space:]]*version:' "$work/examples/ci.yml" \
+    | "$SEDBIN" -e 's/^[[:space:]]*version:[[:space:]]*//' -e 's/[[:space:]]*$//' || true)
+  _ci_sha=$("$GREPBIN" -E '^[[:space:]]*installer-sha256:' "$work/examples/ci.yml" \
+    | "$SEDBIN" -e 's/^[[:space:]]*installer-sha256:[[:space:]]*//' -e 's/[[:space:]]*$//' || true)
+fi
+if [ "$_ci_ver_n" != 1 ] || [ "$_ci_sha_n" != 1 ] \
+   || [ "$_ci_ver" != "$VERSION" ] || [ "$_ci_sha" != "$SHA256" ]; then
   echo "examples/ci.yml 回填校验失败：version/installer-sha256 行与本次 pin 值（${VERSION}/${SHA256}）不一致" >&2
   exit 1
 fi

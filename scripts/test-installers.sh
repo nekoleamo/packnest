@@ -4915,6 +4915,24 @@ PY
   else
     bad "publish.sh _gh_bin 回落目录正例不对（exit ${c}）：${out}"
   fi
+  # examples/ci.yml 回填后自检（反回归）：模板里 version 行重复 → 生成两份 pin 行必须 exit 1，
+  # 且在 git init/push 之前就拦住（假 gh 只让 repo view 成功，git 不应该被调到）
+  PUB_GHOK="$WORK/pub-gh-ok"; mkdir -p "$PUB_GHOK"
+  printf '#!/bin/sh\nexit 0\n' > "$PUB_GHOK/gh"; chmod +x "$PUB_GHOK/gh"
+  PUB_DUP="$WORK/pub-dup"; rm -rf "$PUB_DUP"; mkdir -p "$PUB_DUP/packaging/setup-pk" "$PUB_DUP/scripts/lib"
+  cp "$ROOT/scripts/lib/sign.sh" "$PUB_DUP/scripts/lib/"
+  cp "$ROOT/packaging/setup-pk/publish.sh" "$PUB_DUP/packaging/setup-pk/publish.sh"
+  cp "$ROOT/packaging/setup-pk/action.yml" "$ROOT/packaging/setup-pk/README.md" "$PUB_DUP/packaging/setup-pk/"
+  cp -R "$ROOT/packaging/setup-pk/examples" "$PUB_DUP/packaging/setup-pk/"
+  printf '          version: 9.9.9\n' >> "$PUB_DUP/packaging/setup-pk/examples/ci.yml"
+  set +e
+  out=$(cd "$WORK" && PK_GH_BIN="$PUB_GHOK/gh" sh "$PUB_DUP/packaging/setup-pk/publish.sh" --version 1.7.0 --sha256 "$_p_sha" --owner okowner --repo setup-pk 2>&1); c=$?
+  set -e
+  if [ "$c" = 1 ] && contains "$out" "回填校验失败"; then
+    ok "publish.sh examples/ci.yml 回填后自检：version 行重复（生成两份）→ exit 1（进 git 流程前拦住）"
+  else
+    bad "publish.sh 回填后自检未拦住重复 version 行（exit ${c}）：${out}"
+  fi
   # publish.sh _redact_url / _official_origin 矩阵（URL 脱敏边界 + origin 锚定匹配）
   PUB_FN="$WORK/pub-fn.sh"
   {
