@@ -82,7 +82,10 @@ func TestSharedVars(t *testing.T) {
 }
 
 func TestExportScriptPOSIX(t *testing.T) {
-	p, _ := paths.New("/root dir")
+	p, err := paths.New("/root dir")
+	if err != nil {
+		t.Fatal(err)
+	}
 	script := ExportScript([]KV{{"npm_config_registry", "https://registry.npmmirror.com"}},
 		p.PathSegments(), ShellPOSIX)
 	for _, want := range []string{

@@ -297,7 +297,10 @@ func TestSweepStaleBeforeInstall(t *testing.T) {
 		NPM:      map[string]string{"11.20.0": "^20.17.0 || >=22.9.0"},
 	})
 	inst := newInstaller(t, fm, nil)
-	p, _ := paths.New(rootOf(t, inst).Root)
+	p, err := paths.New(rootOf(t, inst).Root)
+	if err != nil {
+		t.Fatal(err)
+	}
 	// 造一个 48h 前的残留
 	stale := p.ToolVersion("node", "1.0.0.tmp.dead")
 	if err := os.MkdirAll(stale, 0o755); err != nil {
@@ -319,7 +322,10 @@ func TestSweepStaleBeforeInstall(t *testing.T) {
 
 func TestLedgerRecovery(t *testing.T) {
 	dir := t.TempDir()
-	p, _ := paths.New(dir)
+	p, err := paths.New(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
 	ledger := &store.Ledger{}
 	toolDir := p.ToolVersion("node", "22.22.2")
 	if err := os.MkdirAll(toolDir, 0o755); err != nil {

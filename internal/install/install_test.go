@@ -683,7 +683,10 @@ func TestLedgerAccessor(t *testing.T) {
 
 func TestNewDefaults(t *testing.T) {
 	root := t.TempDir()
-	p, _ := paths.New(root)
+	p, err := paths.New(root)
+	if err != nil {
+		t.Fatal(err)
+	}
 	inst, err := New(Options{Paths: p})
 	if err != nil {
 		t.Fatalf("New: %v", err)

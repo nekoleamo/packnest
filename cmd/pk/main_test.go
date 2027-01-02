@@ -155,7 +155,10 @@ func TestListWithLedger(t *testing.T) {
 
 func TestWhich(t *testing.T) {
 	root := t.TempDir()
-	p, _ := paths.New(root)
+	p, err := paths.New(root)
+	if err != nil {
+		t.Fatal(err)
+	}
 	self := filepath.Join(root, "pk-self")
 	if err := os.WriteFile(self, []byte("bin"), 0o755); err != nil {
 		t.Fatal(err)
@@ -204,7 +207,10 @@ func TestMirrorListAndUse(t *testing.T) {
 	if code != 0 || !strings.Contains(out, "cn") {
 		t.Fatalf("mirror use = %d %q", code, out)
 	}
-	p, _ := paths.New(root)
+	p, err := paths.New(root)
+	if err != nil {
+		t.Fatal(err)
+	}
 	cfg, err := store.LoadConfig(p.Config())
 	if err != nil || cfg.Mirror != "cn" {
 		t.Fatalf("配置未写入: %+v %v", cfg, err)
@@ -258,7 +264,10 @@ func TestDoctorText(t *testing.T) {
 
 func TestDoctorBrokenLedger(t *testing.T) {
 	root := t.TempDir()
-	p, _ := paths.New(root)
+	p, err := paths.New(root)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := os.MkdirAll(p.State(), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -273,7 +282,10 @@ func TestDoctorBrokenLedger(t *testing.T) {
 
 func TestBrokenConfig(t *testing.T) {
 	root := t.TempDir()
-	p, _ := paths.New(root)
+	p, err := paths.New(root)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := os.WriteFile(p.Config(), []byte("mirror = ["), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -553,7 +565,10 @@ func TestCLIInstallBadSpec(t *testing.T) {
 
 func TestCLILockBusy(t *testing.T) {
 	root := t.TempDir()
-	p, _ := paths.New(root)
+	p, err := paths.New(root)
+	if err != nil {
+		t.Fatal(err)
+	}
 	unlock, err := store.Lock(p.Lock())
 	if err != nil {
 		t.Fatal(err)
@@ -600,7 +615,10 @@ func TestInstallTargets(t *testing.T) {
 func TestDoctorGoToolchainWarning(t *testing.T) {
 	// 装了 go 但 GOTOOLCHAIN 不是 local → 必须告警（方案 §6.6：会多下一次工具链）
 	root := t.TempDir()
-	p, _ := paths.New(root)
+	p, err := paths.New(root)
+	if err != nil {
+		t.Fatal(err)
+	}
 	dir := p.ToolVersion("go", "1.27.3")
 	if err := os.MkdirAll(filepath.Join(dir, "bin"), 0o755); err != nil {
 		t.Fatal(err)
@@ -741,7 +759,10 @@ func TestCLIProjectLockAndFrozen(t *testing.T) {
 func TestCLIStartupSweep(t *testing.T) {
 	setupFakeMirror(t)
 	root := t.TempDir()
-	p, _ := paths.New(root)
+	p, err := paths.New(root)
+	if err != nil {
+		t.Fatal(err)
+	}
 	stale := filepath.Join(p.Tool("node"), "9.9.9.tmp.dead")
 	if err := os.MkdirAll(stale, 0o755); err != nil {
 		t.Fatal(err)
@@ -820,7 +841,10 @@ func TestMirrorCaseInsensitive(t *testing.T) {
 	if code != 0 || !strings.Contains(out, "cn") {
 		t.Fatalf("mirror USE CN = %d %q %q", code, out, errOut)
 	}
-	p, _ := paths.New(root)
+	p, err := paths.New(root)
+	if err != nil {
+		t.Fatal(err)
+	}
 	cfg, err := store.LoadConfig(p.Config())
 	if err != nil || cfg.Mirror != "cn" {
 		t.Fatalf("大写档位未写入配置: %+v %v", cfg, err)

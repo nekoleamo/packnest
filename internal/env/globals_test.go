@@ -120,7 +120,10 @@ func TestCheckShadowing(t *testing.T) {
 }
 
 func TestSharedVarsForPerVersion(t *testing.T) {
-	p, _ := paths.New("/root")
+	p, err := paths.New("/root")
+	if err != nil {
+		t.Fatal(err)
+	}
 	shared := kvs(SharedVarsFor("shared", p, "/home/u/.npm", "22.22.2"))
 	if shared["npm_config_prefix"] != "/root/global" {
 		t.Fatalf("shared 前缀应固定: %q", shared["npm_config_prefix"])

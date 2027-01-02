@@ -11105,10 +11105,18 @@
     "verified_by": "human"
   },
   "internal/verify/verify_test.go|test-assertion-weak": {
+    "closed_at": "2027-01-02 12:43",
+    "evidence": "verify:Get 返回 (Entry, bool)，ok 是存在标志而非被丢弃的 error，无 error 可吞",
     "file": "internal/verify/verify_test.go",
     "first_seen": "2027-01-02 12:15",
     "rule": "go-test-err-swallowed",
-    "sev": "low"
+    "sev": "low",
+    "status": "invalid",
+    "verified_by": "deepseek-v4.1-flash-1214",
+    "verify_at": "2027-01-02 12:43",
+    "verify_count": 1,
+    "verify_head": "531d5aa",
+    "verify_why": "Get 返回 (Entry, bool)，ok 是存在标志而非被丢弃的 error，无 error 可吞"
   },
   "packaging/brew/packnest.rb|assert_match-version": {
     "closed_at": "2026-12-20 06:58",

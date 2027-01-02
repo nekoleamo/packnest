@@ -91,6 +91,22 @@ func TestLoadExternalProvider(t *testing.T) {
 	}
 }
 
+// TestExternalProviderTrimUTF8BOM：外部清单是用户在盘上手写的 TOML（Windows 记事本会写出
+// UTF-8 BOM），readExternal 要剥掉 BOM 后再解析，否则整份清单报 CodeTOML。
+func TestExternalProviderTrimUTF8BOM(t *testing.T) {
+	root := t.TempDir()
+	writeManifest(t, root, "demo.toml", "\xef\xbb\xbf"+externalTOML("https://example.invalid"))
+	useRoot(t, root)
+
+	p, err := Get("demo")
+	if err != nil || p == nil || p.ID != "demo" {
+		t.Fatalf("带 BOM 的外部清单应被加载: %+v err=%v", p, err)
+	}
+	if len(ExternalIssues()) != 0 {
+		t.Fatalf("带 BOM 的合法清单不该产生 issue: %+v", ExternalIssues())
+	}
+}
+
 // TestExternalProviderRejects：外部清单的安全边界（方案 §A.4，表驱动）。
 func TestExternalProviderRejects(t *testing.T) {
 	https := "https://example.invalid"

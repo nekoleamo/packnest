@@ -36,7 +36,10 @@ func TestParseSize(t *testing.T) {
 
 func TestSweepStale(t *testing.T) {
 	root := t.TempDir()
-	p, _ := paths.New(root)
+	p, err := paths.New(root)
+	if err != nil {
+		t.Fatal(err)
+	}
 	now := time.Now()
 
 	old := filepath.Join(p.Tool("node"), "22.22.2.tmp.abcd")
@@ -83,7 +86,10 @@ func TestSweepStale(t *testing.T) {
 		}
 	}
 	// 空目录也要能跑
-	p2, _ := paths.New(t.TempDir())
+	p2, err := paths.New(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	if res, err := SweepStale(p2, now, 0); err != nil || len(res.Removed) != 0 {
 		t.Fatalf("空根目录应无事发生: %+v %v", res, err)
 	}
@@ -118,7 +124,10 @@ func TestCacheIndexRoundTrip(t *testing.T) {
 
 func TestPruneCacheLRU(t *testing.T) {
 	root := t.TempDir()
-	p, _ := paths.New(root)
+	p, err := paths.New(root)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := os.MkdirAll(p.CacheArchives(), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -192,7 +201,10 @@ func TestPruneCacheLRU(t *testing.T) {
 
 func TestPruneCacheUnderLimit(t *testing.T) {
 	root := t.TempDir()
-	p, _ := paths.New(root)
+	p, err := paths.New(root)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := os.MkdirAll(p.CacheArchives(), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -235,7 +247,10 @@ func TestLoadLedgerWithRecoveryBackupBroken(t *testing.T) {
 func TestPruneCacheRemoveError(t *testing.T) {
 	// 索引里记着一个不存在的文件 → 应被静默清理，不报错
 	root := t.TempDir()
-	p, _ := paths.New(root)
+	p, err := paths.New(root)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := os.MkdirAll(p.CacheArchives(), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -266,7 +281,10 @@ func TestPruneCacheRemovalFailureNotCounted(t *testing.T) {
 		t.Skip("root 无视目录权限，这个用例不适用")
 	}
 	root := t.TempDir()
-	p, _ := paths.New(root)
+	p, err := paths.New(root)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := os.MkdirAll(p.CacheArchives(), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -307,7 +325,10 @@ func TestPruneCacheRemovalFailureNotCounted(t *testing.T) {
 // TestPruneCacheDropsDanglingAliases：gc 淘汰归档后，指向它的缓存别名要一起清掉（R-CACHE-1）。
 func TestPruneCacheDropsDanglingAliases(t *testing.T) {
 	root := t.TempDir()
-	p, _ := paths.New(root)
+	p, err := paths.New(root)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := os.MkdirAll(p.CacheArchives(), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -372,7 +393,10 @@ func TestPruneCacheDropsDanglingAliases(t *testing.T) {
 // （tools/node/<ver>/lib/node_modules/npm.tmp.<rand>），只扫 tools/*/* 那一层是漏的。
 func TestSweepStaleDeepResidue(t *testing.T) {
 	root := t.TempDir()
-	p, _ := paths.New(root)
+	p, err := paths.New(root)
+	if err != nil {
+		t.Fatal(err)
+	}
 	now := time.Now()
 	stale := now.Add(-48 * time.Hour)
 
