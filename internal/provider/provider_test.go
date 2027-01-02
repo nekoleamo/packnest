@@ -8,6 +8,16 @@ import (
 	"github.com/packnest/packnest/providers"
 )
 
+// mustGet 取内嵌 provider；取不到直接 Fatal，避免用例里把 err 吞掉后对 nil 断言。
+func mustGet(t *testing.T, id string) *Provider {
+	t.Helper()
+	p, err := Get(id)
+	if err != nil {
+		t.Fatalf("Get(%q): %v", id, err)
+	}
+	return p
+}
+
 func TestAllProvidersValidate(t *testing.T) {
 	all, err := All()
 	if err != nil {
@@ -77,7 +87,7 @@ func TestGoToolchainLocal(t *testing.T) {
 }
 
 func TestArtifactURLNode(t *testing.T) {
-	p, _ := Get("node")
+	p := mustGet(t, "node")
 	u, err := p.ArtifactURL("22.22.2", "darwin", "arm64", "cn")
 	if err != nil {
 		t.Fatalf("ArtifactURL: %v", err)
@@ -96,7 +106,7 @@ func TestArtifactURLNode(t *testing.T) {
 }
 
 func TestArtifactURLRegistryPlaceholder(t *testing.T) {
-	p, _ := Get("pnpm")
+	p := mustGet(t, "pnpm")
 	u, err := p.ArtifactURL("10.4.1", "linux", "amd64", "cn")
 	if err != nil {
 		t.Fatalf("ArtifactURL: %v", err)
@@ -154,7 +164,7 @@ bins = ["singlefile"]
 }
 
 func TestArtifactURLUnsupportedPlatform(t *testing.T) {
-	p, _ := Get("bun")
+	p := mustGet(t, "bun")
 	if _, err := p.ArtifactURL("1.2.0", "windows", "arm64", "cn"); err == nil {
 		t.Fatal("bun 没有 windows-arm64，应报错并列出可用平台")
 	} else if !strings.Contains(err.Error(), "darwin-arm64") {
@@ -164,7 +174,7 @@ func TestArtifactURLUnsupportedPlatform(t *testing.T) {
 
 func TestPythonPBSManifest(t *testing.T) {
 	// python 的索引是 pbs 两级列举；产物名与校验和都依赖 {tag}/{filename}。
-	p, _ := Get("python")
+	p := mustGet(t, "python")
 	if p.Index.Kind != IndexPBS {
 		t.Fatalf("python 索引必须是 pbs: %q", p.Index.Kind)
 	}
@@ -195,7 +205,7 @@ func TestPythonPBSManifest(t *testing.T) {
 }
 
 func TestGoIndexInlineChecksum(t *testing.T) {
-	p, _ := Get("go")
+	p := mustGet(t, "go")
 	if p.Checksum.Format != ChecksumIndexInline {
 		t.Fatalf("go 的校验和应来自索引（index-inline）: %q", p.Checksum.Format)
 	}
@@ -217,7 +227,7 @@ func TestGoIndexInlineChecksum(t *testing.T) {
 }
 
 func TestNodeChecksumExcludesCN(t *testing.T) {
-	p, _ := Get("node")
+	p := mustGet(t, "node")
 	urls, err := p.ChecksumURLs("22.22.2", "darwin", "arm64", "cn")
 	if err != nil {
 		t.Fatalf("ChecksumURLs: %v", err)
@@ -238,7 +248,7 @@ func TestNodeChecksumExcludesCN(t *testing.T) {
 }
 
 func TestIndexURLsOrder(t *testing.T) {
-	p, _ := Get("node")
+	p := mustGet(t, "node")
 	urls := p.IndexURLs("cn")
 	if len(urls) < 2 {
 		t.Fatalf("索引应有默认与国内两条: %v", urls)
@@ -329,7 +339,7 @@ func TestParseTrimsUTF8BOM(t *testing.T) {
 }
 
 func TestCompileSpec(t *testing.T) {
-	p, _ := Get("node")
+	p := mustGet(t, "node")
 	if _, err := p.Compile("22.22.2"); err != nil {
 		t.Fatalf("Compile: %v", err)
 	}
@@ -352,7 +362,7 @@ func TestPickProfileKeyFallback(t *testing.T) {
 }
 
 func TestArtifactURLsChain(t *testing.T) {
-	p, _ := Get("node")
+	p := mustGet(t, "node")
 	urls, err := p.ArtifactURLs("22.22.2", "linux", "amd64", "cn")
 	if err != nil {
 		t.Fatalf("ArtifactURLs: %v", err)
@@ -368,15 +378,13 @@ func TestArtifactURLsChain(t *testing.T) {
 		t.Fatal("不支持的平台应报错")
 	}
 	// deno 已在 0.8.0 移除：内嵌清单里不该再有它
-	if p, _ := Get("deno"); p != nil {
-		if _, err := p.ChecksumURLs("1.0.0", "plan9", "amd64", "cn"); err == nil {
-			t.Fatal("不支持的平台应报错")
-		}
+	if p, err := Get("deno"); err == nil {
+		t.Fatalf("deno 已在 0.8.0 移除，不该还能取到: %+v", p)
 	}
 }
 
 func TestExtFor(t *testing.T) {
-	p, _ := Get("node")
+	p := mustGet(t, "node")
 	if ext, err := p.ExtFor("windows"); err != nil || ext != "zip" {
 		t.Fatalf("windows 应取 zip: %q %v", ext, err)
 	}
@@ -441,16 +449,17 @@ func TestPickProfileKeyUnknown(t *testing.T) {
 }
 
 func TestEnvMirrorOverride(t *testing.T) {
-	p, _ := Get("node")
-	base, _ := p.ArtifactURL("22.22.2", "darwin", "arm64", "cn")
-	reg := func() string { u, _ := Get("pnpm"); v, _ := u.ArtifactURL("10.0.0", "linux", "amd64", "cn"); return v }()
-	_ = base
+	p := mustGet(t, "node")
+	reg, err := mustGet(t, "pnpm").ArtifactURL("10.0.0", "linux", "amd64", "cn")
+	if err != nil {
+		t.Fatalf("基线 ArtifactURL: %v", err)
+	}
 
 	t.Setenv("PK_MIRROR_REGISTRY", "http://nexus.local/npm/")
 	if got := reg; got == "" {
 		t.Fatal("基线 registry 渲染失败")
 	}
-	pnpm, _ := Get("pnpm")
+	pnpm := mustGet(t, "pnpm")
 	got, err := pnpm.ArtifactURL("10.0.0", "linux", "amd64", "cn")
 	if err != nil {
 		t.Fatal(err)
@@ -477,7 +486,7 @@ func TestEnvMirrorOverride(t *testing.T) {
 
 func TestRegistryTemplatesRenderPerProfile(t *testing.T) {
 	// {registry} 模板必须按回退链各渲染一次，否则国内档挂了不会退到官方 registry。
-	pnpm, _ := Get("pnpm")
+	pnpm := mustGet(t, "pnpm")
 	urls, err := pnpm.ArtifactURLs("10.4.1", "linux", "amd64", "cn")
 	if err != nil {
 		t.Fatalf("ArtifactURLs: %v", err)

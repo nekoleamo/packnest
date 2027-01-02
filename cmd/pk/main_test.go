@@ -1035,12 +1035,21 @@ func TestCLIInstallForceRehashFlag(t *testing.T) {
 	if err := json.Unmarshal(data, &known); err != nil {
 		t.Fatal(err)
 	}
-	entries, _ := known["entries"].(map[string]any)
+	entries, ok := known["entries"].(map[string]any)
+	if !ok || len(entries) == 0 {
+		t.Fatalf("known.json 缺 entries 表: %+v", known)
+	}
 	for _, raw := range entries {
-		entry, _ := raw.(map[string]any)
+		entry, ok := raw.(map[string]any)
+		if !ok {
+			t.Fatalf("known.json 条目形状异常: %+v", raw)
+		}
 		entry["digest"] = strings.Repeat("a", 64)
 	}
-	dirty, _ := json.Marshal(known)
+	dirty, err := json.Marshal(known)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := os.WriteFile(knownPath, dirty, 0o644); err != nil {
 		t.Fatal(err)
 	}

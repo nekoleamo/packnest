@@ -137,13 +137,25 @@ func TestEmptyResultsAreArrays(t *testing.T) {
 	// 界面直接 v-for，null 会炸。四个"列表类"结果都要兜成空数组。
 	svc := svcFor(&fake{})
 	ctx := context.Background()
-	if pr, _ := svc.Probe(ctx, ""); pr.Results == nil {
+	pr, err := svc.Probe(ctx, "")
+	if err != nil {
+		t.Fatalf("Probe: %v", err)
+	}
+	if pr.Results == nil {
 		t.Error("Probe 空结果应是空数组")
 	}
-	if av, _ := svc.Available(ctx); av.Available == nil {
+	av, err := svc.Available(ctx)
+	if err != nil {
+		t.Fatalf("Available: %v", err)
+	}
+	if av.Available == nil {
 		t.Error("Available 空结果应是空数组")
 	}
-	if d, _ := svc.Doctor(ctx, false, false, false); d.Issues == nil {
+	d, err := svc.Doctor(ctx, false, false, false)
+	if err != nil {
+		t.Fatalf("Doctor: %v", err)
+	}
+	if d.Issues == nil {
 		t.Error("Doctor 空结果应是空数组")
 	}
 }

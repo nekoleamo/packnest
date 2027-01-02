@@ -45,11 +45,11 @@ func TestCompanionExcludesPrerelease(t *testing.T) {
 }
 
 func TestCompanionPatchLevelBoundary(t *testing.T) {
-	if got, _ := MaxCompatible("22.21.1", npmMatrix); got != "11.21.2" {
-		t.Fatalf("22.21.1 必须落在 11.x，得到 %q", got)
+	if got, ok := MaxCompatible("22.21.1", npmMatrix); !ok || got != "11.21.2" {
+		t.Fatalf("22.21.1 必须落在 11.x，得到 %q/%v", got, ok)
 	}
-	if got, _ := MaxCompatible("22.22.2", npmMatrix); got != "12.2.2" {
-		t.Fatalf("22.22.2 必须落在 12.x，得到 %q", got)
+	if got, ok := MaxCompatible("22.22.2", npmMatrix); !ok || got != "12.2.2" {
+		t.Fatalf("22.22.2 必须落在 12.x，得到 %q/%v", got, ok)
 	}
 }
 

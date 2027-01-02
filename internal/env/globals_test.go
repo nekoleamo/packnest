@@ -124,21 +124,24 @@ func TestSharedVarsForPerVersion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// 期望值按当前 GOOS 拼（Windows 上 filepath.Join 产出反斜杠），与实现同源
+	wantShared := filepath.Join(p.Root, "global")
 	shared := kvs(SharedVarsFor("shared", p, "/home/u/.npm", "22.22.2"))
-	if shared["npm_config_prefix"] != "/root/global" {
-		t.Fatalf("shared 前缀应固定: %q", shared["npm_config_prefix"])
+	if shared["npm_config_prefix"] != wantShared {
+		t.Fatalf("shared 前缀应固定: %q，期望 %q", shared["npm_config_prefix"], wantShared)
 	}
+	wantPerVersion := filepath.Join(p.Root, "global", "node-22.22.2")
 	perVersion := kvs(SharedVarsFor("per-version", p, "/home/u/.npm", "22.22.2"))
-	if perVersion["npm_config_prefix"] != "/root/global/node-22.22.2" {
-		t.Fatalf("per-version 前缀应带版本: %q", perVersion["npm_config_prefix"])
+	if perVersion["npm_config_prefix"] != wantPerVersion {
+		t.Fatalf("per-version 前缀应带版本: %q，期望 %q", perVersion["npm_config_prefix"], wantPerVersion)
 	}
 	if perVersion["npm_config_cache"] != "/home/u/.npm" {
 		t.Fatal("缓存仍应共享")
 	}
 	// 没有版本时退回 shared
 	fallback := kvs(SharedVarsFor("per-version", p, "/home/u/.npm", ""))
-	if fallback["npm_config_prefix"] != "/root/global" {
-		t.Fatalf("缺版本应退回 shared: %q", fallback["npm_config_prefix"])
+	if fallback["npm_config_prefix"] != wantShared {
+		t.Fatalf("缺版本应退回 shared: %q，期望 %q", fallback["npm_config_prefix"], wantShared)
 	}
 }
 

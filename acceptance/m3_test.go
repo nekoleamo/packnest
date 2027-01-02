@@ -173,7 +173,10 @@ func TestAcceptance_M3_PbsDirectoryIndex(t *testing.T) {
 	}
 
 	// 产物 URL 与校验和 URL 都要带标签目录与精确文件名
-	v, _ := idx.Resolve(spec.MustParse("3.13"))
+	v, err := idx.Resolve(spec.MustParse("3.13"))
+	if err != nil {
+		t.Fatalf("Resolve(3.13): %v", err)
+	}
 	urls, err := fp.Provider.ArtifactURLsFor(v, "linux", "amd64", "cn")
 	if err != nil {
 		t.Fatal(err)

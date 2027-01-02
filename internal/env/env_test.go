@@ -51,20 +51,22 @@ func TestSharedVars(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// 期望值按当前 GOOS 拼（Windows 上 filepath.Join 产出反斜杠），与实现同源
+	prefix := filepath.Join(p.Root, "global")
 	vars := kvs(SharedVars(p, "/home/u/.npm"))
-	if vars["npm_config_prefix"] != "/root/global" {
-		t.Fatalf("prefix = %q", vars["npm_config_prefix"])
+	if vars["npm_config_prefix"] != prefix {
+		t.Fatalf("prefix = %q，期望 %q", vars["npm_config_prefix"], prefix)
 	}
 	if vars["npm_config_cache"] != "/home/u/.npm" {
 		t.Fatalf("cache 应沿用 ~/.npm: %q", vars["npm_config_cache"])
 	}
-	if vars["npm_config_globalconfig"] != "/root/global/etc/npmrc" {
+	if vars["npm_config_globalconfig"] != filepath.Join(prefix, "etc", "npmrc") {
 		t.Fatalf("globalconfig 必须引出（方案 §8.4）: %q", vars["npm_config_globalconfig"])
 	}
-	if vars["PNPM_HOME"] != "/root/global/pnpm" {
+	if vars["PNPM_HOME"] != filepath.Join(prefix, "pnpm") {
 		t.Fatalf("PNPM_HOME = %q", vars["PNPM_HOME"])
 	}
-	if vars["BUN_INSTALL"] != "/root/global/bun" {
+	if vars["BUN_INSTALL"] != filepath.Join(prefix, "bun") {
 		t.Fatalf("BUN_INSTALL = %q", vars["BUN_INSTALL"])
 	}
 	// deno 已在 0.8.0 移除：共享前缀里不该再出现 DENO_* 变量
@@ -90,7 +92,7 @@ func TestExportScriptPOSIX(t *testing.T) {
 		p.PathSegments(), ShellPOSIX)
 	for _, want := range []string{
 		"export PATH=",
-		"/root dir/bin",
+		p.Bin(),
 		":$PATH",
 		"export npm_config_registry=https://registry.npmmirror.com",
 	} {
@@ -98,9 +100,17 @@ func TestExportScriptPOSIX(t *testing.T) {
 			t.Errorf("片段缺少 %q:\n%s", want, script)
 		}
 	}
-	// PATH 五段顺序固定：bin 在最前。
+	// PATH 五段顺序固定：bin 在最前（取 PATH 行，去掉 shellQuote 引号后看首个路径段）。
 	first := strings.Index(script, "export PATH=")
-	if first < 0 || !strings.Contains(script[first:first+60], "/root dir/bin") {
+	if first < 0 {
+		t.Fatalf("缺少 PATH 导出行:\n%s", script)
+	}
+	line := script[first:]
+	if nl := strings.IndexByte(line, '\n'); nl >= 0 {
+		line = line[:nl]
+	}
+	val := strings.TrimPrefix(strings.TrimPrefix(line, "export PATH="), "'")
+	if !strings.HasPrefix(val, p.Bin()) {
 		t.Errorf("bin 必须在 PATH 最前:\n%s", script)
 	}
 }
@@ -254,11 +264,12 @@ func TestCorepackHomeFollowsCache(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := kvs(SharedVars(p, "/home/u/.npm"))["COREPACK_HOME"]; got != "/root/cache/corepack" {
-		t.Fatalf("COREPACK_HOME = %q，期望 /root/cache/corepack", got)
+	want := filepath.Join(p.Root, "cache", "corepack")
+	if got := kvs(SharedVars(p, "/home/u/.npm"))["COREPACK_HOME"]; got != want {
+		t.Fatalf("COREPACK_HOME = %q，期望 %q", got, want)
 	}
-	p.CacheRoot = "/ci-cache"
-	if got := kvs(SharedVars(p, "/home/u/.npm"))["COREPACK_HOME"]; got != "/ci-cache/corepack" {
+	p.CacheRoot = filepath.Join(p.Root, "ci-cache")
+	if got := kvs(SharedVars(p, "/home/u/.npm"))["COREPACK_HOME"]; got != filepath.Join(p.CacheRoot, "corepack") {
 		t.Fatalf("PK_CACHE 下的 COREPACK_HOME = %q", got)
 	}
 }
@@ -269,11 +280,11 @@ func TestNpmCacheDirFollowsCache(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := NpmCacheDir(p); got != "/root/cache/npm" {
+	if got := NpmCacheDir(p); got != filepath.Join(p.Root, "cache", "npm") {
 		t.Fatalf("NpmCacheDir = %q", got)
 	}
-	p.CacheRoot = "/ci-cache"
-	if got := NpmCacheDir(p); got != "/ci-cache/npm" {
+	p.CacheRoot = filepath.Join(p.Root, "ci-cache")
+	if got := NpmCacheDir(p); got != filepath.Join(p.CacheRoot, "npm") {
 		t.Fatalf("PK_CACHE 下的 NpmCacheDir = %q", got)
 	}
 }

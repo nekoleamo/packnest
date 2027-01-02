@@ -9725,6 +9725,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "internal/env/globals_test.go|test-assertion-weak": {
+    "closed_at": "2027-01-02 13:14",
+    "evidence": "human:人工确认已修",
+    "file": "internal/env/globals_test.go",
+    "first_seen": "2027-01-02 11:37",
+    "note": "",
+    "rule": "go-test-err-swallowed",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "internal/env/probe_test.go|cls-5672450f": {
     "closed_at": "2026-12-20 03:08",
     "evidence": "card:review-20261220-003927-8d4976.json",
@@ -10357,6 +10368,17 @@
     "verify_head": "5bd39a1",
     "verify_why": "packageJSONEngines 仍直接 json.Unmarshal(data)，未剥 BOM"
   },
+  "internal/install/lock_test.go|test-assertion-weak": {
+    "closed_at": "2027-01-02 13:14",
+    "evidence": "human:人工确认已修",
+    "file": "internal/install/lock_test.go",
+    "first_seen": "2027-01-02 12:15",
+    "note": "",
+    "rule": "go-test-err-swallowed",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "internal/install/parallel.go|atomic-worker": {
     "closed_at": "2026-12-20 03:08",
     "evidence": "card:review-20261220-003927-8d4976.json",
@@ -10555,6 +10577,12 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "internal/mirror/mirror.go|test-coverage-gap": {
+    "file": "internal/mirror/mirror.go",
+    "first_seen": "2027-01-02 13:51",
+    "rule": "改动路径缺同类用例",
+    "sev": "low"
+  },
   "internal/mirror/mirror_test.go|logf": {
     "closed_at": "2026-12-25 14:36",
     "evidence": "card:review-all-clear-20261222-152650.json",
@@ -10628,6 +10656,7 @@
     "verified_by": "card"
   },
   "internal/provider/external.go|utf8-bom-json": {
+    "closed_at": "2027-01-02 13:10",
     "dups": [
       {
         "at": "2027-01-02 11:37",
@@ -10636,10 +10665,14 @@
         "sig": "utf8bomjson同类漏点磁盘jsontoml读入未剥bom本轮改动文件外类级复核发现"
       }
     ],
+    "evidence": "human:人工确认已修",
     "file": "internal/provider/external.go",
     "first_seen": "2027-01-02 11:37",
+    "note": "",
     "rule": "utf8-bom-json 同类漏点（不在本批 6 文件内，供 provider 批复核）：readExternal 读外部清单未剥 BOM",
-    "sev": "low"
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "internal/provider/index.go|loadall-provider-goroutine": {
     "closed_at": "2026-12-20 01:17",
@@ -11029,10 +11062,15 @@
     "verified_by": "card"
   },
   "internal/store|store-trimbom-diff": {
+    "closed_at": "2027-01-02 13:14",
+    "evidence": "human:人工确认已修",
     "file": "internal/store",
     "first_seen": "2027-01-02 12:15",
+    "note": "",
     "rule": "store.TrimBOM 实现未随 diff 提供，若按字符集剥离而非精确前缀可能吞掉合法首字节",
-    "sev": "low"
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "internal/verify/sshsig_interop_test.go|PATH-lookup-inconsistent-with-fixed-dir": {
     "closed_at": "2026-12-20 20:35",
@@ -11074,12 +11112,16 @@
     "sev": "low"
   },
   "internal/verify/verify.go|utf8-bom-json": {
+    "closed_at": "2027-01-02 13:14",
+    "evidence": "human:人工确认已修",
     "file": "internal/verify/verify.go",
     "first_seen": "2027-01-02 11:37",
+    "note": "",
     "rule": "utf8-bom-json 同类漏点：磁盘 JSON/TOML 读入未剥 BOM（本轮改动文件外，类级复核发现）",
     "sev": "low",
-    "status": "open",
+    "status": "fixed",
     "still_streak": 1,
+    "verified_by": "human",
     "verify_at": "2027-01-02 12:15",
     "verify_count": 1,
     "verify_head": "21e03fa",
@@ -11211,6 +11253,18 @@
     "verified_by": "human",
     "weak_streak": 1,
     "weak_streak_at": "2026-12-14 01:23"
+  },
+  "packaging/scoop/packnest.json|cli-autoupdate-hash": {
+    "file": "packaging/scoop/packnest.json",
+    "first_seen": "2027-01-02 13:51",
+    "rule": "新增的 CLI 清单 autoupdate.hash 段无测试覆盖",
+    "sev": "medium"
+  },
+  "packaging/scoop/packnest.json|cls-94a63293": {
+    "file": "packaging/scoop/packnest.json",
+    "first_seen": "2027-01-02 13:51",
+    "rule": "哈希校验与产物同源，无独立信任根",
+    "sev": "low"
   },
   "packaging/scoop/packnest.json|scoop-autoupdate-hash": {
     "closed_at": "2026-12-31 23:10",
@@ -11832,6 +11886,12 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "packaging/setup-pk/examples/ci.yml|ci-tag": {
+    "file": "packaging/setup-pk/examples/ci.yml",
+    "first_seen": "2027-01-02 13:51",
+    "rule": "示例 CI 引用可变 tag（供应链执行面）",
+    "sev": "low"
+  },
   "packaging/setup-pk/examples/ci.yml|doc-parity": {
     "closed_at": "2026-12-25 15:52",
     "evidence": "card:review-all-clear-20261222-152650.json",
@@ -12153,6 +12213,12 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "human"
+  },
+  "packaging/setup-pk/publish.sh|cls-8cb64eb3": {
+    "file": "packaging/setup-pk/publish.sh",
+    "first_seen": "2027-01-02 13:51",
+    "rule": "sed 替换串拼接变量，依赖上游白名单",
+    "sev": "low"
   },
   "packaging/setup-pk/publish.sh|cls-8dda44e7": {
     "closed_at": "2026-12-24 02:03",
@@ -12922,6 +12988,12 @@
     "sev": "medium",
     "status": "wontfix",
     "verified_by": "tier-policy"
+  },
+  "scripts/gen-manifests.sh|cli-autoupdate-hash": {
+    "file": "scripts/gen-manifests.sh",
+    "first_seen": "2027-01-02 13:51",
+    "rule": "新增的 CLI 清单 autoupdate.hash 段无测试覆盖",
+    "sev": "medium"
   },
   "scripts/gen-manifests.sh|cls-0070d952": {
     "closed_at": "2026-12-20 18:08",
@@ -19379,6 +19451,12 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "scripts/test-installers.sh|cli-autoupdate-hash": {
+    "file": "scripts/test-installers.sh",
+    "first_seen": "2027-01-02 13:51",
+    "rule": "新增的 CLI 清单 autoupdate.hash 段无测试覆盖",
+    "sev": "medium"
   },
   "scripts/test-installers.sh|cls-06a1e128": {
     "closed_at": "2026-12-23 11:04",

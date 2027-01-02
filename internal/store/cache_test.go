@@ -166,7 +166,10 @@ func TestPruneCacheLRU(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(p.CacheArchives(), "oldest.tar.gz")); !os.IsNotExist(err) {
 		t.Fatal("被淘汰的文件应删除")
 	}
-	back, _ := LoadCacheIndex(p.CacheIndex())
+	back, err := LoadCacheIndex(p.CacheIndex())
+	if err != nil {
+		t.Fatalf("LoadCacheIndex: %v", err)
+	}
 	if _, ok := back.Entries["oldest.tar.gz"]; ok {
 		t.Fatal("索引里也应删掉")
 	}
@@ -254,7 +257,10 @@ func TestPruneCacheRemoveError(t *testing.T) {
 	if err := os.MkdirAll(p.CacheArchives(), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	idx, _ := LoadCacheIndex(p.CacheIndex())
+	idx, err := LoadCacheIndex(p.CacheIndex())
+	if err != nil {
+		t.Fatalf("LoadCacheIndex: %v", err)
+	}
 	idx.Touch("ghost.tar.gz", 500, time.Now())
 	if err := idx.Save(p.CacheIndex()); err != nil {
 		t.Fatal(err)
@@ -266,7 +272,10 @@ func TestPruneCacheRemoveError(t *testing.T) {
 	if len(res.Removed) != 0 {
 		t.Fatalf("磁盘上没有的文件不该算进删除列表: %v", res.Removed)
 	}
-	back, _ := LoadCacheIndex(p.CacheIndex())
+	back, err := LoadCacheIndex(p.CacheIndex())
+	if err != nil {
+		t.Fatalf("LoadCacheIndex: %v", err)
+	}
 	if _, ok := back.Entries["ghost.tar.gz"]; ok {
 		t.Fatal("幽灵记录应被清掉")
 	}
@@ -294,7 +303,10 @@ func TestPruneCacheRemovalFailureNotCounted(t *testing.T) {
 	if err := os.WriteFile(path, make([]byte, 100), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	idx, _ := LoadCacheIndex(p.CacheIndex())
+	idx, err := LoadCacheIndex(p.CacheIndex())
+	if err != nil {
+		t.Fatalf("LoadCacheIndex: %v", err)
+	}
 	idx.Touch(name, 100, now.Add(-time.Hour))
 	if err := idx.Save(p.CacheIndex()); err != nil {
 		t.Fatal(err)
@@ -316,7 +328,10 @@ func TestPruneCacheRemovalFailureNotCounted(t *testing.T) {
 	if len(res.Removed) != 0 || res.Bytes != 0 {
 		t.Fatalf("删不掉的文件不该计入已释放: %+v", res)
 	}
-	back, _ := LoadCacheIndex(p.CacheIndex())
+	back, err := LoadCacheIndex(p.CacheIndex())
+	if err != nil {
+		t.Fatalf("LoadCacheIndex: %v", err)
+	}
 	if _, ok := back.Entries[name]; !ok {
 		t.Fatal("删不掉时索引条目要保留，下次再试")
 	}

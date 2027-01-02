@@ -93,8 +93,8 @@ func TestBuildProjectLock(t *testing.T) {
 	if len(lock.Tool) != 3 {
 		t.Fatalf("应生成 node/npm/pnpm 三条: %+v", lock.Tool)
 	}
-	node, _ := lock.Find("node")
-	if node.Version != "22.22.2" || node.SHA256 != "n1" {
+	node, ok := lock.Find("node")
+	if !ok || node.Version != "22.22.2" || node.SHA256 != "n1" {
 		t.Fatalf("node 记录异常: %+v", node)
 	}
 	npm, ok := lock.Find("npm")
