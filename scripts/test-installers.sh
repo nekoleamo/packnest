@@ -5463,6 +5463,18 @@ if grep -qF '"64bit"' "$GM/packaging/scoop/packnest-desktop.json" && ! grep -qF 
 else
   bad "gen-manifests：GUI 清单只含 amd64 时不应生成 arm64 段"
 fi
+# CLI 清单的 autoupdate.hash 段必须指向 v$version/checksums.txt（不是 gui-v$version）、mode=extract
+# 且 regex 与 GUI 清单同口径（缺 regex 时 scoop 拿不到提取规则，升版会回退成整包现算哈希）
+if "$PY" -c 'import json,sys
+h=json.load(open(sys.argv[1]))["autoupdate"]["hash"]
+want="https://gitee.com/null_593_5354/packnest/releases/download/v$version/checksums.txt"
+assert h.get("url")==want, h
+assert h.get("mode")=="extract", h
+assert h.get("regex")=="$sha256\\s+$basename", h' "$GM/packaging/scoop/packnest.json"; then
+  ok "gen-manifests：CLI 清单 autoupdate.hash 段指向 v\$version/checksums.txt、mode=extract 且 regex 同口径"
+else
+  bad "gen-manifests：CLI 清单 autoupdate.hash 段不对（应为 v\$version/checksums.txt + mode extract + regex）"
+fi
 # GUI 清单的 autoupdate.hash 段必须指向 gui-v$version/checksums.txt（不是 CLI 的 v$version）、mode=extract
 # 且 regex 与 CLI 清单同口径（缺 regex 时 scoop 拿不到提取规则，升版会回退成整包现算哈希）
 if "$PY" -c 'import json,sys

@@ -279,6 +279,19 @@ func TestLoadCorruptCache(t *testing.T) {
 	}
 }
 
+// probe.json 在用户目录里（Windows 编辑器可能加 UTF-8 BOM），带 BOM 也要能读回缓存。
+func TestLoadCacheTrimUTF8BOM(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "probe.json")
+	body := append([]byte("\xef\xbb\xbf"), []byte(`{"schema":1,"results":{"http://a/":{"url":"http://a/","ok":true}}}`)...)
+	if err := os.WriteFile(path, body, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cache := (&Prober{Path: path}).Load()
+	if len(cache.Results) != 1 || !cache.Results["http://a/"].OK {
+		t.Fatalf("带 BOM 的探测缓存应能读回: %+v", cache)
+	}
+}
+
 // Localized 挑语言：英文列缺了就退回中文（--json 的 display/note 永远是中文）。
 func TestProfileLocalized(t *testing.T) {
 	p, err := Get("cn")

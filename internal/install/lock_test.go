@@ -101,6 +101,10 @@ func TestBuildProjectLock(t *testing.T) {
 	if !ok || npm.Version != "12.2.2" || npm.CompanionOf != "node@22.22.2" {
 		t.Fatalf("npm 伴生记录异常: %+v", npm)
 	}
+	pnpm, ok := lock.Find("pnpm")
+	if !ok || pnpm.Name != "pnpm" || pnpm.Version != "10.4.1" || pnpm.SHA256 != "p1" {
+		t.Fatalf("pnpm 记录异常: %+v", pnpm)
+	}
 
 	// 没有生效版本时按说明符挑最新已装
 	if in := pickInstallForTool("node", "20", ledger, nil); in == nil || in.Version != "20.18.1" {

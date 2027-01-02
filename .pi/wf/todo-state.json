@@ -4681,6 +4681,17 @@
     "weak_streak": 1,
     "weak_streak_at": "2026-12-24 00:13"
   },
+  "cmd/pk-desktop/view_test.go|cls-dadc3e02": {
+    "closed_at": "2027-01-02 14:34",
+    "evidence": "human:TestPrefsTrimUTF8BOM 已移到 dist 守卫注释之前，注释与所属测试恢复相邻",
+    "file": "cmd/pk-desktop/view_test.go",
+    "first_seen": "2027-01-02 13:51",
+    "note": "TestPrefsTrimUTF8BOM 已移到 dist 守卫注释之前，注释与所属测试恢复相邻",
+    "rule": "测试插入位置割裂了守卫注释与其所属测试",
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "cmd/pk-desktop/view_test.go|i18n-go-installcmd": {
     "file": "cmd/pk-desktop/view_test.go",
     "first_seen": "2026-12-24 00:13",
@@ -9725,6 +9736,17 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "internal/env/globals_test.go|npm_config_prefix-posix-windows": {
+    "closed_at": "2027-01-02 14:34",
+    "evidence": "human:c81bfae 已改按当前 GOOS 用 filepath.Join(p.Root, ...) 拼期望（含同类 env_test.go）",
+    "file": "internal/env/globals_test.go",
+    "first_seen": "2027-01-02 13:26",
+    "note": "c81bfae 已改按当前 GOOS 用 filepath.Join(p.Root, ...) 拼期望（含同类 env_test.go）",
+    "rule": "npm_config_prefix 断言写死 POSIX 字面量，Windows 上必红",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "internal/env/globals_test.go|test-assertion-weak": {
     "closed_at": "2027-01-02 13:14",
     "evidence": "human:人工确认已修",
@@ -10368,6 +10390,17 @@
     "verify_head": "5bd39a1",
     "verify_why": "packageJSONEngines 仍直接 json.Unmarshal(data)，未剥 BOM"
   },
+  "internal/install/lock_test.go|pnpm": {
+    "closed_at": "2027-01-02 14:34",
+    "evidence": "human:已补 pnpm 断言：Name/Version/SHA256 与 node/npm 同级校验",
+    "file": "internal/install/lock_test.go",
+    "first_seen": "2027-01-02 14:02",
+    "note": "已补 pnpm 断言：Name/Version/SHA256 与 node/npm 同级校验",
+    "rule": "补强断言遗漏 pnpm 记录，第三条工具内容无校验",
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
+  },
   "internal/install/lock_test.go|test-assertion-weak": {
     "closed_at": "2027-01-02 13:14",
     "evidence": "human:人工确认已修",
@@ -10578,10 +10611,15 @@
     "verified_by": "card"
   },
   "internal/mirror/mirror.go|test-coverage-gap": {
+    "closed_at": "2027-01-02 14:34",
+    "evidence": "human:已补 TestLoadCacheTrimUTF8BOM：带 BOM 的 probe.json 能读回 Results",
     "file": "internal/mirror/mirror.go",
     "first_seen": "2027-01-02 13:51",
+    "note": "已补 TestLoadCacheTrimUTF8BOM：带 BOM 的 probe.json 能读回 Results",
     "rule": "改动路径缺同类用例",
-    "sev": "low"
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "internal/mirror/mirror_test.go|logf": {
     "closed_at": "2026-12-25 14:36",
@@ -11255,16 +11293,26 @@
     "weak_streak_at": "2026-12-14 01:23"
   },
   "packaging/scoop/packnest.json|cli-autoupdate-hash": {
+    "closed_at": "2027-01-02 14:34",
+    "evidence": "human:已补 CLI 清单 autoupdate.hash 断言，969 条断言全过",
     "file": "packaging/scoop/packnest.json",
     "first_seen": "2027-01-02 13:51",
+    "note": "已补 CLI 清单 autoupdate.hash 断言，969 条断言全过",
     "rule": "新增的 CLI 清单 autoupdate.hash 段无测试覆盖",
-    "sev": "medium"
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "packaging/scoop/packnest.json|cls-94a63293": {
+    "closed_at": "2027-01-02 14:34",
+    "evidence": "human:业界常见 autoupdate 权衡：bucket manifest 的固定版本 hash 已由 gen-manifests.sh 从 dist/checksums.txt 回填；release 与 checksums.txt 同源替换属发布侧信任根问题，非新引入缺陷，接受现状",
     "file": "packaging/scoop/packnest.json",
     "first_seen": "2027-01-02 13:51",
+    "note": "业界常见 autoupdate 权衡：bucket manifest 的固定版本 hash 已由 gen-manifests.sh 从 dist/checksums.txt 回填；release 与 checksums.txt 同源替换属发布侧信任根问题，非新引入缺陷，接受现状",
     "rule": "哈希校验与产物同源，无独立信任根",
-    "sev": "low"
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "packaging/scoop/packnest.json|scoop-autoupdate-hash": {
     "closed_at": "2026-12-31 23:10",
@@ -11887,10 +11935,15 @@
     "verified_by": "card"
   },
   "packaging/setup-pk/examples/ci.yml|ci-tag": {
+    "closed_at": "2027-01-02 14:34",
+    "evidence": "human:示例故意引用主版本 tag v1（publish.sh 每次发布重打 v1 并回填 version/sha256；钉 commit 无法在单次发布流水线自洽）；本仓 CI 每轮核验 v1 指向白名单 commit，README 与示例同口径，接受现状",
     "file": "packaging/setup-pk/examples/ci.yml",
     "first_seen": "2027-01-02 13:51",
+    "note": "示例故意引用主版本 tag v1（publish.sh 每次发布重打 v1 并回填 version/sha256；钉 commit 无法在单次发布流水线自洽）；本仓 CI 每轮核验 v1 指向白名单 commit，README 与示例同口径，接受现状",
     "rule": "示例 CI 引用可变 tag（供应链执行面）",
-    "sev": "low"
+    "sev": "low",
+    "status": "wontfix",
+    "verified_by": "human"
   },
   "packaging/setup-pk/examples/ci.yml|doc-parity": {
     "closed_at": "2026-12-25 15:52",
@@ -12215,10 +12268,15 @@
     "verified_by": "human"
   },
   "packaging/setup-pk/publish.sh|cls-8cb64eb3": {
+    "closed_at": "2027-01-02 14:34",
+    "evidence": "human:sed 回填前已加 valid_ver/valid_sha256 自证断言（不变量在函数内自证）",
     "file": "packaging/setup-pk/publish.sh",
     "first_seen": "2027-01-02 13:51",
+    "note": "sed 回填前已加 valid_ver/valid_sha256 自证断言（不变量在函数内自证）",
     "rule": "sed 替换串拼接变量，依赖上游白名单",
-    "sev": "low"
+    "sev": "low",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "packaging/setup-pk/publish.sh|cls-8dda44e7": {
     "closed_at": "2026-12-24 02:03",
@@ -12990,10 +13048,15 @@
     "verified_by": "tier-policy"
   },
   "scripts/gen-manifests.sh|cli-autoupdate-hash": {
+    "closed_at": "2027-01-02 14:34",
+    "evidence": "human:test-installers.sh 已补 CLI 清单 autoupdate.hash 断言（url=v$version/checksums.txt、mode=extract、regex 同口径），969 条断言全过",
     "file": "scripts/gen-manifests.sh",
     "first_seen": "2027-01-02 13:51",
+    "note": "test-installers.sh 已补 CLI 清单 autoupdate.hash 断言（url=v$version/checksums.txt、mode=extract、regex 同口径），969 条断言全过",
     "rule": "新增的 CLI 清单 autoupdate.hash 段无测试覆盖",
-    "sev": "medium"
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "scripts/gen-manifests.sh|cls-0070d952": {
     "closed_at": "2026-12-20 18:08",
@@ -19453,10 +19516,15 @@
     "verified_by": "card"
   },
   "scripts/test-installers.sh|cli-autoupdate-hash": {
+    "closed_at": "2027-01-02 14:34",
+    "evidence": "human:已补 CLI 清单 autoupdate.hash 断言，969 条断言全过",
     "file": "scripts/test-installers.sh",
     "first_seen": "2027-01-02 13:51",
+    "note": "已补 CLI 清单 autoupdate.hash 断言，969 条断言全过",
     "rule": "新增的 CLI 清单 autoupdate.hash 段无测试覆盖",
-    "sev": "medium"
+    "sev": "medium",
+    "status": "fixed",
+    "verified_by": "human"
   },
   "scripts/test-installers.sh|cls-06a1e128": {
     "closed_at": "2026-12-23 11:04",

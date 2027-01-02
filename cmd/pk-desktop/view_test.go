@@ -880,8 +880,6 @@ func TestInstallCmdAppVueParity(t *testing.T) {
 	}
 }
 
-// dist bundle 与 src 漂移守卫（2026-12-24）：frontend/dist 被 go:embed 进 GUI 发布物，
-// 改 App.vue 忘 npm run build 会把旧安装命令静默带进发布物 → 逐字比对 dist 里的字面量。
 // TestPrefsTrimUTF8BOM：gui.json 是用户目录里的 JSON，带 UTF-8 BOM 时也要读进偏好，不能静默回落默认值。
 func TestPrefsTrimUTF8BOM(t *testing.T) {
 	t.Setenv("PK_GUI_CONFIG_DIR", t.TempDir())
@@ -897,6 +895,8 @@ func TestPrefsTrimUTF8BOM(t *testing.T) {
 	}
 }
 
+// dist bundle 与 src 漂移守卫（2026-12-24）：frontend/dist 被 go:embed 进 GUI 发布物，
+// 改 App.vue 忘 npm run build 会把旧安装命令静默带进发布物 → 逐字比对 dist 里的字面量。
 func TestInstallCmdDistBundleParity(t *testing.T) {
 	matches, err := filepath.Glob("frontend/dist/assets/*.js")
 	if err != nil || len(matches) == 0 {

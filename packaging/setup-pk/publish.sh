@@ -287,6 +287,9 @@ trap '"$RMBIN" -rf "$work"' EXIT
 # examples/ci.yml 是给人照抄的示例：把 version 与 installer-sha256 回填成本次发布 pin 的值
 # （仓库副本里只存当前最新版的实算值，换版本发布时以这里为唯一出口，免得旧版本号/占位哈希漏出去）。
 # 两个值都过了白名单（X.Y.Z / 64 位小写 hex），与 sed 替换串无特殊字符冲突。
+# 回填前在本段再自证一次白名单：即使未来重排把前面的校验绕开，也不会把换行/元字符拼进 sed 替换串。
+valid_ver "$VERSION" || { echo "examples/ci.yml 回填前 VERSION 非法：${VERSION}" >&2; exit 2; }
+valid_sha256 "$SHA256" || { echo "examples/ci.yml 回填前 SHA256 非法：${SHA256}" >&2; exit 4; }
 "$SEDBIN" \
   -e "s/^\([[:space:]]*version:\).*/\1 ${VERSION}/" \
   -e "s/^\([[:space:]]*installer-sha256:\).*/\1 ${SHA256}/" \
