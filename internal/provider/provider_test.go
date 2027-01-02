@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+
+	"github.com/packnest/packnest/providers"
 )
 
 func TestAllProvidersValidate(t *testing.T) {
@@ -311,6 +313,18 @@ func TestRenderUnknownPlaceholder(t *testing.T) {
 	got, err := render("https://x/{version}/{ext}", map[string]string{"version": "1", "ext": "zip"})
 	if err != nil || got != "https://x/1/zip" {
 		t.Fatalf("render = %q/%v", got, err)
+	}
+}
+
+// TestParseTrimsUTF8BOM：外部清单是用户在盘上手写的 TOML（Windows 记事本会写出 UTF-8 BOM），读前要剥掉。
+func TestParseTrimsUTF8BOM(t *testing.T) {
+	src, err := providers.FS.ReadFile("node.toml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := Parse(append([]byte("\xef\xbb\xbf"), src...))
+	if err != nil || p == nil || p.ID != "node" {
+		t.Fatalf("带 BOM 的清单应解析成功: %+v err=%v", p, err)
 	}
 }
 

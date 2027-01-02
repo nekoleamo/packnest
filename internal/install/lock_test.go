@@ -529,4 +529,20 @@ func TestProjectFilesTrimUTF8BOM(t *testing.T) {
 	if got, notes := packageJSONEngines(dir); got != ">=22.0.0" || len(notes) != 0 {
 		t.Fatalf("带 BOM 的 package.json 应解析成功: %q %v", got, notes)
 	}
+
+	// 写回路径也要剥 BOM：文本级合并若把首行 "\ufeff[tools]" 当成非段落头，
+	// 会再追加一个 [tools] 段，把 pk.toml 写成重复表定义。
+	if err := SaveProjectTool(dir, "node", "22.22.2"); err != nil {
+		t.Fatalf("带 BOM 的 pk.toml 写入应成功: %v", err)
+	}
+	merged, err := os.ReadFile(filepath.Join(dir, ProjectFileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := strings.Count(string(merged), "[tools]"); n != 1 {
+		t.Fatalf("带 BOM 的 pk.toml 合并后应只有 1 个 [tools] 段，得到 %d:\n%s", n, merged)
+	}
+	if back, err := LoadProject(dir); err != nil || back["node"] != "22.22.2" {
+		t.Fatalf("合并后应可解析: %v err=%v", back, err)
+	}
 }

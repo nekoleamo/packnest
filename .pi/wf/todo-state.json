@@ -10613,6 +10613,20 @@
     "status": "fixed",
     "verified_by": "card"
   },
+  "internal/provider/external.go|utf8-bom-json": {
+    "dups": [
+      {
+        "at": "2027-01-02 11:37",
+        "line": 129,
+        "same_as": "utf8-bom-json 同类漏点（不在本批 6 文件内，供 provider 批复核）：readExternal 读外部清单未剥 BOM",
+        "sig": "utf8bomjson同类漏点磁盘jsontoml读入未剥bom本轮改动文件外类级复核发现"
+      }
+    ],
+    "file": "internal/provider/external.go",
+    "first_seen": "2027-01-02 11:37",
+    "rule": "utf8-bom-json 同类漏点（不在本批 6 文件内，供 provider 批复核）：readExternal 读外部清单未剥 BOM",
+    "sev": "low"
+  },
   "internal/provider/index.go|loadall-provider-goroutine": {
     "closed_at": "2026-12-20 01:17",
     "evidence": "card:review-20261219-235406-b0e302.json",
@@ -11037,6 +11051,12 @@
     "file": "internal/verify/sshsig_interop_test.go",
     "first_seen": "2026-12-20 03:08",
     "rule": "测试 skip 门用 PATH 上的 LookPath，与固定系统目录取 ssh-keygen 的口径不一致",
+    "sev": "low"
+  },
+  "internal/verify/verify.go|utf8-bom-json": {
+    "file": "internal/verify/verify.go",
+    "first_seen": "2027-01-02 11:37",
+    "rule": "utf8-bom-json 同类漏点：磁盘 JSON/TOML 读入未剥 BOM（本轮改动文件外，类级复核发现）",
     "sev": "low"
   },
   "internal/verify/verify_test.go|sameoriginrepublish": {
@@ -12673,6 +12693,12 @@
     "sev": "low",
     "status": "fixed",
     "verified_by": "card"
+  },
+  "packaging/setup-pk/publish.sh|version-sha256-count": {
+    "file": "packaging/setup-pk/publish.sh",
+    "first_seen": "2027-01-02 11:37",
+    "rule": "自检对 version 行不做唯一性校验，与 sha256 行 count==1 不对称",
+    "sev": "low"
   },
   "packaging/setup-pk/publish.sh|version-tag-exit": {
     "closed_at": "2026-12-24 03:01",

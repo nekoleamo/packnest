@@ -18,6 +18,7 @@ import (
 
 	"github.com/packnest/packnest/internal/fetch"
 	"github.com/packnest/packnest/internal/paths"
+	"github.com/packnest/packnest/internal/store"
 )
 
 // AutoProfile 表示"自动选择档位"。
@@ -243,7 +244,7 @@ func (p *Prober) Load() CacheFile {
 	if err != nil {
 		return cache
 	}
-	if err := json.Unmarshal(data, &cache); err != nil || cache.Results == nil {
+	if err := json.Unmarshal(store.TrimBOM(data), &cache); err != nil || cache.Results == nil {
 		return CacheFile{Schema: 1, Results: map[string]Result{}}
 	}
 	return cache

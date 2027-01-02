@@ -3,6 +3,7 @@ package main
 // 界面自己的偏好文件（主题/语言/上次的页）：只写 App 配置目录，不碰 pk 的任何文件。
 
 import (
+	"bytes"
 	"encoding/json"
 	"log"
 	"os"
@@ -28,7 +29,8 @@ func (g *gui) prefsLoad() {
 		return
 	}
 	var p prefs
-	if json.Unmarshal(b, &p) != nil {
+	// 文件是用户目录里的 JSON（Windows 编辑器可能写 UTF-8 BOM），解析前剥掉。
+	if json.Unmarshal(bytes.TrimPrefix(b, []byte("\xef\xbb\xbf")), &p) != nil {
 		return
 	}
 	// schema 缺省（1.0 之前没有此字段）视为当前版本；比本程序新 → 整份放弃、不回写（未知新字段反序列化时自然忽略）。

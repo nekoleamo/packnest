@@ -89,6 +89,22 @@ func TestKnownRoundTrip(t *testing.T) {
 	}
 }
 
+// TestKnownTrimUTF8BOM：known.json 是盘上文件（Windows 编辑器可能写 UTF-8 BOM），读前要剥掉。
+func TestKnownTrimUTF8BOM(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "known.json")
+	body := "\xef\xbb\xbf" + `{"schema":1,"entries":{"node@22.22.2/darwin-arm64":{"sha256":"abc"}}}`
+	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	k, err := LoadKnown(path)
+	if err != nil {
+		t.Fatalf("带 BOM 的 known.json 应解析成功: %v", err)
+	}
+	if _, ok := k.Entries["node@22.22.2/darwin-arm64"]; !ok {
+		t.Fatalf("带 BOM 的 known.json 丢了条目: %+v", k.Entries)
+	}
+}
+
 // fakeFetcher 按 URL 返回内容（不存在的 URL 报错），并记录调用次数。
 type fakeFetcher struct {
 	files map[string][]byte

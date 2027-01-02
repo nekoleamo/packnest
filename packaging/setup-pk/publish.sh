@@ -294,6 +294,7 @@ trap '"$RMBIN" -rf "$work"' EXIT
 # sed 后自检生成文件：两行确实各只有一条且值等于本次 pin（未来白名单回归时不会静默写坏示例）
 if ! "$GREPBIN" -qE "^[[:space:]]*version: ${VERSION}$" "$work/examples/ci.yml" \
    || ! "$GREPBIN" -qE "^[[:space:]]*installer-sha256: ${SHA256}$" "$work/examples/ci.yml" \
+   || [ "$("$GREPBIN" -cE "^[[:space:]]*version:" "$work/examples/ci.yml")" != 1 ] \
    || [ "$("$GREPBIN" -cE "^[[:space:]]*installer-sha256:" "$work/examples/ci.yml")" != 1 ]; then
   echo "examples/ci.yml 回填校验失败：version/installer-sha256 行与本次 pin 值（${VERSION}/${SHA256}）不一致" >&2
   exit 1

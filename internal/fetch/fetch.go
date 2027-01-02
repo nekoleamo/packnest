@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/packnest/packnest/internal/paths"
+	"github.com/packnest/packnest/internal/store"
 )
 
 // ErrOffline 表示 --offline 下试图访问网络。
@@ -364,7 +365,7 @@ type partMeta struct {
 func (c *Client) downloadOnce(ctx context.Context, url, partPath, metaPath string) (int64, error) {
 	var offset int64
 	var pm partMeta
-	if data, err := os.ReadFile(metaPath); err == nil && json.Unmarshal(data, &pm) == nil && pm.URL == url {
+	if data, err := os.ReadFile(metaPath); err == nil && json.Unmarshal(store.TrimBOM(data), &pm) == nil && pm.URL == url {
 		if st, err := os.Stat(partPath); err == nil {
 			offset = st.Size()
 		} else {
@@ -530,7 +531,7 @@ func (c *Client) now() time.Time {
 func readIndexCache(bodyPath, metaPath string) (IndexMeta, []byte, bool) {
 	var meta IndexMeta
 	metaData, err := os.ReadFile(metaPath)
-	if err != nil || json.Unmarshal(metaData, &meta) != nil {
+	if err != nil || json.Unmarshal(store.TrimBOM(metaData), &meta) != nil {
 		return IndexMeta{}, nil, false
 	}
 	body, err := os.ReadFile(bodyPath)

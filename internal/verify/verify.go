@@ -23,6 +23,7 @@ import (
 
 	"github.com/packnest/packnest/internal/coded"
 	"github.com/packnest/packnest/internal/paths"
+	"github.com/packnest/packnest/internal/store"
 )
 
 // 校验强度标记（写进台账与 `pk list`）。
@@ -79,7 +80,7 @@ func LoadKnown(path string) (*Known, error) {
 		return nil, ioErr(err, CodeSumKnownLoad)
 	}
 	var k Known
-	if err := json.Unmarshal(data, &k); err != nil {
+	if err := json.Unmarshal(store.TrimBOM(data), &k); err != nil {
 		return nil, ioErr(err, CodeSumKnownCorrupt, path)
 	}
 	if k.Entries == nil {

@@ -18,6 +18,7 @@ import (
 
 	"github.com/packnest/packnest/internal/mirror"
 	"github.com/packnest/packnest/internal/spec"
+	"github.com/packnest/packnest/internal/store"
 	"github.com/packnest/packnest/providers"
 )
 
@@ -212,7 +213,8 @@ func loadFS(fsys fs.FS) ([]*Provider, error) {
 // Parse 解析并校验单个 provider TOML。
 func Parse(data []byte) (*Provider, error) {
 	var p Provider
-	if err := toml.Unmarshal(data, &p); err != nil {
+	// 外部清单是用户在盘上手写的 TOML（Windows 记事本会写出 UTF-8 BOM），读前统一剥掉。
+	if err := toml.Unmarshal(store.TrimBOM(data), &p); err != nil {
 		return nil, coded.Wrap(err, CodeTOML)
 	}
 	if err := p.Validate(); err != nil {
